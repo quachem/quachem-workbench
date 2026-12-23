@@ -2133,6 +2133,13 @@
             "title": "Can Undo",
             "type": "boolean"
           },
+          "entry_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Entry Ids",
+            "type": "array"
+          },
           "log_lines": {
             "title": "Log Lines",
             "type": "integer"

@@ -153,6 +153,8 @@ class EditorStateOut(BaseModel):
     # structure this client already holds unchanged, with its chemistry check done, is null; the
     # client keeps its copy by entry_id. Opening a session and GET of its state send every one.
     structures: list[StructureOut | None]
+    # The entry ID of each structure, in the same order, so a client fills in a null.
+    entry_ids: list[str] = Field(default_factory=list)
     active: int  # 0-based index into structures
     selection: list[int]  # 0-based atoms of the active structure
     can_undo: bool

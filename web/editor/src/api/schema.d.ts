@@ -243,6 +243,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/editor/fetch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Fetch Pdb Entry
+         * @description Download an entry from the RCSB Protein Data Bank as mmCIF by its PDB ID, such as 1L2Y;
+         *     only the ID is sent. The editor opens the text like a file (POST /editor/sessions). 409
+         *     while lookups are turned off in the settings, 422 for an ID of the wrong form, an entry the
+         *     RCSB does not have, or a network that does not answer.
+         */
+        get: operations["fetch_pdb_entry"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/editor/sessions": {
         parameters: {
             query?: never;
@@ -363,6 +386,31 @@ export interface paths {
          *     floats, so the log replays on it to the same end.
          */
         get: operations["export_editor_session"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/editor/sessions/{session_id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Write Editor File
+         * @description One structure of the scene, the active one unless `structure` (1-based) names another,
+         *     written as a file: xyz, json (the molecule record, version 2 when it has residues, groups or
+         *     a lattice), sdf, pdb, mmcif, cif (crystallographic, in P 1), poscar, extxyz, or qmmm: the
+         *     QM/MM setup of the qm group of a structure opened from a QM/MM protein system. A format that
+         *     cannot hold the structure, such as POSCAR without a lattice, or a quantum region a QM/MM job
+         *     would refuse, is 422 with the reason.
+         */
+        get: operations["write_editor_file"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3104,7 +3152,7 @@ export interface components {
             charge?: number | null;
             /**
              * Name
-             * @description The file's name; its suffix (.xyz, .json for a molecule record, .sdf or .mol) says how to read it.
+             * @description The file's name; its suffix (.xyz, .json for a molecule record, .sdf, .mol, .pdb, .ent, .cif, .mmcif, .vasp, .poscar or .extxyz) or the name POSCAR or CONTCAR says how to read it.
              */
             name: string;
             /** Text */
@@ -3128,8 +3176,12 @@ export interface components {
             can_redo: boolean;
             /** Can Undo */
             can_undo: boolean;
+            /** Entry Ids */
+            entry_ids?: string[];
             /** Log Lines */
             log_lines: number;
+            /** Notes */
+            notes?: string[];
             /** Revision */
             revision: number;
             /** Selection */
@@ -3137,7 +3189,7 @@ export interface components {
             /** Session Id */
             session_id: string;
             /** Structures */
-            structures: components["schemas"]["StructureOut"][];
+            structures: (components["schemas"]["StructureOut"] | null)[];
         };
         /** ElementOut */
         ElementOut: {
@@ -3588,6 +3640,31 @@ export interface components {
              * @enum {string}
              */
             kind: "prompt" | "message" | "error" | "echo";
+            /** Text */
+            text: string;
+        };
+        /**
+         * FetchedFileOut
+         * @description An entry downloaded from the RCSB, which the editor opens like a file.
+         */
+        FetchedFileOut: {
+            /** File Name */
+            file_name: string;
+            /** Text */
+            text: string;
+        };
+        /**
+         * FileOut
+         * @description One structure of the scene written as a file.
+         */
+        FileOut: {
+            /** File Name */
+            file_name: string;
+            /**
+             * Format
+             * @enum {string}
+             */
+            format: "xyz" | "json" | "sdf" | "pdb" | "mmcif" | "cif" | "poscar" | "extxyz" | "qmmm";
             /** Text */
             text: string;
         };
@@ -6525,6 +6602,37 @@ export interface components {
             readonly warning: string | null;
         };
         /**
+         * Residue
+         * @description A residue as a PDB or mmCIF file names it.
+         */
+        Residue: {
+            /**
+             * Chain
+             * @default A
+             */
+            chain: string;
+            /**
+             * Hetero
+             * @default false
+             */
+            hetero: boolean;
+            /**
+             * Insertion
+             * @default
+             */
+            insertion: string;
+            /** Name */
+            name: string;
+            /** Number */
+            number: number;
+            /**
+             * Secondary
+             * @default none
+             * @enum {string}
+             */
+            secondary: "helix" | "strand" | "none";
+        };
+        /**
          * ResidueState
          * @description A researcher's choice of state for one residue, for example A:57 HID.
          */
@@ -7660,13 +7768,23 @@ export interface components {
         };
         /**
          * StructureIn
-         * @description A structure as core/molecule.py records it (schema_version 1), which may also be in a
+         * @description A structure as core/molecule.py records it (schema_version 1 or 2), which may also be in a
          *     state version 1 cannot compute, such as an empty structure or an odd electron count. A
          *     molecule record from a result is a valid StructureIn. Bonds are (atom, atom, order) with
          *     0-based atoms and an order of 1, 1.5, 2 or 3; without bonds the service perceives them from
          *     the distances. Every coordinate must be finite and between -1,000,000 and 1,000,000 Å.
          */
         StructureIn: {
+            /** Atom Names */
+            atom_names?: string[] | null;
+            /** B Factors */
+            b_factors?: number[] | null;
+            /** Bond Images */
+            bond_images?: [
+                number,
+                number,
+                number
+            ][] | null;
             /** Bonds */
             bonds?: [
                 number,
@@ -7686,6 +7804,28 @@ export interface components {
             ][];
             /** Elements */
             elements?: string[];
+            /** Groups */
+            groups?: {
+                [key: string]: number[];
+            } | null;
+            /** Lattice */
+            lattice?: [
+                [
+                    number,
+                    number,
+                    number
+                ],
+                [
+                    number,
+                    number,
+                    number
+                ],
+                [
+                    number,
+                    number,
+                    number
+                ]
+            ] | null;
             /**
              * Multiplicity
              * @default 1
@@ -7700,15 +7840,35 @@ export interface components {
             name_chosen: boolean;
             /** Parent Hash */
             parent_hash?: string | null;
+            /** Pbc */
+            pbc?: [
+                boolean,
+                boolean,
+                boolean
+            ] | null;
+            /** Residue Index */
+            residue_index?: number[] | null;
+            /** Residues */
+            residues?: components["schemas"]["Residue"][] | null;
             /**
              * Schema Version
              * @default 1
-             * @constant
+             * @enum {integer}
              */
-            schema_version: 1;
+            schema_version: 1 | 2;
         };
         /** StructureOut */
         StructureOut: {
+            /** Atom Names */
+            atom_names?: string[] | null;
+            /** B Factors */
+            b_factors?: number[] | null;
+            /** Bond Images */
+            bond_images?: [
+                number,
+                number,
+                number
+            ][] | null;
             /** Bonds */
             bonds: [
                 number,
@@ -7733,6 +7893,35 @@ export interface components {
             electrons: number;
             /** Elements */
             elements: string[];
+            /** Entry Id */
+            entry_id?: string | null;
+            /** Groups */
+            groups?: {
+                [key: string]: number[];
+            } | null;
+            /**
+             * Has Metal
+             * @default false
+             */
+            has_metal: boolean;
+            /** Lattice */
+            lattice?: [
+                [
+                    number,
+                    number,
+                    number
+                ],
+                [
+                    number,
+                    number,
+                    number
+                ],
+                [
+                    number,
+                    number,
+                    number
+                ]
+            ] | null;
             /** Multiplicity */
             multiplicity: number;
             /** Name */
@@ -7741,25 +7930,49 @@ export interface components {
             name_chosen: boolean;
             /** Parent Hash */
             parent_hash: string | null;
+            /** Pbc */
+            pbc?: [
+                boolean,
+                boolean,
+                boolean
+            ] | null;
+            /** Residue Index */
+            residue_index?: number[] | null;
+            /** Residues */
+            residues?: components["schemas"]["Residue"][] | null;
             /**
              * Schema Version
              * @default 1
-             * @constant
+             * @enum {integer}
              */
-            schema_version: 1;
+            schema_version: 1 | 2;
             /** V1 Issues */
             v1_issues: string[];
         };
         /**
          * StructureRecord
-         * @description A structure in the molecule record format (the fields of Molecule, schema_version 1)
-         *     without Molecule's version 1 checks, so it may also hold a structure version 1 cannot compute,
-         *     such as an empty one or one with an odd electron count. It keeps the bonds with their orders,
-         *     and JSON writes and reads its coordinates back as the same floats. A job keeps the structure
-         *     the 3D editor started from in this form (core/edit_history.py), and the editor opens a .json
-         *     file that holds one (editor/files.py).
+         * @description A structure in the molecule record format (the fields of Molecule) without Molecule's
+         *     version 1 checks, so it may also hold a structure version 1 cannot compute, such as an empty
+         *     one or one with an odd electron count. It keeps the bonds with their orders, and JSON writes
+         *     and reads its coordinates back as the same floats. A job keeps the structure the 3D editor
+         *     started from in this form (core/edit_history.py), and the editor opens a .json file that
+         *     holds one (editor/files.py).
+         *
+         *     Version 2 adds optional atom names, residues, B-factors, named groups and a lattice with its
+         *     periodic directions. A record without them is version 1 and is written exactly as before;
+         *     the version follows from the fields, whatever schema_version the input gave.
          */
         StructureRecord: {
+            /** Atom Names */
+            atom_names?: string[] | null;
+            /** B Factors */
+            b_factors?: number[] | null;
+            /** Bond Images */
+            bond_images?: [
+                number,
+                number,
+                number
+            ][] | null;
             /** Bonds */
             bonds?: [
                 number,
@@ -7779,6 +7992,28 @@ export interface components {
             ][];
             /** Elements */
             elements: string[];
+            /** Groups */
+            groups?: {
+                [key: string]: number[];
+            } | null;
+            /** Lattice */
+            lattice?: [
+                [
+                    number,
+                    number,
+                    number
+                ],
+                [
+                    number,
+                    number,
+                    number
+                ],
+                [
+                    number,
+                    number,
+                    number
+                ]
+            ] | null;
             /**
              * Multiplicity
              * @default 1
@@ -7788,12 +8023,22 @@ export interface components {
             name?: string | null;
             /** Parent Hash */
             parent_hash?: string | null;
+            /** Pbc */
+            pbc?: [
+                boolean,
+                boolean,
+                boolean
+            ] | null;
+            /** Residue Index */
+            residue_index?: number[] | null;
+            /** Residues */
+            residues?: components["schemas"]["Residue"][] | null;
             /**
              * Schema Version
              * @default 1
-             * @constant
+             * @enum {integer}
              */
-            schema_version: 1;
+            schema_version: 1 | 2;
         };
         /** SubmissionIn */
         SubmissionIn: {
@@ -9515,6 +9760,96 @@ export interface operations {
             };
         };
     };
+    fetch_pdb_entry: {
+        parameters: {
+            query: {
+                pdb_id: string;
+            };
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FetchedFileOut"];
+                };
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The operation is not possible in the current state, or the project already exists. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request, its job input, a structure or a setting is not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
     create_editor_session: {
         parameters: {
             query?: never;
@@ -10126,6 +10461,99 @@ export interface operations {
             };
             /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    write_editor_file: {
+        parameters: {
+            query: {
+                format: "xyz" | "json" | "sdf" | "pdb" | "mmcif" | "cif" | "poscar" | "extxyz" | "qmmm";
+                structure?: number | null;
+            };
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileOut"];
+                };
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description A project, job, job set, target or editor session named in the request does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request, its job input, a structure or a setting is not valid. */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

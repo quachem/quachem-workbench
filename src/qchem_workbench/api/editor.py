@@ -189,6 +189,7 @@ def state_out(handle: EditorHandle, full: bool = False) -> EditorStateOut:
     handle.keep = tuple(e.structure for e in state.entries)
     return EditorStateOut(session_id=handle.session_id, revision=session.revision,
                           structures=structures_out(state.entries, state.active, handle.sent),
+                          entry_ids=[e.id for e in state.entries],
                           active=state.active, selection=list(state.selection),
                           can_undo=session.can_undo, can_redo=session.can_redo,
                           log_lines=len(session.log), notes=list(handle.notes))
