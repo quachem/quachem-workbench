@@ -85,3 +85,8 @@ def test_an_atom_number_beyond_the_molecule_is_refused(water):
 def test_the_water_o_h_distance_and_angle_are_measured_with_1_based_atoms():
     assert measure("distance", (1, 2), WATER) == pytest.approx(0.9577755948028744, rel=1e-12)
     assert measure("angle", (2, 1, 3), WATER) == pytest.approx(104.47983881836642, rel=1e-12)
+
+
+def test_interpolation_is_refused_with_the_reason():
+    with pytest.raises(SettingError, match="nudged elastic band"):
+        resolve(CalculationRequest(task=Task.TS, ts={"guess": "interpolate"}))

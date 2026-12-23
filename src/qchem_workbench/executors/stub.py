@@ -230,7 +230,10 @@ def stub_result(bundle: JobBundle, started_at: datetime) -> Result:
             frequencies_cm1=freqs, ir_intensities_km_mol=intensities,
             residual_gradient=ResidualGradient(
                 gradient_hartree_per_bohr=gradient, rms_threshold_hartree_per_bohr=3e-4,
-                max_threshold_hartree_per_bohr=4.5e-4, grid_level=grid))
+                max_threshold_hartree_per_bohr=4.5e-4, grid_level=grid),
+            # Stand-in modes: the first atom moves along x, every other atom stays.
+            normal_modes=tuple(tuple((1.0, 0.0, 0.0) if a == 0 else (0.0, 0.0, 0.0)
+                                     for a in range(n)) for _ in freqs))
         zpe = 0.5 * sum(freqs) * _CM1_TO_HARTREE
         enthalpy = energy + zpe + 0.0038
         entropy = 2.4e-4 + 1e-5 * n

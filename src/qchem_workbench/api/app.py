@@ -383,7 +383,7 @@ def _set_out(ctx: ApiContext, record: JobSetRecord,
     kind = "script" if any(j.kind == "script" for j in jobs) else "calculation"
     return SetOut(set_id=record.set_id, project_id=record.project_id, name=record.name,
                   created_at=record.created_at, route=record.route, actor=record.actor,
-                  kind=kind, jobs=jobs)
+                  kind=kind, set_kind=record.kind, jobs=jobs)
 
 
 def _set(ctx: ApiContext, set_id: str) -> SetOut:

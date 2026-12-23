@@ -14,7 +14,8 @@ import type {
   ApprovalLimits, ApproveIn, ScriptSwitchesOut, ArchiveLinkOut, PaperLinkOut, EntryPage, ErrorOut, HealthOut, JobOut, JobPage, MethodsOut, BasisListOut, BasisCheckOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut, EditorSessionIn, EditorStateOut, CheckOut, DepictIn, DepictOut, ProjectIn, ProjectPatch,
   ProjectOut, RebuildOut, RegisterIn, ResultOut, ScaleFactorsOut, IrAnnotations, IrAnnotationsIn, UvVisAnnotations, UvVisAnnotationsIn, StartMode, StartModeOut, ServiceOut, SetOut, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, SetPage, Settings, SettingsPatch, SubmissionIn, SubmissionOut, TargetOut,
   ProgressOut, TargetPatch, AuthAnswerIn, AuthPromptOut, AutomationKeyIn, AutomationSetupOut, ImageBuildIn, TargetConfig, UnvalidatedCheckIn, UnvalidatedCheckOut,
-  ScriptFilesOut, ScriptOut, ScriptResultOut, ScriptTemplateOut, JobScriptOut,
+  ScriptFilesOut, ScriptOut, ScriptResultOut, ScriptTemplateOut, JobScriptOut, BarrierTable, ReactionAnnotationsIn,
+  ReactionAnnotationsOut, TsFromScanIn,
 } from "./types";
 
 export const SESSION_KEY_STORAGE = "qcwSessionKey";
@@ -209,6 +210,20 @@ export class HttpWorkbench implements WorkbenchApi {
   rerun(job_id: string, target?: string): Promise<SubmissionOut> {
     return this.call(() => this.client.POST("/api/v1/jobs/{job_id}/rerun",
       { params: { path: { job_id } }, body: { target: target ?? null } }));
+  }
+  tsFromScan(job_id: string, body: TsFromScanIn): Promise<SubmissionOut> {
+    return this.call(() => this.client.POST("/api/v1/jobs/{job_id}/ts-from-scan", { params: { path: { job_id } }, body }));
+  }
+  reactionTable(set_id: string, choices: Partial<ReactionAnnotationsIn> = {}): Promise<BarrierTable> {
+    const { thermo, standard_state, wigner } = choices;
+    return this.call(() => this.client.GET("/api/v1/sets/{set_id}/reaction",
+      { params: { path: { set_id }, query: { thermo, standard_state, wigner } } }));
+  }
+  reactionAnnotations(set_id: string): Promise<ReactionAnnotationsOut> {
+    return this.call(() => this.client.GET("/api/v1/sets/{set_id}/reaction-annotations", { params: { path: { set_id } } }));
+  }
+  saveReactionAnnotations(set_id: string, body: ReactionAnnotationsIn): Promise<ReactionAnnotationsOut> {
+    return this.call(() => this.client.PUT("/api/v1/sets/{set_id}/reaction-annotations", { params: { path: { set_id } }, body }));
   }
   sets(project: string, query: SetQuery = {}): Promise<SetPage> {
     return this.call(() => this.client.GET("/api/v1/sets", { params: { query: { project, ...query } } }));

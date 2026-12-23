@@ -1,4 +1,5 @@
-// The mock API's starting state: two projects, a finished IR job, a finished isomer set, a
+// The mock API's starting state: two projects, a finished IR job, a finished isomer set, a reaction set
+// for HCN to HNC with its transition state, a relaxed scan, a
 // structure that is not a minimum (in a set with the optimised water, so the set's table shows its
 // NOT A MINIMUM note), a failed job, a running job, a job scheduled for tonight,
 // a job that depends on it, and a command-line job waiting for approval. Finished jobs ran on
@@ -48,6 +49,8 @@ export const SEED_SETS = [
     route: "interface" as const, actor: null },
   { set_id: "set-water", project_id: "prj-thesis", name: "Water, optimised and constrained", created: -720,
     route: "interface" as const, actor: null },
+  { set_id: "set-hcn", project_id: "prj-thesis", name: "HCN isomerisation", created: -200,
+    route: "interface" as const, actor: null, set_kind: "reaction" as const },
 ];
 
 export const SEED_JOBS: SeedJob[] = [
@@ -81,6 +84,15 @@ export const SEED_JOBS: SeedJob[] = [
     // source, so their labels say so.
     uv_vis_saved: { bands: [{ wavelength_nm: 244, epsilon: 12000, label: "example maximum, illustrative value" },
       { wavelength_nm: 280, epsilon: 1100, label: "example shoulder, illustrative value" }], fwhm_ev: 0.3, shift_ev: 0 } },
+  { job_id: "job-hcn", project_id: "prj-thesis", target: "stub", set_id: "set-hcn", name: "HCN isomerisation: HCN",
+    task: "opt-freq", route: "interface", actor: null, created: -200, result: "job-hcn", state: "finished", atoms: 3 },
+  { job_id: "job-hcn-ts", project_id: "prj-thesis", target: "stub", set_id: "set-hcn",
+    name: "HCN isomerisation: transition state", task: "ts", route: "interface", actor: null, created: -200,
+    result: "job-hcn-ts", state: "finished", atoms: 3 },
+  { job_id: "job-hnc", project_id: "prj-thesis", target: "stub", set_id: "set-hcn", name: "HCN isomerisation: HNC",
+    task: "opt-freq", route: "interface", actor: null, created: -200, result: "job-hnc", state: "finished", atoms: 3 },
+  { job_id: "job-hcn-scan", project_id: "prj-thesis", target: "stub", set_id: null, name: "HCN, C–H scan",
+    task: "scan", route: "interface", actor: null, created: -150, result: "job-hcn-scan", state: "finished", atoms: 3 },
   { job_id: "job-running", project_id: "prj-thesis", target: "local", set_id: null,
     name: "water, tight convergence", task: "opt-freq", route: "interface", actor: null,
     created: -1, result: "job-water", state: "running", atoms: 3 },

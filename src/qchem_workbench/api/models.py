@@ -656,6 +656,9 @@ class SetOut(BaseModel):
     kind: JobKind = Field(description=(
         "script when the set's jobs run a script, which has no energy comparison; calculation "
         "otherwise."))
+    set_kind: Literal["plain", "nmr", "reaction"] = Field(default="plain", description=(
+        "nmr for an NMR set of candidates and conformers, reaction for a reaction set whose "
+        "barrier table GET /sets/{set_id}/reaction serves, plain otherwise."))
     jobs: list[JobOut]
 
 

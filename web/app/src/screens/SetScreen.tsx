@@ -17,6 +17,7 @@ import { Ranking, type RankBy } from "../sets/Ranking";
 import { SetSpectra, type SetResult } from "../sets/SetSpectra";
 import { SideBySide } from "../sets/SideBySide";
 import { ScriptSetTable } from "../sets/ScriptSetTable";
+import { ReactionSetView } from "../sets/ReactionSetView";
 import { TrustLabel } from "../results/ScriptResultView";
 import { GAS_PHASE } from "../format/labels";
 import { ErrorNote, StateBadge, StubNotice } from "../ui/Badges";
@@ -78,8 +79,9 @@ export function SetScreen({ setId }: { setId: string }) {
         <ScriptSetTable jobs={jobs} results={scriptOuts.map((q) => q.data)} />
       </> : <Hint>{GAS_PHASE} Relative energies of tautomers can change between the gas phase and solution.</Hint>}
     </Panel>
+    {set.data?.set_kind === "reaction" && <ReactionSetView setId={setId} />}
     {!isScripts && <>
-    {groups.map((g) => <Ranking key={g.level} group={g} unit={unit} by={by} onBy={setBy} />)}
+    {set.data?.set_kind !== "reaction" && groups.map((g) => <Ranking key={g.level} group={g} unit={unit} by={by} onBy={setBy} />)}
     <SideBySide results={results} groups={groups} unit={unit} />
     <SetSpectra setId={setId} results={results} />
     <Panel aria-labelledby="set-export-title">

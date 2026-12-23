@@ -16,6 +16,8 @@ import { isStub } from "../chem/stub";
 import { OptimisationSteps } from "../results/OptimisationSteps";
 import { SpectrumView } from "../results/SpectrumView";
 import { UvVisView } from "../results/UvVisView";
+import { TsView } from "../results/TsView";
+import { ScanView } from "../results/ScanView";
 import { ScriptResultView, TrustLabel } from "../results/ScriptResultView";
 import { ScriptReview } from "../ui/ScriptReview";
 import { ErrorNote, HoldList, LastChecked, Marking, ProvisionalNote, StateBadge, StateConfirmation, StubNotice } from "../ui/Badges";
@@ -42,7 +44,7 @@ function approvalReasons(j: JobOut): string {
   return reasons.length ? `: ${reasons.join("; ")}` : "";
 }
 
-type Tab = "summary" | "structure" | "spectrum" | "uvvis" | "export" | "provenance";
+type Tab = "summary" | "ts" | "scan" | "structure" | "spectrum" | "uvvis" | "export" | "provenance";
 
 /** The job's states in order, as a compact vertical timeline: a dot at each step on a line down the side. */
 function History({ job }: { job: JobOut }) {
@@ -107,6 +109,9 @@ export function JobScreen({ jobId }: { jobId: string }) {
     enabled: j?.state === "finished" && j.result_available && j.kind === "calculation" });
   const scriptResult = useQuery({ queryKey: ["result", jobId, "script"], queryFn: () => api.scriptResult(jobId),
     enabled: j?.state === "finished" && j.result_available && j.kind === "script" });
+  // A transition state in a reaction set has its IRC ends compared on the set's page.
+  const set = useQuery({ queryKey: ["set", j?.set_id], queryFn: () => api.set(j!.set_id!),
+    enabled: !!j?.set_id && j.task === "ts" });
   const cancel = useMutation({ mutationFn: () => api.cancel(jobId) });
   const rerun = useMutation({ mutationFn: () => api.rerun(jobId),
     onSuccess: (out) => void navigate({ to: "/jobs/$jobId", params: { jobId: out.jobs[0]!.job_id } }) });
@@ -118,6 +123,8 @@ export function JobScreen({ jobId }: { jobId: string }) {
   // A script job is approved where its whole script is shown, in the body of the page.
   const scriptApproval = isScript && awaitsApproval(j);
   const tabs: { id: Tab; label: string }[] = [{ id: "summary", label: "Summary" }];
+  if (out?.result.ts_search) tabs.push({ id: "ts", label: "Transition state" });
+  if (out?.result.scan) tabs.push({ id: "scan", label: "Scan" });
   if (out?.result.final_molecule) tabs.push({ id: "structure", label: "Structure" });
   if (out?.result.vibrations) tabs.push({ id: "spectrum", label: "IR spectrum" });
   if (out?.result.excited_states) tabs.push({ id: "uvvis", label: "UV-Vis spectrum" });
@@ -190,6 +197,8 @@ export function JobScreen({ jobId }: { jobId: string }) {
             {isStub(out) && <StubNotice />}
             <div role="tabpanel" id={`panel-${shown}`} aria-labelledby={`tab-${shown}`}>
               {shown === "summary" && <><ResultSummaryPanel out={out} onShowMode={out.result.vibrations ? showModes : undefined} /><OptimisationSteps result={out.result} /></>}
+              {shown === "ts" && <TsView out={out} inReactionSet={set.data?.set_kind === "reaction"} />}
+              {shown === "scan" && <ScanView job={j} out={out} />}
               {shown === "structure" && <StructurePanel job={j} out={out} />}
               {shown === "spectrum" && <SpectrumView job={j} out={out} highlightModes={highlightModes} />}
               {shown === "uvvis" && <UvVisView job={j} out={out} />}

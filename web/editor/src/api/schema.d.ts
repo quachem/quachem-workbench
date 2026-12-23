@@ -6555,6 +6555,13 @@ export interface components {
             route: "cli" | "interface";
             /** Set Id */
             set_id: string;
+            /**
+             * Set Kind
+             * @description nmr for an NMR set of candidates and conformers, reaction for a reaction set whose barrier table GET /sets/{set_id}/reaction serves, plain otherwise.
+             * @default plain
+             * @enum {string}
+             */
+            set_kind: "plain" | "nmr" | "reaction";
         };
         /**
          * SetPage

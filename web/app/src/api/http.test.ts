@@ -32,6 +32,8 @@ const CALLS: Record<Operation, (api: WorkbenchApi) => Promise<unknown>> = {
   scriptTemplates: (a) => a.scriptTemplates(), scaleFactors: (a) => a.scaleFactors("j"), irAnnotations: (a) => a.irAnnotations("j"), saveIrAnnotations: (a) => a.saveIrAnnotations("j", { peaks: [], base_updated_at: null }), uvVisAnnotations: (a) => a.uvVisAnnotations("j"), saveUvVisAnnotations: (a) => a.saveUvVisAnnotations("j", { bands: [], fwhm_ev: 0.3, shift_ev: 0, axis: "nm", base_updated_at: null }), cancel: (a) => a.cancel("j"),
   setPriority: (a) => a.setPriority("j", 1), move: (a) => a.move("j", { to: "top" }),
   reschedule: (a) => a.reschedule("j", null), rerun: (a) => a.rerun("j"), sets: (a) => a.sets("p"),
+  tsFromScan: (a) => a.tsFromScan("j", { irc: true, priority: 0 }), reactionTable: (a) => a.reactionTable("s"),
+  reactionAnnotations: (a) => a.reactionAnnotations("s"), saveReactionAnnotations: (a) => a.saveReactionAnnotations("s", { thermo: "rrho", standard_state: "1atm", wigner: false, unit: "kj" }),
   set: (a) => a.set("s"), setComparison: (a) => a.setComparison("s"), spectrumMatch: (a) => a.spectrumMatch("s", { factor: 1, fwhm: 10, peaks: [1748] }), cancelSet: (a) => a.cancelSet("s"), rescheduleSet: (a) => a.rescheduleSet("s", null),
   targets: (a) => a.targets(), patchTarget: (a) => a.patchTarget("local", {}), settings: (a) => a.settings(),
   patchSettings: (a) => a.patchSettings({}), setApprovalLimits: (a) => a.setApprovalLimits({ max_atoms: 50, max_jobs_per_submission: 20, targets_requiring_approval: [], scripts_from_cli: false }),

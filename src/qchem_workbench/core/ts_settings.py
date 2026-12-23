@@ -27,6 +27,7 @@ class TsRequest(BaseModel):
     irc: bool | None = None
     irc_max_steps: int | None = Field(default=None, ge=10, le=2000)
     hessian_restarts: int | None = Field(default=None, ge=0, le=3)
+    guess: Literal["structure", "interpolate"] | None = None
 
 
 class ScanCoordinateRequest(BaseModel):
@@ -51,6 +52,11 @@ class ScanRequest(BaseModel):
 
 
 _GEOMETRIC = "geomeTRIC 1.1.1"
+INTERPOLATION_REFUSAL = (
+    "Interpolation between a reactant and a product is not available yet, because geomeTRIC "
+    "1.1.1's nudged elastic band did not converge with PySCF's engine in the workbench's test "
+    "(docs/evidence/2026-11-28-ts-probe). Build a guess in the 3D editor or from a relaxed scan "
+    "instead.")
 TS_DEFAULTS: dict[str, Default] = {
     "irc": Default(
         True, "Design 2026-11-28 section 4.4: confirming the connection is part of a correct result"
@@ -120,6 +126,8 @@ _USER = "Set in the job input"
 
 def resolve_ts(request: TsRequest | None) -> dict[str, ResolvedSetting]:
     request = request or TsRequest()
+    if request.guess == "interpolate":
+        raise SettingError(INTERPOLATION_REFUSAL)
     settings: dict[str, ResolvedSetting] = {}
     for key, default in TS_DEFAULTS.items():
         value = getattr(request, key)

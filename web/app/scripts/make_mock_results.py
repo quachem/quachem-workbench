@@ -42,6 +42,78 @@ def stub(job_id: str, molecule: Molecule, task: Task, uv_vis: UvVisRequest | Non
     return result.model_copy(update={"result_id": f"r-{job_id}", "provenance": provenance})
 
 
+HCN = Molecule.from_xyz("C 0 0 0\nN 1.156 0 0\nH -1.065 0 0", name="HCN")
+HNC = Molecule.from_xyz("C 1.17 0 0\nN 0 0 0\nH -0.995 0 0", name="HNC")
+TS_GUESS = Molecule.from_xyz("C 0 0 0\nN 1.18 0 0\nH 0.40 1.13 0", name="HCN to HNC, guess")
+# The energies the demo's HCN to HNC set shows, set on the stub engine's results so the barrier
+# table has a familiar shape: the HF/def2-SVP values of the probe of 2026-11-27
+# (docs/evidence/2026-11-27-spectroscopy-ts-probe). The results stay labelled as stand-in values.
+DEMO_ENERGIES = {"job-hcn": -92.8013889099, "job-hnc": -92.7858171779, "job-hcn-ts": -92.72140066}
+SCAN_REQUEST = {"coordinates": [{"kind": "distance", "atoms": [1, 3], "start": 1.0,
+                                 "stop": 1.8, "points": 9}]}
+
+
+def _at_energy(result: Result, energy: float) -> Result:
+    """The result with its energy moved to `energy`, and its thermochemistry moved with it."""
+    shift = energy - result.energy_hartree
+    thermo = result.thermochemistry
+    if thermo is not None:
+        thermo = thermo.model_copy(update={"enthalpy_hartree": thermo.enthalpy_hartree + shift,
+                                           "gibbs_hartree": thermo.gibbs_hartree + shift})
+    return result.model_copy(update={"energy_hartree": energy, "thermochemistry": thermo})
+
+
+def reaction_demo() -> dict[str, Result]:
+    """The demo's HCN to HNC reaction set (a reactant, a transition state with its IRC and a
+    product) and a relaxed scan of the C-H distance, from the stub engine."""
+    from qchem_workbench.chem.compare import bond_set
+
+    out = {"job-hcn": stub("job-hcn", HCN, Task.OPT_FREQ),
+           "job-hnc": stub("job-hnc", HNC, Task.OPT_FREQ),
+           "job-hcn-ts": stub("job-hcn-ts", TS_GUESS, Task.TS)}
+    out = {k: _at_energy(r, DEMO_ENERGIES[k]) for k, r in out.items()}
+    ts = out["job-hcn-ts"]
+    ends = []
+    for end, molecule, job in zip(ts.irc.ends, (HNC, HCN), ("job-hnc", "job-hcn"), strict=True):
+        ends.append(end.model_copy(update={
+            "optimised": molecule, "optimised_energy_hartree": DEMO_ENERGIES[job],
+            "last_energy_hartree": DEMO_ENERGIES[job] + 1e-4,
+            "bonds": tuple(sorted(bond_set(molecule.elements, molecule.coordinates_angstrom)))}))
+    out["job-hcn-ts"] = ts.model_copy(update={"irc": ts.irc.model_copy(update={
+        "ends": tuple(ends)})})
+    bundle = JobBundle(job_id="job-hcn-scan", created_at=STARTED, molecule=HCN,
+                       calculation=resolve(CalculationRequest(task=Task.SCAN, scan=SCAN_REQUEST)),
+                       image=EngineImage(reference=STUB_IMAGE, digest=_DIGEST), target="stub",
+                       route="interface")
+    scan = stub_result(bundle, STARTED)
+    out["job-hcn-scan"] = scan.model_copy(update={
+        "result_id": "r-job-hcn-scan",
+        "provenance": scan.provenance.model_copy(update={"finished_at": FINISHED})})
+    return out
+
+
+def reaction_tables(results: dict[str, Result]) -> dict[str, dict]:
+    """The demo reaction set's barrier table for every combination of the choices, keyed as
+    "thermo/standard_state/wigner", as GET /sets/{set_id}/reaction answers them."""
+    from qchem_workbench.core.reaction_sets import Choices, barrier_table
+    from qchem_workbench.storage.records import ReactionMember
+
+    members = [(ReactionMember(job_id="job-hcn", role="reactant"), results["job-hcn"],
+                "HCN isomerisation: HCN", "finished"),
+               (ReactionMember(job_id="job-hcn-ts", role="ts"), results["job-hcn-ts"],
+                "HCN isomerisation: transition state", "finished"),
+               (ReactionMember(job_id="job-hnc", role="product"), results["job-hnc"],
+                "HCN isomerisation: HNC", "finished")]
+    tables = {}
+    for thermo in ("rrho", "qrrho"):
+        for state in ("1atm", "1M"):
+            for wigner in (False, True):
+                table = barrier_table("set-hcn", members, Choices(
+                    thermo=thermo, standard_state=state, wigner=wigner))
+                tables[f"{thermo}/{state}/{str(wigner).lower()}"] = table.model_dump(mode="json")
+    return tables
+
+
 def build() -> dict[str, dict]:
     results = {
         "job-water": stub("job-water", WATER, Task.OPT_FREQ),
@@ -95,6 +167,7 @@ def build() -> dict[str, dict]:
         "failure": Failure(reason="excited_states_not_converged",
                            message="3 of 5 excited states converged",
                            suggestions=("Ask for fewer states or loosen the convergence.",))})
+    results.update(reaction_demo())
     # Validate every result as the service would read it.
     results = {k: Result.model_validate_json(v.model_dump_json()) for k, v in results.items()}
     return {
@@ -104,9 +177,14 @@ def build() -> dict[str, dict]:
     }
 
 
+REACTIONS_OUT = OUT.with_name("reactions.json")
+
 if __name__ == "__main__":
     OUT.parent.mkdir(parents=True, exist_ok=True)
     data = build()
+    tables = reaction_tables({k: Result.model_validate(v["result"]) for k, v in data.items()})
+    REACTIONS_OUT.write_text(json.dumps(tables, indent=2, sort_keys=True) + "\n",
+                             encoding="utf-8", newline="\n")
     OUT.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8",
                    newline="\n")
     print(f"wrote {len(data)} stub-engine results to {OUT}", file=sys.stderr)

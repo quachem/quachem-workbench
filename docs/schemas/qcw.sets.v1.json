@@ -938,6 +938,17 @@
         "set_id": {
           "title": "Set Id",
           "type": "string"
+        },
+        "set_kind": {
+          "default": "plain",
+          "description": "nmr for an NMR set of candidates and conformers, reaction for a reaction set whose barrier table GET /sets/{set_id}/reaction serves, plain otherwise.",
+          "enum": [
+            "plain",
+            "nmr",
+            "reaction"
+          ],
+          "title": "Set Kind",
+          "type": "string"
         }
       },
       "required": [
