@@ -176,3 +176,11 @@ def test_the_download_for_a_paper_holds_the_nmr_shifts_of_each_nucleus(nmr_job):
     response = env.client.get(f"/api/v1/jobs/{job_id}/paper", headers=env.auth())
     names = zipfile.ZipFile(io.BytesIO(response.content)).namelist()
     assert {n.rsplit("/", 1)[-1] for n in names} >= {"acetone-nmr-1H.csv", "acetone-nmr-13C.csv"}
+
+
+def test_the_methods_route_lists_the_nmr_methods_with_b3lyp_and_pbe0_on_the_gpu(api_env):
+    data = api_env.client.get("/api/v1/methods", headers=api_env.auth()).json()
+    assert [(m["name"], m["gpu_enabled"]) for m in data["nmr_methods"]] == [
+        ("b3lyp", True), ("pbe0", True), ("cam-b3lyp", False), ("hf", False)]
+    assert {r["name"] for r in data["nmr_refused"]} == {"r2scan-3c", "wb97x-3c", "wb97x-v"}
+    assert data["nmr_defaults"]["basis"]["value"] == "pcsseg-2"

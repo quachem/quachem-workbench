@@ -14,6 +14,7 @@ import { Breadcrumbs } from "../ui/Breadcrumbs";
 import { downloadText } from "../ui/download";
 import type { EnergyUnit } from "../chem/units";
 import { Ranking, type RankBy } from "../sets/Ranking";
+import { NmrSetView } from "../sets/NmrSetView";
 import { SetSpectra, type SetResult } from "../sets/SetSpectra";
 import { SideBySide } from "../sets/SideBySide";
 import { ScriptSetTable } from "../sets/ScriptSetTable";
@@ -81,6 +82,7 @@ export function SetScreen({ setId }: { setId: string }) {
     {!isScripts && <>
     {groups.map((g) => <Ranking key={g.level} group={g} unit={unit} by={by} onBy={setBy} />)}
     <SideBySide results={results} groups={groups} unit={unit} />
+    <NmrSetView setId={setId} />
     <SetSpectra setId={setId} results={results} />
     <Panel aria-labelledby="set-export-title">
       <h2 id="set-export-title" className="mb-1">Export</h2>

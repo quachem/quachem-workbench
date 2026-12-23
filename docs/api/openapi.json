@@ -4881,6 +4881,30 @@
             "title": "Methods",
             "type": "array"
           },
+          "nmr_defaults": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/UvVisDefaultOut"
+            },
+            "description": "The NMR step's defaults by setting name, each with its source.",
+            "title": "Nmr Defaults",
+            "type": "object"
+          },
+          "nmr_methods": {
+            "description": "The methods the NMR step offers.",
+            "items": {
+              "$ref": "#/components/schemas/NmrMethodOut"
+            },
+            "title": "Nmr Methods",
+            "type": "array"
+          },
+          "nmr_refused": {
+            "description": "Ground-state methods the NMR step refuses, each with the reason.",
+            "items": {
+              "$ref": "#/components/schemas/UvVisRefusedOut"
+            },
+            "title": "Nmr Refused",
+            "type": "array"
+          },
           "solvents": {
             "description": "The solvents a UV-Vis step can name, with the constants of the solvent model.",
             "items": {
@@ -4924,7 +4948,10 @@
           "uv_vis_methods",
           "uv_vis_refused",
           "uv_vis_defaults",
-          "solvents"
+          "solvents",
+          "nmr_methods",
+          "nmr_refused",
+          "nmr_defaults"
         ],
         "title": "MethodsOut",
         "type": "object"
@@ -5321,6 +5348,45 @@
           "updated_at"
         ],
         "title": "NmrAnnotationsOut",
+        "type": "object"
+      },
+      "NmrMethodOut": {
+        "properties": {
+          "default_basis": {
+            "title": "Default Basis",
+            "type": "string"
+          },
+          "display": {
+            "title": "Display",
+            "type": "string"
+          },
+          "gpu_enabled": {
+            "description": "True when the NMR step of this method may run on the GPU, because its GPU-against-CPU engine test passes.",
+            "title": "Gpu Enabled",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "notes": {
+            "title": "Notes",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "display",
+          "default_basis",
+          "gpu_enabled",
+          "notes",
+          "source"
+        ],
+        "title": "NmrMethodOut",
         "type": "object"
       },
       "NmrReferenceOut": {

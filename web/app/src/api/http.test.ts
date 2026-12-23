@@ -63,6 +63,11 @@ const CALLS: Record<Operation, (api: WorkbenchApi) => Promise<unknown>> = {
   buildImage: (a) => a.buildImage("ws", { image: null, variant: "auto" }), cancelImageBuild: (a) => a.cancelImageBuild("ws"),
   checkEnvironment: (a) => a.checkEnvironment("ws"), setupEnvironment: (a) => a.setupEnvironment("ws"),
   remoteJobScript: (a) => a.remoteJobScript("j"),
+  jobNmr: (a) => a.jobNmr("j"), submitNmrReference: (a) => a.submitNmrReference("j"),
+  jobNmrExport: (a) => a.jobNmrExport("j", "C", "csv"), jobNmrAnnotations: (a) => a.jobNmrAnnotations("j"),
+  saveJobNmrAnnotations: (a) => a.saveJobNmrAnnotations("j", { reference: "auto", nucleus_view: "H", base_updated_at: null }),
+  submitNmrSet: (a) => a.submitNmrSet({ project: "p", name: "n", input_toml: "x", conformer_search: true, target: "local", files: {}, after: [], priority: 0 }), setNmr: (a) => a.setNmr("s"),
+  setNmrAnnotations: (a) => a.setNmrAnnotations("s"), saveSetNmrAnnotations: (a) => a.saveSetNmrAnnotations("s", { reference: "auto" }),
 };
 
 function streaming(text: string, status = 200) {

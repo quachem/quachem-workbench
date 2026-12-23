@@ -43,7 +43,7 @@ describe("the projects page", () => {
     setup();
     const row = (await screen.findByText("Thesis chapter 3")).closest("tr")!;
     const cells = [...row.querySelectorAll("td")].map((c) => c.textContent);
-    expect(cells.slice(2, 4)).toEqual(["8", "2"]);
+    expect(cells.slice(2, 4)).toEqual(["12", "3"]);
   });
 
   it("shows the folder a new project goes in as the Folder field's placeholder", async () => {

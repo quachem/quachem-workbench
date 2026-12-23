@@ -5,7 +5,8 @@ import type {
   ProjectIn, ProjectOut, ProjectPatch, RebuildOut, RegisterIn, ResultOut, ScaleFactorsOut, IrAnnotations, IrAnnotationsIn, UvVisAnnotations, UvVisAnnotationsIn, StartMode, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, StartModeOut, ServiceOut, SetOut, SetPage, Settings, SettingsPatch, SubmissionIn,
   ProgressOut, SubmissionOut, TargetOut, TargetPatch, AuthAnswerIn, AuthPromptOut, AutomationKeyIn, AutomationSetupOut, ImageBuildIn,
   TargetConfig, UnvalidatedCheckIn, UnvalidatedCheckOut, ScriptFilesOut, ScriptOut, ScriptResultOut, ScriptTemplateOut,
-  JobScriptOut,
+  JobScriptOut, NmrShiftsMatchOut, NmrAnnotationsOut, NmrAnnotationsIn, NmrReferenceOut, NmrSetAverage,
+  NmrSetAnnotationsOut, NmrSetAnnotationsIn, NmrSetIn, NmrSetSubmissionOut,
 } from "./types";
 
 export interface JobQuery {
@@ -150,6 +151,26 @@ export interface WorkbenchApi {
    * the service answers 409 when the saved record changed since, and 413 above 2,000 bands or 20,000 trace points.
    */
   saveUvVisAnnotations(jobId: string, body: UvVisAnnotationsIn, options?: { keepalive?: boolean }): Promise<UvVisAnnotations>;
+  /**
+   * A finished job's 1H and 13C shifts per group of equivalent atoms, with the conversion of each nucleus, the
+   * saved measured shifts paired with them, and notes. `reference` is auto, tms, regression or published:<id>;
+   * without it, the conversion saved with the job. 404 when the result has no NMR shieldings.
+   */
+  jobNmr(jobId: string, reference?: string): Promise<NmrShiftsMatchOut>;
+  /** Submit a TMS reference job at the job's level, or answer the pending one. */
+  submitNmrReference(jobId: string): Promise<NmrReferenceOut>;
+  /** The job's shifts of one nucleus as a CSV file or a JCAMP-DX peak table. */
+  jobNmrExport(jobId: string, nucleus: "H" | "C", format: "csv" | "jcamp"): Promise<string>;
+  /** The researcher's NMR data saved with the job: measured shifts, merges and splits, the conversion and nucleus. */
+  jobNmrAnnotations(jobId: string): Promise<NmrAnnotationsOut>;
+  /** Save the researcher's NMR data with the job; 409 when the saved record changed since base_updated_at. */
+  saveJobNmrAnnotations(jobId: string, body: NmrAnnotationsIn): Promise<NmrAnnotationsOut>;
+  /** Submit an NMR set: candidates from a job file with [calculation.nmr], with or without a conformer search. */
+  submitNmrSet(body: NmrSetIn): Promise<NmrSetSubmissionOut>;
+  /** An NMR set's Boltzmann-averaged shifts per candidate and their ranking; 404 for another kind of set. */
+  setNmr(setId: string, reference?: string): Promise<NmrSetAverage>;
+  setNmrAnnotations(setId: string): Promise<NmrSetAnnotationsOut>;
+  saveSetNmrAnnotations(setId: string, body: NmrSetAnnotationsIn): Promise<NmrSetAnnotationsOut>;
   cancel(jobId: string): Promise<JobOut>;
   setPriority(jobId: string, priority: number): Promise<JobOut>;
   move(jobId: string, body: MoveIn): Promise<JobOut>;
@@ -282,6 +303,15 @@ export const OPERATIONS: Record<Operation, { method: Method; path: string; statu
   saveIrAnnotations: { method: "put", path: "/api/v1/jobs/{job_id}/ir-annotations", status: 200 },
   uvVisAnnotations: { method: "get", path: "/api/v1/jobs/{job_id}/uv-vis-annotations", status: 200 },
   saveUvVisAnnotations: { method: "put", path: "/api/v1/jobs/{job_id}/uv-vis-annotations", status: 200 },
+  jobNmr: { method: "get", path: "/api/v1/jobs/{job_id}/nmr", status: 200 },
+  submitNmrReference: { method: "post", path: "/api/v1/jobs/{job_id}/nmr/reference", status: 200 },
+  jobNmrExport: { method: "get", path: "/api/v1/jobs/{job_id}/nmr/export", status: 200 },
+  jobNmrAnnotations: { method: "get", path: "/api/v1/jobs/{job_id}/nmr-annotations", status: 200 },
+  saveJobNmrAnnotations: { method: "put", path: "/api/v1/jobs/{job_id}/nmr-annotations", status: 200 },
+  submitNmrSet: { method: "post", path: "/api/v1/sets/nmr", status: 201 },
+  setNmr: { method: "get", path: "/api/v1/sets/{set_id}/nmr", status: 200 },
+  setNmrAnnotations: { method: "get", path: "/api/v1/sets/{set_id}/nmr-annotations", status: 200 },
+  saveSetNmrAnnotations: { method: "put", path: "/api/v1/sets/{set_id}/nmr-annotations", status: 200 },
   cancel: { method: "post", path: "/api/v1/jobs/{job_id}/cancel", status: 200 },
   setPriority: { method: "post", path: "/api/v1/jobs/{job_id}/priority", status: 200 },
   move: { method: "post", path: "/api/v1/jobs/{job_id}/move", status: 200 },
@@ -341,15 +371,6 @@ export const OPERATIONS: Record<Operation, { method: Method; path: string; statu
 
 /** Operations in the document that the interface does not call, with the reason. */
 export const NOT_USED: Record<string, string> = {
-  "get /api/v1/jobs/{job_id}/nmr": "the job page's NMR view is not built yet; the command line uses this route (qcw jobs nmr-shifts)",
-  "post /api/v1/jobs/{job_id}/nmr/reference": "the job page's NMR view is not built yet; the command line uses this route (qcw jobs nmr-reference)",
-  "get /api/v1/jobs/{job_id}/nmr/export": "the job page's NMR view is not built yet; the command line uses this route (qcw jobs nmr-export)",
-  "get /api/v1/jobs/{job_id}/nmr-annotations": "the job page's NMR view is not built yet; the command line uses this route (qcw jobs nmr-measured)",
-  "put /api/v1/jobs/{job_id}/nmr-annotations": "the job page's NMR view is not built yet; the command line uses this route (qcw jobs nmr-measured)",
-  "post /api/v1/sets/nmr": "the NMR set view is not built yet; the command line uses this route (qcw sets nmr-submit)",
-  "get /api/v1/sets/{set_id}/nmr": "the NMR set view is not built yet; the command line uses this route (qcw sets nmr-shifts)",
-  "get /api/v1/sets/{set_id}/nmr-annotations": "the NMR set view is not built yet; the command line uses this route (qcw sets nmr-measured)",
-  "put /api/v1/sets/{set_id}/nmr-annotations": "the NMR set view is not built yet; the command line uses this route (qcw sets nmr-measured)",
   "post /api/v1/service/stop": "stopping the service is a command-line action (qcw service stop)",
   "post /api/v1/auth/browser-code": "qcw open requests sign-in codes with the command-line token",
   "post /api/v1/submissions/{submission_id}/cancel-waiting": "qcw run --no-approval-wait cancels the jobs that still wait for approval; in the interface the researcher rejects a waiting job on the Approvals page",

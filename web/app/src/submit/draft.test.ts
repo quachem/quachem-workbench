@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { draftProblems, emptyMolecule, fromFragments, moleculeProblem, toSubmission, withArrivingName, withKind, withTypedName, withEditedStructure, withTypedText, xyzAtomCount, type Draft } from "./draft";
+import { draftProblems, emptyMolecule, fromFragments, moleculeProblem, toNmrSetSubmission, toSubmission, withArrivingName, withKind, withTypedName, withEditedStructure, withTypedText, xyzAtomCount, type Draft } from "./draft";
 
 const NITROGEN = { schema_version: 1 as const, elements: ["N"], coordinates_angstrom: [[0, 0, 0]] as [number, number, number][], charge: 0, multiplicity: 1, bonds: [] };
 const HISTORY = { log: "element O, 1  # typed\n", start: NITROGEN, startCharge: 0, endCharge: 0 };
@@ -205,5 +205,18 @@ describe("the UV-Vis step in the draft", () => {
       "UV-Vis: the wavelength must be a number of nm between 50 and 2000."]);
     expect(draftProblems(draft({ uvVis: { ...step, states: Number.NaN } }))).toHaveLength(1);
     expect(draftProblems(draft({ uvVis: { ...step, enabled: false, states: 99 } }))).toEqual([]);
+  });
+});
+
+describe("an NMR set from the New job form", () => {
+  it("is submitted as an NMR set when the NMR step asks for a conformer search", () => {
+    const d = draft({ nmr: { enabled: true, method: null, conformerSearch: true }, setName: "" });
+    const out = toNmrSetSubmission(d)!;
+    expect(out.conformer_search).toBe(true);
+    expect(out.input_toml).toContain("[calculation.nmr]");
+  });
+
+  it("is an ordinary submission without the conformer search", () => {
+    expect(toNmrSetSubmission(draft({ nmr: { enabled: true, method: null, conformerSearch: false } }))).toBeNull();
   });
 });

@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Facts, Panel, PanelActions, PanelHead } from "@/components/app/layout";
 import { JobSchedule } from "@/components/job/SchedulePanel";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,9 @@ import { isStub } from "../chem/stub";
 import { OptimisationSteps } from "../results/OptimisationSteps";
 import { SpectrumView } from "../results/SpectrumView";
 import { UvVisView } from "../results/UvVisView";
+
+// The NMR view loads with its tab, so a job page without shifts does not carry it (NMR plan, interface budget).
+const NmrView = lazy(() => import("../results/NmrView").then((m) => ({ default: m.NmrView })));
 import { ScriptResultView, TrustLabel } from "../results/ScriptResultView";
 import { ScriptReview } from "../ui/ScriptReview";
 import { ErrorNote, HoldList, LastChecked, Marking, ProvisionalNote, StateBadge, StateConfirmation, StubNotice } from "../ui/Badges";
@@ -42,7 +45,7 @@ function approvalReasons(j: JobOut): string {
   return reasons.length ? `: ${reasons.join("; ")}` : "";
 }
 
-type Tab = "summary" | "structure" | "spectrum" | "uvvis" | "export" | "provenance";
+type Tab = "summary" | "structure" | "spectrum" | "uvvis" | "nmr" | "export" | "provenance";
 
 /** The job's states in order, as a compact vertical timeline: a dot at each step on a line down the side. */
 function History({ job }: { job: JobOut }) {
@@ -121,6 +124,7 @@ export function JobScreen({ jobId }: { jobId: string }) {
   if (out?.result.final_molecule) tabs.push({ id: "structure", label: "Structure" });
   if (out?.result.vibrations) tabs.push({ id: "spectrum", label: "IR spectrum" });
   if (out?.result.excited_states) tabs.push({ id: "uvvis", label: "UV-Vis spectrum" });
+  if (out?.result.nmr) tabs.push({ id: "nmr", label: "NMR shifts" });
   if (out && (out.summary.status === "completed" || out.summary.ground_state_kept)) tabs.push({ id: "export", label: "Export" });
   if (out) tabs.push({ id: "provenance", label: "Provenance" });
   const shown = tabs.some((t) => t.id === tab) ? tab : "summary";
@@ -193,6 +197,7 @@ export function JobScreen({ jobId }: { jobId: string }) {
               {shown === "structure" && <StructurePanel job={j} out={out} />}
               {shown === "spectrum" && <SpectrumView job={j} out={out} highlightModes={highlightModes} />}
               {shown === "uvvis" && <UvVisView job={j} out={out} />}
+              {shown === "nmr" && <Suspense fallback={<p>Loading the NMR view…</p>}><NmrView job={j} out={out} /></Suspense>}
               {shown === "export" && <ExportPanel job={j} out={out} labels={labels} />}
               {shown === "provenance" && <ProvenancePanel job={j} out={out} labels={labels} />}
             </div>

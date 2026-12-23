@@ -49,6 +49,15 @@ export interface UvVisChoice {
   solvent: string | null;
 }
 
+/** The NMR step of the New job form; with conformerSearch the form submits an NMR set. */
+export interface NmrChoice {
+  enabled: boolean;
+  method: string | null;
+  conformerSearch: boolean;
+}
+
+export const NO_NMR: NmrChoice = { enabled: false, method: null, conformerSearch: false };
+
 export const NO_UV_VIS: UvVisChoice = { enabled: false, method: null, basis: null, approximation: null, states: null,
   minWavelengthNm: null, spin: null, solvent: null };
 
@@ -93,7 +102,8 @@ export function tomlRecord(r: StructureRecord): string {
   return `{ ${fields.join(", ")} }`;
 }
 
-export function buildJobInput(calc: CalculationChoice, molecules: readonly MoleculeEntry[], uvVis?: UvVisChoice): string {
+export function buildJobInput(calc: CalculationChoice, molecules: readonly MoleculeEntry[], uvVis?: UvVisChoice,
+  nmr?: NmrChoice): string {
   if (molecules.length === 0) {
     throw new Error("a job input needs at least one molecule");
   }
@@ -110,6 +120,10 @@ export function buildJobInput(calc: CalculationChoice, molecules: readonly Molec
     if (uvVis.minWavelengthNm !== null) lines.push(`min_wavelength_nm = ${tomlNumber(uvVis.minWavelengthNm)}`);
     if (uvVis.spin !== null) lines.push(`spin = ${tomlString(uvVis.spin)}`);
     if (uvVis.solvent !== null) lines.push(`solvent = ${tomlString(uvVis.solvent)}`);
+  }
+  if (nmr?.enabled) {
+    lines.push("", "[calculation.nmr]");
+    if (nmr.method !== null) lines.push(`method = ${tomlString(nmr.method)}`);
   }
   for (const m of molecules) lines.push(...moleculeLines(m));
   return lines.join("\n") + "\n";

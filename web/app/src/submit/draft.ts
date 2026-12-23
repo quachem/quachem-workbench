@@ -1,11 +1,11 @@
 // The new-job form's state, checked before it is sent. The service checks everything again;
 // these checks give the researcher feedback before a round trip.
-import type { FragmentOut, StructureRecord, SubmissionIn } from "../api/types";
+import type { FragmentOut, NmrSetIn, StructureRecord, SubmissionIn } from "../api/types";
 import { logCommands } from "../editor/editLog";
 import { fileSize } from "../format/size";
 import { utf8Length } from "./base64";
 import { buildJobInput, buildScriptInput, type EditRecord, type MoleculeEntry, type ScriptDraft, type Task,
-  type UvVisChoice } from "./jobInput";
+  type NmrChoice, type UvVisChoice } from "./jobInput";
 
 export interface DraftMolecule {
   name: string;
@@ -36,6 +36,7 @@ export interface Draft {
   basis: string | null;
   /** The optional UV-Vis step. A draft saved before the step existed has none, which reads as unticked. */
   uvVis?: UvVisChoice;
+  nmr?: NmrChoice;
   /** A preset calculation (task, method, basis and the UV-Vis step), or the researcher's own script. A draft
    *  without a mode is a preset. */
   mode?: "preset" | "script";
@@ -208,6 +209,15 @@ export function draftProblems(d: Draft): string[] {
   return problems;
 }
 
+/** The NMR set a draft submits when its NMR step asks for a conformer search (POST /api/v1/sets/nmr); null otherwise. */
+export function toNmrSetSubmission(d: Draft): NmrSetIn | null {
+  if (d.mode === "script" || !d.nmr?.enabled || !d.nmr.conformerSearch) return null;
+  const s = toSubmission(d);
+  const name = d.setName.trim() || d.molecules.map((m) => m.name.trim()).filter(Boolean).join(", ") || "NMR set";
+  return { project: s.project, name, input_toml: s.input_toml, files: {}, conformer_search: true, target: s.target ?? "local",
+    after: s.after ?? [], priority: s.priority ?? 0 };
+}
+
 export function toSubmission(d: Draft): SubmissionIn {
   const script = d.mode === "script";
   const molecules: MoleculeEntry[] = (script ? scriptMolecules(d.molecules) : d.molecules).map((m) => ({ name: m.name.trim(),
@@ -222,7 +232,7 @@ export function toSubmission(d: Draft): SubmissionIn {
   }
   return {
     project: d.project,
-    input_toml: buildJobInput({ task: d.task, method: d.method, basis: d.basis }, molecules, d.uvVis),
+    input_toml: buildJobInput({ task: d.task, method: d.method, basis: d.basis }, molecules, d.uvVis, d.nmr),
     files: {},
     target: d.target,
     device: d.device === "auto" ? null : d.device,
