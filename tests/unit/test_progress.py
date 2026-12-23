@@ -296,3 +296,9 @@ def test_a_transition_state_search_step_reads_as_a_search_step():
                             energy_change_hartree=-2e-4, max_gradient_hartree_per_bohr=1.2e-3)
     assert summary(record) == ("transition-state search step 3: energy -92.7214 hartree, down "
                                "2.0e-4; max gradient 1.2e-3")
+
+
+def test_a_job_with_both_property_steps_plans_the_nmr_stage_after_the_excited_states():
+    assert planned_stages("opt", uv_vis=True, nmr=True) == (
+        "optimisation", "final_scf", "excited_states", "nmr")
+    assert planned_stages("single-point", nmr=True) == ("scf", "nmr")

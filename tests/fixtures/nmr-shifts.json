@@ -1,0 +1,30 @@
+{
+  "source": "Literal values from core/nmr.py and web/app/src/chem/nmr.ts (R = 8.314462618 J/(mol K), CODATA, as core/isomers.py)",
+  "boltzmann": [
+    {"energies_kj_mol": [0.0, 1.0, 5.0], "temperature_k": 298.15,
+     "weights": [0.5552147412092144, 0.3709100218739572, 0.07387523691682837]},
+    {"energies_kj_mol": [0.0, 2.0], "temperature_k": 298.15,
+     "weights": [0.6914252456146682, 0.3085747543853317]}
+  ],
+  "weighted_mean": [{"values": [31.0, 30.0], "weights": [0.6914252456146682, 0.3085747543853317], "mean": 30.691425245614667}],
+  "match": [
+    {"name": "two unassigned shifts pair in order with the closest groups",
+     "groups": [["a", [0], 1.0], ["b", [1], 2.0], ["c", [2], 7.0]],
+     "measured": [[2.1, []], [7.2, []]],
+     "pairs": [["b", -0.10000000000000009, "ordered"], ["c", -0.20000000000000018, "ordered"]],
+     "unpaired_groups": ["a"], "mae_ppm": 0.15000000000000013, "max_abs_ppm": 0.20000000000000018},
+    {"name": "an assigned shift pairs with its atoms and the rest pair in order",
+     "groups": [["a", [0], 1.0], ["b", [1, 2], 2.0], ["c", [3], 7.0]],
+     "measured": [[1.5, [1, 2]], [0.9, []], [7.1, []]],
+     "pairs": [["b", 0.5, "assigned"], ["a", 0.09999999999999998, "ordered"], ["c", -0.09999999999999964, "ordered"]],
+     "unpaired_groups": [], "mae_ppm": 0.2333333333333332, "max_abs_ppm": 0.5},
+    {"name": "more measured shifts than groups leaves the farthest measured shift unpaired",
+     "groups": [["a", [0], 1.0]],
+     "measured": [[0.8, []], [1.1, []]],
+     "pairs": [[null, null, "unpaired"], ["a", -0.10000000000000009, "ordered"]],
+     "unpaired_groups": [], "mae_ppm": 0.10000000000000009, "max_abs_ppm": 0.10000000000000009}
+  ],
+  "regression": {"pairs": [[1.0, 30.0], [2.0, 29.1], [4.0, 27.0]],
+                 "slope": -1.0071428571428571, "intercept": 31.05,
+                 "rmsd_ppm": 0.04596269998870885, "loo_rmsd_ppm": 0.21719367269514814}
+}

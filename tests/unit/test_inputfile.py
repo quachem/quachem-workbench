@@ -399,3 +399,9 @@ def test_the_transition_state_and_scan_examples_parse_and_resolve(name):
     if calc.scan is not None:
         check_scan_atoms(molecule, calc.scan)
     assert calc.task.value == name.split("-")[0]
+
+
+@pytest.mark.parametrize("name", ["nmr-2-butanol.toml", "nmr-candidates.toml"])
+def test_the_nmr_example_job_files_parse_with_their_nmr_step(name):
+    job = load_job_input(EXAMPLE.parent / name)
+    assert job.calculation.nmr is not None and job.molecules

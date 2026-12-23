@@ -1,0 +1,26 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "average": {
+      "additionalProperties": true,
+      "title": "Average",
+      "type": "object"
+    },
+    "schema": {
+      "const": "qcw.nmr-set.v1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "set_id": {
+      "title": "Set Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "set_id",
+    "average"
+  ],
+  "title": "NmrSetDocument",
+  "type": "object"
+}

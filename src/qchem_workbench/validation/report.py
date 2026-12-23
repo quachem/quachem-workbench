@@ -129,7 +129,7 @@ def report_problems(results: dict) -> tuple[list[str], list[str]]:
     if target and target != "local":
         errors.append(f"Run: the jobs ran on the compute target {target}, not local; the "
                       "report's claims assume the workbench service's local executor")
-    names = {"a0": "Tier A0", "gmtkn": "Tier A1/B", "c": "Tier C"}
+    names = {"a0": "Tier A0", "gmtkn": "Tier A1/B", "c": "Tier C", "nmr": "NMR tiers"}
     for key, section in results["tiers"].items():
         tier = names.get(key, f"Tier {key}")
         if section.get("failed"):
@@ -198,6 +198,13 @@ def report_problems(results: dict) -> tuple[list[str], list[str]]:
                 if m.get("count_mismatch"):
                     findings.append(f"{where}, mode count differs from Shimanouchi: "
                                     f"{', '.join(m['count_mismatch'])}")
+        elif key == "nmr":
+            for r in (section.get("a0") or {}).get("rows", []):
+                where = f"{tier} A0 {r['molecule']} {r['method']}"
+                if "problem" in r:
+                    errors.append(f"{where}: {r['problem']}")
+                elif not r.get("passed"):
+                    findings.append(f"{where}: outside the tolerance")
     return errors, findings
 
 
@@ -531,6 +538,10 @@ def render_report(results: dict) -> str:
         lines += _gmtkn(tiers["gmtkn"])
     if "c" in tiers:
         lines += _c(tiers["c"])
+    if "nmr" in tiers:
+        from .nmr import render_nmr
+
+        lines += render_nmr(tiers["nmr"])
     lines += _appendix(tiers)
     return "\n".join(lines).rstrip("\n") + "\n"
 

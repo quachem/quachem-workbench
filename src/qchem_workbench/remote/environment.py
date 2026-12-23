@@ -505,11 +505,10 @@ def status(config: TargetConfig, facts: EnvironmentFacts | None,
 
 def environment_limits(packages: dict[str, str], gpu: bool) -> tuple[str, ...]:
     """What a ready environment cannot run, in plain sentences."""
-    from ..core.engine_features import missing_features
+    from ..core.engine_features import missing_features, what_it_has
     from ..core.methods import METHODS, gpu_patch_missing
 
-    limits = [f"{f.message}; this environment has {f.package} "
-              f"{packages.get(f.package, 'missing')}." for f in missing_features(packages)]
+    limits = [f"{f.message}; {what_it_has(f, packages)}." for f in missing_features(packages)]
     if gpu:
         limits.append(gpu_patch_missing(METHODS["r2scan-3c"]) + ".")
     return tuple(limits)

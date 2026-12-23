@@ -45,7 +45,7 @@ from ..core.methods_text import (
     script_citations,
     script_methods_paragraph,
 )
-from ..core.result import UV_VIS_FAILED_LINE
+from ..core.result import step_failed_line
 from ..core.script_result import (
     TRUST_LABEL,
     AnyResult,
@@ -349,7 +349,7 @@ def methods_document(project_path: Path, renamed: Iterable[tuple[str, str]] = ()
             continue
         count += 1
         refs = "\n".join(f"{i}. {c.full}" for i, c in enumerate(citations_for(result), 1))
-        step = f"{UV_VIS_FAILED_LINE}\n\n" if result.keeps_ground_state else ""
+        step = f"{step_failed_line(result)}\n\n" if result.keeps_ground_state else ""
         body = f"{heading}{step}{methods_paragraph(result)}\n"
         sections.append(body + (f"\nReferences:\n\n{refs}\n" if refs else ""))
     lines = "\n".join(f"- {original} is stored as {stored}" for original, stored in renamed)

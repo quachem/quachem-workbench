@@ -326,7 +326,7 @@ const THRESHOLDS = { energy_hartree: 1e-6, rms_gradient_hartree_per_bohr: 3e-4, 
 const STAGE_SUMMARY: Record<ProgressOut["stage"], string> = { scf: "SCF on the starting structure",
   optimisation: "optimisation: SCF and gradient on the starting structure", final_scf: "SCF on the optimised structure",
   hessian: "frequencies (Hessian)", ir_intensities: "IR intensities", excited_states: "UV-Vis excited states",
-  script: "running your script", ts_hessian: "Hessian at the transition-state guess",
+  nmr: "NMR shieldings", script: "running your script", ts_hessian: "Hessian at the transition-state guess",
   ts_search: "transition-state search", irc: "reaction path (IRC) in both directions",
   irc_ends: "optimisation of the reaction path's ends", scan: "relaxed scan" };
 const OPT_STEPS = 6;

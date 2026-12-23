@@ -40,6 +40,9 @@ class Profile:
     gmtkn: tuple[GmtknPlan, ...]
     c_molecules: tuple[str, ...] | None  # None: every molecule in the Shimanouchi selection
     c_methods: tuple[str, ...]
+    # NMR tier A0 (validation/nmr.py): None for every molecule in data/nmr_a0.toml.
+    nmr_a0_molecules: tuple[str, ...] | None = None
+    nmr_a0_methods: tuple[str, ...] = ("b3lyp", "pbe0")
 
 
 _R2SCAN_A1 = dict(published_page="r2SCAN-3c", published_column="r2SCAN-3c")
@@ -54,6 +57,8 @@ PROFILES: dict[str, Profile] = {
         gmtkn=(GmtknPlan("r2scan-3c", None, ("ACONF",), first_reactions=1, **_R2SCAN_A1),),
         c_molecules=("water",),
         c_methods=("b3lyp-d3bj",),
+        nmr_a0_molecules=("methane",),
+        nmr_a0_methods=("b3lyp",),
     ),
     "workstation": Profile(
         name="workstation",

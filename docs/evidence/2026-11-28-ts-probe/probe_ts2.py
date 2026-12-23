@@ -10,6 +10,7 @@ from pyscf.geomopt import geometric_solver
 from pyscf.hessian import thermo
 
 GUESS = "C 0 0 0\nN 1.18 0 0\nH 0.40 1.13 0"   # probe_ts.py GUESS
+HCN_XYZ = "C 0 0 0\nN 1.156 0 0\nH -1.065 0 0"
 TS = "C -0.0198 0.1311 0\nN 1.1066 -0.1692 0\nH 0.4931 1.1684 0"   # probe-ts-cpu.txt, TRIC search
 WATER = "O 0 0 0.1173\nH 0 0.7572 -0.4692\nH 0 -0.7572 -0.4692"
 H2O2 = "O 0 0.7375 -0.0528\nO 0 -0.7375 -0.0528\nH 0.8190 0.8170 0.4220\nH -0.8190 -0.8170 0.4220"
@@ -118,7 +119,35 @@ if __name__ == "__main__":
         import geometric.neb as neb
         print("geometric.neb names:", [n for n in dir(neb) if not n.startswith("_")])
         print(inspect.getsource(neb)[:200])
-        # Section (e) is completed in Step 3 from the names printed above.
+        # geometric-neb builds an ElasticBand from a molecule holding the chain's images and runs
+        # OptimizeChain (geometric/neb.py, main). The chain here is a linear interpolation of 7
+        # images from HCN to HNC, with PySCF's engine, climbing image on, at most 50 cycles.
+        from geometric.molecule import Molecule as GMolecule
+        from geometric.params import NEBParams
+        hcn = np.array([[0, 0, 0], [1.156, 0, 0], [-1.065, 0, 0]], float)
+        hnc = np.array([[1.17, 0, 0], [0, 0, 0], [-0.995, 0, 0]], float)
+        # Bend the path so the images are not collinear (a linear chain has no barrier to climb).
+        chain_xyz = []
+        for i in range(7):
+            t = i / 6
+            xyz = (1 - t) * hcn + t * hnc
+            xyz[2, 1] += 1.1 * np.sin(np.pi * t)
+            chain_xyz.append(xyz)
+        M = GMolecule()
+        M.elem = ["C", "N", "H"]
+        M.xyzs = chain_xyz
+        M.comms = [f"image {i}" for i in range(7)]
+        engine = geometric_solver.PySCFEngine(rhf(HCN_XYZ).nuc_grad_method().as_scanner())
+        engine.M = M
+        params = NEBParams(images=7, neb_maxcyc=50, climb=0.5, align=False)
+        tmp = tempfile.mkdtemp()
+        chain = neb.ElasticBand(M, engine=engine, tmpdir=tmp, params=params, plain=0)
+        t0 = time.perf_counter()
+        neb.OptimizeChain(chain, engine, params)
+        top = max(range(len(chain)), key=lambda i: chain.Structures[i].energy)
+        print(f"NEB ran in {time.perf_counter() - t0:.1f}s; highest image {top} energy "
+              f"{chain.Structures[top].energy:.8f}")
+        print("image energies:", [round(float(st.energy), 7) for st in chain.Structures])
     except Exception as exc:
         print(f"NEB FAILED {type(exc).__name__}: {exc}")
         traceback.print_exc(limit=6)

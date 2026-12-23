@@ -32,11 +32,13 @@ from ..core.progress import PROGRESS_FILE, ProgressRecord, ProgressWriter
 from ..core.result import (
     STUB_ENGINE_KEY,
     STUB_NOTICE,
+    AtomShielding,
     ExcitedState,
     ExcitedStates,
     Irc,
     IrcEnd,
     IrcPoint,
+    NmrShieldings,
     OptimisationStep,
     OrbitalPair,
     Orbitals,
@@ -174,6 +176,36 @@ def _stand_in_energy(molecule: Molecule, rng: random.Random) -> float:
     return energy - (0.035 * max(n - 1, 0) + rng.uniform(0.0, 0.01))
 
 
+def _stub_shielding(molecule: Molecule, index: int) -> float:
+    """Stand-in isotropic shieldings: TMS gets 31.6 ppm for H and 188.0 ppm for C, so that the
+    stand-in shifts come out in the usual ranges; other molecules get H = 31.5 - 0.2 x (index mod
+    5), C = 180.0 - 10.0 x (index mod 7), and every other element 250.0."""
+    element = molecule.elements[index]
+    if molecule.formula == "C4H12Si" and element in ("H", "C"):
+        return 31.6 if element == "H" else 188.0
+    if element == "H":
+        return 31.5 - 0.2 * (index % 5)
+    if element == "C":
+        return 180.0 - 10.0 * (index % 7)
+    return 250.0
+
+
+def _stub_nmr(bundle: JobBundle, energy: float) -> NmrShieldings:
+    molecule = bundle.molecule
+    step = {k: v.value for k, v in bundle.calculation.nmr.items()}
+    atoms = []
+    for i, element in enumerate(molecule.elements):
+        iso = _stub_shielding(molecule, i)
+        atoms.append(AtomShielding(atom=i, element=element, isotropic_ppm=iso,
+                                   tensor_ppm=((iso, 0.0, 0.0), (0.0, iso, 0.0), (0.0, 0.0, iso)),
+                                   anisotropy_ppm=0.0, span_ppm=0.0))
+    return NmrShieldings(
+        method=step["method"], basis=step["basis"], gauge="giao", atoms=tuple(atoms),
+        ground_state_energy_hartree=energy, cphf_converged=True, cphf_settings={},
+        molecule_hash=molecule.content_hash, device="cpu",
+        device_reason="the stub engine runs no calculation", gpu=None, gpu_mode=None)
+
+
 def stub_result(bundle: JobBundle, started_at: datetime) -> Result:
     """Build the stand-in result for a bundle."""
     molecule = bundle.molecule
@@ -216,8 +248,8 @@ def stub_result(bundle: JobBundle, started_at: datetime) -> Result:
     provenance = Provenance(
         workbench_version=_version(), engine_versions={STUB_ENGINE_KEY: STUB_NOTICE},
         image=bundle.image, task=calc.task, settings=calc.settings,
-        settings_uv_vis=calc.uv_vis, settings_ts=calc.ts, settings_scan=calc.scan,
-        device="cpu", gpu=None,
+        settings_uv_vis=calc.uv_vis, settings_nmr=calc.nmr, settings_ts=calc.ts,
+        settings_scan=calc.scan, device="cpu", gpu=None,
         gpu_mode=None, molecule_hash=molecule.content_hash, target=bundle.target,
         route=bundle.route, actor=bundle.actor, started_at=started_at,
         finished_at=datetime.now(UTC))
@@ -232,6 +264,7 @@ def stub_result(bundle: JobBundle, started_at: datetime) -> Result:
         vibrations=vibrations, thermochemistry=thermo, scf_converged=True,
         optimisation_converged=True if optimised else None,
         excited_states=_stub_excited_states(bundle, energy) if calc.uv_vis is not None else None,
+        nmr=_stub_nmr(bundle, energy) if calc.nmr is not None else None,
         provenance=provenance, **blocks)
 
 

@@ -461,6 +461,37 @@ def uv_result_for(water, block, status="completed", failure=None):
                   provenance=make_provenance(water, task=Task.OPT, uv_vis={}))
 
 
+def atom_shielding(atom, element, iso):
+    from qchem_workbench.core.result import AtomShielding
+
+    return AtomShielding(atom=atom, element=element, isotropic_ppm=iso,
+                         tensor_ppm=((iso, 0.0, 0.0), (0.0, iso, 0.0), (0.0, 0.0, iso)),
+                         anisotropy_ppm=0.0, span_ppm=0.0)
+
+
+def nmr_block(molecule, isos, molecule_hash=None, cphf_converged=True):
+    """An NMR block at the default B3LYP/pcSseg-2 level with diagonal tensors."""
+    from qchem_workbench.core.result import NmrShieldings
+
+    return NmrShieldings(
+        method="b3lyp", basis="pcsseg-2", gauge="giao",
+        atoms=tuple(atom_shielding(i, e, v) for i, (e, v) in
+                    enumerate(zip(molecule.elements, isos, strict=False))),
+        ground_state_energy_hartree=-76.4, cphf_converged=cphf_converged,
+        cphf_settings={"conv_tol": 1e-9}, molecule_hash=molecule_hash or molecule.content_hash,
+        device="cpu", device_reason="the CPU was requested", gpu=None, gpu_mode=None)
+
+
+def nmr_result_for(molecule, block, status="completed", failure=None):
+    """A completed opt result of `molecule` with an NMR block."""
+    from conftest import make_provenance
+    return Result(result_id="11111111-1111-4111-8111-111111111111",
+                  job_id="22222222-2222-4222-8222-222222222222", status=status,
+                  energy_hartree=-76.41888582246563, final_molecule=molecule,
+                  scf_converged=True, optimisation_converged=True, failure=failure,
+                  nmr=block, provenance=make_provenance(molecule, task=Task.OPT, nmr={}))
+
+
 def step_failed_result(result):
     """`result` as a job whose opt-freq finished and whose UV-Vis step then failed leaves it:
     every ground-state field kept, status failed, and the step's reason."""

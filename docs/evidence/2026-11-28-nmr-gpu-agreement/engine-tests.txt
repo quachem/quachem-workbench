@@ -1,0 +1,31 @@
+# QCW_ENGINE_TEST_TAG=qcw-engine-test:nmr bash scripts/engine-tests.sh tests/engine/test_engine_nmr.py tests/engine/test_engine_nmr_gpu.py tests/engine/test_engine_run_bundle.py::test_an_opt_job_with_an_nmr_step_writes_shieldings_at_its_optimised_structure -v -s (2026-12-22)
+tests/engine/test_engine_nmr.py::test_methane_shieldings_in_def2_svp_match_the_probe[b3lyp-195.561-31.432]
+tests/engine/test_engine_nmr.py::test_methane_shieldings_in_def2_svp_match_the_probe[pbe0-199.165-31.391]
+tests/engine/test_engine_nmr.py::test_methane_shieldings_in_def2_svp_match_the_probe[cam-b3lyp-198.546-31.351]
+tests/engine/test_engine_nmr.py::test_methane_shieldings_in_def2_svp_match_the_probe[hf-201.291-31.602]
+tests/engine/test_engine_nmr.py::test_acetone_b3lyp_shieldings_match_a_direct_pyscf_properties_call
+tests/engine/test_engine_nmr.py::test_each_atom_records_a_tensor_whose_trace_is_three_times_its_isotropic_value
+tests/engine/test_engine_nmr.py::test_the_two_methyl_carbons_of_acetone_have_equal_shieldings_by_symmetry
+tests/engine/test_engine_nmr.py::test_the_step_records_the_cphf_settings_the_engine_used
+tests/engine/test_engine_nmr_gpu.py::test_gpu_and_cpu_isotropic_shieldings_agree_to_1e_3_ppm[def2-svp-methane-b3lyp]
+b3lyp methane def2-svp max |d sigma_iso| 1.82e-04 ppm
+tests/engine/test_engine_nmr_gpu.py::test_gpu_and_cpu_isotropic_shieldings_agree_to_1e_3_ppm[def2-svp-methane-pbe0]
+pbe0 methane def2-svp max |d sigma_iso| 2.19e-04 ppm
+tests/engine/test_engine_nmr_gpu.py::test_gpu_and_cpu_isotropic_shieldings_agree_to_1e_3_ppm[def2-svp-acetone-b3lyp]
+b3lyp acetone def2-svp max |d sigma_iso| 2.34e-04 ppm
+tests/engine/test_engine_nmr_gpu.py::test_gpu_and_cpu_isotropic_shieldings_agree_to_1e_3_ppm[def2-svp-acetone-pbe0]
+pbe0 acetone def2-svp max |d sigma_iso| 3.21e-05 ppm
+tests/engine/test_engine_nmr_gpu.py::test_gpu_and_cpu_isotropic_shieldings_agree_to_1e_3_ppm[pcsseg-1-methane-b3lyp]
+b3lyp methane pcsseg-1 max |d sigma_iso| 7.58e-05 ppm
+tests/engine/test_engine_nmr_gpu.py::test_gpu_and_cpu_isotropic_shieldings_agree_to_1e_3_ppm[pcsseg-1-methane-pbe0]
+pbe0 methane pcsseg-1 max |d sigma_iso| 1.33e-04 ppm
+tests/engine/test_engine_nmr_gpu.py::test_gpu_and_cpu_isotropic_shieldings_agree_to_1e_3_ppm[pcsseg-1-acetone-b3lyp]
+b3lyp acetone pcsseg-1 max |d sigma_iso| 7.60e-05 ppm
+tests/engine/test_engine_nmr_gpu.py::test_gpu_and_cpu_isotropic_shieldings_agree_to_1e_3_ppm[pcsseg-1-acetone-pbe0]
+pbe0 acetone pcsseg-1 max |d sigma_iso| 1.68e-05 ppm
+tests/engine/test_engine_nmr_gpu.py::test_gpu_and_cpu_tensors_agree_to_1e_3_ppm_for_acetone[b3lyp]
+b3lyp acetone pcsseg-1 max |d sigma_ij| 1.73e-04 ppm
+tests/engine/test_engine_nmr_gpu.py::test_gpu_and_cpu_tensors_agree_to_1e_3_ppm_for_acetone[pbe0]
+pbe0 acetone pcsseg-1 max |d sigma_ij| 4.43e-05 ppm
+tests/engine/test_engine_run_bundle.py::test_an_opt_job_with_an_nmr_step_writes_shieldings_at_its_optimised_structure PASSED
+======================== 19 passed in 550.81s (0:09:10) ========================

@@ -293,3 +293,17 @@ def test_an_opt_job_with_a_uv_vis_step_writes_states_at_its_optimised_structure(
     assert r.final_molecule.content_hash != water.content_hash
     assert len(r.excited_states.states) == 3
     assert r.provenance.settings_uv_vis["method"].value == "hf"
+
+
+def test_an_opt_job_with_an_nmr_step_writes_shieldings_at_its_optimised_structure(
+    make_bundle, water
+):
+    from qchem_workbench.core.result import read_result
+    from qchem_workbench.runner.run import run_bundle
+
+    bundle = make_bundle(water, task="opt", method="hf", basis="def2-svp", device="cpu",
+                         nmr={"method": "hf", "basis": "def2-svp"})
+    assert run_bundle(bundle) == 0
+    r = read_result(bundle / "output" / "result.json")
+    assert r.nmr.molecule_hash == r.final_molecule.content_hash != water.content_hash
+    assert len(r.nmr.atoms) == 3 and r.provenance.settings_nmr["method"].value == "hf"

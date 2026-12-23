@@ -382,7 +382,8 @@
                 "ground_state_unstable",
                 "engine_version_unsupported",
                 "ts_search_not_converged",
-                "scan_not_converged"
+                "scan_not_converged",
+                "nmr_not_converged"
               ],
               "type": "string"
             },
@@ -796,6 +797,7 @@
             "hessian",
             "ir_intensities",
             "excited_states",
+            "nmr",
             "script",
             "ts_hessian",
             "ts_search",

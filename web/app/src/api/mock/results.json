@@ -11,6 +11,7 @@
       "dispersion_hartree": null,
       "energy_hartree": -152.95897624677204,
       "excited_states": null,
+      "failed_step": null,
       "failure": null,
       "final_molecule": {
         "bonds": [
@@ -100,6 +101,7 @@
       "ground_state_complete": true,
       "irc": null,
       "job_id": "job-acetaldehyde",
+      "nmr": null,
       "nuclear_repulsion_hartree": null,
       "optimisation_converged": true,
       "optimisation_steps": null,
@@ -225,6 +227,7 @@
             "value": 298.15
           }
         },
+        "settings_nmr": null,
         "settings_scan": null,
         "settings_ts": null,
         "settings_uv_vis": null,
@@ -342,6 +345,7 @@
       "citations": [],
       "device": "cpu",
       "energy_hartree": -152.95897624677204,
+      "failed_step": null,
       "failure": null,
       "ground_state_kept": false,
       "imaginary_count": 0,
@@ -629,6 +633,7 @@
         "states_requested": 10,
         "unconverged_extra_states": 0
       },
+      "failed_step": null,
       "failure": null,
       "final_molecule": {
         "bonds": [
@@ -833,6 +838,7 @@
       "ground_state_complete": true,
       "irc": null,
       "job_id": "job-acetophenone-uvvis",
+      "nmr": null,
       "nuclear_repulsion_hartree": null,
       "optimisation_converged": true,
       "optimisation_steps": null,
@@ -958,6 +964,7 @@
             "value": 298.15
           }
         },
+        "settings_nmr": null,
         "settings_scan": null,
         "settings_ts": null,
         "settings_uv_vis": {
@@ -1324,6 +1331,7 @@
       "citations": [],
       "device": "cpu",
       "energy_hartree": -382.34238853421516,
+      "failed_step": null,
       "failure": null,
       "ground_state_kept": false,
       "imaginary_count": 0,
@@ -1361,6 +1369,7 @@
       "dispersion_hartree": null,
       "energy_hartree": -76.13118346900815,
       "excited_states": null,
+      "failed_step": null,
       "failure": null,
       "final_molecule": {
         "bonds": null,
@@ -1395,6 +1404,7 @@
       "ground_state_complete": true,
       "irc": null,
       "job_id": "job-not-minimum",
+      "nmr": null,
       "nuclear_repulsion_hartree": null,
       "optimisation_converged": null,
       "optimisation_steps": null,
@@ -1520,6 +1530,7 @@
             "value": 298.15
           }
         },
+        "settings_nmr": null,
         "settings_scan": null,
         "settings_ts": null,
         "settings_uv_vis": null,
@@ -1583,6 +1594,7 @@
       "citations": [],
       "device": "cpu",
       "energy_hartree": -76.13118346900815,
+      "failed_step": null,
       "failure": null,
       "ground_state_kept": false,
       "imaginary_count": 1,
@@ -1608,6 +1620,7 @@
       "dispersion_hartree": null,
       "energy_hartree": -152.9506191504273,
       "excited_states": null,
+      "failed_step": null,
       "failure": null,
       "final_molecule": {
         "bonds": [
@@ -1702,6 +1715,7 @@
       "ground_state_complete": true,
       "irc": null,
       "job_id": "job-oxirane",
+      "nmr": null,
       "nuclear_repulsion_hartree": null,
       "optimisation_converged": true,
       "optimisation_steps": null,
@@ -1827,6 +1841,7 @@
             "value": 298.15
           }
         },
+        "settings_nmr": null,
         "settings_scan": null,
         "settings_ts": null,
         "settings_uv_vis": null,
@@ -1944,6 +1959,7 @@
       "citations": [],
       "device": "cpu",
       "energy_hartree": -152.9506191504273,
+      "failed_step": null,
       "failure": null,
       "ground_state_kept": false,
       "imaginary_count": 0,
@@ -1975,6 +1991,7 @@
       "dispersion_hartree": null,
       "energy_hartree": null,
       "excited_states": null,
+      "failed_step": null,
       "failure": {
         "last_energy_hartree": -76.2,
         "message": "the SCF did not converge in 100 cycles",
@@ -1988,6 +2005,7 @@
       "ground_state_complete": false,
       "irc": null,
       "job_id": "job-scf-failed",
+      "nmr": null,
       "nuclear_repulsion_hartree": null,
       "optimisation_converged": null,
       "optimisation_steps": null,
@@ -2110,6 +2128,7 @@
             "value": 298.15
           }
         },
+        "settings_nmr": null,
         "settings_scan": null,
         "settings_ts": null,
         "settings_uv_vis": null,
@@ -2132,6 +2151,7 @@
       "citations": [],
       "device": "cpu",
       "energy_hartree": null,
+      "failed_step": null,
       "failure": {
         "last_energy_hartree": -76.2,
         "message": "the SCF did not converge in 100 cycles",
@@ -2165,6 +2185,7 @@
       "dispersion_hartree": null,
       "energy_hartree": -76.13053140794953,
       "excited_states": null,
+      "failed_step": null,
       "failure": {
         "last_energy_hartree": null,
         "message": "3 of 5 excited states converged",
@@ -2206,6 +2227,7 @@
       "ground_state_complete": true,
       "irc": null,
       "job_id": "job-uvvis-step-failed",
+      "nmr": null,
       "nuclear_repulsion_hartree": null,
       "optimisation_converged": true,
       "optimisation_steps": null,
@@ -2331,6 +2353,7 @@
             "value": 298.15
           }
         },
+        "settings_nmr": null,
         "settings_scan": null,
         "settings_ts": null,
         "settings_uv_vis": null,
@@ -2404,6 +2427,7 @@
       "citations": [],
       "device": "cpu",
       "energy_hartree": -76.13053140794953,
+      "failed_step": "UV-Vis",
       "failure": {
         "last_energy_hartree": null,
         "message": "3 of 5 excited states converged",
@@ -2446,6 +2470,7 @@
       "dispersion_hartree": null,
       "energy_hartree": -152.9557773192538,
       "excited_states": null,
+      "failed_step": null,
       "failure": null,
       "final_molecule": {
         "bonds": [
@@ -2535,6 +2560,7 @@
       "ground_state_complete": true,
       "irc": null,
       "job_id": "job-vinyl-alcohol",
+      "nmr": null,
       "nuclear_repulsion_hartree": null,
       "optimisation_converged": true,
       "optimisation_steps": null,
@@ -2660,6 +2686,7 @@
             "value": 298.15
           }
         },
+        "settings_nmr": null,
         "settings_scan": null,
         "settings_ts": null,
         "settings_uv_vis": null,
@@ -2777,6 +2804,7 @@
       "citations": [],
       "device": "cpu",
       "energy_hartree": -152.9557773192538,
+      "failed_step": null,
       "failure": null,
       "ground_state_kept": false,
       "imaginary_count": 0,
@@ -2812,6 +2840,7 @@
       "dispersion_hartree": null,
       "energy_hartree": -76.13053140794953,
       "excited_states": null,
+      "failed_step": null,
       "failure": null,
       "final_molecule": {
         "bonds": null,
@@ -2846,6 +2875,7 @@
       "ground_state_complete": true,
       "irc": null,
       "job_id": "job-water",
+      "nmr": null,
       "nuclear_repulsion_hartree": null,
       "optimisation_converged": true,
       "optimisation_steps": 3,
@@ -2990,6 +3020,7 @@
             "value": 298.15
           }
         },
+        "settings_nmr": null,
         "settings_scan": null,
         "settings_ts": null,
         "settings_uv_vis": null,
@@ -3063,6 +3094,7 @@
       "citations": [],
       "device": "cpu",
       "energy_hartree": -76.13053140794953,
+      "failed_step": null,
       "failure": null,
       "ground_state_kept": false,
       "imaginary_count": 0,

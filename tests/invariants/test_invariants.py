@@ -7,13 +7,13 @@ from itertools import pairwise
 
 import pytest
 from conftest import MST
-from helpers import excited_block, excited_state, uv_result_for
+from helpers import excited_block, excited_state, nmr_block, nmr_result_for, uv_result_for
 from pydantic import ValidationError
 
 from qchem_workbench.core.calculation import CalculationRequest, Task, resolve
 from qchem_workbench.core.citations import CITATIONS
 from qchem_workbench.core.defaults import DEFAULTS
-from qchem_workbench.core.methods import METHODS, UV_VIS_METHODS
+from qchem_workbench.core.methods import METHODS, NMR_METHODS, UV_VIS_METHODS
 from qchem_workbench.core.methods_text import methods_paragraph
 from qchem_workbench.core.result import Result, Vibrations, write_result
 from qchem_workbench.core.spectrum import UvVisDisplay
@@ -2107,3 +2107,102 @@ def test_a_transition_state_is_described_as_connecting_a_reactant_and_a_product_
     t = barrier_table("s", hcn_set(irc=False), Choices())
     assert t.connection.verdict == "not checked"
     assert "correspond to the reactant and product" not in t.methods_sentences
+
+
+def test_every_nmr_method_records_its_source_citations_caveats_and_gpu_evidence():
+    for name, m in NMR_METHODS.items():
+        assert m.source.strip() and m.notes.strip() and m.gpu_source.strip(), name
+        assert all(k in CITATIONS for k in m.citations), name
+        assert m.gpu_supported or not m.gpu_enabled, name
+
+
+def test_every_ground_state_method_either_maps_to_an_nmr_method_or_says_why_not():
+    for name, spec in METHODS.items():
+        assert (spec.nmr in NMR_METHODS) != bool(spec.nmr_refusal.strip()), name
+
+
+def test_every_nmr_result_records_the_structure_it_was_computed_at_and_that_is_the_final_structure(
+    water,
+):
+    isos = [330.0, 31.0, 31.0]
+    assert nmr_result_for(water, nmr_block(water, isos)).nmr.molecule_hash == water.content_hash
+    with pytest.raises(ValidationError):
+        nmr_result_for(water, nmr_block(water, isos, molecule_hash="sha256:" + "b" * 64))
+
+
+def test_a_tms_reference_is_reused_only_at_the_same_level():
+    from qchem_workbench.core.nmr_level import level_of_calculation, same_level
+
+    def level(**nmr):
+        return level_of_calculation(resolve(CalculationRequest(task=Task.OPT, nmr=nmr)))
+
+    assert same_level(level(), level())
+    for change in ({"basis": "pcsseg-1"}, {"method": "pbe0"}, {"grid_level": 4}):
+        assert not same_level(level(), level(**change)), change
+
+
+def _acetone_shifts(tms_level="B3LYP/pcSseg-2 at r2SCAN-3c structures"):
+    from qchem_workbench.chem.nmr_equivalence import equivalence_groups
+    from qchem_workbench.chem.smiles import molecule_from_smiles
+    from qchem_workbench.core.nmr_shifts import TmsConversion, shifts_for
+
+    acetone = molecule_from_smiles("CC(C)=O", name="acetone")
+    result = nmr_result_for(acetone, nmr_block(
+        acetone, [180.0, 0.0, 180.0, -400.0, 29.9, 29.9, 29.9, 29.9, 29.9, 30.2]))
+    tms = TmsConversion(job_id="J-TMS", result_id="R-TMS", level=tms_level, sigma_h_ppm=31.8,
+                        sigma_c_ppm=184.0)
+    return shifts_for(result, {"H": tms, "C": tms}, equivalence_groups(acetone).groups,
+                      job_id="J1")
+
+
+def test_every_chemical_shift_records_the_conversion_that_produced_it():
+    s = _acetone_shifts()
+    for a in s.atoms:
+        if a.shift_ppm is not None:
+            assert a.element in s.conversions
+
+
+def test_a_shift_is_never_computed_from_a_tms_reference_at_a_different_level():
+    with pytest.raises(ValueError):
+        _acetone_shifts("PBE0/pcSseg-2 at r2SCAN-3c structures")
+
+
+def test_every_published_nmr_regression_names_its_source_and_the_program_its_authors_used():
+    import tomllib
+
+    from qchem_workbench.core.nmr_regressions import PUBLISHED_REGRESSIONS_FILE
+
+    rows = tomllib.loads(PUBLISHED_REGRESSIONS_FILE.read_text("utf-8")).get("regression", [])
+    assert all(r["source"].strip() and r["citation"].strip() and r["program"].strip()
+               and "not stated" not in r["program"] for r in rows)
+
+
+def test_every_shift_shown_is_labelled_as_a_gas_phase_value():
+    s = _acetone_shifts()
+    assert s.phase == "gas" and any("gas-phase" in n for n in s.notes)
+
+
+def test_every_nmr_methods_paragraph_states_the_conversion_of_each_nucleus():
+    from qchem_workbench.chem.smiles import molecule_from_smiles
+    from qchem_workbench.core.nmr_shifts import NmrDisplay, RegressionConversion, TmsConversion
+
+    m = molecule_from_smiles("CC(C)=O", name="acetone")
+    result = nmr_result_for(m, nmr_block(m, [30.0] * len(m.elements)))
+    tms = TmsConversion(job_id="J", result_id="R", level="B3LYP/pcSseg-2 at r2SCAN-3c structures",
+                        sigma_h_ppm=31.8, sigma_c_ppm=184.0)
+    reg = RegressionConversion(kind="regression", nucleus="H", slope=-1.05, intercept=31.9,
+                               rmsd_ppm=0.1, source="fit")
+    assert "tetramethylsilane" in methods_paragraph(
+        result, nmr_display=NmrDisplay(conversions={"H": tms, "C": tms}))
+    text = methods_paragraph(result, nmr_display=NmrDisplay(conversions={"H": reg, "C": tms}))
+    assert "linear regression" in text and "13C chemical shifts were obtained relative to" in text
+
+
+def test_a_conformer_average_never_weights_a_conformer_twice():
+    from test_nmr_sets import GROUPS, TMS_BOTH, two_conformers
+
+    from qchem_workbench.core.nmr_sets import average_candidate
+
+    avg = average_candidate("butanol", two_conformers(0.1, same_structure=True), TMS_BOTH, GROUPS)
+    assert sum(r.weight or 0 for r in avg.conformers) == pytest.approx(1.0)
+    assert sum(1 for r in avg.conformers if r.weight) == 1

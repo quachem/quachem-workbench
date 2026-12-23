@@ -6,6 +6,7 @@ from pathlib import Path
 
 from .fetch import ChecksumMismatch, Fetcher, FetchError
 from .jobs import JobRunError, QcwRunner
+from .nmr import load_nmr_a0, run_nmr_a0
 from .profiles import Profile
 from .shimanouchi import FUNDAMENTALS_FILE, load_fundamentals
 from .sources import load_cccbdb_lock, load_datasets, load_sources
@@ -23,7 +24,7 @@ from .tier_gmtkn import (
 )
 from .tier_gmtkn import TOLERANCE_SOURCE as A1_SOURCE
 
-TIERS = ("a0", "gmtkn", "c")
+TIERS = ("a0", "gmtkn", "c", "nmr")
 RESULTS_SCHEMA = "qcw.validation.v1"
 
 
@@ -188,6 +189,8 @@ def run_profile(profile: Profile, fetcher: Fetcher, runner: QcwRunner,
         a0_molecules = _select(molecules, profile.a0_molecules, "A0 molecules")
     if "c" in tiers:
         c_molecules = profile_molecules(profile)
+    nmr_molecules = (_select(load_nmr_a0(), profile.nmr_a0_molecules, "NMR A0 molecules")
+                     if "nmr" in tiers else None)
     started = datetime.now(UTC)
     results: dict = {"schema": RESULTS_SCHEMA, "profile": profile.name,
                      "image_digest": runner.image_digest, "started_at": started.isoformat(),
@@ -201,6 +204,10 @@ def run_profile(profile: Profile, fetcher: Fetcher, runner: QcwRunner,
     if "c" in tiers:
         results["tiers"]["c"] = _guarded(
             lambda: _run_c(profile, fetcher, runner, c_molecules), _failed)
+    if "nmr" in tiers:
+        results["tiers"]["nmr"] = _guarded(
+            lambda: {"a0": run_nmr_a0(runner.run, nmr_molecules, profile.nmr_a0_methods)},
+            _failed)
     finished = datetime.now(UTC)
     results["finished_at"] = finished.isoformat()
     results["compute"] = _compute(getattr(runner, "job_times", {}))

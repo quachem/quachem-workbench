@@ -280,10 +280,10 @@ class ProgressOut(BaseModel):
 
 def progress_out(record: ProgressRecord, trail: ProgressTrail, task: str,
                  history: Sequence[StateEntry], measured_at: datetime,
-                 uv_vis: bool = False) -> ProgressOut:
+                 uv_vis: bool = False, nmr: bool = False) -> ProgressOut:
     """The latest progress of a running job, with its place among the job's stages, from the
-    trail the job manager keeps; uv_vis: the job has a UV-Vis step."""
-    stages = planned_stages(task, uv_vis)
+    trail the job manager keeps; uv_vis and nmr: the job has a UV-Vis or an NMR step."""
+    stages = planned_stages(task, uv_vis, nmr)
     started = [h.at for h in history if h.state == JobState.RUNNING]
     return ProgressOut(**record.model_dump(exclude={"schema_version"}), summary=summary(record),
                        stage_index=(stages.index(record.stage) + 1 if record.stage in stages
@@ -302,7 +302,8 @@ def view_progress(view: JobView) -> ProgressOut | None:
         return progress_out(view.progress, view.trail, "script", view.status.history,
                             view.viewed_at)
     return progress_out(view.progress, view.trail, calc.task, view.status.history,
-                        view.viewed_at, uv_vis=calc.uv_vis is not None)
+                        view.viewed_at, uv_vis=calc.uv_vis is not None,
+                        nmr=calc.nmr is not None)
 
 
 JobKind = Literal["calculation", "script"]
@@ -761,9 +762,11 @@ class ResultSummary(BaseModel):
     stand_in: bool = Field(description="True when the stub engine wrote the result: its values "
                                        "are stand-ins and no calculation was run.")
     ground_state_kept: bool = Field(description=(
-        "True for a failed result whose ground-state task finished and whose UV-Vis step then "
-        "failed: it keeps the structure, energies, dipole, orbitals, frequencies and "
+        "True for a failed result whose ground-state task finished and whose UV-Vis or NMR "
+        "step then failed: it keeps the structure, energies, dipole, orbitals, frequencies and "
         "thermochemistry, and the failure names the step."))
+    failed_step: Literal["UV-Vis", "NMR"] | None = Field(default=None, description=(
+        "The step that failed when ground_state_kept is true; null otherwise."))
 
 
 class ResultOut(BaseModel):

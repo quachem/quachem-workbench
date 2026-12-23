@@ -146,6 +146,140 @@
         "title": "ArgOut",
         "type": "object"
       },
+      "AtomShielding": {
+        "additionalProperties": false,
+        "description": "The GIAO shielding of one atom, in ppm (core/nmr.py states the conventions).",
+        "properties": {
+          "anisotropy_ppm": {
+            "title": "Anisotropy Ppm",
+            "type": "number"
+          },
+          "atom": {
+            "description": "0-based index in final_molecule.",
+            "minimum": 0.0,
+            "title": "Atom",
+            "type": "integer"
+          },
+          "element": {
+            "title": "Element",
+            "type": "string"
+          },
+          "isotropic_ppm": {
+            "title": "Isotropic Ppm",
+            "type": "number"
+          },
+          "span_ppm": {
+            "title": "Span Ppm",
+            "type": "number"
+          },
+          "tensor_ppm": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "maxItems": 3,
+                "minItems": 3,
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array"
+              },
+              {
+                "maxItems": 3,
+                "minItems": 3,
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array"
+              },
+              {
+                "maxItems": 3,
+                "minItems": 3,
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array"
+              }
+            ],
+            "title": "Tensor Ppm",
+            "type": "array"
+          }
+        },
+        "required": [
+          "atom",
+          "element",
+          "isotropic_ppm",
+          "tensor_ppm",
+          "anisotropy_ppm",
+          "span_ppm"
+        ],
+        "title": "AtomShielding",
+        "type": "object"
+      },
+      "AtomShift": {
+        "properties": {
+          "atom": {
+            "title": "Atom",
+            "type": "integer"
+          },
+          "element": {
+            "title": "Element",
+            "type": "string"
+          },
+          "group": {
+            "title": "Group",
+            "type": "string"
+          },
+          "shielding_ppm": {
+            "title": "Shielding Ppm",
+            "type": "number"
+          },
+          "shift_ppm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shift Ppm"
+          }
+        },
+        "required": [
+          "atom",
+          "element",
+          "shielding_ppm",
+          "shift_ppm",
+          "group"
+        ],
+        "title": "AtomShift",
+        "type": "object"
+      },
       "AuthAnswerIn": {
         "additionalProperties": false,
         "description": "The answer to one prompt. For a host-key prompt, accept_host_key decides; for every\nother prompt, responses holds one answer per field. Answers go straight to the waiting\nlogin and are never stored or logged.",
@@ -680,6 +814,125 @@
         "title": "BrowserCodeOut",
         "type": "object"
       },
+      "CandidateAverage": {
+        "properties": {
+          "conformers": {
+            "items": {
+              "$ref": "#/components/schemas/ConformerRow"
+            },
+            "title": "Conformers",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "shifts": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NmrShifts"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "temperature_k": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temperature K"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          },
+          "weights_from": {
+            "anyOf": [
+              {
+                "enum": [
+                  "gibbs",
+                  "electronic"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weights From"
+          }
+        },
+        "required": [
+          "name",
+          "conformers",
+          "weights_from",
+          "temperature_k",
+          "shifts",
+          "warnings"
+        ],
+        "title": "CandidateAverage",
+        "type": "object"
+      },
+      "CandidateScore": {
+        "properties": {
+          "mae_ppm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mae Ppm"
+          },
+          "max_abs_ppm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Abs Ppm"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "nucleus": {
+            "enum": [
+              "H",
+              "C"
+            ],
+            "title": "Nucleus",
+            "type": "string"
+          },
+          "paired": {
+            "title": "Paired",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "nucleus",
+          "mae_ppm",
+          "max_abs_ppm",
+          "paired"
+        ],
+        "title": "CandidateScore",
+        "type": "object"
+      },
       "CheckIn": {
         "additionalProperties": false,
         "properties": {
@@ -1038,6 +1291,177 @@
           "pressure_pa"
         ],
         "title": "Conditions",
+        "type": "object"
+      },
+      "ConformerRow": {
+        "properties": {
+          "conformer": {
+            "title": "Conformer",
+            "type": "integer"
+          },
+          "duplicate_of": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duplicate Of"
+          },
+          "excluded_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excluded Reason"
+          },
+          "is_minimum": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Minimum"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "relative_energy_kj_mol": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relative Energy Kj Mol"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "weight": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight"
+          }
+        },
+        "required": [
+          "job_id",
+          "conformer",
+          "state",
+          "relative_energy_kj_mol",
+          "weight",
+          "duplicate_of",
+          "is_minimum",
+          "excluded_reason"
+        ],
+        "title": "ConformerRow",
+        "type": "object"
+      },
+      "ConformerSearchOut": {
+        "properties": {
+          "candidate": {
+            "title": "Candidate",
+            "type": "string"
+          },
+          "force_field": {
+            "title": "Force Field",
+            "type": "string"
+          },
+          "found_in_window": {
+            "title": "Found In Window",
+            "type": "integer"
+          },
+          "kept": {
+            "title": "Kept",
+            "type": "integer"
+          },
+          "rotatable_bonds": {
+            "title": "Rotatable Bonds",
+            "type": "integer"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "candidate",
+          "rotatable_bonds",
+          "found_in_window",
+          "kept",
+          "force_field",
+          "warnings"
+        ],
+        "title": "ConformerSearchOut",
+        "type": "object"
+      },
+      "ConformerSettings": {
+        "additionalProperties": false,
+        "description": "The researcher's conformer settings; None takes the default.",
+        "properties": {
+          "embeddings": {
+            "anyOf": [
+              {
+                "maximum": 1000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Embeddings"
+          },
+          "energy_window_kj_mol": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 100.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Energy Window Kj Mol"
+          },
+          "max_conformers": {
+            "anyOf": [
+              {
+                "maximum": 50.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Conformers"
+          }
+        },
+        "title": "ConformerSettings",
         "type": "object"
       },
       "ConnectionOut": {
@@ -2426,7 +2850,8 @@
               "ground_state_unstable",
               "engine_version_unsupported",
               "ts_search_not_converged",
-              "scan_not_converged"
+              "scan_not_converged",
+              "nmr_not_converged"
             ],
             "title": "Reason",
             "type": "string"
@@ -2595,6 +3020,59 @@
           "largest_pool_bytes"
         ],
         "title": "GpuMemoryUse",
+        "type": "object"
+      },
+      "GroupShift": {
+        "properties": {
+          "atoms": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Atoms",
+            "type": "array"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "element": {
+            "title": "Element",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "shielding_ppm": {
+            "title": "Shielding Ppm",
+            "type": "number"
+          },
+          "shift_ppm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shift Ppm"
+          }
+        },
+        "required": [
+          "key",
+          "element",
+          "atoms",
+          "count",
+          "shielding_ppm",
+          "shift_ppm",
+          "reason"
+        ],
+        "title": "GroupShift",
         "type": "object"
       },
       "HealthOut": {
@@ -4216,7 +4694,8 @@
                   "ground_state_unstable",
                   "engine_version_unsupported",
                   "ts_search_not_converged",
-                  "scan_not_converged"
+                  "scan_not_converged",
+                  "nmr_not_converged"
                 ],
                 "type": "string"
               },
@@ -4579,6 +5058,89 @@
           "user"
         ],
         "title": "MailConfig",
+        "type": "object"
+      },
+      "MatchOut": {
+        "properties": {
+          "mae_ppm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mae Ppm"
+          },
+          "max_abs_ppm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Abs Ppm"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "pairs": {
+            "items": {
+              "$ref": "#/components/schemas/PairOut"
+            },
+            "title": "Pairs",
+            "type": "array"
+          },
+          "unpaired_groups": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unpaired Groups",
+            "type": "array"
+          }
+        },
+        "required": [
+          "pairs",
+          "unpaired_groups",
+          "mae_ppm",
+          "max_abs_ppm",
+          "note"
+        ],
+        "title": "MatchOut",
+        "type": "object"
+      },
+      "MeasuredShiftIn": {
+        "additionalProperties": false,
+        "description": "A measured shift: its value in ppm, the atoms it belongs to (0-based; empty when it is\nnot assigned) and a label.",
+        "properties": {
+          "atoms": {
+            "items": {
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "maxItems": 300,
+            "title": "Atoms",
+            "type": "array"
+          },
+          "label": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Label",
+            "type": "string"
+          },
+          "value_ppm": {
+            "title": "Value Ppm",
+            "type": "number"
+          }
+        },
+        "required": [
+          "value_ppm"
+        ],
+        "title": "MeasuredShiftIn",
         "type": "object"
       },
       "MethodOut": {
@@ -4987,6 +5549,802 @@
         "title": "NameMatch",
         "type": "object"
       },
+      "NmrAnnotationsIn": {
+        "additionalProperties": false,
+        "properties": {
+          "base_updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The updated_at of the record the change was based on (null: nothing saved yet).",
+            "title": "Base Updated At"
+          },
+          "measured": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/MeasuredShiftIn"
+              },
+              "type": "array"
+            },
+            "propertyNames": {
+              "enum": [
+                "H",
+                "C"
+              ]
+            },
+            "title": "Measured",
+            "type": "object"
+          },
+          "merges": {
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "maxItems": 300,
+            "title": "Merges",
+            "type": "array"
+          },
+          "nucleus_view": {
+            "default": "H",
+            "enum": [
+              "H",
+              "C"
+            ],
+            "title": "Nucleus View",
+            "type": "string"
+          },
+          "reference": {
+            "default": "auto",
+            "title": "Reference",
+            "type": "string"
+          },
+          "splits": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 300,
+            "title": "Splits",
+            "type": "array"
+          }
+        },
+        "title": "NmrAnnotationsIn",
+        "type": "object"
+      },
+      "NmrAnnotationsOut": {
+        "properties": {
+          "measured": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/MeasuredShiftIn"
+              },
+              "type": "array"
+            },
+            "propertyNames": {
+              "enum": [
+                "H",
+                "C"
+              ]
+            },
+            "title": "Measured",
+            "type": "object"
+          },
+          "merges": {
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "title": "Merges",
+            "type": "array"
+          },
+          "nucleus_view": {
+            "enum": [
+              "H",
+              "C"
+            ],
+            "title": "Nucleus View",
+            "type": "string"
+          },
+          "reference": {
+            "title": "Reference",
+            "type": "string"
+          },
+          "splits": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Splits",
+            "type": "array"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "measured",
+          "merges",
+          "splits",
+          "reference",
+          "nucleus_view",
+          "updated_at"
+        ],
+        "title": "NmrAnnotationsOut",
+        "type": "object"
+      },
+      "NmrReferenceOut": {
+        "properties": {
+          "reference_job_id": {
+            "title": "Reference Job Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reference_job_id"
+        ],
+        "title": "NmrReferenceOut",
+        "type": "object"
+      },
+      "NmrSetAnnotationsIn": {
+        "additionalProperties": false,
+        "properties": {
+          "base_updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Updated At"
+          },
+          "measured": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/MeasuredShiftIn"
+              },
+              "type": "array"
+            },
+            "propertyNames": {
+              "enum": [
+                "H",
+                "C"
+              ]
+            },
+            "title": "Measured",
+            "type": "object"
+          },
+          "reference": {
+            "default": "auto",
+            "title": "Reference",
+            "type": "string"
+          }
+        },
+        "title": "NmrSetAnnotationsIn",
+        "type": "object"
+      },
+      "NmrSetAnnotationsOut": {
+        "properties": {
+          "measured": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/MeasuredShiftIn"
+              },
+              "type": "array"
+            },
+            "propertyNames": {
+              "enum": [
+                "H",
+                "C"
+              ]
+            },
+            "title": "Measured",
+            "type": "object"
+          },
+          "reference": {
+            "title": "Reference",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "measured",
+          "reference",
+          "updated_at"
+        ],
+        "title": "NmrSetAnnotationsOut",
+        "type": "object"
+      },
+      "NmrSetAverage": {
+        "properties": {
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateAverage"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "methods_sentences": {
+            "title": "Methods Sentences",
+            "type": "string"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "ranked_by": {
+            "anyOf": [
+              {
+                "enum": [
+                  "C",
+                  "H"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ranked By"
+          },
+          "ranking": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateScore"
+            },
+            "title": "Ranking",
+            "type": "array"
+          },
+          "set_id": {
+            "title": "Set Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "set_id",
+          "candidates",
+          "ranking",
+          "ranked_by",
+          "notes",
+          "methods_sentences"
+        ],
+        "title": "NmrSetAverage",
+        "type": "object"
+      },
+      "NmrSetIn": {
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "title": "After",
+            "type": "array"
+          },
+          "conformer_search": {
+            "default": true,
+            "title": "Conformer Search",
+            "type": "boolean"
+          },
+          "conformer_settings": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConformerSettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "files": {
+            "additionalProperties": {
+              "maxLength": 1000000,
+              "type": "string"
+            },
+            "description": "The XYZ files the job input names, each keyed by the relative path its xyz_file gives, such as geoms/water.xyz: names of at most 255 characters joined by '/', without '.' or '..', an empty part, a leading '/', a drive letter, a ':' or a backslash.",
+            "maxProperties": 1000,
+            "propertyNames": {
+              "maxLength": 1024,
+              "minLength": 1,
+              "pattern": "^(?:[^./\\\\:\\x00-\\x1f\\x7f][^/\\\\:\\x00-\\x1f\\x7f]{0,254}|\\.[^./\\\\:\\x00-\\x1f\\x7f][^/\\\\:\\x00-\\x1f\\x7f]{0,253}|\\.\\.[^/\\\\:\\x00-\\x1f\\x7f]{1,253})(?:/(?:[^./\\\\:\\x00-\\x1f\\x7f][^/\\\\:\\x00-\\x1f\\x7f]{0,254}|\\.[^./\\\\:\\x00-\\x1f\\x7f][^/\\\\:\\x00-\\x1f\\x7f]{0,253}|\\.\\.[^/\\\\:\\x00-\\x1f\\x7f]{1,253}))*$",
+              "type": "string"
+            },
+            "title": "Files",
+            "type": "object"
+          },
+          "input_toml": {
+            "description": "A job file with [calculation], [calculation.nmr] and one [[molecule]] per candidate (or per conformer, with conformer_search false and the candidate's name repeated).",
+            "maxLength": 1000000,
+            "minLength": 1,
+            "title": "Input Toml",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "priority": {
+            "default": 0,
+            "maximum": 1000000.0,
+            "minimum": -1000000.0,
+            "title": "Priority",
+            "type": "integer"
+          },
+          "project": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Project",
+            "type": "string"
+          },
+          "target": {
+            "default": "local",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project",
+          "name",
+          "input_toml"
+        ],
+        "title": "NmrSetIn",
+        "type": "object"
+      },
+      "NmrSetSubmissionOut": {
+        "properties": {
+          "approval_reasons": {
+            "description": "Why the waiting jobs wait, each reason once: the submission's reasons, then each waiting job's own reasons.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Approval Reasons",
+            "type": "array"
+          },
+          "approval_required": {
+            "description": "True when at least one job of the submission waits for the researcher's approval; waiting_job_ids names them.",
+            "title": "Approval Required",
+            "type": "boolean"
+          },
+          "conformer_searches": {
+            "items": {
+              "$ref": "#/components/schemas/ConformerSearchOut"
+            },
+            "title": "Conformer Searches",
+            "type": "array"
+          },
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/JobOut"
+            },
+            "title": "Jobs",
+            "type": "array"
+          },
+          "set_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Set Id"
+          },
+          "submission_id": {
+            "description": "The submission's ID, which every job of it carries. POST /submissions/{submission_id}/cancel-waiting cancels the jobs that still wait for approval.",
+            "title": "Submission Id",
+            "type": "string"
+          },
+          "waiting_job_ids": {
+            "description": "The jobs that wait for approval, in submission order. A job waits for its own reasons or for the submission's; the other jobs start without approval.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Waiting Job Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "jobs",
+          "set_id",
+          "submission_id",
+          "approval_required",
+          "waiting_job_ids",
+          "approval_reasons",
+          "conformer_searches"
+        ],
+        "title": "NmrSetSubmissionOut",
+        "type": "object"
+      },
+      "NmrShieldings": {
+        "additionalProperties": false,
+        "properties": {
+          "atoms": {
+            "description": "Every atom, in order.",
+            "items": {
+              "$ref": "#/components/schemas/AtomShielding"
+            },
+            "title": "Atoms",
+            "type": "array"
+          },
+          "basis": {
+            "title": "Basis",
+            "type": "string"
+          },
+          "cphf_converged": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None: the engine does not report the convergence of its coupled-perturbed equations.",
+            "title": "Cphf Converged"
+          },
+          "cphf_settings": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "boolean"
+                }
+              ]
+            },
+            "description": "The coupled-perturbed settings as the engine object held them.",
+            "title": "Cphf Settings",
+            "type": "object"
+          },
+          "device": {
+            "enum": [
+              "cpu",
+              "gpu"
+            ],
+            "title": "Device",
+            "type": "string"
+          },
+          "device_reason": {
+            "title": "Device Reason",
+            "type": "string"
+          },
+          "gauge": {
+            "const": "giao",
+            "title": "Gauge",
+            "type": "string"
+          },
+          "gpu": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GpuInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gpu_mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "normal",
+                  "synchronous"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gpu Mode"
+          },
+          "ground_state_energy_hartree": {
+            "description": "The step's own SCF energy.",
+            "title": "Ground State Energy Hartree",
+            "type": "number"
+          },
+          "method": {
+            "description": "A key of NMR_METHODS.",
+            "title": "Method",
+            "type": "string"
+          },
+          "molecule_hash": {
+            "title": "Molecule Hash",
+            "type": "string"
+          }
+        },
+        "required": [
+          "method",
+          "basis",
+          "gauge",
+          "atoms",
+          "ground_state_energy_hartree",
+          "cphf_converged",
+          "cphf_settings",
+          "molecule_hash",
+          "device",
+          "device_reason",
+          "gpu",
+          "gpu_mode"
+        ],
+        "title": "NmrShieldings",
+        "type": "object"
+      },
+      "NmrShifts": {
+        "properties": {
+          "atoms": {
+            "items": {
+              "$ref": "#/components/schemas/AtomShift"
+            },
+            "title": "Atoms",
+            "type": "array"
+          },
+          "conversions": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/TmsConversion"
+                },
+                {
+                  "$ref": "#/components/schemas/RegressionConversion"
+                }
+              ]
+            },
+            "propertyNames": {
+              "enum": [
+                "H",
+                "C"
+              ]
+            },
+            "title": "Conversions",
+            "type": "object"
+          },
+          "grouping_source": {
+            "title": "Grouping Source",
+            "type": "string"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/GroupShift"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "level": {
+            "title": "Level",
+            "type": "string"
+          },
+          "notes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "phase": {
+            "const": "gas",
+            "default": "gas",
+            "title": "Phase",
+            "type": "string"
+          },
+          "rdkit_version": {
+            "title": "Rdkit Version",
+            "type": "string"
+          },
+          "warnings": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "job_id",
+          "level",
+          "conversions",
+          "atoms",
+          "groups",
+          "grouping_source",
+          "rdkit_version"
+        ],
+        "title": "NmrShifts",
+        "type": "object"
+      },
+      "NmrShiftsMatchOut": {
+        "properties": {
+          "atoms": {
+            "items": {
+              "$ref": "#/components/schemas/AtomShift"
+            },
+            "title": "Atoms",
+            "type": "array"
+          },
+          "conversions": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/TmsConversion"
+                },
+                {
+                  "$ref": "#/components/schemas/RegressionConversion"
+                }
+              ]
+            },
+            "propertyNames": {
+              "enum": [
+                "H",
+                "C"
+              ]
+            },
+            "title": "Conversions",
+            "type": "object"
+          },
+          "grouping_source": {
+            "title": "Grouping Source",
+            "type": "string"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/GroupShift"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "level": {
+            "title": "Level",
+            "type": "string"
+          },
+          "match": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/MatchOut"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "description": "The measured shifts saved with the job paired with the computed groups of each nucleus; null for a nucleus without measured shifts or without computed shifts.",
+            "propertyNames": {
+              "enum": [
+                "H",
+                "C"
+              ]
+            },
+            "title": "Match",
+            "type": "object"
+          },
+          "notes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "phase": {
+            "const": "gas",
+            "default": "gas",
+            "title": "Phase",
+            "type": "string"
+          },
+          "published": {
+            "description": "The published regressions fitted at this job's levels, which reference=published:<id> chooses.",
+            "items": {
+              "$ref": "#/components/schemas/PublishedRegressionOut"
+            },
+            "title": "Published",
+            "type": "array"
+          },
+          "rdkit_version": {
+            "title": "Rdkit Version",
+            "type": "string"
+          },
+          "reference_job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The newest TMS reference job at the job's level; null when there is none.",
+            "title": "Reference Job Id"
+          },
+          "reference_state": {
+            "description": "finished: its shieldings convert this job's; pending: it has not finished; failed: it ended without shieldings; missing: there is none, or it ran on another engine.",
+            "enum": [
+              "finished",
+              "pending",
+              "failed",
+              "missing"
+            ],
+            "title": "Reference State",
+            "type": "string"
+          },
+          "warnings": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "job_id",
+          "level",
+          "conversions",
+          "atoms",
+          "groups",
+          "grouping_source",
+          "rdkit_version",
+          "published",
+          "reference_job_id",
+          "reference_state",
+          "match"
+        ],
+        "title": "NmrShiftsMatchOut",
+        "type": "object"
+      },
       "NotificationSettings": {
         "additionalProperties": false,
         "properties": {
@@ -5205,6 +6563,79 @@
           "sha256"
         ],
         "title": "OutputFileOut",
+        "type": "object"
+      },
+      "PairOut": {
+        "properties": {
+          "atoms": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Atoms",
+            "type": "array"
+          },
+          "computed_ppm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Computed Ppm"
+          },
+          "difference_ppm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Computed minus measured.",
+            "title": "Difference Ppm"
+          },
+          "group": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group"
+          },
+          "how": {
+            "enum": [
+              "assigned",
+              "ordered",
+              "unpaired"
+            ],
+            "title": "How",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value_ppm": {
+            "title": "Value Ppm",
+            "type": "number"
+          }
+        },
+        "required": [
+          "value_ppm",
+          "atoms",
+          "label",
+          "group",
+          "computed_ppm",
+          "difference_ppm",
+          "how"
+        ],
+        "title": "PairOut",
         "type": "object"
       },
       "PaperLinkOut": {
@@ -5682,6 +7113,7 @@
               "hessian",
               "ir_intensities",
               "excited_states",
+              "nmr",
               "script",
               "ts_hessian",
               "ts_search",
@@ -6110,6 +7542,20 @@
             "title": "Settings",
             "type": "object"
           },
+          "settings_nmr": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/ResolvedSetting"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Settings Nmr"
+          },
           "settings_scan": {
             "anyOf": [
               {
@@ -6187,6 +7633,38 @@
         "title": "Provenance",
         "type": "object"
       },
+      "PublishedRegressionOut": {
+        "properties": {
+          "citation": {
+            "title": "Citation",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "nucleus": {
+            "enum": [
+              "H",
+              "C"
+            ],
+            "title": "Nucleus",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "nucleus",
+          "label",
+          "citation"
+        ],
+        "title": "PublishedRegressionOut",
+        "type": "object"
+      },
       "RebuildOut": {
         "properties": {
           "jobs": {
@@ -6232,6 +7710,75 @@
           "path"
         ],
         "title": "RegisterIn",
+        "type": "object"
+      },
+      "RegressionConversion": {
+        "properties": {
+          "citation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Citation"
+          },
+          "intercept": {
+            "title": "Intercept",
+            "type": "number"
+          },
+          "kind": {
+            "enum": [
+              "regression",
+              "published"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "nucleus": {
+            "enum": [
+              "H",
+              "C"
+            ],
+            "title": "Nucleus",
+            "type": "string"
+          },
+          "provisional": {
+            "default": true,
+            "title": "Provisional",
+            "type": "boolean"
+          },
+          "rmsd_ppm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rmsd Ppm"
+          },
+          "slope": {
+            "title": "Slope",
+            "type": "number"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "nucleus",
+          "slope",
+          "intercept",
+          "rmsd_ppm",
+          "source"
+        ],
+        "title": "RegressionConversion",
         "type": "object"
       },
       "RemoteConfig": {
@@ -6937,6 +8484,21 @@
               }
             ]
           },
+          "failed_step": {
+            "anyOf": [
+              {
+                "enum": [
+                  "uv_vis",
+                  "nmr"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failed Step"
+          },
           "failure": {
             "anyOf": [
               {
@@ -6975,6 +8537,16 @@
           "job_id": {
             "title": "Job Id",
             "type": "string"
+          },
+          "nmr": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NmrShieldings"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "nuclear_repulsion_hartree": {
             "anyOf": [
@@ -7201,6 +8773,22 @@
             ],
             "title": "Energy Hartree"
           },
+          "failed_step": {
+            "anyOf": [
+              {
+                "enum": [
+                  "UV-Vis",
+                  "NMR"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The step that failed when ground_state_kept is true; null otherwise.",
+            "title": "Failed Step"
+          },
           "failure": {
             "anyOf": [
               {
@@ -7212,7 +8800,7 @@
             ]
           },
           "ground_state_kept": {
-            "description": "True for a failed result whose ground-state task finished and whose UV-Vis step then failed: it keeps the structure, energies, dipole, orbitals, frequencies and thermochemistry, and the failure names the step.",
+            "description": "True for a failed result whose ground-state task finished and whose UV-Vis or NMR step then failed: it keeps the structure, energies, dipole, orbitals, frequencies and thermochemistry, and the failure names the step.",
             "title": "Ground State Kept",
             "type": "boolean"
           },
@@ -10411,6 +11999,45 @@
           "symmetry_number"
         ],
         "title": "Thermochemistry",
+        "type": "object"
+      },
+      "TmsConversion": {
+        "properties": {
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "tms",
+            "default": "tms",
+            "title": "Kind",
+            "type": "string"
+          },
+          "level": {
+            "title": "Level",
+            "type": "string"
+          },
+          "result_id": {
+            "title": "Result Id",
+            "type": "string"
+          },
+          "sigma_c_ppm": {
+            "title": "Sigma C Ppm",
+            "type": "number"
+          },
+          "sigma_h_ppm": {
+            "title": "Sigma H Ppm",
+            "type": "number"
+          }
+        },
+        "required": [
+          "job_id",
+          "result_id",
+          "level",
+          "sigma_h_ppm",
+          "sigma_c_ppm"
+        ],
+        "title": "TmsConversion",
         "type": "object"
       },
       "Trace": {
@@ -16924,6 +18551,848 @@
         "summary": "Move Job"
       }
     },
+    "/api/v1/jobs/{job_id}/nmr": {
+      "get": {
+        "description": "The 1H and 13C shifts of a finished job's NMR shieldings, per atom and per group of\nequivalent atoms (with the merges and splits saved with the job), with the conversion of\neach nucleus and notes that say which and why, and the saved measured shifts paired with\nthe computed groups. Other nuclei show shieldings only. Without a finished TMS reference at\nthe job's level and without a regression, every shift is null and a note says why. 404 when\nthe result has no NMR shieldings; 422 for a published regression that was not fitted at the\njob's levels.",
+        "operationId": "job_nmr",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "How shieldings become shifts: auto (the workbench's fitted regression when one applies, otherwise TMS), tms, regression, or published:<id>. Without it, the conversion saved with the job (auto when none is saved).",
+            "in": "query",
+            "name": "reference",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How shieldings become shifts: auto (the workbench's fitted regression when one applies, otherwise TMS), tms, regression, or published:<id>. Without it, the conversion saved with the job (auto when none is saved).",
+              "title": "Reference"
+            }
+          },
+          {
+            "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+            "in": "header",
+            "name": "X-QCW-Session-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+              "title": "X-Qcw-Session-Key"
+            }
+          },
+          {
+            "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+            "in": "header",
+            "name": "X-QCW-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+              "maxLength": 100,
+              "pattern": "^[ -~]{1,100}$",
+              "title": "X-Qcw-Actor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NmrShiftsMatchOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request carries no valid credential."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "A project, job, job set, target or editor session named in the request does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The operation is not possible in the current state, or the project already exists."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request, its job input, a structure or a setting is not valid."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Job Nmr"
+      }
+    },
+    "/api/v1/jobs/{job_id}/nmr-annotations": {
+      "get": {
+        "description": "The researcher's NMR data saved with the job: measured shifts, group merges and splits,\nand the conversion and nucleus chosen on the NMR view. A job without saved data answers the\ndefaults with updated_at null.",
+        "operationId": "job_nmr_annotations",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+            "in": "header",
+            "name": "X-QCW-Session-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+              "title": "X-Qcw-Session-Key"
+            }
+          },
+          {
+            "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+            "in": "header",
+            "name": "X-QCW-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+              "maxLength": 100,
+              "pattern": "^[ -~]{1,100}$",
+              "title": "X-Qcw-Actor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NmrAnnotationsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request carries no valid credential."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "A project, job, job set, target or editor session named in the request does not exist."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Job Nmr Annotations"
+      },
+      "put": {
+        "description": "Save the researcher's NMR data with the job, in place of what it had, as\n<job folder>/researcher/nmr.json. With base_updated_at, the save goes ahead only while the\nsaved record is still that one (409 otherwise). More than 1,000 measured shifts of a nucleus\nis refused with 413; a shift outside -50 to 400 ppm with 422.",
+        "operationId": "save_job_nmr_annotations",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+            "in": "header",
+            "name": "X-QCW-Session-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+              "title": "X-Qcw-Session-Key"
+            }
+          },
+          {
+            "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+            "in": "header",
+            "name": "X-QCW-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+              "maxLength": 100,
+              "pattern": "^[ -~]{1,100}$",
+              "title": "X-Qcw-Actor"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NmrAnnotationsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NmrAnnotationsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request carries no valid credential."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request is refused: a browser change without this service's Origin, or an operation the credential may not perform."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "A project, job, job set, target or editor session named in the request does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The operation is not possible in the current state, or the project already exists."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request, its job input, a structure or a setting is not valid."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use."
+          },
+          "507": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The storage holding the project is full."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Save Job Nmr Annotations"
+      }
+    },
+    "/api/v1/jobs/{job_id}/nmr/export": {
+      "get": {
+        "description": "A finished job's shifts of one nucleus as a file, with the conversion and groups the NMR\nview uses. Each file states its conversion and that the values are for the gas phase.",
+        "operationId": "job_nmr_export",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "H or C.",
+            "in": "query",
+            "name": "nucleus",
+            "required": true,
+            "schema": {
+              "description": "H or C.",
+              "enum": [
+                "H",
+                "C"
+              ],
+              "title": "Nucleus",
+              "type": "string"
+            }
+          },
+          {
+            "description": "csv for text/csv, jcamp for a JCAMP-DX 5.01 peak table.",
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "csv",
+              "description": "csv for text/csv, jcamp for a JCAMP-DX 5.01 peak table.",
+              "enum": [
+                "csv",
+                "jcamp"
+              ],
+              "title": "Format",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+            "in": "header",
+            "name": "X-QCW-Session-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+              "title": "X-Qcw-Session-Key"
+            }
+          },
+          {
+            "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+            "in": "header",
+            "name": "X-QCW-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+              "maxLength": 100,
+              "pattern": "^[ -~]{1,100}$",
+              "title": "X-Qcw-Actor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "chemical/x-jcamp-dx": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The shifts as CSV or a JCAMP-DX peak table."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request carries no valid credential."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "A project, job, job set, target or editor session named in the request does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The operation is not possible in the current state, or the project already exists."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request, its job input, a structure or a setting is not valid."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Job Nmr Export"
+      }
+    },
+    "/api/v1/jobs/{job_id}/nmr/reference": {
+      "post": {
+        "description": "Submit a TMS reference job at the job's level on the job's target, in the \"NMR\nreferences\" project, and answer its job ID. A pending reference at the level is answered\ninstead of a new one; a failed one, or one that ran on another engine version, is replaced.",
+        "operationId": "submit_nmr_reference",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+            "in": "header",
+            "name": "X-QCW-Session-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+              "title": "X-Qcw-Session-Key"
+            }
+          },
+          {
+            "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+            "in": "header",
+            "name": "X-QCW-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+              "maxLength": 100,
+              "pattern": "^[ -~]{1,100}$",
+              "title": "X-Qcw-Actor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NmrReferenceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request carries no valid credential."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request is refused: a browser change without this service's Origin, or an operation the credential may not perform."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "A project, job, job set, target or editor session named in the request does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The operation is not possible in the current state, or the project already exists."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Submit Nmr Reference"
+      }
+    },
     "/api/v1/jobs/{job_id}/paper": {
       "get": {
         "description": "A finished job as one ZIP for a paper: the structure (XYZ), the summary (text), the full\nresult (JSON), the frequencies scaled by the factor the IR tab starts with (CSV), the measured\npeaks saved with it (JSON), the UV-Vis spectrum broadened with the saved width and shift and\nthe excited states (CSV, when the UV-Vis step finished with states), the measured UV-Vis bands\nsaved with it (JSON), METHODS.md with the methods paragraph and its numbered references, and\nREADME.txt, which says what each file holds. For a script job the ZIP holds one folder with\nthe script, its input files, its structure, the output files its result lists, its log, its\nresult (JSON) and README.txt with the label \"Computed by your script\", the job's notes, the\nmethods sentence and a docker run line for the same engine image; an output file is read\nonly while its size and SHA-256 match the result's record, and never through a link. 409 for\na job without a completed result, an output file that is missing or changed, or a ZIP above\n200 MB.",
@@ -22053,6 +24522,183 @@
         "summary": "List Sets"
       }
     },
+    "/api/v1/sets/nmr": {
+      "post": {
+        "description": "Submit an NMR set: one job per conformer of each candidate, held in one job set whose\nrecord names each job's candidate and conformer. With conformer_search, the service searches\neach candidate's conformers with RDKit (chem/conformers.py) and submits the ones it keeps;\nwithout it, each [[molecule]] is one conformer of the candidate it names, and molecules that\nshare a name must be conformers of one molecule. 422 without [calculation.nmr].",
+        "operationId": "submit_nmr_set",
+        "parameters": [
+          {
+            "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+            "in": "header",
+            "name": "X-QCW-Session-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+              "title": "X-Qcw-Session-Key"
+            }
+          },
+          {
+            "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+            "in": "header",
+            "name": "X-QCW-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+              "maxLength": 100,
+              "pattern": "^[ -~]{1,100}$",
+              "title": "X-Qcw-Actor"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NmrSetIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NmrSetSubmissionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request carries no valid credential."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request is refused: a browser change without this service's Origin, or an operation the credential may not perform."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "A project, job, job set, target or editor session named in the request does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The operation is not possible in the current state, or the project already exists."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request, its job input, a structure or a setting is not valid."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use."
+          },
+          "507": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The storage holding the project is full."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Submit Nmr Set"
+      }
+    },
     "/api/v1/sets/{set_id}": {
       "get": {
         "description": "A job set with its jobs in the order of their submission.",
@@ -22498,6 +25144,490 @@
           }
         ],
         "summary": "Set Comparison"
+      }
+    },
+    "/api/v1/sets/{set_id}/nmr": {
+      "get": {
+        "description": "The Boltzmann-averaged shifts of each candidate of an NMR set, with each conformer's\nweight or the reason it was left out, and the candidates ranked against the measured shifts\nsaved with the set. 404 for a set that is not an NMR set.",
+        "operationId": "set_nmr",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "set_id",
+            "required": true,
+            "schema": {
+              "title": "Set Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "How shieldings become shifts, as for GET /jobs/{job_id}/nmr; without it, the conversion saved with the set.",
+            "in": "query",
+            "name": "reference",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How shieldings become shifts, as for GET /jobs/{job_id}/nmr; without it, the conversion saved with the set.",
+              "title": "Reference"
+            }
+          },
+          {
+            "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+            "in": "header",
+            "name": "X-QCW-Session-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+              "title": "X-Qcw-Session-Key"
+            }
+          },
+          {
+            "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+            "in": "header",
+            "name": "X-QCW-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+              "maxLength": 100,
+              "pattern": "^[ -~]{1,100}$",
+              "title": "X-Qcw-Actor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NmrSetAverage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request carries no valid credential."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "A project, job, job set, target or editor session named in the request does not exist."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request, its job input, a structure or a setting is not valid."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Set Nmr"
+      }
+    },
+    "/api/v1/sets/{set_id}/nmr-annotations": {
+      "get": {
+        "description": "The measured shifts and the conversion saved with an NMR set.",
+        "operationId": "set_nmr_annotations",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "set_id",
+            "required": true,
+            "schema": {
+              "title": "Set Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+            "in": "header",
+            "name": "X-QCW-Session-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+              "title": "X-Qcw-Session-Key"
+            }
+          },
+          {
+            "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+            "in": "header",
+            "name": "X-QCW-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+              "maxLength": 100,
+              "pattern": "^[ -~]{1,100}$",
+              "title": "X-Qcw-Actor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NmrSetAnnotationsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request carries no valid credential."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "A project, job, job set, target or editor session named in the request does not exist."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Set Nmr Annotations"
+      },
+      "put": {
+        "description": "Save measured shifts and the conversion with an NMR set. Atom numbers differ between\ncandidates, so a measured shift that names atoms is refused with 422.",
+        "operationId": "save_set_nmr_annotations",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "set_id",
+            "required": true,
+            "schema": {
+              "title": "Set Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+            "in": "header",
+            "name": "X-QCW-Session-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+              "title": "X-Qcw-Session-Key"
+            }
+          },
+          {
+            "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+            "in": "header",
+            "name": "X-QCW-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+              "maxLength": 100,
+              "pattern": "^[ -~]{1,100}$",
+              "title": "X-Qcw-Actor"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NmrSetAnnotationsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NmrSetAnnotationsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request carries no valid credential."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request is refused: a browser change without this service's Origin, or an operation the credential may not perform."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "A project, job, job set, target or editor session named in the request does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The operation is not possible in the current state, or the project already exists."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request, its job input, a structure or a setting is not valid."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use."
+          },
+          "507": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The storage holding the project is full."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Save Set Nmr Annotations"
       }
     },
     "/api/v1/sets/{set_id}/paper": {

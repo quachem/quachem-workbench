@@ -33,14 +33,16 @@ MAX_READ_BYTES = 1 << 20
 # geometry optimisation; a record without a step marks its start. final_scf: the SCF on the
 # optimised structure. hessian: the residual gradient and the Hessian of a frequency job.
 # ir_intensities: the dipole derivatives that give the IR intensities. excited_states: the
-# UV-Vis step, its own SCF and the excited states (runner/excited.py). script: a script job's
+# UV-Vis step, its own SCF and the excited states (runner/excited.py). nmr: the NMR step, its
+# own SCF and the shielding tensors (runner/nmr.py). script: a script job's
 # script is running; its records may carry the latest message the script sent through
 # qcw_script.progress. ts_hessian: the analytic Hessian at a transition-state guess. ts_search: the
 # transition-state search, with a step per evaluation like an optimisation. irc: the intrinsic
 # reaction coordinate in both directions. irc_ends: the optimisations of the IRC's two ends.
 # scan: a relaxed scan, one constrained optimisation per point (runner/ts.py, irc.py, scan.py).
 Stage = Literal["scf", "optimisation", "final_scf", "hessian", "ir_intensities",
-                "excited_states", "script", "ts_hessian", "ts_search", "irc", "irc_ends", "scan"]
+                "excited_states", "nmr", "script", "ts_hessian", "ts_search", "irc", "irc_ends",
+                "scan"]
 # Stages whose records carry an optimisation step, an energy and gradient norms.
 STEP_STAGES = ("optimisation", "ts_search")
 MESSAGE_MAX_CHARS = 200
@@ -48,7 +50,8 @@ MESSAGE_MAX_CHARS = 200
 # The stages each task runs, in the runner's order: runner/run.py runs the optimisation, then the
 # SCF on the final structure ("final_scf", or "scf" without an optimisation), then for a
 # frequency task runner/frequencies.py reports "hessian" and, once the Hessian's orbital
-# response is solved, "ir_intensities". A job with a UV-Vis step then runs "excited_states".
+# response is solved, "ir_intensities". A job with a UV-Vis step then runs "excited_states",
+# and a job with an NMR step then runs "nmr".
 _PLANNED: dict[str, tuple[Stage, ...]] = {
     "single-point": ("scf",),
     "opt": ("optimisation", "final_scf"),
@@ -61,10 +64,12 @@ _PLANNED: dict[str, tuple[Stage, ...]] = {
 }
 
 
-def planned_stages(task: str, uv_vis: bool = False) -> tuple[Stage, ...]:
-    """The stages a job of this task runs, in order; uv_vis: the job has a UV-Vis step, which
-    runs last. A script job's task is "script"."""
-    return _PLANNED[str(task)] + (("excited_states",) if uv_vis else ())
+def planned_stages(task: str, uv_vis: bool = False, nmr: bool = False) -> tuple[Stage, ...]:
+    """The stages a job of this task runs, in order; uv_vis: the job has a UV-Vis step, and nmr:
+    an NMR step, which run after the ground-state task in that order. A script job's task is
+    "script"."""
+    return (_PLANNED[str(task)] + (("excited_states",) if uv_vis else ())
+            + (("nmr",) if nmr else ()))
 
 
 # How many optimisation energies the service keeps for a running job.
@@ -287,6 +292,7 @@ _STAGE_TEXT: dict[str, str] = {
     "hessian": "frequencies (Hessian)",
     "ir_intensities": "IR intensities",
     "excited_states": "UV-Vis excited states",
+    "nmr": "NMR shieldings",
     "script": "running your script",
     "ts_hessian": "Hessian at the transition-state guess",
     "ts_search": "transition-state search",

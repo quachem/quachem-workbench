@@ -520,6 +520,10 @@ def test_a_ready_environment_lists_what_its_versions_cannot_run():
         "r2SCAN-3c and ωB97X-3c need PySCF 2.15 or later, which added the composite 3c methods; "
         "choose another method, such as B3LYP-D3(BJ), on this environment; this environment "
         "has pyscf 2.14.0.",
+        "NMR shieldings need PySCF 2.15 or later, on which the workbench's NMR step was built and "
+        "checked; this environment has pyscf 2.14.0.",
+        "NMR shieldings need pyscf-properties (github.com/pyscf/properties), which holds the CPU "
+        "shielding code; this environment does not have pyscf-properties.",
         "r2SCAN-3c runs on the GPU only with the engine image's GPU4PySCF patch "
         "gpu4pyscf-3c-gcp, which the installed GPU4PySCF lacks, so it runs on the CPU.")
 
@@ -585,6 +589,16 @@ def test_the_setup_on_a_university_cluster_chooses_the_newest_python_with_every_
         "pip install --no-index pyscf geometric pyscf-dispersion pydantic basis-set-exchange "
         "dftd4",
     )
+
+
+def test_an_nmr_step_is_refused_without_pyscf_properties_with_the_reason():
+    from qchem_workbench.core.engine_features import refusal
+
+    calc = resolve(CalculationRequest(task=Task.SINGLE_POINT, method="b3lyp-d3bj", nmr={}))
+    assert refusal(calc, {"pyscf": "2.15.1"}) == (
+        "NMR shieldings need pyscf-properties (github.com/pyscf/properties), which holds the CPU "
+        "shielding code, and this environment does not have pyscf-properties.")
+    assert refusal(calc, {"pyscf": "2.15.1", "pyscf-properties": "0.1.0"}) is None
 
 
 def test_r2scan3c_is_refused_below_pyscf_2_15_with_the_reason():
