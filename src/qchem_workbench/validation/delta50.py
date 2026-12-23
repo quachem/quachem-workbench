@@ -389,6 +389,10 @@ def render_nmr_c(section: dict | None) -> list[str]:
                      f"{f(r['intercept'])} | {f(r['rmsd_ppm'])} | {f(r['loo_rmsd_ppm'])} | "
                      f"{f(r.get('probe_rmsd_ppm'))} | {f(r.get('tms_benchmark_rmsd_ppm'))} |")
     lines.append("")
+    if not section["probe_compounds"]:
+        lines += ["The probe set is not transcribed, so the leave-one-out RMSD is the only "
+                  "out-of-fit error here. Each left-out shift's molecule still contributes its "
+                  "other shifts to the fit, so it is not an error on independent molecules.", ""]
     if section["left_out"]:
         lines += ["Left out:", ""]
         lines += [f"- {x['compound']} at {x['level']}: {x['reason']}" for x in section["left_out"]]

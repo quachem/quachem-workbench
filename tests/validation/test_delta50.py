@@ -96,6 +96,13 @@ def test_a_compound_whose_optimisation_failed_is_left_out_of_every_level_with_th
     assert "scf_not_converged" in section["left_out"][0]["reason"]
 
 
+def test_without_a_probe_set_the_report_says_leave_one_out_is_not_an_independent_test():
+    from qchem_workbench.validation.delta50 import render_nmr_c
+
+    section = run_nmr_c(fake_run_nmr_c, BENCH_PROBE[:3], (DEFAULT_LEVEL,))
+    assert "it is not an error on independent molecules" in "\n".join(render_nmr_c(section))
+
+
 def test_two_hydrogens_reported_apart_take_the_smaller_shielding_for_the_larger_shift():
     compound = _compound("vinyl", "[CH2:1]=[CH2:2]",
                          [("H", ["1Ha"], 5.0), ("H", ["1Hb"], 4.0)])
