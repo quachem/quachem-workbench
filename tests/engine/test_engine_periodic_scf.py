@@ -15,7 +15,7 @@ from periodic_cases import ALUMINIUM, DISTORTED_SILICON, HBN, MGO, SILICON, UREA
 
 from qchem_workbench.core.gth import COVERAGE_FILE  # noqa: E402
 from qchem_workbench.core.periodic import PeriodicRequest, resolve_periodic  # noqa: E402
-from qchem_workbench.core.periodic_cost import periodic_size  # noqa: E402
+from qchem_workbench.core.periodic_cost import element_cutoff, periodic_size  # noqa: E402
 from qchem_workbench.runner.errors import CalculationFailed  # noqa: E402
 from qchem_workbench.runner.periodic.bands import (  # noqa: E402
     band_edges,
@@ -154,7 +154,9 @@ def test_the_gth_coverage_file_matches_the_installed_pyscf():
             assert basis.load(name, symbol), (name, symbol)
 
 
-def test_the_workbench_predicts_the_plane_wave_mesh_that_pyscf_chooses():
+def test_the_workbench_predicts_pyscfs_cutoff_and_the_mesh_of_a_job():
+    from pyscf.pbc.gto.cell import estimate_ke_cutoff
+
     for structure in (SILICON, MGO, HBN, UREA):
         for basis_set in ("gth-dzvp-molopt-sr", "gth-dzvp"):
             resolved = resolve_periodic(PeriodicRequest(basis=basis_set, kmesh=(1, 1, 1)),
@@ -162,6 +164,8 @@ def test_the_workbench_predicts_the_plane_wave_mesh_that_pyscf_chooses():
             cell, size = build_cell(structure, resolved), periodic_size(structure, basis_set)
             assert (tuple(cell.mesh), cell.nao) == (size.pw_mesh, size.basis_functions), (
                 structure.name, basis_set)
+            assert max(element_cutoff(basis_set, e) for e in structure.elements) == pytest.approx(
+                estimate_ke_cutoff(cell, 1e-8), rel=1e-6)
 
 
 def test_the_scf_on_half_of_the_k_points_equals_pyscfs_scf_on_all_of_them():

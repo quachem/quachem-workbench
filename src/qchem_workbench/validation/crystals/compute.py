@@ -157,7 +157,8 @@ def direct(case: Case, note) -> dict:
     cell.unit, cell.a = "Angstrom", np.array(s.lattice_vectors_angstrom)
     cell.atom = [[e, xyz] for e, xyz in zip(s.elements, s.coordinates_angstrom, strict=True)]
     cell.basis, cell.pseudo = resolved.value("basis"), "gth-pbe"
-    cell.precision, cell.verbose = 1e-8, 0
+    cell.precision, cell.ke_cutoff = 1e-8, resolved.value("pw_cutoff_hartree")
+    cell.verbose = 0
     cell.build()
     own = dft.KRKS(cell, cell.make_kpts(list(resolved.value("kmesh"))), xc="pbe")
     own.conv_tol, own.max_cycle = resolved.value("scf_conv_tol"), 100

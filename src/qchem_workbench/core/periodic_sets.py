@@ -3,9 +3,8 @@ an adsorption energy from a slab with its adsorbate, the slab alone and the adso
 (docs/superpowers/specs/2026-12-08-periodic-dft-design.md, section 6.3).
 
 Two periodic energies are compared only when they come from the same method, basis set,
-pseudopotential, k-point density and smearing. A gas-phase molecular result never enters: its
-basis set and its core electrons are different.
-"""
+pseudopotential, k-point density, plane-wave cutoff and smearing. A gas-phase molecular result never
+enters: its basis set and its core electrons are different. """
 
 from collections.abc import Sequence
 from typing import Literal
@@ -18,7 +17,8 @@ from .units import HARTREE_TO_EV, HARTREE_TO_KJ_PER_MOL
 Role = Literal["combined", "slab", "adsorbate"]
 # The settings two energies must share, with their names in the reason.
 SHARED = (("method", "method"), ("basis", "basis set"), ("pseudopotential", "pseudopotential"),
-          ("smearing", "smearing"), ("smearing_width_ev", "smearing width"))
+          ("pw_cutoff_hartree", "plane-wave cutoff"), ("smearing", "smearing"),
+          ("smearing_width_ev", "smearing width"))
 NOT_PERIODIC = ("Only periodic results enter this comparison. A gas-phase result has another "
                 "basis set and other core electrons.")
 
@@ -134,6 +134,10 @@ def compare_periodic(jobs: Sequence[tuple[str, Role | None, object]]) -> Periodi
         return none("The adsorption energy needs the results of all three jobs.")
     if len(done) < 2:
         return none("The comparison needs at least two completed results.")
+    # Before the settings, because crystals of different elements have different cutoffs too.
+    if not adsorption and all(isinstance(r, PeriodicResult) for _, _, r in done) and len(
+            {r.final_structure.reduced_formula for _, _, r in done}) > 1:
+        return none("These crystals have different formulas, so their energies are not compared.")
     if (reason := comparable([r for _, _, r in done])) is not None:
         return none(reason)
     if adsorption:
@@ -143,7 +147,5 @@ def compare_periodic(jobs: Sequence[tuple[str, Role | None, object]]) -> Periodi
                         "alone and the adsorbate alone.")
         return PeriodicComparison(adsorption=adsorption_energy(
             by_role["combined"], by_role["slab"], by_role["adsorbate"]))
-    if len({r.final_structure.reduced_formula for _, _, r in done}) > 1:
-        return none("These crystals have different formulas, so their energies are not compared.")
     return PeriodicComparison(polymorphs=polymorph_table([(n, r) for n, _, r in done]),
                               left_out=left_out)

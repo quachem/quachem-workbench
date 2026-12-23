@@ -31,6 +31,14 @@ class EnergyForcesStress:
     forces_hartree_per_bohr: np.ndarray  # (atoms, 3)
     stress_hartree_per_bohr3: np.ndarray | None  # (3, 3), None for a hybrid
 
+    @property
+    def net_force_hartree_per_bohr(self) -> float:
+        """The largest component of the sum of the forces. The sum is zero for an energy that
+        does not change when the whole crystal moves, so what is left is the error of the
+        plane-wave mesh: in the probe it had the size of the largest error of any force. It is
+        zero by symmetry in some crystals, where it says nothing."""
+        return float(np.abs(self.forces_hartree_per_bohr.sum(axis=0)).max())
+
 
 @dataclass(frozen=True)
 class Dispersion:

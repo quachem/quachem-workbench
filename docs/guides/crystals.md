@@ -26,7 +26,7 @@ file = "quartz.cif"            # or POSCAR, .vasp, .extxyz, .json
 # fixed_atoms = [0, 1]         # 0-based, for relax-atoms
 ```
 
-`qcw periodic check job.toml` prints the cell, the k-mesh, the plane-wave mesh and the estimated memory without submitting, and `qcw run job.toml` runs the job. `examples/silicon.toml` writes the lattice and atoms in the job file. `device`, `scf_conv_tol`, `scf_max_cycle`, `smearing_width_ev`, `relax_max_steps`, `force_threshold_ev_per_angstrom`, `stress_threshold_gpa` and `keep_symmetry` are optional.
+`qcw periodic check job.toml` prints the cell, the k-mesh, the plane-wave mesh and the estimated memory without submitting, and `qcw run job.toml` runs the job. `examples/silicon.toml` writes the lattice and atoms in the job file. `device`, `pw_cutoff_hartree`, `scf_conv_tol`, `scf_max_cycle`, `smearing_width_ev`, `relax_max_steps`, `force_threshold_ev_per_angstrom`, `stress_threshold_gpa` and `keep_symmetry` are optional.
 
 The target needs the cpu-full or gpu-full engine image. A cluster's own environment needs PySCF 2.15 or later, ASE and spglib.
 
@@ -43,7 +43,7 @@ The job page has tabs for the summary, the structure with its unit cell, the ban
 - **Polymorphs:** several `[[crystal]]` entries make a job set, and its page lists the energies per formula unit relative to the lowest.
 - **Adsorption:** `adsorbate_atoms = [8, 9, 10]` on one slab gives three jobs with the same settings: the slab with its adsorbate, the slab alone, and the adsorbate alone in the same cell. The set's page shows the adsorption energy. In the 3D editor, groups named `fixed` and `adsorbate` fill the form's fields.
 
-The workbench compares energies only when the method, basis set, pseudopotential, k-point density and smearing are the same.
+The workbench compares energies only when the method, basis set, pseudopotential, k-point density, plane-wave cutoff and smearing are the same.
 
 ## Where this kind of calculation is strong and weak
 

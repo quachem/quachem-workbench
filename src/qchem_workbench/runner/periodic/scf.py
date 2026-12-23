@@ -20,6 +20,7 @@ import numpy as np
 from ...core.crystal import PeriodicStructure
 from ...core.gth import BASIS_DISPLAY
 from ...core.periodic import PeriodicMethod, ResolvedPeriodic
+from ...core.periodic_cost import CELL_PRECISION
 from ...core.units import HARTREE_TO_EV
 from ..engine import to_numpy
 from ..errors import CalculationFailed
@@ -27,7 +28,6 @@ from ..memory import job_engine_memory
 from .time_reversal import solve_on_half
 
 Device = Literal["cpu", "gpu"]
-CELL_PRECISION = 1e-8
 # Provisional: a cell whose gap on the mesh is smaller than this, without smearing, is metallic.
 METALLIC_GAP_EV = 0.05
 # Provisional: the largest share of the basis functions the SCF may drop at a k-point.
@@ -54,7 +54,7 @@ def build_cell(structure: PeriodicStructure, resolved: ResolvedPeriodic):
     cell.atom = [(e, xyz) for e, xyz in zip(s.elements, s.coordinates_angstrom, strict=True)]
     cell.basis = resolved.value("basis")
     cell.pseudo = resolved.value("pseudopotential")
-    cell.precision = CELL_PRECISION
+    cell.precision, cell.ke_cutoff = CELL_PRECISION, resolved.value("pw_cutoff_hartree")
     cell.charge, cell.spin = s.charge, 0
     cell.verbose = 4
     if (memory := job_engine_memory()) is not None:

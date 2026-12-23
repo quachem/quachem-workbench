@@ -16,6 +16,7 @@ from .crystal import BULK, PeriodicStructure, kmesh_for
 from .defaults import PERIODIC_DEFAULTS
 from .errors import InputError
 from .gth import BASIS_DISPLAY, basis_elements
+from .periodic_cost import cutoff_source, default_cutoff
 from .setting import ResolvedSetting
 
 _USER = "Set in the job input"
@@ -118,6 +119,8 @@ class PeriodicRequest(BaseModel):
     bands: bool = False
     band_gap: BandGapRequest | None = None
     device: Literal["auto", "cpu", "gpu"] | None = None
+    # The kinetic-energy cutoff of the plane-wave mesh of the density, in hartree.
+    pw_cutoff_hartree: float | None = Field(default=None, ge=20, le=10000)
     scf_conv_tol: float | None = Field(default=None, gt=0, le=1e-4)
     scf_max_cycle: int | None = Field(default=None, ge=1, le=1000)
     smearing: bool | None = None
@@ -233,6 +236,10 @@ def resolve_periodic(request: PeriodicRequest,
         raise InputError("keep_symmetry moves atoms onto their symmetric sites, so it cannot be "
                          "combined with fixed atoms")
     settings["pseudopotential"] = _pseudopotential(PERIODIC_METHODS[settings["method"].value])
+    settings["pw_cutoff_hartree"] = (
+        _user(request.pw_cutoff_hartree) if request.pw_cutoff_hartree is not None
+        else ResolvedSetting(value=default_cutoff(basis, structure.elements), origin="default",
+                             source=cutoff_source(basis, structure.elements), provisional=True))
     mesh, capped = _kmesh(structure, request.kmesh, request.kpoint_density,
                           "kpoint_density_angstrom")
     settings.update(mesh)

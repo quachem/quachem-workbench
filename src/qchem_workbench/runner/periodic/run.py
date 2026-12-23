@@ -55,6 +55,8 @@ from ..patches import installed_patches
 
 # The k-point SCF, its gradients and its stress were built and checked on this version.
 PYSCF_FLOOR = "2.15"
+# Provisional: a tenth of the default force threshold of a relaxation.
+MAX_NET_FORCE_EV_PER_ANGSTROM = 0.0023
 AMU_PER_CUBIC_ANGSTROM_TO_G_PER_CM3 = 1.66053906892  # CODATA 2022, atomic mass constant
 
 
@@ -133,7 +135,8 @@ def refuse_without_memory(structure: PeriodicStructure, resolved: ResolvedPeriod
                           available_gb: float | None) -> None:
     """Fail before the first SCF when the job's memory cannot hold the arrays over the plane-wave
     mesh that its forces and stress need, because the job would otherwise run for hours first."""
-    cost = periodic_cost(structure, resolved.value("basis"), resolved.value("kmesh"))
+    cost = periodic_cost(structure, resolved.value("basis"), resolved.value("kmesh"),
+                         resolved.value("pw_cutoff_hartree"))
     if available_gb is None or cost.memory_gb <= available_gb:
         return
     mesh = " × ".join(str(n) for n in cost.size.pw_mesh)
@@ -144,6 +147,15 @@ def refuse_without_memory(structure: PeriodicStructure, resolved: ResolvedPeriod
         f"job can use {available_gb:.1f} GB.",
         suggestions=[f"Give the target's jobs at least {math.ceil(cost.memory_gb)} GB of memory.",
                      "Use a smaller cell."])
+
+
+def mesh_warning(net_force_ev_per_angstrom: float) -> str | None:
+    """The warning for forces that do not add up to zero."""
+    if net_force_ev_per_angstrom <= MAX_NET_FORCE_EV_PER_ANGSTROM:
+        return None
+    return (f"The forces add up to {net_force_ev_per_angstrom:.4f} eV/Å where they should add up "
+            "to zero, so the plane-wave mesh is too coarse for this cell. Raise "
+            "pw_cutoff_hartree in the [periodic] table.")
 
 
 def _tensor(values: np.ndarray) -> tuple[tuple[float, ...], ...]:
@@ -177,6 +189,10 @@ def _properties(mf, structure: PeriodicStructure, resolved: ResolvedPeriodic, en
                                                mf.cell.tot_electrons(), width.value)
     if evaluated is None:
         evaluated = energy_forces_stress(mf, energy, resolved.method)
+    warning = mesh_warning(evaluated.net_force_hartree_per_bohr
+                           * HARTREE_PER_BOHR_TO_EV_PER_ANGSTROM)
+    if warning is not None:
+        fields["warnings"] = (*fields.get("warnings", ()), warning)
     atoms = len(structure.elements)
     fields["energy_hartree"] = evaluated.energy_hartree
     fields["energy_per_atom_ev"] = evaluated.energy_hartree * HARTREE_TO_EV / atoms
@@ -248,8 +264,9 @@ def _bands(mf, structure: PeriodicStructure, resolved: ResolvedPeriodic, fields:
     try:
         standard_path(structure, density)
     except (RuntimeError, ValueError) as exc:
-        fields["warnings"] = (f"The job has no band structure, because ASE found no standard "
-                              f"path for this cell: {exc}",)
+        fields["warnings"] = (*fields.get("warnings", ()), (
+            "The job has no band structure, because ASE found no standard path for this cell: "
+            f"{exc}"))
         return
     progress.stage("bands")
     fields["bands"] = band_path(mf, structure, density, resolved.value("overlap_threshold"),

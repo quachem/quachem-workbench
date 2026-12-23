@@ -96,7 +96,8 @@ def estimate(case: Case) -> dict:
     """The size of a case and a rough time for one SCF on 8 CPU threads, scaled from silicon
     (core/periodic_cost.py). It needs no engine. A hybrid step has no estimated time."""
     resolved = case.resolved()
-    size = periodic_size(case.structure, resolved.value("basis"))
+    size = periodic_size(case.structure, resolved.value("basis"),
+                         resolved.value("pw_cutoff_hartree"))
     hybrid = resolved.band_gap is not None
     kpoints = math.prod((resolved.band_gap if hybrid else resolved.settings)["kmesh"].value)
     return {"case": case.id, "kind": case.kind, "atoms": len(case.structure.elements),

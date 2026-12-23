@@ -22,6 +22,10 @@ from .units import BOHR_IN_ANGSTROM
 
 SHELLS_FILE = Path(__file__).with_name("gth_shells.json")
 CELL_PRECISION = 1e-8
+# Provisional: the share of PySCF's cutoff that an element needs in a basis set, for the elements
+# whose energies, forces, stress and gap a probe has compared with those at PySCF's own cutoff
+# (docs/evidence/2026-12-23-periodic-meshes). Any other element keeps PySCF's cutoff.
+TESTED_SHARES: dict[tuple[str, str], float] = {}
 
 
 @cache
@@ -44,8 +48,28 @@ def element_cutoff(basis: str, element: str, precision: float = CELL_PRECISION) 
     return max(shell_cutoff(*shell, precision) for shell in _shells()[basis][element]["shells"])
 
 
+def default_element_cutoff(basis: str, element: str) -> float:
+    """The cutoff in hartree that the workbench gives an element."""
+    return TESTED_SHARES.get((basis, element), 1.0) * element_cutoff(basis, element)
+
+
 def hardest_element(basis: str, elements: Iterable[str]) -> str:
-    return max(sorted(set(elements)), key=lambda e: element_cutoff(basis, e))
+    """The element of a cell whose default cutoff is the highest, which the cell gets."""
+    return max(sorted(set(elements)), key=lambda e: default_element_cutoff(basis, e))
+
+
+def default_cutoff(basis: str, elements: Iterable[str]) -> float:
+    """The plane-wave cutoff in hartree of a job whose input gives none."""
+    return round(default_element_cutoff(basis, hardest_element(basis, elements)), 1)
+
+
+def cutoff_source(basis: str, elements: Iterable[str]) -> str:
+    """Where default_cutoff comes from, for the job's record."""
+    element = hardest_element(basis, elements)
+    share = TESTED_SHARES.get((basis, element))
+    estimate = f"PySCF's estimate for {element}, the element of the cell that needs the most"
+    return (f"{estimate}, because nobody has tested a lower cutoff for it" if share is None
+            else f"{share:.0%} of {estimate} (docs/evidence/2026-12-23-periodic-meshes)")
 
 
 def basis_functions(basis: str, elements: Iterable[str]) -> int:
@@ -75,10 +99,12 @@ class PeriodicSize:
         return math.prod(self.pw_mesh)
 
 
-def periodic_size(structure: PeriodicStructure, basis: str) -> PeriodicSize:
-    element = hardest_element(basis, structure.elements)
-    cutoff = element_cutoff(basis, element)
-    return PeriodicSize(basis_functions(basis, structure.elements), element, cutoff,
+def periodic_size(structure: PeriodicStructure, basis: str,
+                  cutoff_hartree: float | None = None) -> PeriodicSize:
+    """cutoff_hartree: the job's cutoff, or None for the default."""
+    cutoff = cutoff_hartree or default_cutoff(basis, structure.elements)
+    return PeriodicSize(basis_functions(basis, structure.elements),
+                        hardest_element(basis, structure.elements), cutoff,
                         plane_wave_mesh(structure.lattice_vectors_angstrom, cutoff))
 
 
@@ -138,7 +164,8 @@ def _duration(hours: float) -> str:
     return f"{hours:.0f} hour{'' if round(hours) == 1 else 's'}"
 
 
-def periodic_cost(structure: PeriodicStructure, basis: str, kmesh: Iterable[int]) -> PeriodicCost:
-    size = periodic_size(structure, basis)
+def periodic_cost(structure: PeriodicStructure, basis: str, kmesh: Iterable[int],
+                  cutoff_hartree: float | None = None) -> PeriodicCost:
+    size = periodic_size(structure, basis, cutoff_hartree)
     return PeriodicCost(size, memory_gb(size, len(structure.elements)),
                         scf_seconds(size, math.prod(kmesh)) / 3600)

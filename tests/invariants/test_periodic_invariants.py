@@ -38,7 +38,7 @@ def test_a_smeared_result_always_says_that_metals_are_unvalidated():
 
 
 @pytest.mark.parametrize("other", [{"method": "pbe"}, {"basis": "gth-szv-molopt-sr"},
-                                   {"kpoint_density": 30}])
+                                   {"kpoint_density": 30}, {"pw_cutoff_hartree": 80}])
 def test_a_periodic_set_never_compares_different_methods_basis_sets_or_k_point_densities(other):
     found = compare_periodic([("a", None, periodic_result(SILICON)),
                               ("b", None, periodic_result(SILICON, other))])

@@ -39,4 +39,20 @@ This is from reading PySCF's source; nobody has measured it. Two parts of the gr
 
 The atom-centred grid caused the systematic error of the two silicon references. The runner now keeps the uniform mesh.
 
-**Not run yet:** the cutoff, multigrid and symmetry parts, except for the first rows of the last. PySCF's own time reversal left 36 of 64 k-points and saved 17% of the time, because its density build evaluates the basis functions at all 64 (`nr_rks` in `pyscf/pbc/dft/numint.py`). `runner/periodic/time_reversal.py` uses the reduced set for the density as well. It has not run yet.
+**The cutoff** for silicon (first atom off its site, 2 × 2 × 1 k-points), as the largest change from PySCF's own cutoff. The shift is the change in energy when every atom moves by the same vector, and the net force is the sum of the forces. Both should be zero.
+
+| Share | Cutoff (hartree) | Mesh | Energy (hartree/atom) | Shift (hartree/atom) | Forces (hartree/bohr) | Net force (hartree/bohr) | Stress (hartree/bohr³) | Gap (eV) |
+|---|---|---|---|---|---|---|---|---|
+| 1.0 | 145.3 | 41³ | | -6.5e-10 | | 2.2e-8 | | |
+| 0.8 | 116.2 | 37³ | 1.9e-9 | -3.1e-9 | 3.1e-8 | 4.1e-8 | 7.5e-11 | 1.4e-7 |
+| 0.6 | 87.2 | 33³ | 4.5e-10 | -1.5e-9 | 1.9e-8 | 3.1e-8 | 9.4e-11 | 1.1e-7 |
+| 0.5 | 72.6 | 29³ | 3.2e-8 | -2.2e-8 | 4.5e-7 | 4.9e-7 | 4.8e-10 | -2.3e-7 |
+| 0.4 | 58.1 | 27³ | 3.3e-9 | -5.5e-9 | 2.5e-7 | 2.2e-7 | 1.1e-9 | -2.6e-7 |
+| 0.3 | 43.6 | 23³ | -9.2e-9 | 1.7e-7 | 3.5e-6 | 3.9e-6 | 7.2e-9 | 1.0e-6 |
+| 0.2 | 29.1 | 19³ | -5.2e-7 | -4.4e-7 | 2.0e-5 | 2.1e-5 | 4.1e-8 | -1.1e-5 |
+
+The net force follows the largest error of the forces at every share, so a job can report it as a check of its own mesh. It is zero by symmetry in some crystals, where it says nothing.
+
+**Not run yet:** the cutoff for harder elements and the multigrid part.
+
+**Symmetry** (silicon, 4 × 4 × 4 k-points). PySCF's space-group symmetry left 8 of 64 k-points and took 83.9 s against 105.3 s. PySCF's own time reversal left 36 of 64 k-points and saved 17% of the time, because its density build evaluates the basis functions at all 64 (`nr_rks` in `pyscf/pbc/dft/numint.py`). `runner/periodic/time_reversal.py` uses the reduced set for the density as well. It has not run yet.

@@ -379,7 +379,7 @@ def periodic_summary(job: PeriodicJob,
     the caller does not know it."""
     s, r = job.structure, job.resolved
     step = r.band_gap_method
-    cost = periodic_cost(s, r.value("basis"), r.value("kmesh"))
+    cost = periodic_cost(s, r.value("basis"), r.value("kmesh"), r.value("pw_cutoff_hartree"))
     return PeriodicSummaryOut(
         task=r.task, name=s.name, formula=s.formula, reduced_formula=s.reduced_formula,
         atoms=len(s.elements), slab=s.is_slab, fixed_atoms=len(s.fixed_atoms), role=job.role,

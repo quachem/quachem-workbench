@@ -676,7 +676,8 @@ Provisional. PySCF takes the plane-wave cutoff from the tightest primitive funct
 - **Hybrids keep the uniform mesh on the CPU,** as GPU4PySCF does, in the place of PySCF's atom-centred grids. For PBE0 in silicon that lowers the error of Gaussian density fitting from 8.9e-5 to 1.3e-5 hartree per atom, and from 7.4 to 0.09 meV in the gap.
 - **Half of the k-points.** `runner/periodic/time_reversal.py` computes one of each pair k and -k for semilocal functionals without smearing, whose results are the same for both.
 
-The cutoff itself is PySCF's until the probe shows how low it can go.
+- **The cutoff is a setting,** `pw_cutoff_hartree`, recorded in every result. An element gets a lower default than PySCF's only when the probe has compared its energies, forces, stress and gap at both, in the same basis set (`TESTED_SHARES` in `core/periodic_cost.py`). Any other element keeps PySCF's cutoff, so an element nobody has tested costs time and not accuracy. The list is empty until the harder elements have run.
+- **Each job checks its own mesh.** The forces of a crystal must add up to zero, and in the probe their sum was as large as the largest error of any force. A job whose forces add up to more than 0.0023 eV/Å, a tenth of the default force threshold, carries a warning to raise the cutoff. In a crystal whose symmetry makes every force zero, the check says nothing.
 
 ### Periodic dispersion
 

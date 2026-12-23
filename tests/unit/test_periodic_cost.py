@@ -7,11 +7,12 @@ from pathlib import Path
 import pytest
 from periodic_cases import HBN, MGO, SILICON, UREA
 
+import qchem_workbench.core.periodic_cost as periodic_cost_module
 from qchem_workbench.core.periodic import PeriodicRequest, resolve_periodic
 from qchem_workbench.core.periodic_cost import element_cutoff, periodic_cost, periodic_size
 from qchem_workbench.jobs.targets import RemoteConfig, SlurmConfig, TargetConfig
 from qchem_workbench.runner.errors import CalculationFailed
-from qchem_workbench.runner.periodic.run import refuse_without_memory
+from qchem_workbench.runner.periodic.run import mesh_warning, refuse_without_memory
 
 DZVP = "gth-dzvp-molopt-sr"
 FIXTURES = Path(__file__).parents[1] / "fixtures" / "periodic"
@@ -19,7 +20,7 @@ FIXTURES = Path(__file__).parents[1] / "fixtures" / "periodic"
 
 def test_silicon_gets_the_cutoff_and_the_mesh_of_the_engine_run():
     size = periodic_size(SILICON, DZVP)
-    assert size.cutoff_hartree == pytest.approx(145.26285, abs=1e-4)
+    assert size.cutoff_hartree == 145.3  # PySCF printed 145.26285
     assert (size.pw_mesh, size.basis_functions) == ((41, 41, 41), 26)
 
 
@@ -72,3 +73,29 @@ def test_a_slurm_targets_memory_per_job_is_read_in_gigabytes(setting, gigabytes)
 
 def test_a_local_targets_memory_is_not_known():
     assert TargetConfig(name="local").job_memory_gb() is None
+
+
+def test_an_element_nobody_has_tested_keeps_pyscfs_cutoff_and_the_setting_says_so(monkeypatch):
+    monkeypatch.setattr(periodic_cost_module, "TESTED_SHARES", {(DZVP, "O"): 0.4})
+    setting = resolve_periodic(PeriodicRequest(), MGO).settings["pw_cutoff_hartree"]
+    assert setting.value == pytest.approx(2911.9, abs=0.1) and setting.provisional
+    assert "nobody has tested a lower cutoff for it" in setting.source
+
+
+def test_a_tested_element_gets_its_share_and_stops_setting_the_mesh_for_a_softer_one(monkeypatch):
+    monkeypatch.setattr(periodic_cost_module, "TESTED_SHARES", {
+        (DZVP, "Mg"): 0.3, (DZVP, "O"): 0.4})
+    setting = resolve_periodic(PeriodicRequest(), MGO).settings["pw_cutoff_hartree"]
+    assert setting.value == pytest.approx(0.3 * 2911.9, abs=0.1)
+    assert setting.source.startswith("30% of PySCF's estimate for Mg")
+
+
+def test_a_cutoff_in_the_job_input_sets_the_mesh():
+    resolved = resolve_periodic(PeriodicRequest(pw_cutoff_hartree=58.1), SILICON)
+    assert resolved.settings["pw_cutoff_hartree"].origin == "user"
+    assert periodic_size(SILICON, DZVP, 58.1).pw_mesh == (27, 27, 27)
+
+
+def test_forces_that_do_not_add_up_to_zero_give_a_warning():
+    assert mesh_warning(0.002) is None
+    assert "The forces add up to 0.0100 eV/Å" in mesh_warning(0.01)

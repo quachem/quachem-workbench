@@ -139,6 +139,14 @@ def adsorption_jobs(structure: PeriodicStructure, adsorbate: tuple[int, ...],
     except ValidationError as exc:
         raise InputError(f"{source}: a part of the adsorption set cannot run: "
                          f"{_message(exc)}") from exc
+    if request.pw_cutoff_hartree is None:
+        # The parts hold different elements, and their energies are subtracted, so all three use
+        # the cutoff of the whole.
+        whole = prepare_periodic_job(parts[0][1], request).resolved.settings["pw_cutoff_hartree"]
+        jobs = [(role, prepare_periodic_job(s, request)) for role, s in parts]
+        return [job.model_copy(update={"role": role, "resolved": job.resolved.model_copy(update={
+            "settings": {**job.resolved.settings, "pw_cutoff_hartree": whole}})})
+                for role, job in jobs]
     return [prepare_periodic_job(s, request).model_copy(update={"role": role})
             for role, s in parts]
 
