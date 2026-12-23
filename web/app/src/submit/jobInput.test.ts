@@ -69,3 +69,18 @@ describe("the job input the interface sends", () => {
     expect(buildJobInput({ task: "opt", method: null, basis: null }, [water])).not.toContain("uv_vis");
   });
 });
+
+describe("transition-state and scan inputs", () => {
+  const water = [{ name: "water", source: { kind: "smiles" as const, smiles: "O" }, charge: null }];
+
+  it("writes the IRC choice of a ts job in its own table", () => {
+    const text = buildJobInput({ task: "ts", method: "hf", basis: "def2-svp" }, water, undefined, { ts: { irc: false } });
+    expect(text).toContain('task = "ts"\nmethod = "hf"\nbasis = "def2-svp"\n\n[calculation.ts]\nirc = false\n');
+  });
+
+  it("writes a scan's coordinates as inline tables with 1-based atoms", () => {
+    const text = buildJobInput({ task: "scan", method: null, basis: null }, water, undefined,
+      { scan: { coordinates: [{ kind: "distance", atoms: [1, 2], start: 0.9, stop: 1.3, points: 5 }] } });
+    expect(text).toContain('[calculation.scan]\ncoordinates = [{ kind = "distance", atoms = [1, 2], start = 0.9, stop = 1.3, points = 5 }]\n');
+  });
+});
