@@ -2,9 +2,24 @@
 
 A QM/MM job computes part of a protein, its quantum region, with DFT, and the rest of the protein and its water with the Amber force fields. QM/MM is unvalidated: every job and result carries "QM/MM is unvalidated. Please check your work.", and a quantum region with a metal also carries "Metals are unvalidated. Please check your work."
 
+## Preparing a protein
+
+A preparation job reads a PDB or mmCIF file and writes a protein system for QM/MM. PDBFixer adds missing heavy atoms of the residues present, PROPKA 3 predicts each titratable residue's pKa and the job picks its state at the pH you give, OpenMM adds hydrogens and an 8 Å layer of TIP3P water, and a short minimisation relaxes the hydrogens and water with the heavy atoms restrained. Missing residues are not built: a chain break becomes two charged termini, and the result lists it. Heterogens other than water and ions are removed; to keep a ligand or cofactor, import an Amber topology.
+
+```toml
+[prepare]
+structure = "1l2y.pdb"
+ph = 7.0                        # provisional default
+remove_waters = false
+force_field = "amber-ff14sb-tip3p"
+states = [{ chain = "A", residue_number = 57, state = "HID" }]   # optional: your own choice
+```
+
+`qcw jobs result <job>` lists the pKa values and states, and `qcw jobs system <job> > prepared.system.json` writes the prepared system. In the interface, the preparation's page has "Start QM/MM from this structure".
+
 ## The job file
 
-A QM/MM job reads a protein system (`ProteinSystem`, written by the preparation job or by the import of your Amber topology) and one or more setups (`QmmmSetup`, written by the 3D editor when you select the quantum region). Several setups make a job set.
+A QM/MM job reads a protein system (`ProteinSystem`, written by the preparation job or by the import of your Amber topology) and one or more setups (`QmmmSetup`: the system's content hash, the quantum atoms by index, their charge and multiplicity). Several setups make a job set. Selecting the quantum region in the 3D editor is planned; until then you write the setup file and check it with `qcw qmmm check system.json setup.json`.
 
 ```toml
 [qmmm]
@@ -17,7 +32,7 @@ boundary_charges = "rcd"         # optional; "rcd" (the default) or "z1"
 movable_radius_angstrom = 5.0    # optional
 ```
 
-Run it with `qcw run qmmm.toml`. The workbench checks each setup before the job starts, and refuses one whose cut bonds are not single bonds from an sp3 carbon, that cuts a bond to a metal, that splits a ligand, or whose charge does not match the formal charges of its atoms. The 3D editor runs the same check while you select (`POST /api/v1/qmmm/check`).
+Run it with `qcw run qmmm.toml`, or use New job, Protein (QM/MM), in the interface. The workbench checks each setup before the job starts, and refuses one whose cut bonds are not single bonds from an sp3 carbon, that cuts a bond to a metal, that splits a ligand, or whose charge does not match the formal charges of its atoms. The 3D editor runs the same check while you select (`POST /api/v1/qmmm/check`).
 
 ## Reading the result
 
@@ -27,4 +42,4 @@ Compare energies only between jobs with the same partition hash: the same system
 
 ## Limits
 
-Up to 20,000 atoms, 150 quantum atoms with their link atoms, and 500 movable atoms. Single points and optimisations only; no frequencies, transition states, excited states or periodic boundaries. The environment is not polarised by the quantum region. Protein preparation from a PDB entry and the editor's QM/MM selection are planned.
+Up to 20,000 atoms, 150 quantum atoms with their link atoms, and 500 movable atoms. Single points and optimisations only; no frequencies, transition states, excited states or periodic boundaries. The environment is not polarised by the quantum region. Selecting the quantum region in the 3D editor is planned.
