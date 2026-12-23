@@ -233,3 +233,49 @@
 .qcw-keys td + td {
   font-family: var(--font-ui);
 }
+.qcw-main {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  min-height: 0;
+}
+.qcw-panel {
+  width: 240px;
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 6px 12px;
+  border-left: 1px solid var(--border);
+  font-size: 12px;
+}
+.qcw-panel h3 {
+  margin: 10px 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.qcw-panel ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.qcw-panel button:not(.qcw-link) {
+  height: 26px;
+  padding: 0 8px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--control);
+  border-radius: 6px;
+  font: inherit;
+  cursor: pointer;
+}
+.qcw-kpoints {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 6px;
+}
+.qcw-kpoints input {
+  width: 4em;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--control);
+  border-radius: 4px;
+}

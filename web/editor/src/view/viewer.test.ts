@@ -47,8 +47,25 @@ function resources(viewer: MoleculeViewer) {
   return { geometries, materials };
 }
 
+function meshes(viewer: MoleculeViewer): THREE.Mesh[] {
+  const out: THREE.Mesh[] = [];
+  (viewer as unknown as { scene: THREE.Scene }).scene.traverse((object) => {
+    if (object instanceof THREE.Mesh) out.push(object);
+  });
+  return out;
+}
+
 describe("MoleculeViewer", () => {
-  it("draws 50 frames with a focused, selected atom from the same 3 geometries and 5 materials", () => {
+  it("test_draw_uses_one_mesh_per_material", () => {
+    const viewer = new MoleculeViewer(document.createElement("div"), DRAWING);
+    viewer.show(WATER, { focus: null });
+    // Atoms, bonds and the selected atom's halo: one instanced mesh each.
+    const instanced = meshes(viewer).filter((m) => m instanceof THREE.InstancedMesh) as THREE.InstancedMesh[];
+    expect(instanced.map((m) => m.count)).toEqual([3, 1, 2]);
+    viewer.dispose();
+  });
+
+  it("draws 50 frames with a focused, selected atom from the same shared geometries and materials", () => {
     const viewer = new MoleculeViewer(document.createElement("div"), DRAWING);
     const geometries = new Set<THREE.BufferGeometry>();
     const materials = new Set<THREE.Material>();
@@ -58,8 +75,20 @@ describe("MoleculeViewer", () => {
       now.geometries.forEach((g) => geometries.add(g));
       now.materials.forEach((m) => materials.add(m));
     }
-    // A sphere, a cylinder and a torus; red, white and bond-grey atoms and bonds, the halo, the ring.
-    expect([geometries.size, materials.size]).toEqual([3, 5]);
+    // A sphere, a cylinder and a torus; the atom and bond material, the halo and the ring.
+    expect([geometries.size, materials.size]).toEqual([3, 3]);
+    viewer.dispose();
+  });
+
+  it("test_pick_returns_atom_from_instance_id", () => {
+    const viewer = new MoleculeViewer(document.createElement("div"), DRAWING);
+    viewer.show(WATER, { focus: null });
+    const atoms = meshes(viewer).find((m) => m instanceof THREE.InstancedMesh && m.count === 3)!;
+    const hits: THREE.Intersection[] = [];
+    atoms.raycast(new THREE.Raycaster(new THREE.Vector3(0, 0.7572, 10), new THREE.Vector3(0, 0, -1)), hits);
+    const first = hits.sort((a, b) => a.distance - b.distance)[0]!;
+    expect(first.instanceId).toBe(1);
+    expect((atoms.userData as { targets: unknown[] }).targets[first.instanceId!]).toEqual({ atom: 1 });
     viewer.dispose();
   });
 
@@ -74,40 +103,36 @@ describe("MoleculeViewer", () => {
     expect(resources(viewer).geometries.size).toBe(0);
   });
 
-  it("frees the material of a colour that no atom uses any more, and keeps sharing one per colour", () => {
-    const viewer = new MoleculeViewer(document.createElement("div"), DRAWING);
-    viewer.display.colours.set(1, "#4de1ff");
-    viewer.display.colours.set(2, "#4de1ff");
-    viewer.show(WATER, { focus: null });
-    const cyan = [...(viewer as unknown as { materials: Map<string, THREE.Material> }).materials.entries()].filter(([key]) => key.startsWith("#4de1ff"));
-    expect(cyan.length).toBe(1);
-    let freed = 0;
-    cyan[0]![1].addEventListener("dispose", () => freed++);
-    viewer.display.colours.clear();
-    viewer.show(WATER, { focus: null });
-    expect(freed).toBe(1);
-    expect([...(viewer as unknown as { materials: Map<string, THREE.Material> }).materials.keys()].some((key) => key.startsWith("#4de1ff"))).toBe(false);
-    viewer.dispose();
-  });
-
   it("gives each atom label the view's background and an offset, so the label text keeps its contrast over any atom colour", () => {
     const host = document.createElement("div");
     const viewer = new MoleculeViewer(host, DRAWING);
     viewer.display.labels = true;
     viewer.show(WATER, { focus: null });
-    const label = host.querySelector(".qcw-atom-label") as HTMLElement | null;
-    // CSS2DRenderer adds the labels to the DOM on the next render; read them from the scene instead.
     const objects: HTMLElement[] = [];
     (viewer as unknown as { scene: THREE.Scene }).scene.traverse((o) => {
       const element = (o as unknown as { element?: HTMLElement }).element;
       if (element) objects.push(element);
     });
-    expect(label === null || label instanceof HTMLElement).toBe(true);
     expect(objects.map((e) => [e.textContent, e.style.color, e.style.backgroundColor])).toEqual([
       ["O1", "rgb(232, 234, 237)", "rgb(20, 23, 28)"],
       ["H2", "rgb(232, 234, 237)", "rgb(20, 23, 28)"],
       ["H3", "rgb(232, 234, 237)", "rgb(20, 23, 28)"],
     ]);
+    viewer.dispose();
+  });
+
+  it("labels only the selected atoms above 500 atoms", () => {
+    const viewer = new MoleculeViewer(document.createElement("div"), DRAWING);
+    viewer.display.labels = true;
+    const n = 600;
+    viewer.show({ structures: [{ elements: Array(n).fill("H"), coordinates_angstrom: Array.from({ length: n }, (_, i) => [i, 0, 0] as [number, number, number]), bonds: [] }],
+      active: 0, selection: [4, 9] }, { focus: null });
+    const texts: string[] = [];
+    (viewer as unknown as { scene: THREE.Scene }).scene.traverse((o) => {
+      const element = (o as unknown as { element?: HTMLElement }).element;
+      if (element) texts.push(element.textContent ?? "");
+    });
+    expect(texts).toEqual(["H5", "H10"]);
     viewer.dispose();
   });
 
@@ -128,6 +153,20 @@ describe("MoleculeViewer", () => {
     viewer.show(grow(2), { focus: null });
     viewer.show(grow(3), { focus: null });
     expect(fits.length).toBe(2);
+    viewer.dispose();
+  });
+
+  it("draws the twelve cell edges and the images it is asked for", () => {
+    const viewer = new MoleculeViewer(document.createElement("div"), DRAWING);
+    const crystal: ViewState = { structures: [{ elements: ["O"], coordinates_angstrom: [[0, 0, 0]], bonds: [],
+      lattice: [[3, 0, 0], [0, 3, 0], [0, 0, 3]], pbc: [true, true, false] }], active: 0, selection: [] };
+    viewer.display.images = [1, 1, 1];
+    viewer.show(crystal, { focus: null });
+    const lines: THREE.LineSegments[] = [];
+    (viewer as unknown as { scene: THREE.Scene }).scene.traverse((o) => { if (o instanceof THREE.LineSegments) lines.push(o); });
+    expect(lines[0]!.geometry.getAttribute("position").count).toBe(24);
+    // The home cell and 8 images in the periodic a-b plane: nine atom meshes.
+    expect(meshes(viewer).filter((m) => m instanceof THREE.InstancedMesh).length).toBe(9);
     viewer.dispose();
   });
 });

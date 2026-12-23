@@ -20,6 +20,7 @@ const viewer = vi.hoisted(() => ({
 
 vi.mock("../view/viewer", () => ({
   drawingFrom: () => ({ radius: new Map(), colour: new Map(), palette: {} }),
+  hidesWaters: () => false,
   MoleculeViewer: class {
     display = viewer.display;
     fit(...args: unknown[]) {
@@ -43,6 +44,12 @@ vi.mock("../view/viewer", () => ({
     }
     pointOnViewPlane(x: number) {
       return [x / 100, 0, 0];
+    }
+    represent(...args: unknown[]) {
+      viewer.calls.push(["represent", ...args]);
+    }
+    colourScheme(...args: unknown[]) {
+      viewer.calls.push(["colourScheme", ...args]);
     }
     orbit() {}
     zoom() {}
@@ -594,5 +601,34 @@ describe("the editor's keys and toolbar", () => {
     fireEvent.change(menu, { target: { value: "methyl" } });
     await screen.findByText("fragment: pick the atom to attach to, or a hydrogen to replace:");
     expect(client.input).toHaveBeenCalledWith(SID, "fragment methyl", "mouse");
+  });
+
+  it("test_editor_shows_the_metal_note_when_a_metal_is_added", async () => {
+    const zinc: EditorStateOut = { ...H2, revision: 1, structures: [{ ...H2_STRUCTURE, elements: ["H", "Zn"], has_metal: true }] };
+    client.input.mockResolvedValueOnce(reply({ state: zinc, feedback: [{ kind: "echo", text: "element Zn, 2" }] }));
+    await mount();
+    expect(screen.queryByTestId("metal-note")).toBeNull();
+    const line = screen.getByTestId("command-input");
+    fireEvent.change(line, { target: { value: "element Zn, 2" } });
+    fireEvent.keyDown(line, { key: "Enter" });
+    const note = await screen.findByTestId("metal-note");
+    expect(note.textContent).toContain("Metals are unvalidated. Please check your work.");
+    fireEvent.click(screen.getByText("Dismiss"));
+    expect(screen.queryByTestId("metal-note")).toBeNull();
+  });
+
+  it("asks the viewer to show a representation the service answers with", async () => {
+    client.input.mockResolvedValueOnce(reply({ action: { name: "represent", args: { representation: "sticks", atoms: [0], shown: true } } }));
+    await mount();
+    const line = screen.getByTestId("command-input");
+    fireEvent.change(line, { target: { value: "show sticks, index 1" } });
+    fireEvent.keyDown(line, { key: "Enter" });
+    await waitFor(() => expect(viewer.calls).toContainEqual(["represent", "sticks", [0], true]));
+  });
+
+  it("shows the file reader's notes once when the session opens", async () => {
+    client.open.mockResolvedValueOnce({ ...H2, notes: ["1 alternate location dropped; the editor keeps the location with the highest occupancy"] });
+    await mount();
+    expect(screen.getByTestId("output").textContent).toContain("1 alternate location dropped");
   });
 });
