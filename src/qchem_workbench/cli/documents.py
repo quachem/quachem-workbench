@@ -202,7 +202,8 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
               files=(list[OutputFileOut], ...),
               trust_label=(Literal["Computed by your script"], ...),
               unvalidated_notes=(list[str], ...)),
-    _document("qcw.script.v1", script=(ScriptOut, ...)),
+    # path is the file --out wrote, or null when the script was printed.
+    _document("qcw.script.v1", script=(ScriptOut, ...), path=(str | None, None)),
     _document("qcw.job-script.v1", job_script=(JobScriptOut, ...)),
     # The starter templates; with --write, written names the file the chosen one went to.
     _document("qcw.templates.v1", templates=(list[ScriptTemplateOut], ...),

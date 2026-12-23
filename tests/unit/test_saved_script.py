@@ -326,3 +326,11 @@ def test_a_job_without_a_symmetry_number_says_so(water):
 def test_a_search_without_a_reaction_path_says_so(water):
     text = saved(water, Task.TS, blocks={"irc": None}, ts={"irc": False})
     assert "did not follow the reaction path (IRC)" in words(text) and "irc=True" not in text
+
+
+def test_a_result_without_a_setting_the_script_needs_is_refused(water):
+    result = job(water, method="hf")
+    settings = {k: v for k, v in result.provenance.settings.items() if k != "scf_max_cycle"}
+    old = result.model_copy(update={"provenance": result.provenance.model_copy(
+        update={"settings": settings})})
+    assert "no scf_max_cycle" in refusal(water, old)

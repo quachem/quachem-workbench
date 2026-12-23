@@ -125,6 +125,7 @@ from ..remote.images import (
 )
 from ..remote.loginflow import device_login_url
 from ..remote.runner_files import ensure_runner
+from ..saved_script import script_refusal
 from ..service.audit import record_change
 from ..service.auth import TooManyCodes, UnsafeTokenFile, health_proof
 from ..service.home import default_projects_folder, default_projects_root
@@ -1065,6 +1066,7 @@ def job_result(job_id: str, ctx: Ctx, who: Who
     return ResultOut(job_id=job_id,
                      summary=result_summary(result, uv_vis_display(ctx, job_id), notes,
                                             nmr_display=nmr_display(ctx, result)),
+                     script_refusal=script_refusal(spec.name, spec.molecule, result),
                      result=result)
 
 

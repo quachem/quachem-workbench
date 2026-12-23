@@ -7,6 +7,7 @@ import { MockWorkbench } from "../api/mock/mockApi";
 import { ApiProvider } from "../app/api-context";
 import { LiveProvider } from "../live/LiveProvider";
 import { downloadText } from "../ui/download";
+import { takeHandedScript } from "../submit/scriptHandoff";
 import { JobPage } from "./JobScreen";
 
 vi.mock("../ui/download", async (original) => ({ ...(await original<typeof import("../ui/download")>()), downloadText: vi.fn() }));
@@ -453,5 +454,41 @@ describe("a transition-state search and a scan", () => {
     await user.click(screen.getByRole("button", { name: /Search for a transition state from point/ }));
     await waitFor(() => expect(search).toHaveBeenCalledTimes(1));
     expect(search.mock.calls[0]![0]).toBe("job-hcn-scan");
+  });
+});
+
+describe("the Export tab's PySCF script", () => {
+  const TEXT = "from pyscf import gto\nprint('Total energy')\n";
+
+  /** A mock whose job-water ran on a real engine, so the service offers its script. */
+  function withScript() {
+    const mock = new MockWorkbench({ clock: { now: () => NINE } });
+    const result = mock.result.bind(mock);
+    vi.spyOn(mock, "result").mockImplementation(async (id) => ({ ...(await result(id)), script_refusal: null }));
+    vi.spyOn(mock, "jobScript").mockResolvedValue({ job_id: "job-water", origin: "generated", name: "water-opt-freq.py", text: TEXT,
+      sha256: "a".repeat(64), device: "gpu", time_limit_minutes: 1440, inputs: [] });
+    return mock;
+  }
+
+  it("downloads the script under the name the service gives it", async () => {
+    setup("job-water", withScript());
+    await userEvent.click(await screen.findByRole("tab", { name: "Export" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Download the script (.py)" }));
+    await waitFor(() => expect(downloadText).toHaveBeenCalledWith("water-opt-freq.py", TEXT, "text/x-python"));
+  });
+
+  it("hands the script, its name and its device to New job", async () => {
+    setup("job-water", withScript());
+    await userEvent.click(await screen.findByRole("tab", { name: "Export" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Open as a script job" }));
+    await waitFor(() => expect(takeHandedScript()).toEqual(
+      { fileName: "water-opt-freq.py", text: TEXT, device: "gpu", inputs: [], timeLimitMinutes: null }));
+  });
+
+  it("gives the reason and no button for a job the workbench cannot save", async () => {
+    setup("job-water");
+    await userEvent.click(await screen.findByRole("tab", { name: "Export" }));
+    expect(await screen.findByText(/cannot save this job as a script: the demonstration target wrote stand-in values/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Open as a script job" })).toBeNull();
   });
 });

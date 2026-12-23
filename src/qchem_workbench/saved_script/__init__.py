@@ -17,7 +17,12 @@ from ..core.script import SCRIPT_MAX_BYTES
 from . import ground, saddle, spectra, vibrations
 from .writer import Script, ScriptRefused, comment, file_stem, one_line
 
-__all__ = ["SavedScript", "ScriptRefused", "save_as_script"]
+__all__ = ["OTHER_ENGINE_REFUSAL", "SavedScript", "ScriptRefused", "save_as_script",
+           "script_refusal"]
+
+# Why a QM/MM job and a protein preparation have no script.
+OTHER_ENGINE_REFUSAL = ("it combines OpenMM with the workbench's own code for proteins, which a "
+                        "plain PySCF script does not have")
 
 _TASK_TEXT = {Task.SINGLE_POINT: "a single point", Task.OPT: "an optimisation",
               Task.FREQ: "frequencies", Task.OPT_FREQ: "an optimisation and frequencies",
@@ -96,6 +101,23 @@ def save_as_script(name: str, molecule: Molecule | None, result: Result) -> Save
     """The script of the finished calculation `name`, which started from `molecule`;
     ScriptRefused with the reason when a script would not give the job's numbers."""
     _check(molecule, result)
+    try:
+        return _write(name, molecule, result)
+    except KeyError as exc:  # a result that an older workbench wrote
+        raise ScriptRefused(f"the job's record has no {exc.args[0]}, which the script "
+                            "needs; an older workbench wrote it") from exc
+
+
+def script_refusal(name: str, molecule: Molecule | None, result: Result) -> str | None:
+    """Why the workbench cannot save the job as a script, or None when it can."""
+    try:
+        save_as_script(name, molecule, result)
+    except ScriptRefused as exc:
+        return str(exc)
+    return None
+
+
+def _write(name: str, molecule: Molecule, result: Result) -> SavedScript:
     p = result.provenance
     devices = _devices(result)
     gpu = any(device == "gpu" for device, _ in devices)

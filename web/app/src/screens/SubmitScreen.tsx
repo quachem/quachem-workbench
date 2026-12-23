@@ -30,6 +30,7 @@ import { DEFAULT_SCAN, DEFAULT_TS } from "../submit/jobInput";
 import { ScriptStep } from "../submit/ScriptStep";
 import { ProteinJobForm } from "../submit/ProteinJobForm";
 import { takeHandedSystem } from "../submit/proteinHandoff";
+import { takeHandedScript } from "../submit/scriptHandoff";
 import { MoleculeList } from "../submit/MoleculeList";
 import { LookupNotice } from "../submit/MoleculeSources";
 import { MoleculeRow } from "../submit/MoleculeRow";
@@ -82,8 +83,10 @@ export function SubmitScreen({ project }: { project?: string }) {
   const targets = useQuery({ queryKey: ["targets"], queryFn: () => api.targets() });
   // A structure handed over by another screen (handoff.ts) is the first molecule; it is cleared
   // once the form holds it.
+  // A script handed over by a finished job's Export tab opens the form on "Your script" with it.
+  const [handedScript] = useState(() => takeHandedScript());
   const [d, setD] = useState<Draft>(() => ({ project: project ?? "", molecules: [handedStructure() ?? emptyMolecule()], task: "opt-freq",
-    method: null, basis: null, uvVis: NO_UV_VIS, mode: "preset", script: emptyScript(), target: "", device: "auto", startAt: null,
+    method: null, basis: null, uvVis: NO_UV_VIS, mode: handedScript ? "script" : "preset", script: handedScript ?? emptyScript(), target: "", device: "auto", startAt: null,
     priority: "0", after: [], setName: "" }));
   useEffect(() => clearHandedStructure(), []);
   // A prepared protein handed over by a preparation's job page opens the protein form with it.
