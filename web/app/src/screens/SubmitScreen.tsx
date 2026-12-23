@@ -29,8 +29,8 @@ import { ScanStep, TsStep } from "../submit/TsScanStep";
 import { DEFAULT_SCAN, DEFAULT_TS } from "../submit/jobInput";
 import { ScriptStep } from "../submit/ScriptStep";
 import { ProteinJobForm } from "../submit/ProteinJobForm";
-import { takeHandedSystem } from "../submit/proteinHandoff";
-import { takeHandedScript } from "../submit/scriptHandoff";
+import { clearHandedSystem, handedSystem } from "../submit/proteinHandoff";
+import { clearHandedScript, handedScript } from "../submit/scriptHandoff";
 import { MoleculeList } from "../submit/MoleculeList";
 import { LookupNotice } from "../submit/MoleculeSources";
 import { MoleculeRow } from "../submit/MoleculeRow";
@@ -84,14 +84,14 @@ export function SubmitScreen({ project }: { project?: string }) {
   // A structure handed over by another screen (handoff.ts) is the first molecule; it is cleared
   // once the form holds it.
   // A script handed over by a finished job's Export tab opens the form on "Your script" with it.
-  const [handedScript] = useState(() => takeHandedScript());
+  const [handed] = useState(() => handedScript());
   const [d, setD] = useState<Draft>(() => ({ project: project ?? "", molecules: [handedStructure() ?? emptyMolecule()], task: "opt-freq",
-    method: null, basis: null, uvVis: NO_UV_VIS, mode: handedScript ? "script" : "preset", script: handedScript ?? emptyScript(), target: "", device: "auto", startAt: null,
+    method: null, basis: null, uvVis: NO_UV_VIS, mode: handed ? "script" : "preset", script: handed ?? emptyScript(), target: "", device: "auto", startAt: null,
     priority: "0", after: [], setName: "" }));
-  useEffect(() => clearHandedStructure(), []);
+  useEffect(() => { clearHandedStructure(); clearHandedScript(); clearHandedSystem(); }, []);
   // A prepared protein handed over by a preparation's job page opens the protein form with it.
-  const [handedSystem] = useState(() => takeHandedSystem());
-  const [protein, setProtein] = useState(handedSystem !== null);
+  const [system] = useState(() => handedSystem());
+  const [protein, setProtein] = useState(system !== null);
   const [startText, setStartText] = useState("");
   // One molecule per row, or all the molecules of a job set as a list. Both edit the same draft.
   const [listMode, setListMode] = useState(false);
@@ -167,7 +167,7 @@ export function SubmitScreen({ project }: { project?: string }) {
     return (<>
       <h1 className="mb-3">New job</h1>
       {kindSwitch}
-      <ProteinJobForm project={chosen} handed={handedSystem} />
+      <ProteinJobForm project={chosen} handed={system} />
     </>);
   }
   return (

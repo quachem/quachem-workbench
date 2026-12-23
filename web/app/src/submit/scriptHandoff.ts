@@ -10,9 +10,12 @@ export function handScriptToNewJob(script: Pick<ScriptOut, "name" | "text" | "de
   handed = { ...emptyScript(), fileName: script.name, text: script.text, device: script.device };
 }
 
-/** The script handed to New job, or null; taking it clears it. */
-export function takeHandedScript(): ScriptDraft | null {
-  const script = handed;
+/** The script handed to New job, or null. Reading it changes nothing: React can start to render New job and
+ *  drop that render, so the form clears the script only once it is on the page. */
+export function handedScript(): ScriptDraft | null {
+  return handed;
+}
+
+export function clearHandedScript(): void {
   handed = null;
-  return script;
 }

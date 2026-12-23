@@ -7,7 +7,7 @@ import { MockWorkbench } from "../api/mock/mockApi";
 import { ApiProvider } from "../app/api-context";
 import { LiveProvider } from "../live/LiveProvider";
 import { downloadText } from "../ui/download";
-import { takeHandedScript } from "../submit/scriptHandoff";
+import { handedScript } from "../submit/scriptHandoff";
 import { JobPage } from "./JobScreen";
 
 vi.mock("../ui/download", async (original) => ({ ...(await original<typeof import("../ui/download")>()), downloadText: vi.fn() }));
@@ -481,7 +481,7 @@ describe("the Export tab's PySCF script", () => {
     setup("job-water", withScript());
     await userEvent.click(await screen.findByRole("tab", { name: "Export" }));
     await userEvent.click(await screen.findByRole("button", { name: "Open as a script job" }));
-    await waitFor(() => expect(takeHandedScript()).toEqual(
+    await waitFor(() => expect(handedScript()).toEqual(
       { fileName: "water-opt-freq.py", text: TEXT, device: "gpu", inputs: [], timeLimitMinutes: null }));
   });
 
