@@ -35,6 +35,8 @@ FailureReason = Literal[
     # A cluster's own environment lacks a package version the calculation needs
     # (core/engine_features.py).
     "engine_version_unsupported",
+    # A QM/MM job whose setup its own checks refuse (core/qmmm.py, check_setup).
+    "qmmm_setup_invalid",
     # A transition-state search that did not reach a saddle point (runner/ts.py), and a relaxed
     # scan none of whose points converged (runner/scan.py).
     "ts_search_not_converged", "scan_not_converged",

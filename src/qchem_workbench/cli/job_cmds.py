@@ -1,6 +1,7 @@
 """qcw submit, qcw jobs ... and qcw sets ...: jobs through the workbench service."""
 
 import base64
+import json
 import queue
 import re
 import threading
@@ -21,6 +22,8 @@ from ..core.errors import InputError, SettingError
 from ..core.inputfile import (
     JobInput,
     load_job_input,
+    prepare_payload,
+    qmmm_payload,
     referenced_files,
     refuse_roles,
     script_payload,
@@ -35,9 +38,13 @@ from ..core.methods import METHODS
 from ..core.minimum import not_minimum_label
 from ..core.molecule import format_xyz
 from ..core.nmr_step import check_nmr_basis_covers
+from ..core.qmmm import QmmmRequest
+from ..core.qmmm_job import prepare_qmmm_job
+from ..core.qmmm_methods import qmmm_methods_paragraph
+from ..core.qmmm_result import QmmmResult
 from ..core.script import resolve_script
 from ..core.ts_settings import check_scan_atoms
-from ..core.units import HARTREE_TO_EV
+from ..core.units import HARTREE_TO_EV, HARTREE_TO_KJ_PER_MOL
 from . import common
 from .client import ApiError, ServiceClient, ServiceUnavailable, parse_events
 from .common import (
@@ -103,6 +110,23 @@ def _check_file_name(source: Path, name: str) -> None:
             "letter, a ':' or a backslash")
 
 
+def _qmmm_files(job: JobInput, device: str | None) -> dict[str, str]:
+    """Check each setup of a [qmmm] table as the service will, and return the setup, system and
+    topology files by name as base64 text for the request body."""
+    table = job.qmmm
+    request = QmmmRequest.model_validate(table.model_dump(exclude={"setup", "system",
+                                                                   "topology"}))
+    if device is not None:
+        request = request.model_copy(update={"device": device})
+    setups, system, topology = qmmm_payload(job)
+    for name, setup in setups:
+        prepare_qmmm_job(system, setup, request, topology, source=f"{job.source_path}: {name}")
+    raw = {table.system: system, **({table.topology: topology} if table.topology else {})}
+    for name in table.setup_names():
+        raw[name] = (job.base_dir / name).read_bytes()
+    return {name: base64.b64encode(data).decode("ascii") for name, data in raw.items()}
+
+
 def read_input(path: Path, as_json: bool,
                device: str | None = None) -> tuple[str, dict[str, str], dict[str, str]]:
     """Check a job input and the files it names on this computer, so that errors name the
@@ -129,6 +153,11 @@ def read_input(path: Path, as_json: bool,
             build_molecules(job)
             script_files = {name: base64.b64encode(data).decode("ascii") for name, data in
                             {request.file: text.encode("utf-8"), **inputs}.items()}
+        elif job.qmmm is not None:
+            script_files = _qmmm_files(job, device)
+        elif job.prepare is not None:
+            script_files = {job.prepare.structure: base64.b64encode(
+                prepare_payload(job)).decode("ascii")}
         else:
             _check_calculation(job, device)
         files = {}
@@ -850,6 +879,16 @@ def result(job_id: Annotated[str, typer.Argument(help="Job ID")],
         emit(document("qcw.script-result.v1", **body), as_json,
              lambda: _print_script_result(body))
         return
+    if body.get("kind") == "prepare-protein":
+        emit(document("qcw.preparation-result.v1", **body), as_json,
+             lambda: [typer.echo(line) for line in preparation_result_lines(body)])
+        return
+    if body.get("kind") == "qmmm":
+        result = QmmmResult.model_validate(body["result"])
+        methods = qmmm_methods_paragraph(result)
+        emit(document("qcw.qmmm-result.v1", **body, methods_paragraph=methods), as_json,
+             lambda: [typer.echo(line) for line in qmmm_result_lines(body, methods)])
+        return
     annotations, problem = None, None
     try:
         annotations = client.get(_url("jobs", job_id, "ir-annotations"))
@@ -873,6 +912,52 @@ def result(job_id: Annotated[str, typer.Argument(help="Job ID")],
             typer.echo(f"  Warning: {problem}")
     emit(document("qcw.result.v1", **body, annotations=annotations,
                   annotations_problem=problem), as_json, text)
+
+
+def preparation_result_lines(body: dict) -> list[str]:
+    """A preparation's result as `qcw jobs result` prints it: the status, the size, each
+    titratable residue's pKa and state, the chain breaks and the warnings."""
+    result = body["result"]
+    lines = list(body["unvalidated_notes"]) + [f"status: {result['status']}"]
+    if result["failure"]:
+        lines.append(f"failed: {result['failure']['reason']}: {result['failure']['message']}")
+    if result["atom_count"] is not None:
+        lines.append(f"{result['atom_count']} atoms, {result['water_count']} waters")
+    for entry in result["protonation"]:
+        pka = f"pKa {entry['pka']:.2f}" if entry["pka"] is not None else "no pKa"
+        lines.append(f"{entry['chain']}{entry['residue_number']} {entry['residue']}: {pka}, "
+                     f"{entry['state']} ({entry['source']})")
+    lines.extend(f"warning: {w}" for w in result["warnings"])
+    return lines
+
+
+def qmmm_result_lines(body: dict, methods: str) -> list[str]:
+    """A QM/MM job's result as `qcw jobs result` prints it: the notes, the status, each energy in
+    hartree and kJ/mol, the boundary and the methods paragraph."""
+    result = body["result"]
+    lines = list(body["unvalidated_notes"])
+    lines.append(f"status: {result['status']}")
+    if result["failure"]:
+        lines.append(f"failed: {result['failure']['reason']}: {result['failure']['message']}")
+    energies = result.get("energies")
+    if energies:
+        names = (("total_hartree", "total energy"),
+                 ("embedded_quantum_hartree", "embedded quantum region"),
+                 ("classical_hartree", "classical (MM) energy"),
+                 ("classical_environment_hartree", "  classical environment"),
+                 ("quantum_classical_lj_hartree", "  quantum-classical Lennard-Jones"),
+                 ("boundary_bonded_hartree", "  bonded terms across the boundary"))
+        for key, label in names:
+            value = energies[key]
+            lines.append(f"{label}: {value:.10f} hartree ({value * HARTREE_TO_KJ_PER_MOL:.3f} "
+                         "kJ/mol)")
+    prov = result["provenance"]
+    lines.append(f"quantum atoms: {len(prov['quantum_atoms'])}, link atoms: "
+                 f"{len(prov['boundary_bonds'])}, movable atoms: {len(prov['movable_atoms'])}, "
+                 f"boundary charges: {prov['boundary_scheme'].upper()}")
+    lines.append(f"partition: {result['partition_hash']}")
+    lines.append(methods)
+    return lines
 
 
 def script_result_lines(body: dict) -> list[str]:
@@ -964,6 +1049,17 @@ def script(job_id: Annotated[str, typer.Argument(help="Job ID")],
     body = api(as_json, lambda: client.get(_url("jobs", job_id, "script")))
     emit(document("qcw.script.v1", script=body), as_json,
          lambda: typer.echo(body["text"], nl=False))
+
+
+@jobs_app.command("system", help="Print the protein system a finished preparation or QM/MM "
+                  "job made, as ProteinSystem JSON; a QM/MM job's movable atoms are at their "
+                  "final coordinates. Example: qcw jobs system ID > prepared.system.json")
+def system(job_id: Annotated[str, typer.Argument(help="Job ID")],
+           as_json: JsonOption = False) -> None:
+    client = common.service(None, as_json)
+    body = api(as_json, lambda: client.get(_url("jobs", job_id, "system")))
+    emit(document("qcw.system.v1", system=body), as_json,
+         lambda: typer.echo(json.dumps(body, indent=1)))
 
 
 @jobs_app.command("job-script", help="Print the batch script (Slurm) or launch script (SSH "

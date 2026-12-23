@@ -47,14 +47,35 @@ from ..chem.materialise import build_molecules
 from ..core.basis import check_basis_covers, check_method_basis_covers
 from ..core.bundle import OUTPUT_DIR, RESULT_FILE
 from ..core.calculation import ResolvedCalculation, resolve
+from ..core.defaults import QMMM_DEFAULTS
 from ..core.edit_history import EditHistory
 from ..core.engine_features import refusal as engine_refusal
 from ..core.errors import InputError, SettingError
 from ..core.ids import ID_PATTERN, is_plain_id
-from ..core.inputfile import JobInput, parse_job_input, refuse_roles, script_payload
+from ..core.inputfile import (
+    JobInput,
+    parse_job_input,
+    prepare_payload,
+    qmmm_payload,
+    refuse_roles,
+    script_payload,
+)
 from ..core.methods import METHODS
 from ..core.molecule import Molecule
 from ..core.nmr_step import check_nmr_basis_covers
+from ..core.prepare import PrepareJob
+from ..core.prepare_result import PreparationResult
+from ..core.protein import ProteinSystem
+from ..core.qmmm import (
+    QmmmRequest,
+    boundary_bonds,
+    check_setup,
+    metal_note,
+    movable_atoms,
+    open_shell_metal_note,
+)
+from ..core.qmmm_job import QmmmFile, QmmmJob, prepare_qmmm_job
+from ..core.qmmm_result import QmmmResult, final_system
 from ..core.result import Result, is_stub, read_result
 from ..core.script import ScriptJob, resolve_script
 from ..core.script_result import ScriptResult, read_job_result
@@ -148,12 +169,16 @@ from .models import (
     JobState,
     MoveIn,
     PasswordIn,
+    PreparationResultOut,
     PriorityIn,
     ProgressData,
     ProjectIn,
     ProjectOut,
     ProjectPatch,
     PromptFieldOut,
+    QmmmCheckIn,
+    QmmmCheckOut,
+    QmmmResultOut,
     RebuildOut,
     RegisterIn,
     RemoteFactsOut,
@@ -380,7 +405,9 @@ def _set_out(ctx: ApiContext, record: JobSetRecord,
     names = project_names if project_names is not None else ctx.storage.project_names()
     jobs = [job_out(views[j], ctx.storage, paths, names, {record.set_id: record.name})
             for j in record.job_ids if j in views]
-    kind = "script" if any(j.kind == "script" for j in jobs) else "calculation"
+    kinds = {j.kind for j in jobs}
+    kind = ("script" if "script" in kinds else "qmmm" if "qmmm" in kinds
+            else "prepare-protein" if "prepare-protein" in kinds else "calculation")
     return SetOut(set_id=record.set_id, project_id=record.project_id, name=record.name,
                   created_at=record.created_at, route=record.route, actor=record.actor,
                   kind=kind, set_kind=record.kind, jobs=jobs)
@@ -630,6 +657,8 @@ def _submit(ctx: ApiContext, who: Caller, *, project_id: str,
             edits: Sequence[EditHistory | None] = (), names: Sequence[str] = (),
             script: ScriptJob | None = None,
             script_inputs: Mapping[str, bytes] | None = None,
+            qmmm_jobs: Sequence[QmmmJob] = (),
+            prepare_jobs: Sequence[PrepareJob] = (),
             nmr_set: Any = None, reaction_set: Any = None,
             calculations: Sequence[ResolvedCalculation] = ()) -> SubmissionOut:
     """edits: each molecule's history in the 3D editor, in molecule order, or none. names: each
@@ -640,6 +669,9 @@ def _submit(ctx: ApiContext, who: Caller, *, project_id: str,
     NmrSetInfo). reaction_set: the roles of a reaction set's members, one per molecule, and
     calculations: each molecule's own calculation, in molecule order."""
     config = _target_config(ctx, target)
+    if (qmmm_jobs or prepare_jobs) and (config.kind == "stub" or config.engine == "stub"):
+        raise InvalidOperation(f"the target {target} runs the stub engine, which writes no "
+                               "stand-in QM/MM or preparation results; choose another target")
     for calc in ([calculation] if calculation is not None else []) + list(calculations):
         _refuse_unsupported(ctx, config, calc)
     histories = list(edits) + [None] * (len(molecules) - len(edits))
@@ -660,6 +692,8 @@ def _submit(ctx: ApiContext, who: Caller, *, project_id: str,
             molecules=tuple(NewJob(name=name(i, m), molecule=m,
                                    approval_reasons=job_reasons(m, target, limits) if held else (),
                                    edit=histories[i],
+                                   qmmm=qmmm_jobs[i] if qmmm_jobs else None,
+                                   prepare=prepare_jobs[i] if prepare_jobs else None,
                                    calculation=calculations[i] if calculations else None)
                             for i, m in enumerate(molecules)),
             route=who.route, target=target, actor=who.actor, set_name=set_name,
@@ -849,9 +883,21 @@ def submit(body: SubmissionIn, ctx: Ctx, who: Who) -> SubmissionOut:
                           script_files=body.script_files)
     if job.script is not None:
         return _submit_script(ctx, who, body, project.record.project_id, job)
+    if job.qmmm is not None:
+        return _submit_qmmm(ctx, who, body, project.record.project_id, job)
+    if job.prepare is not None:
+        data = prepare_payload(job)
+        record = PrepareJob(request=job.prepare,
+                            structure=QmmmFile.of(job.prepare.structure, data))
+        name = job.prepare.structure.rsplit(".", 1)[0]
+        return _submit(ctx, who, project_id=project.record.project_id, calculation=None,
+                       molecules=[None], target=body.target, not_before=body.not_before,
+                       after=body.after, priority=body.priority, set_name=body.set_name,
+                       names=[f"prepare {name}"], script_inputs={job.prepare.structure: data},
+                       prepare_jobs=[record])
     if body.script_files:
         raise InputError("script_files are sent only with a job input that has a [script] "
-                         "table, and this one has [calculation]")
+                         "or [qmmm] table, and this one has [calculation]")
     refuse_roles(job)
     request = job.calculation
     if body.device is not None:
@@ -900,6 +946,47 @@ def _submit_script(ctx: ApiContext, who: Caller, body: SubmissionIn, project_id:
                    script_inputs=inputs)
 
 
+def _submit_qmmm(ctx: ApiContext, who: Caller, body: SubmissionIn, project_id: str,
+                 job: JobInput) -> SubmissionOut:
+    """Submit the [qmmm] table of a job input: one QM/MM job per setup, all on the one system
+    (and topology) that the body's script_files carry, each setup checked as the job would
+    check it (core/qmmm_job.py)."""
+    request = QmmmRequest.model_validate(job.qmmm.model_dump(
+        exclude={"setup", "system", "topology"}))
+    if body.device is not None:
+        request = request.model_copy(update={"device": body.device})
+    setups, system_data, topology = qmmm_payload(job)
+    jobs, files, calculation = [], {}, None
+    for name, setup in setups:
+        resolved, record, _, files = prepare_qmmm_job(system_data, setup, request, topology,
+                                                      source=name)
+        calculation = resolved.calculation
+        jobs.append(record)
+    names = [name.removesuffix(".json").removesuffix(".qmmm") for name, _ in setups]
+    return _submit(ctx, who, project_id=project_id, calculation=calculation,
+                   molecules=[None] * len(jobs), target=body.target,
+                   not_before=body.not_before, after=body.after, priority=body.priority,
+                   set_name=body.set_name, names=names, script_inputs=files, qmmm_jobs=jobs)
+
+
+@router.post("/qmmm/check", response_model=QmmmCheckOut, responses=errors(403))
+def qmmm_check(body: QmmmCheckIn, ctx: Ctx, who: Who) -> QmmmCheckOut:
+    """Check a QM/MM setup on its protein system as a QM/MM job would, so the 3D editor can show
+    every problem while the researcher selects. The request changes nothing."""
+    radius = (body.movable_radius_angstrom if body.movable_radius_angstrom is not None
+              else QMMM_DEFAULTS["movable_radius_angstrom"].value)
+    problems = check_setup(body.system, body.setup, movable_radius=radius)
+    in_range = all(0 <= i < len(body.system.atoms) for i in body.setup.quantum_atoms)
+    quantum = set(body.setup.quantum_atoms)
+    return QmmmCheckOut(
+        problems=problems,
+        metal_note=metal_note(body.system, body.setup),
+        open_shell_note=open_shell_metal_note(body.system, body.setup),
+        boundary_bonds=[(q, m) for q, m, _ in boundary_bonds(body.system, quantum)]
+        if in_range else [],
+        movable_atoms=movable_atoms(body.system, body.setup, radius) if in_range else [])
+
+
 @router.get("/jobs", response_model=JobPage, responses=errors(404))
 def list_jobs(ctx: Ctx, who: Who,
               project: Annotated[str | None, Query(max_length=MAX_NAME_CHARS)] = None,
@@ -944,14 +1031,27 @@ def show_job(job_id: str, ctx: Ctx, who: Who) -> JobOut:
 
 @router.get("/jobs/{job_id}/result", response_model=AnyResultOut,
             responses=errors(404, 409, validates=False))
-def job_result(job_id: str, ctx: Ctx, who: Who) -> ResultOut | ScriptResultOut:
+def job_result(job_id: str, ctx: Ctx, who: Who
+               ) -> ResultOut | ScriptResultOut | QmmmResultOut | PreparationResultOut:
     """A finished job's result, by its kind. A calculation's result (kind calculation) comes
     with its summary, and its provenance carries the molecule's history in the 3D editor from
     the job's record (provenance.edit), which the result file does not hold. A script job's
-    result (kind script) carries the trust label "Computed by your script". 409 before the job
-    has finished."""
+    result (kind script) carries the trust label "Computed by your script". A QM/MM job's result
+    has kind qmmm. 409 before the job has finished."""
     spec = ctx.storage.spec(_checked_id(job_id, "job"))
     notes = [u.note for u in spec.unvalidated_notes()]
+    if spec.prepare is not None:
+        prepared = _read_finished(ctx, job_id, read_job_result)
+        if not isinstance(prepared, PreparationResult):
+            raise InvalidOperation(f"the result file of job {job_id} is not a preparation result")
+        return PreparationResultOut(job_id=job_id, unvalidated_notes=notes, result=prepared)
+    if spec.qmmm is not None:
+        qmmm_result = _read_finished(ctx, job_id, read_job_result)
+        if not isinstance(qmmm_result, QmmmResult):
+            raise InvalidOperation(f"the result file of job {job_id} is not a QM/MM result, and "
+                                   "the job ran QM/MM")
+        notes = list(dict.fromkeys([*notes, *qmmm_result.warnings]))
+        return QmmmResultOut(job_id=job_id, unvalidated_notes=notes, result=qmmm_result)
     if spec.script is not None:
         script_result = finished_script_result(ctx, job_id)
         return ScriptResultOut(job_id=job_id, unvalidated_notes=result_notes(notes,
@@ -965,6 +1065,27 @@ def job_result(job_id: str, ctx: Ctx, who: Who) -> ResultOut | ScriptResultOut:
                      summary=result_summary(result, uv_vis_display(ctx, job_id), notes,
                                             nmr_display=nmr_display(ctx, result)),
                      result=result)
+
+
+@router.get("/jobs/{job_id}/system", response_model=ProteinSystem,
+            responses=errors(404, 409, validates=False))
+def job_system(job_id: str, ctx: Ctx, who: Who) -> ProteinSystem:
+    """The protein system a finished job made: the prepared system of a preparation job, or a
+    QM/MM job's system with its movable atoms at their final coordinates. 409 for other jobs, a
+    job that has not finished, or a failed one."""
+    spec = ctx.storage.spec(_checked_id(job_id, "job"))
+    if spec.prepare is None and spec.qmmm is None:
+        raise InvalidOperation(f"job {job_id} is not a preparation or QM/MM job, so it has no "
+                               "protein system")
+    result = _read_finished(ctx, job_id, read_job_result)
+    if result.status != "completed":
+        raise InvalidOperation(f"job {job_id} failed, so it has no system")
+    folder = ctx.storage.bundle_dir(job_id)
+    if spec.prepare is not None:
+        return ProteinSystem.model_validate_json(
+            (folder / OUTPUT_DIR / "system.json").read_bytes())
+    return final_system(ProteinSystem.model_validate_json(
+        ctx.storage.script_inputs(job_id)["system.json"]), result)
 
 
 def uv_vis_display(ctx: ApiContext, job_id: str) -> UvVisDisplay:
@@ -1077,6 +1198,17 @@ def rerun_job(job_id: str, body: RerunIn, ctx: Ctx, who: Who) -> SubmissionOut:
                        molecules=[spec.molecule], names=[spec.name],
                        target=body.target or spec.target, rerun_of=job_id, edits=[spec.edit],
                        script=spec.script, script_inputs=inputs)
+    if spec.qmmm is not None or spec.prepare is not None:
+        # The same setup, system and topology, or the same structure, from the job folder.
+        try:
+            inputs = ctx.storage.script_inputs(job_id)
+        except ValueError as exc:
+            raise InvalidOperation(f"job {job_id} cannot run again: {exc}") from exc
+        return _submit(ctx, who, project_id=spec.project_id, calculation=spec.calculation,
+                       molecules=[None], names=[spec.name], target=body.target or spec.target,
+                       rerun_of=job_id, script_inputs=inputs,
+                       qmmm_jobs=[spec.qmmm] if spec.qmmm else (),
+                       prepare_jobs=[spec.prepare] if spec.prepare else ())
     molecule = spec.molecule.model_copy(update={"name": spec.name})
     return _submit(ctx, who, project_id=spec.project_id, calculation=spec.calculation,
                    molecules=[molecule], target=body.target or spec.target, rerun_of=job_id,

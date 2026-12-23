@@ -348,6 +348,13 @@
         "--out"
       ]
     },
+    "qcw jobs system": {
+      "options": [
+        "--actor",
+        "--json",
+        "--no-input"
+      ]
+    },
     "qcw jobs ts": {
       "options": [
         "--actor",
@@ -485,6 +492,20 @@
       "options": [
         "--actor",
         "--json",
+        "--no-input"
+      ]
+    },
+    "qcw qmmm": {
+      "options": [
+        "--actor",
+        "--no-input"
+      ]
+    },
+    "qcw qmmm check": {
+      "options": [
+        "--actor",
+        "--json",
+        "--movable-radius",
         "--no-input"
       ]
     },

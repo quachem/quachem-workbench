@@ -1,0 +1,7 @@
+# Run 2026-12-23 on a Slurm cluster's CPU node with `probe.py cpu` (PySCF 2.15.1, no GPU4PySCF). Items 6 and 7's CPU timing stopped at the GPU4PySCF import, which probe.py now makes only for the GPU part.
+1 r2SCAN-3c CPU wrapped by pyscf.qmmm: |E(zero charge) - E| = 9.95e-14; scf_summary keeps ['dispersion', 'gcp']; ok=True
+4 pbe0-d3zero accepted: E = -76.2762481888, dispersion -4.6543641303526604e-06; pbe0-d3bj dispersion -0.0002768570719028108; ok=True
+5 HF/6-31G* (cartesian, as Psi4 reads it) with DF cc-pvdz-jkfit (spherical fitting functions) and Psi4 extern1's charges: -76.0194110539; |E - -76.019411228553| = 1.75e-07; ok=True
+5 HF/6-31G* (cartesian, as Psi4 reads it) with DF cc-pvdz-jkfit (cartesian fitting functions) and Psi4 extern1's charges: -76.0194110539; |E - -76.019411228553| = 1.75e-07; ok=True
+5 the same without density fitting: -76.0194368690; |diff| = 2.56e-05
+<lambda> failed: ModuleNotFoundError: No module named 'gpu4pyscf'

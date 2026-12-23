@@ -18,6 +18,7 @@ import { NmrSetView } from "../sets/NmrSetView";
 import { SetSpectra, type SetResult } from "../sets/SetSpectra";
 import { SideBySide } from "../sets/SideBySide";
 import { ScriptSetTable } from "../sets/ScriptSetTable";
+import { QmmmComparisonPanel } from "../sets/QmmmComparison";
 import { ReactionSetView } from "../sets/ReactionSetView";
 import { TrustLabel } from "../results/ScriptResultView";
 import { GAS_PHASE } from "../format/labels";
@@ -41,7 +42,8 @@ export function SetScreen({ setId }: { setId: string }) {
   // the live events that refresh the set refresh it too.
   const isScripts = set.data?.kind === "script";
   const comparison = useQuery({ queryKey: ["set", setId, "comparison"], queryFn: () => api.setComparison(setId),
-    enabled: set.data?.kind === "calculation" });
+    enabled: set.data?.kind === "calculation" || set.data?.kind === "qmmm" });
+  const isQmmm = set.data?.kind === "qmmm";
   const scriptOuts = useQueries({ queries: jobs.map((j) => ({ queryKey: ["result", j.job_id, "script"],
     queryFn: () => api.scriptResult(j.job_id), enabled: j.state === "finished" && j.result_available && j.kind === "script" })) });
   const outs = useQueries({ queries: jobs.map((j) => ({ queryKey: ["result", j.job_id],
@@ -78,10 +80,11 @@ export function SetScreen({ setId }: { setId: string }) {
         <TrustLabel notes={[...new Set(scriptOuts.flatMap((q) => q.data?.unvalidated_notes ?? []))]} />
         {scriptOuts.some((q) => q.data?.stand_in) && <StubNotice />}
         <ScriptSetTable jobs={jobs} results={scriptOuts.map((q) => q.data)} />
-      </> : <Hint>{GAS_PHASE} Relative energies of tautomers can change between the gas phase and solution.</Hint>}
+      </> : isQmmm ? null : <Hint>{GAS_PHASE} Relative energies of tautomers can change between the gas phase and solution.</Hint>}
     </Panel>
+    {isQmmm && <QmmmComparisonPanel comparison={comparison.data?.qmmm} />}
     {set.data?.set_kind === "reaction" && <ReactionSetView setId={setId} />}
-    {!isScripts && <>
+    {!isScripts && !isQmmm && <>
     {set.data?.set_kind !== "reaction" && groups.map((g) => <Ranking key={g.level} group={g} unit={unit} by={by} onBy={setBy} />)}
     <SideBySide results={results} groups={groups} unit={unit} />
     <NmrSetView setId={setId} />

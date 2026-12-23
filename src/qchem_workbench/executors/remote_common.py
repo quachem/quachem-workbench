@@ -18,7 +18,9 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from ..core.bundle import INPUTS_DIR, OUTPUT_DIR, RESULT_FILE, JobBundle
+from ..core.prepare import PREPARE_DIR
 from ..core.progress import MAX_READ_BYTES, parse_progress
+from ..core.qmmm_job import QMMM_DIR
 from ..remote import commands as rc
 from ..remote.automation import guard_outdated_message
 from ..remote.polling import PollGate
@@ -47,13 +49,24 @@ def script_stage_in(bundle: JobBundle, bundle_dir: Path) -> dict[str, tuple[byte
     and structure/), each with mode 0644; empty for a preset job. The inputs are read from the
     bundle folder and checked against the SHA-256 recorded at submission, so a changed or
     missing input fails the submission."""
-    if bundle.script is None:
-        return {}
     inputs = {}
-    for item in bundle.script.inputs:
-        path = Path(bundle_dir) / INPUTS_DIR / item.name
+    if bundle.qmmm is not None:
+        # A QM/MM job's system and topology, read from the bundle's qmmm folder.
+        for item in bundle.qmmm.recorded_files():
+            path = Path(bundle_dir) / QMMM_DIR / item.name
+            if path.is_file():
+                inputs[item.name] = path.read_bytes()
+    elif bundle.prepare is not None:
+        path = Path(bundle_dir) / PREPARE_DIR / bundle.prepare.structure.name
         if path.is_file():
-            inputs[item.name] = path.read_bytes()
+            inputs[bundle.prepare.structure.name] = path.read_bytes()
+    elif bundle.script is None:
+        return {}
+    else:
+        for item in bundle.script.inputs:
+            path = Path(bundle_dir) / INPUTS_DIR / item.name
+            if path.is_file():
+                inputs[item.name] = path.read_bytes()
     try:
         files = bundle.files(inputs)
     except ValueError as exc:

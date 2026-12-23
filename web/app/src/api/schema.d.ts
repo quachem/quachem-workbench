@@ -946,8 +946,8 @@ export interface paths {
          * @description A finished job's result, by its kind. A calculation's result (kind calculation) comes
          *     with its summary, and its provenance carries the molecule's history in the 3D editor from
          *     the job's record (provenance.edit), which the result file does not hold. A script job's
-         *     result (kind script) carries the trust label "Computed by your script". 409 before the job
-         *     has finished.
+         *     result (kind script) carries the trust label "Computed by your script". A QM/MM job's result
+         *     has kind qmmm. 409 before the job has finished.
          */
         get: operations["job_result"];
         put?: never;
@@ -1061,6 +1061,28 @@ export interface paths {
          *     result.
          */
         get: operations["job_spectrum"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}/system": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Job System
+         * @description The protein system a finished job made: the prepared system of a preparation job, or a
+         *     QM/MM job's system with its movable atoms at their final coordinates. 409 for other jobs, a
+         *     job that has not finished, or a failed one.
+         */
+        get: operations["job_system"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1351,6 +1373,27 @@ export interface paths {
          *     60 seconds, and nothing but the link's token authorises it.
          */
         post: operations["archive_link"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/qmmm/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Qmmm Check
+         * @description Check a QM/MM setup on its protein system as a QM/MM job would, so the 3D editor can show
+         *     every problem while the researcher selects. The request changes nothing.
+         */
+        post: operations["qmmm_check"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2685,6 +2728,15 @@ export interface components {
             /** Paired */
             paired: number;
         };
+        /** ChainBreak */
+        ChainBreak: {
+            /** After Residue */
+            after_residue: number;
+            /** Before Residue */
+            before_residue: number;
+            /** Chain */
+            chain: string;
+        };
         /** CheckIn */
         CheckIn: {
             /**
@@ -2819,9 +2871,9 @@ export interface components {
             citations: components["schemas"]["Citation"][];
             /**
              * Gas Phase
-             * @constant
+             * @description The phase statement of a gas-phase set; null for a QM/MM set, whose comparison is in qmmm.
              */
-            gas_phase: "All results are gas-phase values.";
+            gas_phase: "All results are gas-phase values." | null;
             /** Groups */
             groups: components["schemas"]["IsomerGroup"][];
             /**
@@ -2829,6 +2881,8 @@ export interface components {
              * @description The methods text of the set's completed results: one paragraph per level of theory, each naming its molecules, separated by a blank line; null before any job of the set has a completed result.
              */
             methods_paragraph: string | null;
+            /** @description A QM/MM set's comparison: one group per partition hash, each job's total energy relative to the lowest of its group in kJ/mol, labelled one structure each; null for other sets. */
+            qmmm?: components["schemas"]["QmmmComparison"] | null;
             /**
              * Stand In
              * @description True when the stub engine wrote any of the results: their values are stand-ins and no calculation was run.
@@ -3520,7 +3574,7 @@ export interface components {
              * Reason
              * @enum {string}
              */
-            reason: "scf_not_converged" | "optimisation_not_converged" | "gpu_out_of_memory" | "device_unavailable" | "gpu_unavailable" | "engine_error" | "engine_crashed" | "engine_patch_record_invalid" | "excited_states_not_converged" | "ground_state_unstable" | "engine_version_unsupported" | "ts_search_not_converged" | "scan_not_converged" | "nmr_not_converged";
+            reason: "scf_not_converged" | "optimisation_not_converged" | "gpu_out_of_memory" | "device_unavailable" | "gpu_unavailable" | "engine_error" | "engine_crashed" | "engine_patch_record_invalid" | "excited_states_not_converged" | "ground_state_unstable" | "engine_version_unsupported" | "qmmm_setup_invalid" | "ts_search_not_converged" | "scan_not_converged" | "nmr_not_converged";
             /**
              * Suggestions
              * @default []
@@ -3536,6 +3590,23 @@ export interface components {
             kind: "prompt" | "message" | "error" | "echo";
             /** Text */
             text: string;
+        };
+        /** ForceFieldChoice */
+        ForceFieldChoice: {
+            /**
+             * Name
+             * @enum {string}
+             */
+            name: "amber-ff14sb-tip3p" | "amber-ff19sb-tip3p" | "amber-prmtop";
+            /** Prmtop Sha256 */
+            prmtop_sha256?: string | null;
+        };
+        /** ForceFieldFile */
+        ForceFieldFile: {
+            /** Name */
+            name: string;
+            /** Sha256 */
+            sha256: string;
         };
         /** FragmentOut */
         FragmentOut: {
@@ -3725,6 +3796,13 @@ export interface components {
              * @description Why the chosen variant differs from what the hardware could use; null otherwise.
              */
             variant_note?: string | null;
+        };
+        /** ImportedFile */
+        ImportedFile: {
+            /** Name */
+            name: string;
+            /** Sha256 */
+            sha256: string;
         };
         /** InputIn */
         InputIn: {
@@ -4203,10 +4281,10 @@ export interface components {
             job_id: string;
             /**
              * Kind
-             * @description calculation: a calculation the workbench sets up (task, method and basis). script: the researcher's own PySCF script (script), whose task, method, basis and method_display are null.
+             * @description calculation: a calculation the workbench sets up (task, method and basis). script: the researcher's own PySCF script (script), whose task, method, basis and method_display are null. qmmm: a QM/MM calculation on a protein system, whose task, method and basis are its quantum region's and which has no molecule. prepare-protein: a protein preparation, whose task, method and basis are null.
              * @enum {string}
              */
-            kind: "calculation" | "script";
+            kind: "calculation" | "script" | "qmmm" | "prepare-protein";
             /**
              * Last Confirmed At
              * Format: date-time
@@ -4230,7 +4308,7 @@ export interface components {
              * Outcome Reason
              * @description For a finished job whose outcome is "failed": the reason in the result's own failure, for example gpu_unavailable when CUDA refused the GPU before the calculation started, or script_exited_with_error for a script job. Null otherwise, and when the result cannot be read.
              */
-            outcome_reason?: ("scf_not_converged" | "optimisation_not_converged" | "gpu_out_of_memory" | "device_unavailable" | "gpu_unavailable" | "engine_error" | "engine_crashed" | "engine_patch_record_invalid" | "excited_states_not_converged" | "ground_state_unstable" | "engine_version_unsupported" | "ts_search_not_converged" | "scan_not_converged" | "nmr_not_converged") | ("script_exited_with_error" | "script_time_limit" | "script_wrote_reserved_file" | "script_not_started" | "device_unavailable" | "gpu_unavailable" | "engine_patch_record_invalid") | null;
+            outcome_reason?: ("scf_not_converged" | "optimisation_not_converged" | "gpu_out_of_memory" | "device_unavailable" | "gpu_unavailable" | "engine_error" | "engine_crashed" | "engine_patch_record_invalid" | "excited_states_not_converged" | "ground_state_unstable" | "engine_version_unsupported" | "qmmm_setup_invalid" | "ts_search_not_converged" | "scan_not_converged" | "nmr_not_converged") | ("script_exited_with_error" | "script_time_limit" | "script_wrote_reserved_file" | "script_not_started" | "device_unavailable" | "gpu_unavailable" | "engine_patch_record_invalid") | null;
             /** Position */
             position: number;
             /** Priority */
@@ -4338,6 +4416,50 @@ export interface components {
              * Format: date-time
              */
             scheduled_for: string;
+        };
+        /**
+         * Ligand
+         * @description A ligand or cofactor that the protein force field has no template for. Its atoms lie
+         *     wholly in the quantum region unless the system comes from a researcher's topology. The
+         *     bond orders and formal charges are what the editor resolves for it, and `vdw` holds its
+         *     atoms' van der Waals parameters, one entry per atom in system order, assigned when the job
+         *     is submitted.
+         */
+        Ligand: {
+            /** Bond Orders */
+            bond_orders: [
+                number,
+                number,
+                number
+            ][];
+            /**
+             * Chain
+             * @default A
+             */
+            chain: string;
+            /** Formal Charges */
+            formal_charges: number[];
+            /** Name */
+            name: string;
+            /** Residue Number */
+            residue_number: number;
+            /**
+             * Vdw
+             * @default []
+             */
+            vdw: components["schemas"]["LigandVdw"][];
+        };
+        /**
+         * LigandVdw
+         * @description The Sage 2.3.0 van der Waals parameters of one ligand atom (core/sage_vdw.py).
+         */
+        LigandVdw: {
+            /** Epsilon Kj Per Mol */
+            epsilon_kj_per_mol: number;
+            /** Parameter Id */
+            parameter_id: string;
+            /** Rmin Half Angstrom */
+            rmin_half_angstrom: number;
         };
         /**
          * MailConfig
@@ -5089,6 +5211,136 @@ export interface components {
              */
             wavenumber: number;
         };
+        /** PkaEntry */
+        PkaEntry: {
+            /** Chain */
+            chain: string;
+            /** Pka */
+            pka: number | null;
+            /** Residue */
+            residue: string;
+            /** Residue Number */
+            residue_number: number;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "propka" | "researcher";
+            /** State */
+            state: string;
+        };
+        /** PreparationProvenance */
+        PreparationProvenance: {
+            /** Actor */
+            actor: string | null;
+            /** Engine Versions */
+            engine_versions: {
+                [key: string]: string;
+            };
+            environment?: components["schemas"]["EngineEnvironment"] | null;
+            /**
+             * Finished At
+             * Format: date-time
+             */
+            finished_at: string;
+            image?: components["schemas"]["EngineImage"] | null;
+            request: components["schemas"]["PrepareRequest"];
+            /**
+             * Restraint Kj Per Mol A2
+             * @default 41.84
+             */
+            restraint_kj_per_mol_a2: number;
+            /**
+             * Route
+             * @enum {string}
+             */
+            route: "cli" | "interface";
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Structure Sha256 */
+            structure_sha256: string;
+            /** Target */
+            target: string;
+            /**
+             * Water Layer Angstrom
+             * @default 8
+             */
+            water_layer_angstrom: number;
+            /** Workbench Version */
+            workbench_version: string;
+        };
+        /** PreparationResult */
+        PreparationResult: {
+            /** Atom Count */
+            atom_count?: number | null;
+            /**
+             * Chain Breaks
+             * @default []
+             */
+            chain_breaks: components["schemas"]["ChainBreak"][];
+            failure?: components["schemas"]["Failure"] | null;
+            /** Job Id */
+            job_id: string;
+            /**
+             * Kind
+             * @default prepare-protein
+             * @constant
+             */
+            kind: "prepare-protein";
+            /**
+             * Protonation
+             * @default []
+             */
+            protonation: components["schemas"]["PkaEntry"][];
+            provenance: components["schemas"]["PreparationProvenance"];
+            /**
+             * Removed Heterogens
+             * @default []
+             */
+            removed_heterogens: string[];
+            /** Result Id */
+            result_id: string;
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "completed" | "failed";
+            /** System Hash */
+            system_hash?: string | null;
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings: string[];
+            /** Water Count */
+            water_count?: number | null;
+        };
+        /**
+         * PreparationResultOut
+         * @description A protein preparation's result: the pKa values and states, the chain breaks, the removed
+         *     heterogens and the warnings. GET /jobs/{job_id}/system serves the prepared system.
+         */
+        PreparationResultOut: {
+            /** Job Id */
+            job_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "prepare-protein";
+            result: components["schemas"]["PreparationResult"];
+            /** Unvalidated Notes */
+            unvalidated_notes: string[];
+        };
         /** PrepareIn */
         PrepareIn: {
             /**
@@ -5108,6 +5360,32 @@ export interface components {
              * @description The SMILES string (at most 2000 characters) or the file's text.
              */
             text: string;
+        };
+        /**
+         * PrepareRequest
+         * @description The [prepare] table of a job file.
+         */
+        PrepareRequest: {
+            /**
+             * Force Field
+             * @default amber-ff14sb-tip3p
+             * @enum {string}
+             */
+            force_field: "amber-ff14sb-tip3p" | "amber-ff19sb-tip3p" | "amber-prmtop";
+            /**
+             * Ph
+             * @default 7
+             */
+            ph: number;
+            /**
+             * Remove Waters
+             * @default false
+             */
+            remove_waters: boolean;
+            /** States */
+            states?: components["schemas"]["ResidueState"][];
+            /** Structure */
+            structure: string;
         };
         /** PreparedOut */
         PreparedOut: {
@@ -5381,6 +5659,85 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** ProteinAtom */
+        ProteinAtom: {
+            /**
+             * Chain
+             * @default A
+             */
+            chain: string;
+            /** Element */
+            element: string;
+            /**
+             * Insertion Code
+             * @default
+             */
+            insertion_code: string;
+            /** Name */
+            name: string;
+            /** Residue */
+            residue: string;
+            /** Residue Number */
+            residue_number: number;
+            /** Xyz */
+            xyz: [
+                number,
+                number,
+                number
+            ];
+        };
+        /** ProteinSystem */
+        ProteinSystem: {
+            /** Atoms */
+            atoms: components["schemas"]["ProteinAtom"][];
+            /** Bonds */
+            bonds: [
+                number,
+                number,
+                number
+            ][];
+            force_field: components["schemas"]["ForceFieldChoice"];
+            /**
+             * Ligands
+             * @default []
+             */
+            ligands: components["schemas"]["Ligand"][];
+            origin: components["schemas"]["SystemOrigin"];
+            /** Ph */
+            ph?: number | null;
+            /**
+             * Protonation
+             * @default []
+             */
+            protonation: components["schemas"]["Protonation"][];
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings: string[];
+        };
+        /** Protonation */
+        Protonation: {
+            /** Chain */
+            chain: string;
+            /** Pka */
+            pka?: number | null;
+            /** Residue Number */
+            residue_number: number;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "propka" | "researcher" | "topology";
+            /** State */
+            state: string;
+        };
         /** Provenance */
         Provenance: {
             /** Actor */
@@ -5470,6 +5827,310 @@ export interface components {
              * @enum {string}
              */
             nucleus: "H" | "C";
+        };
+        /**
+         * QmmmCheckIn
+         * @description A protein system and a QM/MM setup on it, as the 3D editor holds them while the
+         *     researcher selects the quantum region.
+         */
+        QmmmCheckIn: {
+            /**
+             * Movable Radius Angstrom
+             * @description The movable radius of the job; null takes the QM/MM default.
+             */
+            movable_radius_angstrom?: number | null;
+            setup: components["schemas"]["QmmmSetup"];
+            system: components["schemas"]["ProteinSystem"];
+        };
+        /** QmmmCheckOut */
+        QmmmCheckOut: {
+            /**
+             * Boundary Bonds
+             * @description Each cut bond as (quantum atom, classical atom), by atom index.
+             */
+            boundary_bonds: [
+                number,
+                number
+            ][];
+            /**
+             * Metal Note
+             * @description "Metals are unvalidated. Please check your work." when the quantum region holds a metal; null otherwise.
+             */
+            metal_note: string | null;
+            /**
+             * Movable Atoms
+             * @description The atoms an optimisation would move.
+             */
+            movable_atoms: number[];
+            /**
+             * Open Shell Note
+             * @description A warning when the quantum region holds a transition metal of groups 3 to 11 in a high-spin state (multiplicity above 2), which the engine's own test could not converge for iron(II); null otherwise. The job still runs.
+             */
+            open_shell_note?: string | null;
+            /**
+             * Problems
+             * @description Every reason a QM/MM job would refuse the setup, in plain words; empty when it can run.
+             */
+            problems: string[];
+        };
+        /** QmmmComparison */
+        QmmmComparison: {
+            /** Groups */
+            groups: components["schemas"]["QmmmGroup"][];
+            /**
+             * Left Out
+             * @default []
+             */
+            left_out: string[];
+            /** Note */
+            note?: string | null;
+        };
+        /**
+         * QmmmEnergies
+         * @description E = E_QM(embedded) + E_MM, and the parts of E_MM, in hartree.
+         */
+        QmmmEnergies: {
+            /** Boundary Bonded Hartree */
+            boundary_bonded_hartree: number;
+            /** Classical Environment Hartree */
+            classical_environment_hartree: number;
+            /**
+             * Classical Hartree
+             * @description E_MM, the force field's energy with the quantum region's own terms removed.
+             */
+            classical_hartree: number;
+            /** Dispersion Hartree */
+            dispersion_hartree?: number | null;
+            /**
+             * Embedded Quantum Hartree
+             * @description The quantum region's energy in the field of the classical charges, with its link atoms and its own empirical dispersion.
+             */
+            embedded_quantum_hartree: number;
+            /** Quantum Classical Lj Hartree */
+            quantum_classical_lj_hartree: number;
+            /** Total Hartree */
+            total_hartree: number;
+        };
+        /** QmmmGroup */
+        QmmmGroup: {
+            /** Label */
+            label: string;
+            /** Partition Hash */
+            partition_hash: string;
+            /** Rows */
+            rows: components["schemas"]["QmmmRow"][];
+        };
+        /** QmmmProvenance */
+        QmmmProvenance: {
+            /** Actor */
+            actor: string | null;
+            /** Boundary Bonds */
+            boundary_bonds: [
+                number,
+                number
+            ][];
+            /**
+             * Boundary Scheme
+             * @enum {string}
+             */
+            boundary_scheme: "rcd" | "z1";
+            /** Charge */
+            charge: number;
+            /** Device */
+            device: ("cpu" | "gpu") | null;
+            /** Device Reason */
+            device_reason?: string | null;
+            /** Device Warning */
+            device_warning?: string | null;
+            /**
+             * Engine Patches
+             * @default []
+             */
+            engine_patches: components["schemas"]["EnginePatch"][];
+            /** Engine Variant */
+            engine_variant?: string | null;
+            /** Engine Versions */
+            engine_versions: {
+                [key: string]: string;
+            };
+            environment?: components["schemas"]["EngineEnvironment"] | null;
+            /**
+             * Finished At
+             * Format: date-time
+             */
+            finished_at: string;
+            /** Force Field */
+            force_field: string;
+            /** Force Field Files */
+            force_field_files: components["schemas"]["ForceFieldFile"][];
+            gpu?: components["schemas"]["GpuInfo"] | null;
+            /** Gpu Mode */
+            gpu_mode?: ("normal" | "synchronous") | null;
+            image?: components["schemas"]["EngineImage"] | null;
+            /** Link Ratio */
+            link_ratio: number;
+            memory?: components["schemas"]["EngineMemory"] | null;
+            /** Movable Atoms */
+            movable_atoms: number[];
+            /** Multiplicity */
+            multiplicity: number;
+            /** Openmm Platform */
+            openmm_platform: string | null;
+            /** Openmm Version */
+            openmm_version: string | null;
+            /**
+             * Protonation
+             * @default []
+             */
+            protonation: components["schemas"]["Protonation"][];
+            /** Quantum Atoms */
+            quantum_atoms: number[];
+            /**
+             * Route
+             * @enum {string}
+             */
+            route: "cli" | "interface";
+            /** Settings */
+            settings: {
+                [key: string]: components["schemas"]["ResolvedSetting"];
+            };
+            /** Settings Qmmm */
+            settings_qmmm: {
+                [key: string]: components["schemas"]["ResolvedSetting"];
+            };
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** System Hash */
+            system_hash: string;
+            system_origin: components["schemas"]["SystemOrigin"];
+            /** Target */
+            target: string;
+            /**
+             * Task
+             * @enum {string}
+             */
+            task: "single-point" | "opt";
+            /** Workbench Version */
+            workbench_version: string;
+        };
+        /** QmmmResult */
+        QmmmResult: {
+            energies?: components["schemas"]["QmmmEnergies"] | null;
+            failure?: components["schemas"]["Failure"] | null;
+            /**
+             * Final Movable Coordinates Angstrom
+             * @default []
+             */
+            final_movable_coordinates_angstrom: [
+                number,
+                number,
+                number
+            ][];
+            /** Job Id */
+            job_id: string;
+            /**
+             * Kind
+             * @default qmmm
+             * @constant
+             */
+            kind: "qmmm";
+            /**
+             * Link Atoms Angstrom
+             * @default []
+             */
+            link_atoms_angstrom: [
+                number,
+                number,
+                number
+            ][];
+            /** Optimisation Converged */
+            optimisation_converged?: boolean | null;
+            /**
+             * Optimisation Trajectory
+             * @default []
+             */
+            optimisation_trajectory: components["schemas"]["OptimisationStep"][];
+            orbitals?: components["schemas"]["Orbitals"] | null;
+            /** Partition Hash */
+            partition_hash: string;
+            provenance: components["schemas"]["QmmmProvenance"];
+            /** Result Id */
+            result_id: string;
+            /** Scf Converged */
+            scf_converged?: boolean | null;
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "completed" | "failed";
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings: string[];
+        };
+        /**
+         * QmmmResultOut
+         * @description A QM/MM job's result: the energy and its parts, the quantum region's orbitals, the
+         *     optimisation, the boundary, the partition hash and the provenance.
+         */
+        QmmmResultOut: {
+            /** Job Id */
+            job_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "qmmm";
+            result: components["schemas"]["QmmmResult"];
+            /**
+             * Unvalidated Notes
+             * @description The notes of the job's unvalidated capabilities, such as "QM/MM is unvalidated. Please check your work." (docs/validation-status.md).
+             */
+            unvalidated_notes: string[];
+        };
+        /** QmmmRow */
+        QmmmRow: {
+            /** Name */
+            name: string;
+            /** Relative Kj Per Mol */
+            relative_kj_per_mol: number;
+            /** Total Hartree */
+            total_hartree: number;
+        };
+        /**
+         * QmmmSetup
+         * @description The researcher's selection on one ProteinSystem, named by its content hash.
+         */
+        QmmmSetup: {
+            /** Charge */
+            charge: number;
+            /** Movable Atoms */
+            movable_atoms?: number[] | null;
+            /**
+             * Multiplicity
+             * @default 1
+             */
+            multiplicity: number;
+            /** Quantum Atoms */
+            quantum_atoms: number[];
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+            /** System Hash */
+            system_hash: string;
         };
         /** Rate */
         Rate: {
@@ -5862,6 +6523,18 @@ export interface components {
             rms_threshold_hartree_per_bohr: number;
             /** Warning */
             readonly warning: string | null;
+        };
+        /**
+         * ResidueState
+         * @description A researcher's choice of state for one residue, for example A:57 HID.
+         */
+        ResidueState: {
+            /** Chain */
+            chain: string;
+            /** Residue Number */
+            residue_number: number;
+            /** State */
+            state: string;
         };
         /** ResolvedSetting */
         ResolvedSetting: {
@@ -6578,7 +7251,7 @@ export interface components {
              * @description script when the set's jobs run a script, which has no energy comparison; calculation otherwise.
              * @enum {string}
              */
-            kind: "calculation" | "script";
+            kind: "calculation" | "script" | "qmmm" | "prepare-protein";
             /** Name */
             name: string;
             /** Project Id */
@@ -6637,7 +7310,7 @@ export interface components {
              * @description script when the set's jobs run a script, which has no energy comparison; calculation otherwise.
              * @enum {string}
              */
-            kind: "calculation" | "script";
+            kind: "calculation" | "script" | "qmmm" | "prepare-protein";
             /**
              * Members
              * @description With a state filter or a search: the set's jobs that match, in the order of their submission. Null without either, so the listing stays small; GET /sets/{set_id} gives every job of the set.
@@ -7187,6 +7860,19 @@ export interface components {
              * @description The jobs that wait for approval, in submission order. A job waits for its own reasons or for the submission's; the other jobs start without approval.
              */
             waiting_job_ids: string[];
+        };
+        /**
+         * SystemOrigin
+         * @description Where the system came from: the preparation job that wrote it, or the imported files.
+         */
+        SystemOrigin: {
+            /**
+             * Imported
+             * @default []
+             */
+            imported: components["schemas"]["ImportedFile"][];
+            /** Preparation Job */
+            preparation_job?: string | null;
         };
         /** TargetConfig */
         TargetConfig: {
@@ -12223,7 +12909,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ResultOut"] | components["schemas"]["ScriptResultOut"];
+                    "application/json": components["schemas"]["ResultOut"] | components["schemas"]["ScriptResultOut"] | components["schemas"]["QmmmResultOut"] | components["schemas"]["PreparationResultOut"];
                 };
             };
             /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
@@ -12748,6 +13434,96 @@ export interface operations {
             };
             /** @description The request, its job input, a structure or a setting is not valid. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    job_system: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProteinSystem"];
+                };
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description A project, job, job set, target or editor session named in the request does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The operation is not possible in the current state, or the project already exists. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -14312,6 +15088,98 @@ export interface operations {
             };
             /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
             413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    qmmm_check: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QmmmCheckIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QmmmCheckOut"];
+                };
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request is refused: a browser change without this service's Origin, or an operation the credential may not perform. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request, its job input, a structure or a setting is not valid. */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

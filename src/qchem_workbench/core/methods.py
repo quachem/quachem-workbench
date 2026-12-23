@@ -168,6 +168,36 @@ METHODS: dict[str, MethodSpec] = {
         uv_vis="pbe0",
         nmr="pbe0",
     ),
+    "pbe0-d3zero": MethodSpec(
+        name="pbe0-d3zero", display="PBE0-D3(0)", kind="dft", pyscf_xc="pbe0-d3zero",
+        default_basis="def2-tzvp", basis_fixed=False, density_fitting=False,
+        density_fitting_source="The workbench chose exact Coulomb and exchange for non-composite "
+        "methods; provisional",
+        density_fitting_provisional=True,
+        gpu_enabled=True,
+        gpu_source="On water, the GPU total energy matches the CPU's to 1e-8 hartree and its "
+        "dispersion energy to 1e-10 hartree (engine test tests/engine/"
+        "test_engine_pbe0_d3zero.py, run on an RTX 3070 on 2026-12-23)",
+        methods_template="The electronic structure method was PBE0 {cite:pbe0} {cite:libxc}, "
+        "with the D3 dispersion correction with zero damping {cite:d3}, in the {basis} basis "
+        "set {cite:def2}",
+        citations=("pbe0", "libxc", "d3", "def2"),
+        source="QM/MM design of 2026-12-08, decision 8: the published cross-program QM/MM "
+        "comparison (Sun and Ryde, J. Chem. Theory Comput. 2025, 21, 7711) used "
+        "PBE0-D3(0)/6-31G*; PySCF 2.15.1 accepts xc=\"pbe0-d3zero\" "
+        "(docs/evidence/2026-12-08-qmmm-probe, item 4)",
+        notes=(
+            "PBE0 with the original zero-damped D3 correction, offered so results can be "
+            "compared with published work that used it. For new work, PBE0-D3(BJ) is the "
+            "usual choice."
+        ),
+        has_dispersion=True,
+        has_dispersion_source=(
+        "The method is PBE0 with the D3 dispersion correction and zero damping, as its "
+        "methods_template states"),
+        uv_vis="pbe0",
+        nmr="pbe0",
+    ),
     "wb97x-3c": MethodSpec(
         name="wb97x-3c", display="ωB97X-3c", kind="composite-3c", pyscf_xc="wb97x-3c",
         default_basis="grimme vdzp", basis_fixed=True, density_fitting=False,

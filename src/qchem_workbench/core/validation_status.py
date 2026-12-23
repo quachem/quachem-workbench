@@ -167,6 +167,15 @@ _REGISTRY: tuple[Capability, ...] = (
         reference="Jacquemin et al. 2009 band maxima measured in solution",
         plan="Compare solvated UV-Vis band maxima in tier C"),
     Capability(
+        key="job-type:qmmm", kind="job type", subject="QM/MM", plural=False, status="queued",
+        tier="Q0, Q1 and Q2",
+        reference="Psi4 tests/extern1 (embedding); full-DFT side-chain deprotonation energies "
+                  "beside Wang and Truhlar, J. Chem. Theory Comput. 2010, 6, 359 (boundary); "
+                  "Sun and Ryde, J. Chem. Theory Comput. 2025, 21, 7711, Table 1 (carmofur in "
+                  "the SARS-CoV-2 main protease)",
+        plan="Run the QM/MM tiers of the QM/MM plan (docs/superpowers/plans/2026-12-08-qmmm.md, "
+             "Tasks 29 to 31)"),
+    Capability(
         key="job-type:transition-state", kind="job type", subject="Transition-state searches",
         plural=True, status="queued", tier="A1, B and the search tier",
         reference="GMTKN55 closed-shell barrier heights (BHPERI, BHDIV10, BHROT27, INV24, PX13, "
@@ -252,6 +261,26 @@ def unvalidated_capabilities(calculation: ResolvedCalculation, elements: Iterabl
     if calculation.nmr is not None:
         found.append(_flag("spectrum:nmr"))
     return tuple(f for f in found if not REGISTRY[f.key].validated)
+
+
+def qmmm_capabilities(calculation: ResolvedCalculation, qmmm) -> tuple[UnvalidatedCapability,
+                                                                         ...]:
+    """The notes a QM/MM job carries: its quantum method's when that is unvalidated, QM/MM's
+    own, and the metal note when the quantum region holds a metal (qmmm is a QmmmJob)."""
+    found: list[UnvalidatedCapability] = []
+    method, basis = calculation.value("method"), calculation.value("basis")
+    entry = method_capability(method, basis, calculation.task)
+    if not entry.validated:
+        found.append(_flag(entry.key, method_display(method, basis)))
+    found.append(_flag("job-type:qmmm"))
+    if qmmm.metal_note is not None:
+        found.append(_flag("elements:metals"))
+    return tuple(f for f in found if not REGISTRY[f.key].validated)
+
+
+def preparation_capabilities() -> tuple[UnvalidatedCapability, ...]:
+    """The note a protein preparation carries: QM/MM's, whose structures it prepares."""
+    return (_flag("job-type:qmmm"),)
 
 
 def custom_script_capabilities() -> tuple[UnvalidatedCapability, ...]:

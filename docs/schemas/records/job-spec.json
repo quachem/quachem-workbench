@@ -156,6 +156,240 @@
       "title": "Molecule",
       "type": "object"
     },
+    "PrepareJob": {
+      "additionalProperties": false,
+      "description": "The preparation part of a job record and bundle: the request and the structure file's\nSHA-256; the job folder and the bundle keep the file in prepare/.",
+      "properties": {
+        "request": {
+          "$ref": "#/$defs/PrepareRequest"
+        },
+        "structure": {
+          "$ref": "#/$defs/QmmmFile"
+        }
+      },
+      "required": [
+        "request",
+        "structure"
+      ],
+      "title": "PrepareJob",
+      "type": "object"
+    },
+    "PrepareRequest": {
+      "additionalProperties": false,
+      "description": "The [prepare] table of a job file.",
+      "properties": {
+        "force_field": {
+          "default": "amber-ff14sb-tip3p",
+          "enum": [
+            "amber-ff14sb-tip3p",
+            "amber-ff19sb-tip3p",
+            "amber-prmtop"
+          ],
+          "title": "Force Field",
+          "type": "string"
+        },
+        "ph": {
+          "default": 7.0,
+          "maximum": 14,
+          "minimum": 0,
+          "title": "Ph",
+          "type": "number"
+        },
+        "remove_waters": {
+          "default": false,
+          "title": "Remove Waters",
+          "type": "boolean"
+        },
+        "states": {
+          "items": {
+            "$ref": "#/$defs/ResidueState"
+          },
+          "title": "States",
+          "type": "array"
+        },
+        "structure": {
+          "title": "Structure",
+          "type": "string"
+        }
+      },
+      "required": [
+        "structure"
+      ],
+      "title": "PrepareRequest",
+      "type": "object"
+    },
+    "QmmmFile": {
+      "additionalProperties": false,
+      "properties": {
+        "bytes": {
+          "minimum": 0,
+          "title": "Bytes",
+          "type": "integer"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "bytes",
+        "sha256"
+      ],
+      "title": "QmmmFile",
+      "type": "object"
+    },
+    "QmmmJob": {
+      "additionalProperties": false,
+      "description": "The QM/MM part of a job record and bundle.",
+      "properties": {
+        "metal_note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Metal Note"
+        },
+        "open_shell_note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Open Shell Note"
+        },
+        "settings": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ResolvedSetting"
+          },
+          "title": "Settings",
+          "type": "object"
+        },
+        "setup": {
+          "$ref": "#/$defs/QmmmSetup"
+        },
+        "system": {
+          "$ref": "#/$defs/QmmmFile"
+        },
+        "topology": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/QmmmFile"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "setup",
+        "settings",
+        "system"
+      ],
+      "title": "QmmmJob",
+      "type": "object"
+    },
+    "QmmmSetup": {
+      "additionalProperties": false,
+      "description": "The researcher's selection on one ProteinSystem, named by its content hash.",
+      "properties": {
+        "charge": {
+          "maximum": 100,
+          "minimum": -100,
+          "title": "Charge",
+          "type": "integer"
+        },
+        "movable_atoms": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Movable Atoms"
+        },
+        "multiplicity": {
+          "default": 1,
+          "maximum": 20,
+          "minimum": 1,
+          "title": "Multiplicity",
+          "type": "integer"
+        },
+        "quantum_atoms": {
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 1,
+          "title": "Quantum Atoms",
+          "type": "array"
+        },
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "system_hash": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "System Hash",
+          "type": "string"
+        }
+      },
+      "required": [
+        "system_hash",
+        "quantum_atoms",
+        "charge"
+      ],
+      "title": "QmmmSetup",
+      "type": "object"
+    },
+    "ResidueState": {
+      "additionalProperties": false,
+      "description": "A researcher's choice of state for one residue, for example A:57 HID.",
+      "properties": {
+        "chain": {
+          "title": "Chain",
+          "type": "string"
+        },
+        "residue_number": {
+          "title": "Residue Number",
+          "type": "integer"
+        },
+        "state": {
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "chain",
+        "residue_number",
+        "state"
+      ],
+      "title": "ResidueState",
+      "type": "object"
+    },
     "ResolvedCalculation": {
       "description": "Every setting made explicit, with where its value came from.",
       "properties": {
@@ -593,6 +827,17 @@
       "title": "Position",
       "type": "number"
     },
+    "prepare": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PrepareJob"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
     "priority": {
       "default": 0,
       "title": "Priority",
@@ -601,6 +846,17 @@
     "project_id": {
       "title": "Project Id",
       "type": "string"
+    },
+    "qmmm": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/QmmmJob"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "rerun_of": {
       "anyOf": [

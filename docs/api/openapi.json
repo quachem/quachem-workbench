@@ -1068,6 +1068,30 @@
         "title": "CandidateScore",
         "type": "object"
       },
+      "ChainBreak": {
+        "additionalProperties": false,
+        "properties": {
+          "after_residue": {
+            "title": "After Residue",
+            "type": "integer"
+          },
+          "before_residue": {
+            "title": "Before Residue",
+            "type": "integer"
+          },
+          "chain": {
+            "title": "Chain",
+            "type": "string"
+          }
+        },
+        "required": [
+          "chain",
+          "after_residue",
+          "before_residue"
+        ],
+        "title": "ChainBreak",
+        "type": "object"
+      },
       "CheckIn": {
         "additionalProperties": false,
         "properties": {
@@ -1371,9 +1395,17 @@
             "type": "array"
           },
           "gas_phase": {
-            "const": "All results are gas-phase values.",
-            "title": "Gas Phase",
-            "type": "string"
+            "anyOf": [
+              {
+                "const": "All results are gas-phase values.",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The phase statement of a gas-phase set; null for a QM/MM set, whose comparison is in qmmm.",
+            "title": "Gas Phase"
           },
           "groups": {
             "items": {
@@ -1393,6 +1425,17 @@
             ],
             "description": "The methods text of the set's completed results: one paragraph per level of theory, each naming its molecules, separated by a blank line; null before any job of the set has a completed result.",
             "title": "Methods Paragraph"
+          },
+          "qmmm": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QmmmComparison"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A QM/MM set's comparison: one group per partition hash, each job's total energy relative to the lowest of its group in kJ/mol, labelled one structure each; null for other sets."
           },
           "stand_in": {
             "description": "True when the stub engine wrote any of the results: their values are stand-ins and no calculation was run.",
@@ -3226,6 +3269,7 @@
               "excited_states_not_converged",
               "ground_state_unstable",
               "engine_version_unsupported",
+              "qmmm_setup_invalid",
               "ts_search_not_converged",
               "scan_not_converged",
               "nmr_not_converged"
@@ -3271,6 +3315,57 @@
           "text"
         ],
         "title": "FeedbackOut",
+        "type": "object"
+      },
+      "ForceFieldChoice": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "enum": [
+              "amber-ff14sb-tip3p",
+              "amber-ff19sb-tip3p",
+              "amber-prmtop"
+            ],
+            "title": "Name",
+            "type": "string"
+          },
+          "prmtop_sha256": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prmtop Sha256"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "ForceFieldChoice",
+        "type": "object"
+      },
+      "ForceFieldFile": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Sha256",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "sha256"
+        ],
+        "title": "ForceFieldFile",
         "type": "object"
       },
       "FragmentOut": {
@@ -3698,6 +3793,26 @@
           "build_job"
         ],
         "title": "ImageStateOut",
+        "type": "object"
+      },
+      "ImportedFile": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Sha256",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "sha256"
+        ],
+        "title": "ImportedFile",
         "type": "object"
       },
       "InputIn": {
@@ -4978,10 +5093,12 @@
             "type": "string"
           },
           "kind": {
-            "description": "calculation: a calculation the workbench sets up (task, method and basis). script: the researcher's own PySCF script (script), whose task, method, basis and method_display are null.",
+            "description": "calculation: a calculation the workbench sets up (task, method and basis). script: the researcher's own PySCF script (script), whose task, method, basis and method_display are null. qmmm: a QM/MM calculation on a protein system, whose task, method and basis are its quantum region's and which has no molecule. prepare-protein: a protein preparation, whose task, method and basis are null.",
             "enum": [
               "calculation",
-              "script"
+              "script",
+              "qmmm",
+              "prepare-protein"
             ],
             "title": "Kind",
             "type": "string"
@@ -5070,6 +5187,7 @@
                   "excited_states_not_converged",
                   "ground_state_unstable",
                   "engine_version_unsupported",
+                  "qmmm_setup_invalid",
                   "ts_search_not_converged",
                   "scan_not_converged",
                   "nmr_not_converged"
@@ -5400,6 +5518,97 @@
           "reason"
         ],
         "title": "LateStart",
+        "type": "object"
+      },
+      "Ligand": {
+        "additionalProperties": false,
+        "description": "A ligand or cofactor that the protein force field has no template for. Its atoms lie\nwholly in the quantum region unless the system comes from a researcher's topology. The\nbond orders and formal charges are what the editor resolves for it, and `vdw` holds its\natoms' van der Waals parameters, one entry per atom in system order, assigned when the job\nis submitted.",
+        "properties": {
+          "bond_orders": {
+            "items": {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            "title": "Bond Orders",
+            "type": "array"
+          },
+          "chain": {
+            "default": "A",
+            "title": "Chain",
+            "type": "string"
+          },
+          "formal_charges": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Formal Charges",
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 8,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "residue_number": {
+            "title": "Residue Number",
+            "type": "integer"
+          },
+          "vdw": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/LigandVdw"
+            },
+            "title": "Vdw",
+            "type": "array"
+          }
+        },
+        "required": [
+          "residue_number",
+          "name",
+          "formal_charges",
+          "bond_orders"
+        ],
+        "title": "Ligand",
+        "type": "object"
+      },
+      "LigandVdw": {
+        "additionalProperties": false,
+        "description": "The Sage 2.3.0 van der Waals parameters of one ligand atom (core/sage_vdw.py).",
+        "properties": {
+          "epsilon_kj_per_mol": {
+            "minimum": 0.0,
+            "title": "Epsilon Kj Per Mol",
+            "type": "number"
+          },
+          "parameter_id": {
+            "title": "Parameter Id",
+            "type": "string"
+          },
+          "rmin_half_angstrom": {
+            "exclusiveMinimum": 0.0,
+            "title": "Rmin Half Angstrom",
+            "type": "number"
+          }
+        },
+        "required": [
+          "parameter_id",
+          "epsilon_kj_per_mol",
+          "rmin_half_angstrom"
+        ],
+        "title": "LigandVdw",
         "type": "object"
       },
       "MailConfig": {
@@ -7241,6 +7450,306 @@
         "title": "Peak",
         "type": "object"
       },
+      "PkaEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "chain": {
+            "title": "Chain",
+            "type": "string"
+          },
+          "pka": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pka"
+          },
+          "residue": {
+            "title": "Residue",
+            "type": "string"
+          },
+          "residue_number": {
+            "title": "Residue Number",
+            "type": "integer"
+          },
+          "source": {
+            "enum": [
+              "propka",
+              "researcher"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "chain",
+          "residue_number",
+          "residue",
+          "pka",
+          "state",
+          "source"
+        ],
+        "title": "PkaEntry",
+        "type": "object"
+      },
+      "PreparationProvenance": {
+        "additionalProperties": false,
+        "properties": {
+          "actor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor"
+          },
+          "engine_versions": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Engine Versions",
+            "type": "object"
+          },
+          "environment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EngineEnvironment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "finished_at": {
+            "format": "date-time",
+            "title": "Finished At",
+            "type": "string"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EngineImage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "request": {
+            "$ref": "#/components/schemas/PrepareRequest"
+          },
+          "restraint_kj_per_mol_a2": {
+            "default": 41.84,
+            "title": "Restraint Kj Per Mol A2",
+            "type": "number"
+          },
+          "route": {
+            "enum": [
+              "cli",
+              "interface"
+            ],
+            "title": "Route",
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "structure_sha256": {
+            "title": "Structure Sha256",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          },
+          "water_layer_angstrom": {
+            "default": 8.0,
+            "title": "Water Layer Angstrom",
+            "type": "number"
+          },
+          "workbench_version": {
+            "title": "Workbench Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workbench_version",
+          "engine_versions",
+          "request",
+          "structure_sha256",
+          "target",
+          "route",
+          "actor",
+          "started_at",
+          "finished_at"
+        ],
+        "title": "PreparationProvenance",
+        "type": "object"
+      },
+      "PreparationResult": {
+        "additionalProperties": false,
+        "properties": {
+          "atom_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Atom Count"
+          },
+          "chain_breaks": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ChainBreak"
+            },
+            "title": "Chain Breaks",
+            "type": "array"
+          },
+          "failure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Failure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "prepare-protein",
+            "default": "prepare-protein",
+            "title": "Kind",
+            "type": "string"
+          },
+          "protonation": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PkaEntry"
+            },
+            "title": "Protonation",
+            "type": "array"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/PreparationProvenance"
+          },
+          "removed_heterogens": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Removed Heterogens",
+            "type": "array"
+          },
+          "result_id": {
+            "title": "Result Id",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "completed",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "system_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "System Hash"
+          },
+          "warnings": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          },
+          "water_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Water Count"
+          }
+        },
+        "required": [
+          "result_id",
+          "job_id",
+          "status",
+          "provenance"
+        ],
+        "title": "PreparationResult",
+        "type": "object"
+      },
+      "PreparationResultOut": {
+        "description": "A protein preparation's result: the pKa values and states, the chain breaks, the removed\nheterogens and the warnings. GET /jobs/{job_id}/system serves the prepared system.",
+        "properties": {
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "prepare-protein",
+            "default": "prepare-protein",
+            "title": "Kind",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/PreparationResult"
+          },
+          "unvalidated_notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unvalidated Notes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "job_id",
+          "unvalidated_notes",
+          "result"
+        ],
+        "title": "PreparationResultOut",
+        "type": "object"
+      },
       "PrepareIn": {
         "additionalProperties": false,
         "properties": {
@@ -7295,6 +7804,50 @@
           "text"
         ],
         "title": "PrepareIn",
+        "type": "object"
+      },
+      "PrepareRequest": {
+        "additionalProperties": false,
+        "description": "The [prepare] table of a job file.",
+        "properties": {
+          "force_field": {
+            "default": "amber-ff14sb-tip3p",
+            "enum": [
+              "amber-ff14sb-tip3p",
+              "amber-ff19sb-tip3p",
+              "amber-prmtop"
+            ],
+            "title": "Force Field",
+            "type": "string"
+          },
+          "ph": {
+            "default": 7.0,
+            "maximum": 14.0,
+            "minimum": 0.0,
+            "title": "Ph",
+            "type": "number"
+          },
+          "remove_waters": {
+            "default": false,
+            "title": "Remove Waters",
+            "type": "boolean"
+          },
+          "states": {
+            "items": {
+              "$ref": "#/components/schemas/ResidueState"
+            },
+            "title": "States",
+            "type": "array"
+          },
+          "structure": {
+            "title": "Structure",
+            "type": "string"
+          }
+        },
+        "required": [
+          "structure"
+        ],
+        "title": "PrepareRequest",
         "type": "object"
       },
       "PreparedOut": {
@@ -7861,6 +8414,206 @@
         "title": "PromptFieldOut",
         "type": "object"
       },
+      "ProteinAtom": {
+        "additionalProperties": false,
+        "properties": {
+          "chain": {
+            "default": "A",
+            "maxLength": 4,
+            "title": "Chain",
+            "type": "string"
+          },
+          "element": {
+            "title": "Element",
+            "type": "string"
+          },
+          "insertion_code": {
+            "default": "",
+            "maxLength": 1,
+            "title": "Insertion Code",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 8,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "residue": {
+            "maxLength": 8,
+            "minLength": 1,
+            "title": "Residue",
+            "type": "string"
+          },
+          "residue_number": {
+            "title": "Residue Number",
+            "type": "integer"
+          },
+          "xyz": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Xyz",
+            "type": "array"
+          }
+        },
+        "required": [
+          "element",
+          "name",
+          "residue",
+          "residue_number",
+          "xyz"
+        ],
+        "title": "ProteinAtom",
+        "type": "object"
+      },
+      "ProteinSystem": {
+        "additionalProperties": false,
+        "properties": {
+          "atoms": {
+            "items": {
+              "$ref": "#/components/schemas/ProteinAtom"
+            },
+            "maxItems": 20000,
+            "minItems": 1,
+            "title": "Atoms",
+            "type": "array"
+          },
+          "bonds": {
+            "items": {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            "maxItems": 80000,
+            "title": "Bonds",
+            "type": "array"
+          },
+          "force_field": {
+            "$ref": "#/components/schemas/ForceFieldChoice"
+          },
+          "ligands": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Ligand"
+            },
+            "title": "Ligands",
+            "type": "array"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/SystemOrigin"
+          },
+          "ph": {
+            "anyOf": [
+              {
+                "maximum": 14.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ph"
+          },
+          "protonation": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Protonation"
+            },
+            "title": "Protonation",
+            "type": "array"
+          },
+          "schema_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "warnings": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "atoms",
+          "bonds",
+          "force_field",
+          "origin"
+        ],
+        "title": "ProteinSystem",
+        "type": "object"
+      },
+      "Protonation": {
+        "additionalProperties": false,
+        "properties": {
+          "chain": {
+            "title": "Chain",
+            "type": "string"
+          },
+          "pka": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pka"
+          },
+          "residue_number": {
+            "title": "Residue Number",
+            "type": "integer"
+          },
+          "source": {
+            "enum": [
+              "propka",
+              "researcher",
+              "topology"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "chain",
+          "residue_number",
+          "state",
+          "source"
+        ],
+        "title": "Protonation",
+        "type": "object"
+      },
       "Provenance": {
         "properties": {
           "actor": {
@@ -8171,6 +8924,805 @@
           "citation"
         ],
         "title": "PublishedRegressionOut",
+        "type": "object"
+      },
+      "QmmmCheckIn": {
+        "additionalProperties": false,
+        "description": "A protein system and a QM/MM setup on it, as the 3D editor holds them while the\nresearcher selects the quantum region.",
+        "properties": {
+          "movable_radius_angstrom": {
+            "anyOf": [
+              {
+                "maximum": 20.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The movable radius of the job; null takes the QM/MM default.",
+            "title": "Movable Radius Angstrom"
+          },
+          "setup": {
+            "$ref": "#/components/schemas/QmmmSetup"
+          },
+          "system": {
+            "$ref": "#/components/schemas/ProteinSystem"
+          }
+        },
+        "required": [
+          "system",
+          "setup"
+        ],
+        "title": "QmmmCheckIn",
+        "type": "object"
+      },
+      "QmmmCheckOut": {
+        "properties": {
+          "boundary_bonds": {
+            "description": "Each cut bond as (quantum atom, classical atom), by atom index.",
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            },
+            "title": "Boundary Bonds",
+            "type": "array"
+          },
+          "metal_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "\"Metals are unvalidated. Please check your work.\" when the quantum region holds a metal; null otherwise.",
+            "title": "Metal Note"
+          },
+          "movable_atoms": {
+            "description": "The atoms an optimisation would move.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Movable Atoms",
+            "type": "array"
+          },
+          "open_shell_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A warning when the quantum region holds a transition metal of groups 3 to 11 in a high-spin state (multiplicity above 2), which the engine's own test could not converge for iron(II); null otherwise. The job still runs.",
+            "title": "Open Shell Note"
+          },
+          "problems": {
+            "description": "Every reason a QM/MM job would refuse the setup, in plain words; empty when it can run.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          }
+        },
+        "required": [
+          "problems",
+          "metal_note",
+          "boundary_bonds",
+          "movable_atoms"
+        ],
+        "title": "QmmmCheckOut",
+        "type": "object"
+      },
+      "QmmmComparison": {
+        "properties": {
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/QmmmGroup"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "left_out": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Left Out",
+            "type": "array"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "groups"
+        ],
+        "title": "QmmmComparison",
+        "type": "object"
+      },
+      "QmmmEnergies": {
+        "additionalProperties": false,
+        "description": "E = E_QM(embedded) + E_MM, and the parts of E_MM, in hartree.",
+        "properties": {
+          "boundary_bonded_hartree": {
+            "title": "Boundary Bonded Hartree",
+            "type": "number"
+          },
+          "classical_environment_hartree": {
+            "title": "Classical Environment Hartree",
+            "type": "number"
+          },
+          "classical_hartree": {
+            "description": "E_MM, the force field's energy with the quantum region's own terms removed.",
+            "title": "Classical Hartree",
+            "type": "number"
+          },
+          "dispersion_hartree": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dispersion Hartree"
+          },
+          "embedded_quantum_hartree": {
+            "description": "The quantum region's energy in the field of the classical charges, with its link atoms and its own empirical dispersion.",
+            "title": "Embedded Quantum Hartree",
+            "type": "number"
+          },
+          "quantum_classical_lj_hartree": {
+            "title": "Quantum Classical Lj Hartree",
+            "type": "number"
+          },
+          "total_hartree": {
+            "title": "Total Hartree",
+            "type": "number"
+          }
+        },
+        "required": [
+          "total_hartree",
+          "embedded_quantum_hartree",
+          "classical_hartree",
+          "classical_environment_hartree",
+          "quantum_classical_lj_hartree",
+          "boundary_bonded_hartree"
+        ],
+        "title": "QmmmEnergies",
+        "type": "object"
+      },
+      "QmmmGroup": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "partition_hash": {
+            "title": "Partition Hash",
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/QmmmRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "partition_hash",
+          "label",
+          "rows"
+        ],
+        "title": "QmmmGroup",
+        "type": "object"
+      },
+      "QmmmProvenance": {
+        "additionalProperties": false,
+        "properties": {
+          "actor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor"
+          },
+          "boundary_bonds": {
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            },
+            "title": "Boundary Bonds",
+            "type": "array"
+          },
+          "boundary_scheme": {
+            "enum": [
+              "rcd",
+              "z1"
+            ],
+            "title": "Boundary Scheme",
+            "type": "string"
+          },
+          "charge": {
+            "title": "Charge",
+            "type": "integer"
+          },
+          "device": {
+            "anyOf": [
+              {
+                "enum": [
+                  "cpu",
+                  "gpu"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device"
+          },
+          "device_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device Reason"
+          },
+          "device_warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device Warning"
+          },
+          "engine_patches": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/EnginePatch"
+            },
+            "title": "Engine Patches",
+            "type": "array"
+          },
+          "engine_variant": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engine Variant"
+          },
+          "engine_versions": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Engine Versions",
+            "type": "object"
+          },
+          "environment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EngineEnvironment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "finished_at": {
+            "format": "date-time",
+            "title": "Finished At",
+            "type": "string"
+          },
+          "force_field": {
+            "title": "Force Field",
+            "type": "string"
+          },
+          "force_field_files": {
+            "items": {
+              "$ref": "#/components/schemas/ForceFieldFile"
+            },
+            "title": "Force Field Files",
+            "type": "array"
+          },
+          "gpu": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GpuInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gpu_mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "normal",
+                  "synchronous"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gpu Mode"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EngineImage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "link_ratio": {
+            "title": "Link Ratio",
+            "type": "number"
+          },
+          "memory": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EngineMemory"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "movable_atoms": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Movable Atoms",
+            "type": "array"
+          },
+          "multiplicity": {
+            "title": "Multiplicity",
+            "type": "integer"
+          },
+          "openmm_platform": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Openmm Platform"
+          },
+          "openmm_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Openmm Version"
+          },
+          "protonation": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Protonation"
+            },
+            "title": "Protonation",
+            "type": "array"
+          },
+          "quantum_atoms": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Quantum Atoms",
+            "type": "array"
+          },
+          "route": {
+            "enum": [
+              "cli",
+              "interface"
+            ],
+            "title": "Route",
+            "type": "string"
+          },
+          "settings": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ResolvedSetting"
+            },
+            "title": "Settings",
+            "type": "object"
+          },
+          "settings_qmmm": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ResolvedSetting"
+            },
+            "title": "Settings Qmmm",
+            "type": "object"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "system_hash": {
+            "title": "System Hash",
+            "type": "string"
+          },
+          "system_origin": {
+            "$ref": "#/components/schemas/SystemOrigin"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          },
+          "task": {
+            "enum": [
+              "single-point",
+              "opt"
+            ],
+            "title": "Task",
+            "type": "string"
+          },
+          "workbench_version": {
+            "title": "Workbench Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workbench_version",
+          "engine_versions",
+          "task",
+          "settings",
+          "settings_qmmm",
+          "device",
+          "force_field",
+          "force_field_files",
+          "openmm_version",
+          "openmm_platform",
+          "system_hash",
+          "system_origin",
+          "boundary_scheme",
+          "boundary_bonds",
+          "link_ratio",
+          "quantum_atoms",
+          "movable_atoms",
+          "charge",
+          "multiplicity",
+          "target",
+          "route",
+          "actor",
+          "started_at",
+          "finished_at"
+        ],
+        "title": "QmmmProvenance",
+        "type": "object"
+      },
+      "QmmmResult": {
+        "additionalProperties": false,
+        "properties": {
+          "energies": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QmmmEnergies"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "failure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Failure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "final_movable_coordinates_angstrom": {
+            "default": [],
+            "items": {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            "title": "Final Movable Coordinates Angstrom",
+            "type": "array"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "qmmm",
+            "default": "qmmm",
+            "title": "Kind",
+            "type": "string"
+          },
+          "link_atoms_angstrom": {
+            "default": [],
+            "items": {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            "title": "Link Atoms Angstrom",
+            "type": "array"
+          },
+          "optimisation_converged": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Optimisation Converged"
+          },
+          "optimisation_trajectory": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/OptimisationStep"
+            },
+            "title": "Optimisation Trajectory",
+            "type": "array"
+          },
+          "orbitals": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Orbitals"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "partition_hash": {
+            "title": "Partition Hash",
+            "type": "string"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/QmmmProvenance"
+          },
+          "result_id": {
+            "title": "Result Id",
+            "type": "string"
+          },
+          "scf_converged": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scf Converged"
+          },
+          "schema_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "completed",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "warnings": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "result_id",
+          "job_id",
+          "status",
+          "partition_hash",
+          "provenance"
+        ],
+        "title": "QmmmResult",
+        "type": "object"
+      },
+      "QmmmResultOut": {
+        "description": "A QM/MM job's result: the energy and its parts, the quantum region's orbitals, the\noptimisation, the boundary, the partition hash and the provenance.",
+        "properties": {
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "qmmm",
+            "default": "qmmm",
+            "title": "Kind",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/QmmmResult"
+          },
+          "unvalidated_notes": {
+            "description": "The notes of the job's unvalidated capabilities, such as \"QM/MM is unvalidated. Please check your work.\" (docs/validation-status.md).",
+            "items": {
+              "type": "string"
+            },
+            "title": "Unvalidated Notes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "job_id",
+          "unvalidated_notes",
+          "result"
+        ],
+        "title": "QmmmResultOut",
+        "type": "object"
+      },
+      "QmmmRow": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "relative_kj_per_mol": {
+            "title": "Relative Kj Per Mol",
+            "type": "number"
+          },
+          "total_hartree": {
+            "title": "Total Hartree",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "total_hartree",
+          "relative_kj_per_mol"
+        ],
+        "title": "QmmmRow",
+        "type": "object"
+      },
+      "QmmmSetup": {
+        "additionalProperties": false,
+        "description": "The researcher's selection on one ProteinSystem, named by its content hash.",
+        "properties": {
+          "charge": {
+            "maximum": 100.0,
+            "minimum": -100.0,
+            "title": "Charge",
+            "type": "integer"
+          },
+          "movable_atoms": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Movable Atoms"
+          },
+          "multiplicity": {
+            "default": 1,
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Multiplicity",
+            "type": "integer"
+          },
+          "quantum_atoms": {
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 1,
+            "title": "Quantum Atoms",
+            "type": "array"
+          },
+          "schema_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "system_hash": {
+            "pattern": "^sha256:[0-9a-f]{64}$",
+            "title": "System Hash",
+            "type": "string"
+          }
+        },
+        "required": [
+          "system_hash",
+          "quantum_atoms",
+          "charge"
+        ],
+        "title": "QmmmSetup",
         "type": "object"
       },
       "Rate": {
@@ -9088,6 +10640,31 @@
           "warning"
         ],
         "title": "ResidualGradient",
+        "type": "object"
+      },
+      "ResidueState": {
+        "additionalProperties": false,
+        "description": "A researcher's choice of state for one residue, for example A:57 HID.",
+        "properties": {
+          "chain": {
+            "title": "Chain",
+            "type": "string"
+          },
+          "residue_number": {
+            "title": "Residue Number",
+            "type": "integer"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "chain",
+          "residue_number",
+          "state"
+        ],
+        "title": "ResidueState",
         "type": "object"
       },
       "ResolvedSetting": {
@@ -10879,7 +12456,9 @@
             "description": "script when the set's jobs run a script, which has no energy comparison; calculation otherwise.",
             "enum": [
               "calculation",
-              "script"
+              "script",
+              "qmmm",
+              "prepare-protein"
             ],
             "title": "Kind",
             "type": "string"
@@ -10996,7 +12575,9 @@
             "description": "script when the set's jobs run a script, which has no energy comparison; calculation otherwise.",
             "enum": [
               "calculation",
-              "script"
+              "script",
+              "qmmm",
+              "prepare-protein"
             ],
             "title": "Kind",
             "type": "string"
@@ -12262,6 +13843,33 @@
           "approval_reasons"
         ],
         "title": "SubmissionOut",
+        "type": "object"
+      },
+      "SystemOrigin": {
+        "additionalProperties": false,
+        "description": "Where the system came from: the preparation job that wrote it, or the imported files.",
+        "properties": {
+          "imported": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ImportedFile"
+            },
+            "title": "Imported",
+            "type": "array"
+          },
+          "preparation_job": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preparation Job"
+          }
+        },
+        "title": "SystemOrigin",
         "type": "object"
       },
       "TargetConfig": {
@@ -20980,7 +22588,7 @@
     },
     "/api/v1/jobs/{job_id}/result": {
       "get": {
-        "description": "A finished job's result, by its kind. A calculation's result (kind calculation) comes\nwith its summary, and its provenance carries the molecule's history in the 3D editor from\nthe job's record (provenance.edit), which the result file does not hold. A script job's\nresult (kind script) carries the trust label \"Computed by your script\". 409 before the job\nhas finished.",
+        "description": "A finished job's result, by its kind. A calculation's result (kind calculation) comes\nwith its summary, and its provenance carries the molecule's history in the 3D editor from\nthe job's record (provenance.edit), which the result file does not hold. A script job's\nresult (kind script) carries the trust label \"Computed by your script\". A QM/MM job's result\nhas kind qmmm. 409 before the job has finished.",
         "operationId": "job_result",
         "parameters": [
           {
@@ -21039,6 +22647,8 @@
                   "discriminator": {
                     "mapping": {
                       "calculation": "#/components/schemas/ResultOut",
+                      "prepare-protein": "#/components/schemas/PreparationResultOut",
+                      "qmmm": "#/components/schemas/QmmmResultOut",
                       "script": "#/components/schemas/ScriptResultOut"
                     },
                     "propertyName": "kind"
@@ -21049,6 +22659,12 @@
                     },
                     {
                       "$ref": "#/components/schemas/ScriptResultOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/QmmmResultOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/PreparationResultOut"
                     }
                   ],
                   "title": "Response Job Result"
@@ -21938,6 +23554,152 @@
           }
         ],
         "summary": "Job Spectrum"
+      }
+    },
+    "/api/v1/jobs/{job_id}/system": {
+      "get": {
+        "description": "The protein system a finished job made: the prepared system of a preparation job, or a\nQM/MM job's system with its movable atoms at their final coordinates. 409 for other jobs, a\njob that has not finished, or a failed one.",
+        "operationId": "job_system",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+            "in": "header",
+            "name": "X-QCW-Session-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+              "title": "X-Qcw-Session-Key"
+            }
+          },
+          {
+            "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+            "in": "header",
+            "name": "X-QCW-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+              "maxLength": 100,
+              "pattern": "^[ -~]{1,100}$",
+              "title": "X-Qcw-Actor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProteinSystem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request carries no valid credential."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "A project, job, job set, target or editor session named in the request does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The operation is not possible in the current state, or the project already exists."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Job System"
       }
     },
     "/api/v1/jobs/{job_id}/ts": {
@@ -24428,6 +26190,153 @@
           }
         ],
         "summary": "Archive Link"
+      }
+    },
+    "/api/v1/qmmm/check": {
+      "post": {
+        "description": "Check a QM/MM setup on its protein system as a QM/MM job would, so the 3D editor can show\nevery problem while the researcher selects. The request changes nothing.",
+        "operationId": "qmmm_check",
+        "parameters": [
+          {
+            "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+            "in": "header",
+            "name": "X-QCW-Session-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+              "title": "X-Qcw-Session-Key"
+            }
+          },
+          {
+            "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+            "in": "header",
+            "name": "X-QCW-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+              "maxLength": 100,
+              "pattern": "^[ -~]{1,100}$",
+              "title": "X-Qcw-Actor"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QmmmCheckIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QmmmCheckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request carries no valid credential."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request is refused: a browser change without this service's Origin, or an operation the credential may not perform."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request, its job input, a structure or a setting is not valid."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Qmmm Check"
       }
     },
     "/api/v1/script-templates": {

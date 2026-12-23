@@ -1,0 +1,1009 @@
+{
+  "$defs": {
+    "EngineEnvironment": {
+      "additionalProperties": false,
+      "description": "The host's own Python environment, which runs a job on a target with runtime \"cluster\"\nin place of the engine image (docs/decisions.md, \"Cluster software on Slurm\"). The bundle\nnames the modules and the environment the job script loads; the runner adds the\ninterpreter, the Python version and every installed package with its version, which the\nresult records.",
+      "properties": {
+        "kind": {
+          "default": "venv",
+          "enum": [
+            "venv",
+            "conda"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "modules": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Modules",
+          "type": "array"
+        },
+        "packages": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Packages",
+          "type": "object"
+        },
+        "path": {
+          "description": "The venv or conda environment, an absolute path on the host.",
+          "minLength": 1,
+          "title": "Path",
+          "type": "string"
+        },
+        "python": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The interpreter that ran the job.",
+          "title": "Python"
+        },
+        "python_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Python Version"
+        },
+        "setup": {
+          "anyOf": [
+            {
+              "enum": [
+                "cluster",
+                "uv",
+                "own"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "How the environment was made: cluster (the workbench's setup from the cluster's python module and packages), uv (the workbench's setup with uv, its own Python and the engine image's locked packages) or own (an environment the researcher named). None for results from before the workbench recorded it.",
+          "title": "Setup"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "title": "EngineEnvironment",
+      "type": "object"
+    },
+    "EngineImage": {
+      "properties": {
+        "digest": {
+          "title": "Digest",
+          "type": "string"
+        },
+        "reference": {
+          "title": "Reference",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reference",
+        "digest"
+      ],
+      "title": "EngineImage",
+      "type": "object"
+    },
+    "EngineMemory": {
+      "description": "The memory PySCF planned for (its max_memory) and the job's memory it was taken from\n(runner/memory.py; docs/decisions.md, \"Job memory\").",
+      "properties": {
+        "limit_mb": {
+          "description": "The memory the job could use, in MB.",
+          "minimum": 0,
+          "title": "Limit Mb",
+          "type": "integer"
+        },
+        "max_memory_mb": {
+          "description": "PySCF's max_memory, in MB.",
+          "minimum": 1,
+          "title": "Max Memory Mb",
+          "type": "integer"
+        },
+        "source": {
+          "description": "Where limit_mb comes from: the job's cgroup limit, the memory Slurm gave the job, or the memory the computer had available.",
+          "enum": [
+            "cgroup",
+            "slurm",
+            "system"
+          ],
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "max_memory_mb",
+        "limit_mb",
+        "source"
+      ],
+      "title": "EngineMemory",
+      "type": "object"
+    },
+    "EnginePatch": {
+      "description": "A patch that the engine image applied to one of its dependencies, as the image's record\n(/opt/qcw/engine-patches.json) states it.",
+      "properties": {
+        "libxc_commit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The Libxc commit whose sources the patch applies to, for a patch to Libxc; null for a patch to another dependency. The field is always present.",
+          "title": "Libxc Commit"
+        },
+        "name": {
+          "description": "The patch's name, for example libxc-host-memory or pyscf-krylov-per-rhs-lindep.",
+          "title": "Name",
+          "type": "string"
+        },
+        "sha256": {
+          "description": "SHA-256 of the patch file.",
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "source_commit": {
+          "description": "The commit of the project whose sources the patch applies to: gpu4pyscf for libxc-host-memory, PySCF for pyscf-krylov-per-rhs-lindep.",
+          "title": "Source Commit",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "sha256",
+        "source_commit",
+        "libxc_commit"
+      ],
+      "title": "EnginePatch",
+      "type": "object"
+    },
+    "Failure": {
+      "properties": {
+        "last_energy_hartree": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Last Energy Hartree"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "reason": {
+          "enum": [
+            "scf_not_converged",
+            "optimisation_not_converged",
+            "gpu_out_of_memory",
+            "device_unavailable",
+            "gpu_unavailable",
+            "engine_error",
+            "engine_crashed",
+            "engine_patch_record_invalid",
+            "excited_states_not_converged",
+            "ground_state_unstable",
+            "engine_version_unsupported",
+            "qmmm_setup_invalid",
+            "ts_search_not_converged",
+            "scan_not_converged",
+            "nmr_not_converged"
+          ],
+          "title": "Reason",
+          "type": "string"
+        },
+        "suggestions": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Suggestions",
+          "type": "array"
+        }
+      },
+      "required": [
+        "reason",
+        "message"
+      ],
+      "title": "Failure",
+      "type": "object"
+    },
+    "ForceFieldFile": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "sha256"
+      ],
+      "title": "ForceFieldFile",
+      "type": "object"
+    },
+    "GpuInfo": {
+      "properties": {
+        "compute_capability": {
+          "title": "Compute Capability",
+          "type": "string"
+        },
+        "concurrent_managed_access": {
+          "title": "Concurrent Managed Access",
+          "type": "boolean"
+        },
+        "driver_version": {
+          "title": "Driver Version",
+          "type": "integer"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "runtime_version": {
+          "title": "Runtime Version",
+          "type": "integer"
+        },
+        "total_memory_bytes": {
+          "title": "Total Memory Bytes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "compute_capability",
+        "total_memory_bytes",
+        "concurrent_managed_access",
+        "driver_version",
+        "runtime_version"
+      ],
+      "title": "GpuInfo",
+      "type": "object"
+    },
+    "ImportedFile": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "sha256"
+      ],
+      "title": "ImportedFile",
+      "type": "object"
+    },
+    "OptimisationStep": {
+      "additionalProperties": false,
+      "description": "One step of a geometry optimisation: PySCF's optimisation cycle, which counts each energy\nand gradient evaluation geomeTRIC asks for from 1 for the starting structure, with that\nstructure's SCF energy and the largest and RMS per-atom gradient norms as geomeTRIC's\nconvergence test takes them (geomeTRIC 1.1.1, geometric/optimize.py,\nOptObject.calcGradNorm). A step whose SCF did not converge is not listed.",
+      "properties": {
+        "energy_hartree": {
+          "title": "Energy Hartree",
+          "type": "number"
+        },
+        "max_gradient_hartree_per_bohr": {
+          "title": "Max Gradient Hartree Per Bohr",
+          "type": "number"
+        },
+        "rms_gradient_hartree_per_bohr": {
+          "title": "Rms Gradient Hartree Per Bohr",
+          "type": "number"
+        },
+        "step": {
+          "minimum": 1,
+          "title": "Step",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "step",
+        "energy_hartree",
+        "max_gradient_hartree_per_bohr",
+        "rms_gradient_hartree_per_bohr"
+      ],
+      "title": "OptimisationStep",
+      "type": "object"
+    },
+    "Orbitals": {
+      "properties": {
+        "homo_hartree": {
+          "title": "Homo Hartree",
+          "type": "number"
+        },
+        "lumo_hartree": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Lumo Hartree"
+        }
+      },
+      "required": [
+        "homo_hartree",
+        "lumo_hartree"
+      ],
+      "title": "Orbitals",
+      "type": "object"
+    },
+    "Protonation": {
+      "additionalProperties": false,
+      "properties": {
+        "chain": {
+          "title": "Chain",
+          "type": "string"
+        },
+        "pka": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pka"
+        },
+        "residue_number": {
+          "title": "Residue Number",
+          "type": "integer"
+        },
+        "source": {
+          "enum": [
+            "propka",
+            "researcher",
+            "topology"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "state": {
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "chain",
+        "residue_number",
+        "state",
+        "source"
+      ],
+      "title": "Protonation",
+      "type": "object"
+    },
+    "QmmmEnergies": {
+      "additionalProperties": false,
+      "description": "E = E_QM(embedded) + E_MM, and the parts of E_MM, in hartree.",
+      "properties": {
+        "boundary_bonded_hartree": {
+          "title": "Boundary Bonded Hartree",
+          "type": "number"
+        },
+        "classical_environment_hartree": {
+          "title": "Classical Environment Hartree",
+          "type": "number"
+        },
+        "classical_hartree": {
+          "description": "E_MM, the force field's energy with the quantum region's own terms removed.",
+          "title": "Classical Hartree",
+          "type": "number"
+        },
+        "dispersion_hartree": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dispersion Hartree"
+        },
+        "embedded_quantum_hartree": {
+          "description": "The quantum region's energy in the field of the classical charges, with its link atoms and its own empirical dispersion.",
+          "title": "Embedded Quantum Hartree",
+          "type": "number"
+        },
+        "quantum_classical_lj_hartree": {
+          "title": "Quantum Classical Lj Hartree",
+          "type": "number"
+        },
+        "total_hartree": {
+          "title": "Total Hartree",
+          "type": "number"
+        }
+      },
+      "required": [
+        "total_hartree",
+        "embedded_quantum_hartree",
+        "classical_hartree",
+        "classical_environment_hartree",
+        "quantum_classical_lj_hartree",
+        "boundary_bonded_hartree"
+      ],
+      "title": "QmmmEnergies",
+      "type": "object"
+    },
+    "QmmmProvenance": {
+      "additionalProperties": false,
+      "properties": {
+        "actor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Actor"
+        },
+        "boundary_bonds": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array"
+          },
+          "title": "Boundary Bonds",
+          "type": "array"
+        },
+        "boundary_scheme": {
+          "enum": [
+            "rcd",
+            "z1"
+          ],
+          "title": "Boundary Scheme",
+          "type": "string"
+        },
+        "charge": {
+          "title": "Charge",
+          "type": "integer"
+        },
+        "device": {
+          "anyOf": [
+            {
+              "enum": [
+                "cpu",
+                "gpu"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Device"
+        },
+        "device_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Device Reason"
+        },
+        "device_warning": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Device Warning"
+        },
+        "engine_patches": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/EnginePatch"
+          },
+          "title": "Engine Patches",
+          "type": "array"
+        },
+        "engine_variant": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Engine Variant"
+        },
+        "engine_versions": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Engine Versions",
+          "type": "object"
+        },
+        "environment": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EngineEnvironment"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "finished_at": {
+          "format": "date-time",
+          "title": "Finished At",
+          "type": "string"
+        },
+        "force_field": {
+          "title": "Force Field",
+          "type": "string"
+        },
+        "force_field_files": {
+          "items": {
+            "$ref": "#/$defs/ForceFieldFile"
+          },
+          "title": "Force Field Files",
+          "type": "array"
+        },
+        "gpu": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GpuInfo"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "gpu_mode": {
+          "anyOf": [
+            {
+              "enum": [
+                "normal",
+                "synchronous"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Gpu Mode"
+        },
+        "image": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EngineImage"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "link_ratio": {
+          "title": "Link Ratio",
+          "type": "number"
+        },
+        "memory": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EngineMemory"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "movable_atoms": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Movable Atoms",
+          "type": "array"
+        },
+        "multiplicity": {
+          "title": "Multiplicity",
+          "type": "integer"
+        },
+        "openmm_platform": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Openmm Platform"
+        },
+        "openmm_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Openmm Version"
+        },
+        "protonation": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Protonation"
+          },
+          "title": "Protonation",
+          "type": "array"
+        },
+        "quantum_atoms": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Quantum Atoms",
+          "type": "array"
+        },
+        "route": {
+          "enum": [
+            "cli",
+            "interface"
+          ],
+          "title": "Route",
+          "type": "string"
+        },
+        "settings": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ResolvedSetting"
+          },
+          "title": "Settings",
+          "type": "object"
+        },
+        "settings_qmmm": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ResolvedSetting"
+          },
+          "title": "Settings Qmmm",
+          "type": "object"
+        },
+        "started_at": {
+          "format": "date-time",
+          "title": "Started At",
+          "type": "string"
+        },
+        "system_hash": {
+          "title": "System Hash",
+          "type": "string"
+        },
+        "system_origin": {
+          "$ref": "#/$defs/SystemOrigin"
+        },
+        "target": {
+          "title": "Target",
+          "type": "string"
+        },
+        "task": {
+          "enum": [
+            "single-point",
+            "opt"
+          ],
+          "title": "Task",
+          "type": "string"
+        },
+        "workbench_version": {
+          "title": "Workbench Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workbench_version",
+        "engine_versions",
+        "task",
+        "settings",
+        "settings_qmmm",
+        "device",
+        "force_field",
+        "force_field_files",
+        "openmm_version",
+        "openmm_platform",
+        "system_hash",
+        "system_origin",
+        "boundary_scheme",
+        "boundary_bonds",
+        "link_ratio",
+        "quantum_atoms",
+        "movable_atoms",
+        "charge",
+        "multiplicity",
+        "target",
+        "route",
+        "actor",
+        "started_at",
+        "finished_at"
+      ],
+      "title": "QmmmProvenance",
+      "type": "object"
+    },
+    "ResolvedSetting": {
+      "properties": {
+        "origin": {
+          "enum": [
+            "user",
+            "default",
+            "method"
+          ],
+          "title": "Origin",
+          "type": "string"
+        },
+        "provisional": {
+          "title": "Provisional",
+          "type": "boolean"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value"
+        }
+      },
+      "required": [
+        "value",
+        "origin",
+        "source",
+        "provisional"
+      ],
+      "title": "ResolvedSetting",
+      "type": "object"
+    },
+    "SystemOrigin": {
+      "additionalProperties": false,
+      "description": "Where the system came from: the preparation job that wrote it, or the imported files.",
+      "properties": {
+        "imported": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ImportedFile"
+          },
+          "title": "Imported",
+          "type": "array"
+        },
+        "preparation_job": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Preparation Job"
+        }
+      },
+      "title": "SystemOrigin",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "energies": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/QmmmEnergies"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "failure": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Failure"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "final_movable_coordinates_angstrom": {
+      "default": [],
+      "items": {
+        "maxItems": 3,
+        "minItems": 3,
+        "prefixItems": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "number"
+          }
+        ],
+        "type": "array"
+      },
+      "title": "Final Movable Coordinates Angstrom",
+      "type": "array"
+    },
+    "job_id": {
+      "title": "Job Id",
+      "type": "string"
+    },
+    "kind": {
+      "const": "qmmm",
+      "default": "qmmm",
+      "title": "Kind",
+      "type": "string"
+    },
+    "link_atoms_angstrom": {
+      "default": [],
+      "items": {
+        "maxItems": 3,
+        "minItems": 3,
+        "prefixItems": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "number"
+          }
+        ],
+        "type": "array"
+      },
+      "title": "Link Atoms Angstrom",
+      "type": "array"
+    },
+    "optimisation_converged": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Optimisation Converged"
+    },
+    "optimisation_trajectory": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/OptimisationStep"
+      },
+      "title": "Optimisation Trajectory",
+      "type": "array"
+    },
+    "orbitals": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Orbitals"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "partition_hash": {
+      "title": "Partition Hash",
+      "type": "string"
+    },
+    "provenance": {
+      "$ref": "#/$defs/QmmmProvenance"
+    },
+    "result_id": {
+      "title": "Result Id",
+      "type": "string"
+    },
+    "scf_converged": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Scf Converged"
+    },
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "status": {
+      "enum": [
+        "completed",
+        "failed"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "warnings": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+    }
+  },
+  "required": [
+    "result_id",
+    "job_id",
+    "status",
+    "partition_hash",
+    "provenance"
+  ],
+  "title": "QmmmResult",
+  "type": "object"
+}

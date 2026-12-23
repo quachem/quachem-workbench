@@ -34,6 +34,9 @@ from ..api.molecules import FragmentOut
 from ..api.ts import ScanOut, TsOut
 from ..core.bundle import JobBundle
 from ..core.molecule import Molecule
+from ..core.prepare_result import PreparationResult
+from ..core.protein import ProteinSystem
+from ..core.qmmm_result import QmmmResult
 from ..core.reaction_sets import BarrierTable
 from ..core.result import Result
 from ..core.script_result import OutputFile, Reported, ScriptResult
@@ -180,6 +183,19 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
               trust_label=(Literal["Computed by your script"], ...),
               unvalidated_notes=(list[str], ...), stand_in=(bool, ...),
               result=(ScriptResult, ...)),
+    # A QM/MM job's result (GET /jobs/{job_id}/result with kind "qmmm"), with the methods
+    # paragraph the command line writes from it.
+    _document("qcw.qmmm-result.v1", kind=(Literal["qmmm"], ...), job_id=(str, ...),
+              unvalidated_notes=(list[str], ...), result=(QmmmResult, ...),
+              methods_paragraph=(str, ...)),
+    _document("qcw.preparation-result.v1", kind=(Literal["prepare-protein"], ...),
+              job_id=(str, ...), unvalidated_notes=(list[str], ...),
+              result=(PreparationResult, ...)),
+    _document("qcw.system.v1", system=(ProteinSystem, ...)),
+    # POST /qmmm/check: every problem of a QM/MM setup on its system.
+    _document("qcw.qmmm-check.v1", problems=(list[str], ...), metal_note=(str | None, ...),
+              open_shell_note=(str | None, None),
+              boundary_bonds=(list[tuple[int, int]], ...), movable_atoms=(list[int], ...)),
     # The output files of a script job copied into folder: each as listed by GET
     # /jobs/{job_id}/files, written to folder/path.
     _document("qcw.files.v1", job_id=(str, ...), folder=(str, ...),
@@ -279,7 +295,8 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
 ]}
 
 RECORDS: dict[str, type[BaseModel]] = {
-    "result": Result, "script-result": ScriptResult, "job-bundle": JobBundle,
+    "result": Result, "script-result": ScriptResult, "qmmm-result": QmmmResult,
+    "job-bundle": JobBundle,
     "job-spec": JobSpec, "job-event": JobEvent,
     "project": ProjectRecord, "job-set": JobSetRecord, "molecule": Molecule,
     "ir-annotations": IrAnnotations, "uv-vis-annotations": UvVisAnnotations,

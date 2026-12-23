@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { HttpWorkbench, pageBaseUrl, readSessionKey } from "./http";
+import { standInSystem } from "./mock/protein";
 import { ApiError, OPERATIONS, ServiceUnreachable, type LiveEvent, type Operation, type WorkbenchApi } from "./port";
 
 const CHECK_INPUT = `[calculation]
@@ -28,6 +29,8 @@ const CALLS: Record<Operation, (api: WorkbenchApi) => Promise<unknown>> = {
   createProject: (a) => a.createProject({ name: "p" }), registerProject: (a) => a.registerProject({ path: "/p" }),
   project: (a) => a.project("p"), renameProject: (a) => a.renameProject("p", { name: "q" }), submit: (a) => a.submit({ project: "p", input_toml: "x", target: "local", priority: 0 }),
   jobs: (a) => a.jobs(), jobEntries: (a) => a.jobEntries(), job: (a) => a.job("j"), result: (a) => a.result("j").catch(() => null), scriptResult: (a) => a.scriptResult("j").catch(() => null),
+  qmmmResult: (a) => a.qmmmResult("j").catch(() => null), preparationResult: (a) => a.preparationResult("j").catch(() => null),
+  jobSystem: (a) => a.jobSystem("j"), checkQmmm: (a) => a.checkQmmm({ system: standInSystem(null), setup: { schema_version: 1, system_hash: "sha256:x", quantum_atoms: [0], charge: 0, multiplicity: 1 } }),
   jobFiles: (a) => a.jobFiles("j"), jobFile: (a) => a.jobFile("j", "plots/scan.csv"), jobScript: (a) => a.jobScript("j"),
   scriptTemplates: (a) => a.scriptTemplates(), scaleFactors: (a) => a.scaleFactors("j"), irAnnotations: (a) => a.irAnnotations("j"), saveIrAnnotations: (a) => a.saveIrAnnotations("j", { peaks: [], base_updated_at: null }), uvVisAnnotations: (a) => a.uvVisAnnotations("j"), saveUvVisAnnotations: (a) => a.saveUvVisAnnotations("j", { bands: [], fwhm_ev: 0.3, shift_ev: 0, axis: "nm", base_updated_at: null }), cancel: (a) => a.cancel("j"),
   setPriority: (a) => a.setPriority("j", 1), move: (a) => a.move("j", { to: "top" }),

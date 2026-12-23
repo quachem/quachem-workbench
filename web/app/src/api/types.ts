@@ -126,6 +126,16 @@ export type Reported = Schemas["Reported"];
 export type ReportedEnergy = Schemas["ReportedEnergy"];
 export type ReportedStructure = Schemas["ReportedStructure"];
 export type ReportedValue = Schemas["ReportedValue"];
+export type QmmmResultOut = Schemas["QmmmResultOut"];
+export type QmmmResult = Schemas["QmmmResult"];
+export type QmmmEnergies = Schemas["QmmmEnergies"];
+export type PreparationResultOut = Schemas["PreparationResultOut"];
+export type PreparationResult = Schemas["PreparationResult"];
+export type ProteinSystem = Schemas["ProteinSystem"];
+export type QmmmSetup = Schemas["QmmmSetup"];
+export type QmmmCheckIn = Schemas["QmmmCheckIn"];
+export type QmmmCheckOut = Schemas["QmmmCheckOut"];
+export type QmmmComparison = Schemas["QmmmComparison"];
 
 /** The schemas the interface relies on; contract.test.ts checks that the document has each. */
 export const REQUIRED_SCHEMAS = [
@@ -139,6 +149,8 @@ export const REQUIRED_SCHEMAS = [
   "UnvalidatedCheckIn", "UnvalidatedCheckOut", "ScriptSummaryOut", "ScriptOut", "ScriptInput", "ScriptFilesOut",
   "OutputFileOut", "ScriptTemplateOut", "ScriptResultOut", "ScriptResult", "ScriptProvenance", "ScriptFailure", "Reported",
   "ReportedEnergy", "ReportedStructure", "ReportedValue", "EnvironmentOut", "EnvironmentSetupOut", "JobScriptOut",
+  "EngineEnvironment", "QmmmResultOut", "QmmmResult", "QmmmEnergies", "PreparationResultOut", "PreparationResult",
+  "ProteinSystem", "QmmmSetup", "QmmmCheckIn", "QmmmCheckOut", "QmmmComparison",
   "EngineEnvironment", "NmrShiftsMatchOut", "GroupShift", "AtomShift", "MatchOut", "NmrAnnotationsOut", "NmrAnnotationsIn",
   "NmrReferenceOut", "NmrSetAverage", "CandidateAverage", "NmrSetAnnotationsOut", "NmrSetAnnotationsIn", "NmrSetIn",
   "NmrSetSubmissionOut",

@@ -75,6 +75,7 @@ from . import (
     job_cmds,
     molecule_cmds,
     project_cmds,
+    qmmm_cmds,
     script_cmds,
     service_cmds,
     start_cmd,
@@ -198,6 +199,7 @@ from . import nmr_cmds, reaction_cmds  # noqa: E402,F401
 admin_cmds.register(app)
 edit_cmds.register(app)
 script_cmds.register(app)
+qmmm_cmds.register(app)
 
 
 def make_executor(image: str):

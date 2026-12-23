@@ -146,10 +146,11 @@ export const TASK_LABEL: Record<NonNullable<JobOut["task"]>, string> = {
  *  job has one, such as "Optimisation then frequencies, r2SCAN-3c; then UV-Vis, 10 singlet states,
  *  CAM-B3LYP/def2-TZVP". */
 export function jobCalculation(job: Pick<JobOut, "task" | "method_display" | "uv_vis_display">
-  & Partial<Pick<JobOut, "script">>): string {
+  & Partial<Pick<JobOut, "script" | "kind">>): string {
+  if (job.kind === "prepare-protein") return "Protein preparation";
   // A script job has no task or method; it is named by its script.
   if (job.task === null || job.method_display === null) return job.script ? `Script: ${job.script.name}` : "Script";
-  const ground = `${TASK_LABEL[job.task]}, ${job.method_display}`;
+  const ground = `${job.kind === "qmmm" ? "QM/MM " : ""}${TASK_LABEL[job.task]}, ${job.method_display}`;
   return job.uv_vis_display ? `${ground}; then ${job.uv_vis_display}` : ground;
 }
 

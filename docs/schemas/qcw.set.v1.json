@@ -35,9 +35,17 @@
           "type": "array"
         },
         "gas_phase": {
-          "const": "All results are gas-phase values.",
-          "title": "Gas Phase",
-          "type": "string"
+          "anyOf": [
+            {
+              "const": "All results are gas-phase values.",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The phase statement of a gas-phase set; null for a QM/MM set, whose comparison is in qmmm.",
+          "title": "Gas Phase"
         },
         "groups": {
           "items": {
@@ -57,6 +65,18 @@
           ],
           "description": "The methods text of the set's completed results: one paragraph per level of theory, each naming its molecules, separated by a blank line; null before any job of the set has a completed result.",
           "title": "Methods Paragraph"
+        },
+        "qmmm": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/QmmmComparison"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A QM/MM set's comparison: one group per partition hash, each job's total energy relative to the lowest of its group in kJ/mol, labelled one structure each; null for other sets."
         },
         "stand_in": {
           "description": "True when the stub engine wrote any of the results: their values are stand-ins and no calculation was run.",
@@ -665,10 +685,12 @@
           "type": "string"
         },
         "kind": {
-          "description": "calculation: a calculation the workbench sets up (task, method and basis). script: the researcher's own PySCF script (script), whose task, method, basis and method_display are null.",
+          "description": "calculation: a calculation the workbench sets up (task, method and basis). script: the researcher's own PySCF script (script), whose task, method, basis and method_display are null. qmmm: a QM/MM calculation on a protein system, whose task, method and basis are its quantum region's and which has no molecule. prepare-protein: a protein preparation, whose task, method and basis are null.",
           "enum": [
             "calculation",
-            "script"
+            "script",
+            "qmmm",
+            "prepare-protein"
           ],
           "title": "Kind",
           "type": "string"
@@ -757,6 +779,7 @@
                 "excited_states_not_converged",
                 "ground_state_unstable",
                 "engine_version_unsupported",
+                "qmmm_setup_invalid",
                 "ts_search_not_converged",
                 "scan_not_converged",
                 "nmr_not_converged"
@@ -1256,6 +1279,91 @@
       "title": "ProgressOut",
       "type": "object"
     },
+    "QmmmComparison": {
+      "properties": {
+        "groups": {
+          "items": {
+            "$ref": "#/$defs/QmmmGroup"
+          },
+          "title": "Groups",
+          "type": "array"
+        },
+        "left_out": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Left Out",
+          "type": "array"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        }
+      },
+      "required": [
+        "groups"
+      ],
+      "title": "QmmmComparison",
+      "type": "object"
+    },
+    "QmmmGroup": {
+      "properties": {
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "partition_hash": {
+          "title": "Partition Hash",
+          "type": "string"
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/QmmmRow"
+          },
+          "title": "Rows",
+          "type": "array"
+        }
+      },
+      "required": [
+        "partition_hash",
+        "label",
+        "rows"
+      ],
+      "title": "QmmmGroup",
+      "type": "object"
+    },
+    "QmmmRow": {
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "relative_kj_per_mol": {
+          "title": "Relative Kj Per Mol",
+          "type": "number"
+        },
+        "total_hartree": {
+          "title": "Total Hartree",
+          "type": "number"
+        }
+      },
+      "required": [
+        "name",
+        "total_hartree",
+        "relative_kj_per_mol"
+      ],
+      "title": "QmmmRow",
+      "type": "object"
+    },
     "ScriptSummaryOut": {
       "description": "The script of a script job: its name, hash, device, input files and time limit.",
       "properties": {
@@ -1330,7 +1438,9 @@
           "description": "script when the set's jobs run a script, which has no energy comparison; calculation otherwise.",
           "enum": [
             "calculation",
-            "script"
+            "script",
+            "qmmm",
+            "prepare-protein"
           ],
           "title": "Kind",
           "type": "string"

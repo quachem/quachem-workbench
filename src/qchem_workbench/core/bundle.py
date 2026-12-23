@@ -10,6 +10,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from .calculation import ResolvedCalculation
 from .molecule import Molecule, format_xyz
+from .prepare import PrepareJob
+from .qmmm_job import QmmmJob
 from .script import ScriptJob, sha256_hex
 
 BUNDLE_FILE = "bundle.json"
@@ -28,10 +30,22 @@ FILES_DIR, SCRIPT_LOG = "files", "script.log"
 
 
 def check_job_contents(molecule: Molecule | None, calculation: ResolvedCalculation | None,
-                       script: ScriptJob | None) -> None:
-    """A job holds a calculation or a script, and a calculation needs a molecule."""
+                       script: ScriptJob | None, qmmm: QmmmJob | None = None,
+                       prepare: PrepareJob | None = None) -> None:
+    """A job holds a calculation, a script or a protein preparation. A calculation needs a
+    molecule, except in a QM/MM job, whose calculation is its quantum region's and whose system
+    is in its own files."""
+    if prepare is not None:
+        if calculation is not None or script is not None or molecule is not None or qmmm:
+            raise ValueError("a preparation job holds only its preparation")
+        return
     if (calculation is None) == (script is None):
         raise ValueError("a job holds either a calculation or a script, and not both")
+    if qmmm is not None:
+        if calculation is None or molecule is not None:
+            raise ValueError("a QM/MM job holds the quantum region's calculation and no "
+                             "molecule")
+        return
     if calculation is not None and molecule is None:
         raise ValueError("a calculation job needs a molecule")
 
@@ -166,6 +180,10 @@ class JobBundle(BaseModel):
     calculation: ResolvedCalculation | None
     # Left out of bundle.json when None, so a calculation job's bundle keeps its earlier form.
     script: ScriptJob | None = Field(default=None, exclude_if=lambda v: v is None)
+    # A QM/MM job's setup, settings and files (core/qmmm_job.py); left out when None.
+    qmmm: QmmmJob | None = Field(default=None, exclude_if=lambda v: v is None)
+    # A protein preparation's request and structure file (core/prepare.py); left out when None.
+    prepare: PrepareJob | None = Field(default=None, exclude_if=lambda v: v is None)
     # The engine image, or for runtime "cluster" the host's environment; exactly one is set.
     image: EngineImage | None = None
     environment: EngineEnvironment | None = Field(default=None,
@@ -176,14 +194,19 @@ class JobBundle(BaseModel):
 
     @model_validator(mode="after")
     def _one_kind(self) -> "JobBundle":
-        check_job_contents(self.molecule, self.calculation, self.script)
+        check_job_contents(self.molecule, self.calculation, self.script, self.qmmm,
+                           self.prepare)
         check_runs_in(self.image, self.environment)
         return self
 
     def files(self, inputs: Mapping[str, bytes]) -> dict[str, bytes]:
         """The script job's files by their path in the bundle: the script, each input file
-        (checked against its recorded SHA-256) and the molecule's structure files. Empty for a
-        calculation job."""
+        (checked against its recorded SHA-256) and the molecule's structure files. A QM/MM
+        job's system, setup and topology (core/qmmm_job.py). Empty for a calculation job."""
+        if self.qmmm is not None:
+            return self.qmmm.files(inputs, self.job_id)
+        if self.prepare is not None:
+            return self.prepare.files(inputs, self.job_id)
         if self.script is None:
             return {}
         files = {f"{SCRIPT_DIR}/{self.script.name}": self.script.text.encode("utf-8")}

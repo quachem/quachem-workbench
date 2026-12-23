@@ -35,11 +35,18 @@ from ..core.edit_history import EditHistory
 from ..core.gpu import job_wants_gpu
 from ..core.ids import new_id
 from ..core.molecule import Molecule
+from ..core.prepare import PrepareJob
 from ..core.progress import ProgressRecord, ProgressTrail
+from ..core.qmmm_job import QmmmJob
 from ..core.result import Result
 from ..core.script import ScriptJob
 from ..core.script_result import read_job_result
-from ..core.validation_status import custom_script_capabilities, unvalidated_capabilities
+from ..core.validation_status import (
+    custom_script_capabilities,
+    preparation_capabilities,
+    qmmm_capabilities,
+    unvalidated_capabilities,
+)
 from ..executors.base import (
     Allocation,
     EditUnsupported,
@@ -104,9 +111,11 @@ class StateConflict(InvalidOperation):
 @dataclass(frozen=True)
 class NewJob:
     name: str
-    molecule: Molecule | None  # None only for the one job of a script without a molecule
+    molecule: Molecule | None  # None for a QM/MM job and the one job of a script without one
     approval_reasons: tuple[str, ...] = ()  # why this job waits: its molecule's size
     edit: EditHistory | None = None  # the molecule's history in the 3D editor, if any
+    qmmm: QmmmJob | None = None  # a QM/MM job's setup, settings and files
+    prepare: PrepareJob | None = None  # a protein preparation's request and structure file
     # This job's own calculation, in place of the request's: a reaction set runs its reactants
     # and products as opt-freq and its transition-state guess as ts.
     calculation: ResolvedCalculation | None = None
@@ -658,10 +667,19 @@ class JobManager:
                                        f"{', '.join(sorted(self.targets))}")
             if not request.molecules:
                 raise InvalidOperation("a submission needs at least one molecule")
-            if (request.calculation is None) == (request.script is None):
+            preparing = [item.prepare is not None for item in request.molecules]
+            if any(preparing) and (not all(preparing) or request.calculation is not None
+                                   or request.script is not None):
+                raise InvalidOperation("a preparation submission holds only preparation jobs")
+            if not any(preparing) and (request.calculation is None) == (request.script is None):
                 raise InvalidOperation("a submission holds either a calculation or a script")
-            if any(item.molecule is None for item in request.molecules) and (
-                    request.script is None or len(request.molecules) > 1):
+            qmmm = [item.qmmm is not None for item in request.molecules]
+            if any(qmmm) and (not all(qmmm) or request.calculation is None):
+                raise InvalidOperation("a QM/MM submission holds only QM/MM jobs, each with "
+                                       "the quantum region's calculation")
+            if any(item.molecule is None and item.qmmm is None and item.prepare is None
+                   for item in request.molecules) \
+                    and (request.script is None or len(request.molecules) > 1):
                 raise InvalidOperation("only a script submission of one job may have no "
                                        "molecule")
             if request.not_before is not None and request.not_before.utcoffset() is None:
@@ -692,7 +710,7 @@ class JobManager:
             specs = [JobSpec(job_id=new_id(), project_id=request.project_id, set_id=set_id,
                              name=item.name, created_at=now, molecule=item.molecule,
                              calculation=item.calculation or request.calculation,
-                             script=request.script,
+                             script=request.script, qmmm=item.qmmm, prepare=item.prepare,
                              target=request.target,
                              route=request.route, actor=request.actor, depends_on=depends_on,
                              not_before=request.not_before, priority=request.priority,
@@ -707,6 +725,10 @@ class JobManager:
                                  or item.approval_reasons) else None),
                              unvalidated=(custom_script_capabilities()
                                           if request.script is not None
+                                          else qmmm_capabilities(request.calculation, item.qmmm)
+                                          if item.qmmm is not None
+                                          else preparation_capabilities()
+                                          if item.prepare is not None
                                           else unvalidated_capabilities(
                                               item.calculation or request.calculation,
                                               item.molecule.elements,
@@ -1792,7 +1814,9 @@ class JobManager:
                 return
             bundle = JobBundle(job_id=spec.job_id, created_at=self._clock(),
                                molecule=spec.molecule, calculation=spec.calculation,
-                               script=spec.script, **runs_in(image), target=spec.target,
+                               script=spec.script, qmmm=spec.qmmm, prepare=spec.prepare,
+                               **runs_in(image),
+                               target=spec.target,
                                route=spec.route, actor=spec.actor)
             try:
                 # A script job's script, inputs and structure files, each input checked
@@ -1806,7 +1830,7 @@ class JobManager:
             # The bundle is rewritten on each attempt so that it names the image or the
             # environment that runs it.
             replace_text(bundle_dir / BUNDLE_FILE, bundle.model_dump_json(indent=2))
-            if spec.script is not None:
+            if files:
                 write_bundle_files(bundle_dir, files)
                 # The container mounts the bundle read-only and only output/ writable, so the
                 # folder is made here.

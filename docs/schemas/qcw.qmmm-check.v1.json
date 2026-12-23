@@ -1,0 +1,73 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "boundary_bonds": {
+      "items": {
+        "maxItems": 2,
+        "minItems": 2,
+        "prefixItems": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "integer"
+          }
+        ],
+        "type": "array"
+      },
+      "title": "Boundary Bonds",
+      "type": "array"
+    },
+    "metal_note": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Metal Note"
+    },
+    "movable_atoms": {
+      "items": {
+        "type": "integer"
+      },
+      "title": "Movable Atoms",
+      "type": "array"
+    },
+    "open_shell_note": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Open Shell Note"
+    },
+    "problems": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Problems",
+      "type": "array"
+    },
+    "schema": {
+      "const": "qcw.qmmm-check.v1",
+      "title": "Schema",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "problems",
+    "metal_note",
+    "boundary_bonds",
+    "movable_atoms"
+  ],
+  "title": "QmmmCheckDocument",
+  "type": "object"
+}

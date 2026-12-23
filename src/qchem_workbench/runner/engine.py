@@ -1,3 +1,5 @@
+from dataclasses import dataclass
+
 import numpy as np
 
 from ..core.calculation import ResolvedCalculation
@@ -21,12 +23,24 @@ from .memory import job_engine_memory
 R2SCAN_3C_RIJ = "def2-mTZVPP-RIJ"
 
 
+@dataclass(frozen=True)
+class QmAtoms:
+    """Atoms for the quantum chemistry engine that need not be a version 1 Molecule: the
+    quantum region of a QM/MM job with its link atoms, which may be open-shell or hold a metal.
+    It has the fields of Molecule that build_scf reads."""
+
+    elements: tuple[str, ...]
+    coordinates_angstrom: tuple[tuple[float, float, float], ...]
+    charge: int = 0
+    multiplicity: int = 1
+
+
 def to_numpy(x) -> np.ndarray:
     """Return a NumPy array for NumPy or CuPy input."""
     return np.asarray(x.get() if hasattr(x, "get") else x)
 
 
-def _mole(molecule: Molecule, basis: str | None):
+def _mole(molecule: "Molecule | QmAtoms", basis: str | None):
     from pyscf import gto
 
     kwargs = dict(
@@ -73,24 +87,29 @@ def _finish_composite_ecp(mol, method: str) -> None:
     check_ecp_applied(mol, needed_elements(name, elements)[1] if name else set())
 
 
-def composite_3c_scf(molecule: Molecule, xc: str, method: str, device: str):
-    """The restricted Kohn-Sham object of a composite 3c method. On the CPU it is PySCF's dft3c
+def composite_3c_scf(molecule: "Molecule | QmAtoms", xc: str, method: str, device: str):
+    """The Kohn-Sham object of a composite 3c method, restricted for a singlet and unrestricted
+    otherwise. On the CPU it is PySCF's dft3c
     object, with the method's corrections. GPU4PySCF selects the 3c corrections from the xc
     name but not the basis, so on the GPU the molecule (basis and, for ωB97X-3c, effective core
     potentials) comes from PySCF's dft3c setup."""
     from pyscf import dft
 
-    base = dft.RKS(_mole(molecule, None)).dft3c(xc)
+    open_shell = molecule.multiplicity != 1
+    base = (dft.UKS if open_shell else dft.RKS)(_mole(molecule, None)).dft3c(xc)
     _finish_composite_ecp(base.mol, method)
     if device == "cpu":
         return base
-    from gpu4pyscf.dft import rks
+    from gpu4pyscf.dft import rks, uks
 
-    return rks.RKS(base.mol, xc=xc)
+    return (uks.UKS if open_shell else rks.RKS)(base.mol, xc=xc)
 
 
-def build_scf(molecule: Molecule, calc: ResolvedCalculation, device: str):
+def build_scf(molecule: "Molecule | QmAtoms", calc: ResolvedCalculation, device: str):
+    """The SCF object of the calculation: restricted for a singlet, unrestricted for any other
+    multiplicity (which only QmAtoms can have)."""
     spec = METHODS[calc.value("method")]
+    open_shell = molecule.multiplicity != 1
     if spec.kind == "composite-3c":
         mf = composite_3c_scf(molecule, spec.pyscf_xc, spec.name, device)
     elif spec.kind == "dft":
@@ -98,21 +117,21 @@ def build_scf(molecule: Molecule, calc: ResolvedCalculation, device: str):
         if device == "cpu":
             from pyscf import dft
 
-            mf = dft.RKS(mol, xc=spec.pyscf_xc)
+            mf = (dft.UKS if open_shell else dft.RKS)(mol, xc=spec.pyscf_xc)
         else:
-            from gpu4pyscf.dft import rks
+            from gpu4pyscf.dft import rks, uks
 
-            mf = rks.RKS(mol, xc=spec.pyscf_xc)
+            mf = (uks.UKS if open_shell else rks.RKS)(mol, xc=spec.pyscf_xc)
     else:
         mol = _mole(molecule, calc.value("basis"))
         if device == "cpu":
             from pyscf import scf
 
-            mf = scf.RHF(mol)
+            mf = (scf.UHF if open_shell else scf.RHF)(mol)
         else:
             from gpu4pyscf import scf as gscf
 
-            mf = gscf.RHF(mol)
+            mf = (gscf.UHF if open_shell else gscf.RHF)(mol)
     if calc.value("density_fitting"):
         mf = mf.density_fit()
         if spec.name == "r2scan-3c":
@@ -126,8 +145,10 @@ def build_scf(molecule: Molecule, calc: ResolvedCalculation, device: str):
     return mf
 
 
-def run_scf(mf) -> float:
-    energy = float(mf.kernel())
+def run_scf(mf, dm0=None) -> float:
+    """Run the SCF, from the density dm0 when given (an optimisation passes the previous
+    step's), and return its energy; raise CalculationFailed when it does not converge."""
+    energy = float(mf.kernel() if dm0 is None else mf.kernel(dm0=dm0))
     if not mf.converged:
         raise CalculationFailed(
             "scf_not_converged",

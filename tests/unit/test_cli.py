@@ -166,7 +166,8 @@ def test_methods_json_lists_every_method_with_its_source():
     data = json.loads(runner.invoke(cli.app, ["methods", "--json"]).stdout)
     assert data["schema"] == "qcw.methods.v1"
     names = {m["name"] for m in data["methods"]}
-    assert names == {"r2scan-3c", "wb97x-3c", "wb97x-v", "b3lyp-d3bj", "pbe0-d3bj", "hf"}
+    assert names == {"r2scan-3c", "wb97x-3c", "wb97x-v", "b3lyp-d3bj", "pbe0-d3bj", "pbe0-d3zero",
+                     "hf"}
     assert all(m["source"] and m["notes"] for m in data["methods"])
     assert data["defaults"]["method"]["value"] == "r2scan-3c"
 

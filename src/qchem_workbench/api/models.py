@@ -36,6 +36,7 @@ from ..core.gpu_memory import MAX_LIMIT_GB, MIN_LIMIT_GB
 from ..core.ids import ID_PATTERN
 from ..core.isomers import IsomerGroup
 from ..core.methods import method_display
+from ..core.prepare_result import PreparationResult
 from ..core.progress import (
     TRAIL_ENERGIES,
     OptimisationThresholds,
@@ -45,6 +46,10 @@ from ..core.progress import (
     planned_stages,
     summary,
 )
+from ..core.protein import ProteinSystem
+from ..core.qmmm import QmmmSetup
+from ..core.qmmm_compare import QmmmComparison
+from ..core.qmmm_result import QmmmResult
 from ..core.result import Failure, FailureReason, Result, Thermochemistry
 from ..core.script import FILE_NAME, INPUTS_MAX_BYTES, INPUTS_MAX_FILES, ScriptInput, ScriptJob
 from ..core.script_result import TRUST_LABEL, ScriptFailureReason, ScriptResult, read_job_result
@@ -306,7 +311,7 @@ def view_progress(view: JobView) -> ProgressOut | None:
                         nmr=calc.nmr is not None)
 
 
-JobKind = Literal["calculation", "script"]
+JobKind = Literal["calculation", "script", "qmmm", "prepare-protein"]
 
 
 class ScriptSummaryOut(BaseModel):
@@ -331,7 +336,9 @@ class JobOut(BaseModel):
     kind: JobKind = Field(description=(
         "calculation: a calculation the workbench sets up (task, method and basis). script: "
         "the researcher's own PySCF script (script), whose task, method, basis and "
-        "method_display are null."))
+        "method_display are null. qmmm: a QM/MM calculation on a protein system, whose task, "
+        "method and basis are its quantum region's and which has no molecule. prepare-protein: a "
+        "protein preparation, whose task, method and basis are null."))
     script: ScriptSummaryOut | None = Field(description=(
         "The script of a script job; null for a calculation."))
     target: str
@@ -513,12 +520,13 @@ def job_out(view: JobView, storage: FolderStorage,
                        "method_display": method_display(method, basis),
                        "uv_vis_display": (uv_vis_description(calc.uv_vis)
                                           if calc.uv_vis is not None else None)}
-        provisional = calc.provisional_defaults()
+        provisional = (spec.qmmm.resolved(calc).provisional_defaults()
+                       if spec.qmmm is not None else calc.provisional_defaults())
     else:
         calculation = {"task": None, "method": None, "basis": None, "method_display": None,
                        "uv_vis_display": None}
-        provisional = (["time_limit_minutes"] if script.time_limit_minutes.provisional
-                       else [])
+        provisional = (["time_limit_minutes"] if script is not None
+                       and script.time_limit_minutes.provisional else [])
     return JobOut(
         job_id=spec.job_id, project_id=spec.project_id, project_name=project_name,
         set_id=spec.set_id, set_name=set_name, name=spec.name, kind=spec.kind,
@@ -799,7 +807,58 @@ class ScriptResultOut(BaseModel):
     result: ScriptResult
 
 
-AnyResultOut = Annotated[ResultOut | ScriptResultOut, Field(discriminator="kind")]
+class QmmmResultOut(BaseModel):
+    """A QM/MM job's result: the energy and its parts, the quantum region's orbitals, the
+    optimisation, the boundary, the partition hash and the provenance."""
+
+    kind: Literal["qmmm"] = "qmmm"
+    job_id: str
+    unvalidated_notes: list[str] = Field(description=(
+        "The notes of the job's unvalidated capabilities, such as \"QM/MM is unvalidated. "
+        "Please check your work.\" (docs/validation-status.md)."))
+    result: QmmmResult
+
+
+class QmmmCheckIn(BaseModel):
+    """A protein system and a QM/MM setup on it, as the 3D editor holds them while the
+    researcher selects the quantum region."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    system: ProteinSystem
+    setup: QmmmSetup
+    movable_radius_angstrom: float | None = Field(default=None, ge=0, le=20, description=(
+        "The movable radius of the job; null takes the QM/MM default."))
+
+
+class QmmmCheckOut(BaseModel):
+    problems: list[str] = Field(description=(
+        "Every reason a QM/MM job would refuse the setup, in plain words; empty when it can "
+        "run."))
+    metal_note: str | None = Field(description=(
+        "\"Metals are unvalidated. Please check your work.\" when the quantum region holds a "
+        "metal; null otherwise."))
+    open_shell_note: str | None = Field(default=None, description=(
+        "A warning when the quantum region holds a transition metal of groups 3 to 11 in a "
+        "high-spin state (multiplicity above 2), which the engine's own test could not "
+        "converge for iron(II); null otherwise. The job still runs."))
+    boundary_bonds: list[tuple[int, int]] = Field(description=(
+        "Each cut bond as (quantum atom, classical atom), by atom index."))
+    movable_atoms: list[int] = Field(description="The atoms an optimisation would move.")
+
+
+class PreparationResultOut(BaseModel):
+    """A protein preparation's result: the pKa values and states, the chain breaks, the removed
+    heterogens and the warnings. GET /jobs/{job_id}/system serves the prepared system."""
+
+    kind: Literal["prepare-protein"] = "prepare-protein"
+    job_id: str
+    unvalidated_notes: list[str]
+    result: PreparationResult
+
+
+AnyResultOut = Annotated[ResultOut | ScriptResultOut | QmmmResultOut | PreparationResultOut,
+                         Field(discriminator="kind")]
 
 
 class OutputFileOut(BaseModel):
@@ -1358,7 +1417,13 @@ class ComparisonOut(BaseModel):
     review (docs/decisions.md, "Job-set comparison (provisional)")."""
 
     groups: list[IsomerGroup]
-    gas_phase: Literal["All results are gas-phase values."]
+    gas_phase: Literal["All results are gas-phase values."] | None = Field(description=(
+        "The phase statement of a gas-phase set; null for a QM/MM set, whose comparison is in "
+        "qmmm."))
+    qmmm: QmmmComparison | None = Field(default=None, description=(
+        "A QM/MM set's comparison: one group per partition hash, each job's total energy "
+        "relative to the lowest of its group in kJ/mol, labelled one structure each; null for "
+        "other sets."))
     stand_in: bool = Field(description="True when the stub engine wrote any of the results: "
                                        "their values are stand-ins and no calculation was run.")
     methods_paragraph: str | None = Field(description=(
