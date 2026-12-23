@@ -195,6 +195,19 @@ def download_record(version: str, *, cache: Path | None = None,
     return record
 
 
+def cached_release_record(cache: Path | None = None) -> dict | None:
+    """This workbench version's release record when an earlier download kept it, otherwise
+    None. It never downloads, so a page can call it on every request."""
+    from .. import ENGINE_VERSION, __version__
+
+    folder = Path(cache) if cache is not None else default_cache()
+    try:
+        text = (folder / f"engine-images-{__version__}.json").read_text(encoding="utf-8")
+        return check_record(json.loads(text), engine_version=ENGINE_VERSION)
+    except (OSError, ValueError, ReleaseRecordError):
+        return None
+
+
 def this_release_record() -> dict:
     """The release record of this workbench version, checked against its engine version."""
     from .. import ENGINE_VERSION, __version__

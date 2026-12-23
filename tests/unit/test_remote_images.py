@@ -787,6 +787,18 @@ def test_an_automatic_variant_follows_the_workstations_architecture_and_gpus(wor
     assert arm.variant == "gpu" and arm.note is None
 
 
+def test_an_automatic_variant_with_a_release_record_follows_the_images_it_publishes(
+        workstation):
+    from qchem_workbench.remote.images import target_variant
+
+    config = ssh_target(workstation)
+    record = _record()
+    arm = target_variant(config, _facts("aarch64", ("0",)), record)
+    assert arm.variant == "cpu" and "not published for arm64" in arm.note
+    record["images"].append(dict(record["images"][2], arch="arm64"))
+    assert target_variant(config, _facts("aarch64", ("0",)), record).variant == "gpu"
+
+
 def test_an_automatic_variant_on_a_cluster_follows_whether_its_jobs_ask_for_gpus(cluster):
     from qchem_workbench.jobs.targets import SlurmConfig
     from qchem_workbench.remote.images import target_variant
