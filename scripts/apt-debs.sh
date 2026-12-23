@@ -4,10 +4,14 @@
 # the image starts from.
 # Usage: bash scripts/apt-debs.sh 20261124T000000Z                 the engine image
 #        bash scripts/apt-debs.sh 20261124T000000Z engine-sources  the engine's source list only
+#        bash scripts/apt-debs.sh 20261124T000000Z gpu-build-arm64 the arm64 GPU build tools
 #        bash scripts/apt-debs.sh 20261125T000000Z slurm-test      the Slurm test cluster's image
 #
 # engine:     container/engine/apt-debs-<base>-<arch>.txt, which container/engine/os-packages.sh
 #             installs, and then container/engine/source-debs.txt as engine-sources writes it.
+# gpu-build-arm64: container/engine/apt-build-debs-arm64.txt, the build tools of the arm64 GPU
+#             build stage (apt-packages-build.txt), which os-packages.sh installs there. It runs
+#             the arm64 CUDA base, so it needs an arm64 machine (CI's arm64 runner) or emulation.
 # engine-sources: container/engine/source-debs.txt from the engine's apt-debs lists: the source
 #             package of every binary package in them (apt-cache show, the Source field) and the
 #             files of each source package (.dsc, original and Debian tarballs) with their pool
@@ -18,10 +22,15 @@
 #
 # The amd64 lists come from apt's own install plan in each pinned base image (the plain Ubuntu
 # base for the cpu images, the CUDA base for the gpu images), so each list is exactly the set
-# missing from that base. The arm64 list takes the same package versions as the amd64 cpu list
-# and reads their arm64 files from the same snapshot through apt multiarch
+# missing from that base. Each arm64 list takes the same package versions as the amd64 list of
+# its base and reads their arm64 files from the same snapshot through apt multiarch
 # (dpkg --add-architecture arm64), so it runs on an x86-64 machine with no emulation; it fails
-# when a version has no arm64 file. The SHA-256 of each file comes from the snapshot's package
+# when a version has no arm64 file. The pinned CUDA base is one multi-architecture index whose
+# amd64 and arm64 images come with the same Ubuntu packages, and the image build fails if an
+# arm64 list misses a dependency. The build tools' list is apt's install plan on the CUDA base
+# for apt-packages.txt and apt-packages-build.txt together in the arm64 CUDA base, less the
+# packages of the arm64 gpu list, because the build stage starts from the gpu base after the gpu
+# list is installed. The SHA-256 of each file comes from the snapshot's package
 # indexes, which apt checks against the archive's signed InRelease.
 # The snapshot service often answers 500, 502 or 503 for a while, so the index update is
 # retried for up to an hour.
@@ -134,8 +143,8 @@ header() {  # header <installer> <base>
   echo "# from snapshot $snapshot of https://snapshot.ubuntu.com/ubuntu, in apt's install order:"
   echo "# <pool path> <sha256> <package>=<version>. Written by scripts/apt-debs.sh from apt-packages.txt."
 }
-run() {  # run <base> <mode> < input
-  MSYS_NO_PATHCONV=1 docker run --rm -i --platform linux/amd64 --entrypoint "" \
+run() {  # run <base> <mode> [platform] < input
+  MSYS_NO_PATHCONV=1 docker run --rm -i --platform "${3:-linux/amd64}" --entrypoint "" \
     -e SNAPSHOT="$snapshot" "$1" bash -c "$inner" inner "$2"
 }
 
@@ -155,17 +164,31 @@ write_sources() {
   wc -l "$engine/source-debs.txt"
 }
 
+
 case "$target" in
   engine)
     cpu="$(run "$cpu_base" closure < "$engine/apt-packages.txt")"
     gpu="$(run "$gpu_base" closure < "$engine/apt-packages.txt")"
     arm="$(printf '%s\n' "$cpu" | run "$cpu_base" arm64)"
+    gpu_arm="$(printf '%s\n' "$gpu" | run "$cpu_base" arm64)"
     installer="$engine/os-packages.sh"
     { header "$installer" "the plain Ubuntu base for amd64 (engine-cpu)"; printf '%s\n' "$cpu"; } > "$engine/apt-debs-cpu-amd64.txt"
     { header "$installer" "the CUDA base for amd64 (engine-gpu)"; printf '%s\n' "$gpu"; } > "$engine/apt-debs-gpu-amd64.txt"
     { header "$installer" "the plain Ubuntu base for arm64 (engine-cpu)"; printf '%s\n' "$arm"; } > "$engine/apt-debs-cpu-arm64.txt"
+    { header "$installer" "the CUDA base for arm64 (engine-gpu)"; printf '%s\n' "$gpu_arm"; } > "$engine/apt-debs-gpu-arm64.txt"
     wc -l "$engine"/apt-debs-*.txt
     write_sources
+    ;;
+  gpu-build-arm64)
+    # apt's own install plan in the arm64 CUDA base, because the build tools' dependencies differ
+    # by architecture (gcc-13-aarch64-linux-gnu for gcc-13-x86-64-linux-gnu, no libquadmath0).
+    tools="$(cat "$engine/apt-packages.txt" "$engine/apt-packages-build.txt" \
+      | run "$gpu_base" closure linux/arm64)"
+    tools="$(printf '%s\n' "$tools" | awk 'NR == FNR {have[$3] = 1; next} !($3 in have)' \
+      <(grep -v '^#' "$engine/apt-debs-gpu-arm64.txt") -)"
+    { header "$engine/os-packages.sh" "the arm64 CUDA base after apt-debs-gpu-arm64.txt (the build stage gpu-build-arm64; build tools only, never in an image)"
+      printf '%s\n' "$tools"; } > "$engine/apt-build-debs-arm64.txt"
+    wc -l "$engine/apt-build-debs-arm64.txt"
     ;;
   engine-sources)
     write_sources
@@ -175,5 +198,5 @@ case "$target" in
     { header "$slurm/install-debs.sh" "the Ubuntu base for amd64"; printf '%s\n' "$debs"; } > "$slurm/apt-debs-amd64.txt"
     wc -l "$slurm/apt-debs-amd64.txt"
     ;;
-  *) echo "unknown image: $target (engine, engine-sources or slurm-test)" >&2; exit 64 ;;
+  *) echo "unknown image: $target (engine, engine-sources, gpu-build-arm64 or slurm-test)" >&2; exit 64 ;;
 esac

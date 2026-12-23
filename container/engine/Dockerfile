@@ -4,7 +4,7 @@
 # the local executor"):
 #   engine-cpu  the Ubuntu base (os-cpu), the core layer and a metadata layer
 #   engine-gpu  the CUDA devel base (os-gpu), the same core layer, the GPU layer and a metadata
-#               layer; built for amd64 only until arm64 GH200 support is added
+#               layer; on arm64 the GPU layer is built from source for the GH200 (sm_90)
 #   engine-cpu-full, engine-gpu-full  the layers of engine-cpu or engine-gpu, then the QM/MM and
 #               Materials add-on layers and their own metadata layer
 # The core layer is /opt/venv, built once on os-cpu with PySCF and the job runner, and
@@ -44,6 +44,14 @@
 # prune patch), and the patch file is checked against LIBXC_HOST_MEMORY_PATCH_SHA256.
 # The patch replaces the libxc.so of exactly one wheel: the gpu-layer stage fails unless gpu.lock
 # installed gpu4pyscf-libxc-cuda12x 0.9.0 with its original libxc.so.
+#
+# On arm64 PyPI has no GPU4PySCF or Libxc wheel, so the GPU layer is built from source for the
+# GH200 (sm_90; docs/decisions.md, "The arm64 gpu image builds GPU4PySCF and Libxc from source").
+# libxc-arm64 builds the same Libxc sources with the same patches and CMake options as libxc-amd64
+# in the arm64 CUDA base, and packs it as gpu4pyscf-libxc-cuda12x 0.9.0 with that wheel's own
+# setup_libxc.py. gpu4pyscf-arm64 builds GPU4PySCF 1.9.2 from the commit of its tag with the
+# CMake options of its CUDA 12 PyPI wheel and CUTLASS fetched by commit. Both compile only for
+# sm_90 (CUDA_ARCHITECTURES "90": its machine code and its PTX).
 ARG TARGETARCH
 ARG ENGINE_TARGET=engine-gpu
 ARG BUILD_JOBS=2
@@ -52,6 +60,10 @@ ARG GPU4PYSCF_COMMIT=ec51bd32dcac670abf01a41001239c6b968d6381
 ARG LIBXC_COMMIT=f1eb21e8d6743ed5ba519b8950c1ae02c3f5acd9
 ARG LIBXC_WHEEL_VERSION=0.9.0
 ARG LIBXC_WHEEL_LIBRARY_SHA256=b0aa4652dc95243e4192f73e42c5359f2f16dfc0c307acfd764c89c5478976a9
+ARG SETUP_LIBXC_SHA256=106debf5292318f53a2cfa87110a181ecb305975f81122d94a8f49c9f92e6229
+ARG GPU4PYSCF_VERSION=1.9.2
+ARG GPU4PYSCF_RELEASE_COMMIT=8536a80c1e03260aab030e108ef1d181a3709057
+ARG CUTLASS_COMMIT=bf9da7b76c766d7ee7d536afc77880a4ef1f1156
 ARG UBUNTU_SNAPSHOT=20261124T000000Z
 ARG ENGINE_VERSION=
 ARG REVISION=
@@ -64,12 +76,9 @@ ARG LICENSES_ADD_ONS="CC-BY-4.0 AND CC-BY-3.0 AND OFL-1.1 AND FTL AND LicenseRef
 # image starts from the CUDA devel base, because CuPy 13 compiles kernels at run time and needs
 # the CUDA headers.
 FROM ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391 AS ubuntu
-
-# The gpu image is built for amd64 only. On arm64 the stages it needs resolve to this one, which
-# stops the build with a plain message before anything amd64-only is pulled.
-FROM ubuntu AS gpu-unsupported
-RUN echo "The gpu engine image is built for amd64 only; arm64 GPU (GH200) support is not added yet. Build engine-cpu on arm64." >&2 \
- && exit 1
+# The CUDA devel base: one multi-architecture index, whose amd64 and arm64 images both serve the
+# gpu images (docs/evidence/2026-12-04-arm64-inputs).
+FROM nvidia/cuda:12.6.3-devel-ubuntu24.04@sha256:392c0df7b577ecae17a17f6ba7f2009c217bb4422f8431c053ae9af61a8c148a AS cuda
 
 FROM pyscf/gpu4pyscf-pypa-manylinux2014@sha256:79c24e4a4bc6e577447f7ae0990e52d1fedc5d3344bab753738f2b6821a006f6 AS libxc-amd64
 ARG BUILD_JOBS
@@ -114,13 +123,6 @@ RUN cd /build \
       "${CUDA_ARCHITECTURES}" "${LIBXC_WHEEL_VERSION}" "${LIBXC_WHEEL_LIBRARY_SHA256}" \
       "$(sha256sum /out/libxc.so | cut -d' ' -f1)" > /out/engine-patches.json
 
-FROM gpu-unsupported AS libxc-arm64
-FROM libxc-${TARGETARCH} AS libxc
-
-FROM nvidia/cuda:12.6.3-devel-ubuntu24.04@sha256:392c0df7b577ecae17a17f6ba7f2009c217bb4422f8431c053ae9af61a8c148a AS cuda-amd64
-FROM gpu-unsupported AS cuda-arm64
-FROM cuda-${TARGETARCH} AS cuda
-
 # A folder of already-downloaded .deb files, empty unless the build passes one with
 # `--build-context debs=<folder>` (scripts/fetch_debs.py fills it; CI keeps it in its cache). The
 # operating-system step takes a file from it only when the file's SHA-256 matches the pinned list.
@@ -143,8 +145,117 @@ ARG TARGETARCH
 ARG UBUNTU_SNAPSHOT
 RUN --mount=type=bind,source=container/engine/os-packages.sh,target=/tmp/os/os-packages.sh \
     --mount=type=bind,source=container/engine/apt-debs-gpu-amd64.txt,target=/tmp/os/apt-debs-gpu-amd64.txt \
+    --mount=type=bind,source=container/engine/apt-debs-gpu-arm64.txt,target=/tmp/os/apt-debs-gpu-arm64.txt \
     --mount=type=bind,from=debs,target=/tmp/os/debs \
     sh /tmp/os/os-packages.sh gpu "${TARGETARCH}" /tmp/os "${UBUNTU_SNAPSHOT}"
+
+# The arm64 GPU build stage: the arm64 gpu base with CMake and gfortran from the same Ubuntu
+# snapshot (apt-packages-build.txt, apt-build-debs-arm64.txt) and a build venv holding build.lock
+# and gpu-build.lock (wheel, which both setup.py files import). BUILD_JOBS sets the parallel
+# compile jobs and nvcc runs one thread per job, as in libxc-amd64. No image holds this stage.
+FROM os-gpu AS gpu-build-arm64
+ARG TARGETARCH
+ARG UBUNTU_SNAPSHOT
+ARG BUILD_JOBS
+RUN --mount=type=bind,source=container/engine/os-packages.sh,target=/tmp/os/os-packages.sh \
+    --mount=type=bind,source=container/engine/apt-build-debs-arm64.txt,target=/tmp/os/apt-build-debs-arm64.txt \
+    --mount=type=bind,from=debs,target=/tmp/os/debs \
+    sh /tmp/os/os-packages.sh build "${TARGETARCH}" /tmp/os "${UBUNTU_SNAPSHOT}"
+RUN --mount=type=bind,source=container/engine/build.lock,target=/tmp/locks/build.lock \
+    --mount=type=bind,source=container/engine/gpu-build.lock,target=/tmp/locks/gpu-build.lock \
+    python3 -m venv /opt/build \
+ && /opt/build/bin/pip install --no-cache-dir --require-hashes --no-deps \
+      -r /tmp/locks/build.lock -r /tmp/locks/gpu-build.lock
+ENV PATH=/opt/build/bin:/usr/local/cuda/bin:$PATH \
+    CUDA_HOME=/usr/local/cuda \
+    CMAKE_BUILD_PARALLEL_LEVEL=${BUILD_JOBS} \
+    MAX_JOBS=${BUILD_JOBS} \
+    FC=gfortran-13
+
+# Libxc for the arm64 gpu image: the sources, patches, checks and CMake options of libxc-amd64,
+# for sm_90 only, in the arm64 CUDA base (PyPI's builder image is amd64 only). The record names
+# the library as built from source, and the wheel gpu4pyscf-libxc-cuda12x 0.9.0 is made from it
+# by that wheel's own setup_libxc.py (gpu4pyscf builder/setup_libxc.py at the prune patch's
+# commit), so GPU4PySCF's requirement on it holds.
+FROM gpu-build-arm64 AS libxc-arm64
+ARG BUILD_JOBS
+ARG LIBXC_HOST_MEMORY_PATCH_SHA256
+ARG GPU4PYSCF_COMMIT
+ARG LIBXC_COMMIT
+ARG LIBXC_WHEEL_VERSION
+ARG SETUP_LIBXC_SHA256
+ARG CUDA_ARCHITECTURES="90"
+ADD https://gitlab.com/libxc/libxc.git#${LIBXC_COMMIT} /build/libxc-7.1.2
+ADD --checksum=sha256:e99235ecd9c6fb19d8de9d105de7dfc588135441d637e5eb9210fe15d838feda \
+    https://raw.githubusercontent.com/pyscf/gpu4pyscf/${GPU4PYSCF_COMMIT}/gpu4pyscf/lib/libxc_prune.patch /build/libxc_prune.patch
+ADD --checksum=sha256:${SETUP_LIBXC_SHA256} \
+    https://raw.githubusercontent.com/pyscf/gpu4pyscf/${GPU4PYSCF_COMMIT}/builder/setup_libxc.py /build/setup_libxc.py
+COPY container/engine/patches/libxc-host-memory-7.1.2.patch /build/
+RUN cd /build \
+ && echo "${LIBXC_HOST_MEMORY_PATCH_SHA256}  libxc-host-memory-7.1.2.patch" | sha256sum -c - \
+ && grep -q 'AC_INIT(\[libxc\],\[7\.1\.2\]' libxc-7.1.2/configure.ac \
+ && grep -q "^VERSION = '${LIBXC_WHEEL_VERSION}'$" setup_libxc.py \
+ && mkdir -p /out/sources /out/wheels \
+ && tar czf /out/sources/libxc-7.1.2-${LIBXC_COMMIT}.tar.gz libxc-7.1.2 \
+ && cd libxc-7.1.2 \
+ && patch -p1 --batch --forward -i /build/libxc_prune.patch \
+ && patch -p1 --batch --forward -i /build/libxc-host-memory-7.1.2.patch \
+ && cmake -S . -B build -DBUILD_SHARED_LIBS=ON -DENABLE_CUDA=ON -DBUILD_TESTING=OFF \
+      -DENABLE_FORTRAN=OFF -DMAXORDER=3 -DDISABLE_FHC=ON -DENABLE_XHOST:STRING=OFF \
+      -DCMAKE_INSTALL_PREFIX=/build/install -DCMAKE_INSTALL_LIBDIR=lib \
+      "-DCMAKE_C_CREATE_SHARED_LIBRARY=<CMAKE_C_COMPILER> <CMAKE_SHARED_LIBRARY_C_FLAGS> <LANGUAGE_COMPILE_FLAGS> <LINK_FLAGS> <CMAKE_SHARED_LIBRARY_CREATE_C_FLAGS> -o <TARGET> <OBJECTS> <LINK_LIBRARIES>" \
+      "-DCMAKE_CUDA_ARCHITECTURES=${CUDA_ARCHITECTURES}" -DCMAKE_CUDA_FLAGS=--threads=1 \
+ && cmake --build build -j "${BUILD_JOBS}" \
+ && cmake --install build \
+ && cp -L /build/install/lib/libxc.so /out/libxc.so \
+ && cp COPYING /out/sources/libxc-COPYING \
+ && cp /build/libxc_prune.patch /build/libxc-host-memory-7.1.2.patch /out/sources/ \
+ && mkdir -p /build/wheel/gpu4pyscf/lib/deps/lib \
+ && cp /out/libxc.so /build/wheel/gpu4pyscf/lib/deps/lib/libxc.so \
+ && cd /build/wheel \
+ && python /build/setup_libxc.py -q bdist_wheel -d /out/wheels \
+ && printf '{"schema": "qcw.engine-patches.v1", "patches": [{"name": "libxc-host-memory", "file": "libxc-host-memory-7.1.2.patch", "sha256": "%s", "source_commit": "%s", "libxc_commit": "%s", "libxc_source": "https://gitlab.com/libxc/libxc.git (tag 7.1.2)", "prune_patch": "https://raw.githubusercontent.com/pyscf/gpu4pyscf/%s/gpu4pyscf/lib/libxc_prune.patch", "cuda_architectures": "%s", "built_from_source": true, "wheel": "gpu4pyscf-libxc-cuda12x==%s", "library": "gpu4pyscf/lib/deps/lib/libxc.so", "library_sha256": "%s"}]}\n' \
+      "${LIBXC_HOST_MEMORY_PATCH_SHA256}" "${GPU4PYSCF_COMMIT}" "${LIBXC_COMMIT}" "${GPU4PYSCF_COMMIT}" \
+      "${CUDA_ARCHITECTURES}" "${LIBXC_WHEEL_VERSION}" \
+      "$(sha256sum /out/libxc.so | cut -d' ' -f1)" > /out/engine-patches.json
+
+FROM libxc-${TARGETARCH} AS libxc
+
+# GPU4PySCF 1.9.2 for the arm64 gpu image, built from the commit of its tag with the CMake options
+# of its CUDA 12 PyPI wheel (.github/workflows/pypi_wheel.yml at that commit: BUILD_LIBXC=OFF and
+# ENABLE_MULTIGRID_V2=OFF) for sm_90, and packed by its own setup.py as gpu4pyscf-cuda12x 1.9.2.
+# Its CMakeLists.txt clones CUTLASS by the tag v3.6.0 during the build; the build points that
+# step at CUTLASS fetched by the tag's commit instead, and the build stops unless the file had
+# exactly those lines. The libraries are compiled first with BUILD_JOBS jobs in the folder that
+# setup.py configures again, so setup.py finds them built. libsolvent.so needs libgfortran 5,
+# which PyPI's wheels bundle: the stage keeps the build base's copy with its Ubuntu version, and
+# the GPU layer puts it beside libsolvent.so, whose RUNPATH starts with $ORIGIN.
+FROM gpu-build-arm64 AS gpu4pyscf-arm64
+ARG BUILD_JOBS
+ARG GPU4PYSCF_VERSION
+ARG GPU4PYSCF_RELEASE_COMMIT
+ARG CUTLASS_COMMIT
+ARG CUDA_ARCHITECTURES="90"
+ADD https://github.com/pyscf/gpu4pyscf.git#${GPU4PYSCF_RELEASE_COMMIT} /build/gpu4pyscf
+ADD https://github.com/NVIDIA/cutlass.git#${CUTLASS_COMMIT} /build/cutlass
+RUN cd /build/gpu4pyscf \
+ && grep -q "^__version__ = '${GPU4PYSCF_VERSION}'$" gpu4pyscf/__init__.py \
+ && lists=gpu4pyscf/lib/CMakeLists.txt \
+ && test "$(grep -c -e '^ *GIT_REPOSITORY https://github.com/NVIDIA/cutlass.git$' -e '^ *GIT_TAG *v3\.6\.0$' "$lists")" = 2 \
+ && sed -i -e 's|^\( *\)GIT_REPOSITORY https://github.com/NVIDIA/cutlass.git$|\1SOURCE_DIR /build/cutlass|' \
+      -e '/^ *GIT_TAG *v3\.6\.0$/d' "$lists" \
+ && grep -q '^ *SOURCE_DIR /build/cutlass$' "$lists" && ! grep -q 'GIT_' "$lists" \
+ && export GPU4PYSCF_BUILD_CUDA_WHEEL=1 \
+      CMAKE_CONFIGURE_ARGS="-DCUDA_ARCHITECTURES=${CUDA_ARCHITECTURES} -DBUILD_LIBXC=OFF -DENABLE_MULTIGRID_V2=OFF -DCMAKE_CUDA_FLAGS=--threads=1" \
+ && build="build/temp.$(python -c 'import setuptools, sysconfig; print(sysconfig.get_platform())')/gpu4pyscf" \
+ && cmake "-S$PWD/gpu4pyscf/lib" "-B$build" -DBUILD_LIBXC=OFF $CMAKE_CONFIGURE_ARGS \
+ && cmake --build "$build" -j "${BUILD_JOBS}" \
+ && mkdir -p /out/wheels \
+ && pip wheel --no-cache-dir --no-deps --no-build-isolation --no-index -w /out/wheels . \
+ && ls /out/wheels/gpu4pyscf_cuda12x-${GPU4PYSCF_VERSION}-*.whl \
+ && cp -L /usr/lib/aarch64-linux-gnu/libgfortran.so.5 /out/libgfortran.so.5 \
+ && dpkg-query -W -f '${Package}=${Version} ${source:Package}=${source:Version}\n' libgfortran5 \
+      > /out/libgfortran5.txt
 
 # The core packages. Every Python package is installed from a hashed lock without dependency
 # resolution, so pip installs exactly the listed files and nothing else. pip check confirms the
@@ -201,7 +312,7 @@ RUN --mount=type=bind,source=container/engine/licenses/core,target=/tmp/licenses
 # of the wheel it was built from: the build stops if the lock installed another
 # gpu4pyscf-libxc-cuda12x version or a different library. runner/patches.py reads the record to
 # choose the launch mode and checks the installed library against it.
-FROM core-packages AS gpu-layer
+FROM core-packages AS gpu-packages-amd64
 ARG LIBXC_WHEEL_VERSION
 ARG LIBXC_WHEEL_LIBRARY_SHA256
 RUN --mount=type=bind,source=container/engine/gpu.lock,target=/tmp/locks/gpu.lock \
@@ -220,15 +331,47 @@ RUN --mount=type=bind,source=container/engine/gpu.lock,target=/tmp/locks/gpu.loc
       /gpu/opt/qcw/licenses/gpu/NVIDIA-Deep-Learning-Container-License.txt \
  && chmod 755 /gpu/opt/qcw /gpu/opt/qcw/licenses /gpu/opt/qcw/licenses/gpu && chmod 644 /gpu/opt/qcw/licenses/gpu/*
 
+# The arm64 GPU layer: gpu-aarch64.lock (CuPy and cuTENSOR from PyPI) and the two wheels built
+# above, installed into /gpu like the amd64 layer, with the same licence files. The build stops
+# unless the wheels have the pinned versions and the installed libxc.so is the library that the
+# libxc-arm64 record names. libgfortran 5 goes beside libsolvent.so, and the Ubuntu package
+# and source version it came from go to /gpu-records/sources/libgfortran5-ubuntu.txt, which the
+# image keeps in /opt/qcw/sources.
+FROM core-packages AS gpu-packages-arm64
+ARG LIBXC_WHEEL_VERSION
+ARG GPU4PYSCF_VERSION
+RUN --mount=type=bind,source=container/engine/gpu-aarch64.lock,target=/tmp/locks/gpu-aarch64.lock \
+    --mount=type=bind,from=libxc,source=/out,target=/libxc \
+    --mount=type=bind,from=gpu4pyscf-arm64,source=/out,target=/gpu4pyscf \
+    --mount=type=bind,source=container/engine/licenses/gpu,target=/tmp/licenses \
+    --mount=type=bind,from=cuda,source=/NGC-DL-CONTAINER-LICENSE,target=/tmp/NGC-DL-CONTAINER-LICENSE \
+    site=/gpu/opt/venv/lib/python3.12/site-packages \
+ && pip install --no-cache-dir --require-hashes --no-deps --target "$site" -r /tmp/locks/gpu-aarch64.lock \
+ && pip install --no-cache-dir --no-deps --no-index --target "$site" /libxc/wheels/*.whl /gpu4pyscf/wheels/*.whl \
+ && test "$(PYTHONPATH="$site" python -c 'from importlib.metadata import version; print(version("gpu4pyscf-libxc-cuda12x"))')" = "${LIBXC_WHEEL_VERSION}" \
+ && test "$(PYTHONPATH="$site" python -c 'from importlib.metadata import version; print(version("gpu4pyscf-cuda12x"))')" = "${GPU4PYSCF_VERSION}" \
+ && echo "$(python -c 'import json; print(json.load(open("/libxc/engine-patches.json"))["patches"][0]["library_sha256"])')  $site/gpu4pyscf/lib/deps/lib/libxc.so" | sha256sum -c - \
+ && cp /gpu4pyscf/libgfortran.so.5 "$site/gpu4pyscf/lib/libgfortran.so.5" \
+ && mkdir -p /gpu-records/sources \
+ && cp /gpu4pyscf/libgfortran5.txt /gpu-records/sources/libgfortran5-ubuntu.txt \
+ && PYTHONPATH="$site" pip check \
+ && mkdir -p /gpu/opt/qcw/licenses/gpu \
+ && cp /tmp/licenses/* /gpu/opt/qcw/licenses/gpu/ \
+ && cp /tmp/NGC-DL-CONTAINER-LICENSE \
+      /gpu/opt/qcw/licenses/gpu/NVIDIA-Deep-Learning-Container-License.txt \
+ && chmod 755 /gpu/opt/qcw /gpu/opt/qcw/licenses /gpu/opt/qcw/licenses/gpu && chmod 644 /gpu/opt/qcw/licenses/gpu/*
+
 # GPU4PySCF's 3c support, backported from pyscf/gpu4pyscf#1032 so that r2SCAN-3c runs on the
 # GPU with its D4 dispersion and gCP correction (container/engine/patches/; docs/decisions.md,
-# "The engine image backports GPU4PySCF's r2SCAN-3c support"). The build stops unless gpu.lock
-# installed gpu4pyscf-cuda12x 1.9.2 with the files the patch was made against, and unless the
-# patch gives the pinned files. The patched files stay in the GPU layer. The patch file and its
+# "The engine image backports GPU4PySCF's r2SCAN-3c support"). The build stops unless the GPU
+# layer installed gpu4pyscf-cuda12x 1.9.2 with the files the patch was made against (PyPI's
+# wheel on amd64, the source build of the same tag on arm64), and unless the patch gives the
+# pinned files. The patched files stay in the GPU layer. The patch file and its
 # record entry, which lists every file the patch changed, are written to /gpu-records, outside
 # /gpu, and the records-gpu stage adds them to the image's metadata.
-ARG GPU4PYSCF_VERSION=1.9.2
-ARG GPU4PYSCF_RELEASE_COMMIT=8536a80c1e03260aab030e108ef1d181a3709057
+FROM gpu-packages-${TARGETARCH} AS gpu-layer
+ARG GPU4PYSCF_VERSION
+ARG GPU4PYSCF_RELEASE_COMMIT
 ARG GPU4PYSCF_3C_PATCH_SHA256=d3f1678b6e3f06bdc9285091620126079e42df81cf3ea71c114165cb960d2386
 COPY container/engine/patches/gpu4pyscf-3c-gcp-1.9.2.patch /gpu-records/sources/
 COPY container/engine/patches/gpu4pyscf-3c-gcp-1.9.2.sha256 /tmp/gpu4pyscf-3c/

@@ -46,7 +46,7 @@ SOURCES_JSON = f"""{{"schema": "qcw.engine-sources.v2", "components": [
 INDEX_HEAD = "# Sources and licences of this engine image\n\nIntroduction.\n"
 DOCKERFILE = (
     "FROM ubuntu:24.04@sha256:" + "1" * 64 + " AS ubuntu\n"
-    "FROM nvidia/cuda:12.6.3-devel-ubuntu24.04@sha256:" + "2" * 64 + " AS cuda-amd64\n"
+    "FROM nvidia/cuda:12.6.3-devel-ubuntu24.04@sha256:" + "2" * 64 + " AS cuda\n"
     "ARG UBUNTU_SNAPSHOT=20261124T000000Z\n")
 NCCL_COMMIT = "68b542363f9a44cdaac480f51ebe0fc26de96139"
 BASE_DEBS = (
