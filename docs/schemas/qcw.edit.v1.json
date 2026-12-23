@@ -370,6 +370,18 @@
           "title": "Elements",
           "type": "array"
         },
+        "entry_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Entry Id"
+        },
         "groups": {
           "anyOf": [
             {

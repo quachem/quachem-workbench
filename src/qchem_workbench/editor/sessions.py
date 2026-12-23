@@ -44,6 +44,11 @@ class EditorHandle:
     closed: threading.Event = field(default_factory=threading.Event)
     # What the file reader left out or changed when the session opened (structio/common.py).
     notes: tuple[str, ...] = ()
+    # The structures this session's client holds, by entry ID: (id of the Structure, whether its
+    # chemistry check was done), so answers leave out what the client already has
+    # (api/editor.py, structures_out). keep holds those structures so their ids stay theirs.
+    sent: dict = field(default_factory=dict)
+    keep: tuple = ()
 
 
 class EditorSessions:

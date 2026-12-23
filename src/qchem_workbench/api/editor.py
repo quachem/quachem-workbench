@@ -113,7 +113,8 @@ def has_metal(s: Structure) -> bool:
     return not METALS.isdisjoint(s.elements)
 
 
-def structure_out(s: Structure, problems: tuple[Problem, ...] | None = ()) -> StructureOut:
+def structure_out(s: Structure, problems: tuple[Problem, ...] | None = (),
+                  entry_id: str | None = None) -> StructureOut:
     """problems is None for a structure whose check has not been done."""
     a = s.annotations
     images = ([b.image for b in s.bonds] if any(b.image != NO_IMAGE for b in s.bonds)
@@ -125,7 +126,7 @@ def structure_out(s: Structure, problems: tuple[Problem, ...] | None = ()) -> St
                         b_factors=None if a.b_factors is None else list(a.b_factors),
                         groups={n: list(x) for n, x in a.groups} or None,
                         lattice=s.lattice, pbc=s.pbc, bond_images=images,
-                        has_metal=has_metal(s),
+                        has_metal=has_metal(s), entry_id=entry_id,
                         name=s.name, elements=list(s.elements),
                         coordinates_angstrom=list(s.coordinates),
                         charge=s.charge, multiplicity=s.multiplicity,
@@ -139,30 +140,55 @@ def structure_out(s: Structure, problems: tuple[Problem, ...] | None = ()) -> St
                         chemistry_checked=problems is not None)
 
 
-def structures_out(entries, active: int) -> list[StructureOut]:
+def structures_out(entries, active: int, sent: dict | None = None) -> list[StructureOut | None]:
     """Every structure of a scene with its chemistry problems. The active structure is checked
     first, then the others in order while the atoms of the checks started stay within
     CHECK_BUDGET_ATOMS; a structure already checked costs nothing, and one left over is reported
-    as not checked yet."""
+    as not checked yet.
+
+    With `sent`, the structures one client already holds by entry ID (EditorHandle.sent), a
+    structure that is the one the client holds, with its check done, is answered as null, and
+    `sent` is brought up to date."""
     results: dict[int, tuple[Problem, ...] | None] = {}
     budget = CHECK_BUDGET_ATOMS
     order = [active] + [i for i in range(len(entries)) if i != active]
+    held = {} if sent is None else dict(sent)
     for i in order:
         s = entries[i].structure
+        if held.get(entries[i].id) == (id(s), True):
+            results[i] = None
+            continue
         found = cached_problems(s)
         if found is None and (i == active or len(s.elements) <= budget):
             if i != active:
                 budget -= len(s.elements)
             found = chemistry_problems(s)
         results[i] = found
-    return [structure_out(e.structure, results[i]) for i, e in enumerate(entries)]
+    out: list[StructureOut | None] = []
+    for i, e in enumerate(entries):
+        if held.get(e.id) == (id(e.structure), True):
+            out.append(None)
+        else:
+            out.append(structure_out(e.structure, results[i], e.id))
+    if sent is not None:
+        sent.clear()
+        sent.update({e.id: (id(e.structure), results[i] is not None or held.get(e.id) == (
+            id(e.structure), True)) for i, e in enumerate(entries)})
+    return out
 
 
-def state_out(handle: EditorHandle) -> EditorStateOut:
+def state_out(handle: EditorHandle, full: bool = False) -> EditorStateOut:
+    """The session's state. Answers to commands, input, cancel and replay leave out the
+    structures this client already holds (structures_out); full sends every structure and is
+    what opening a session and GET of its state answer."""
     session = handle.session
     state = session.state
+    if full:
+        handle.sent.clear()
+    # The structure objects the handle has sent are kept alive by it, so their ids stay theirs.
+    handle.keep = tuple(e.structure for e in state.entries)
     return EditorStateOut(session_id=handle.session_id, revision=session.revision,
-                          structures=structures_out(state.entries, state.active),
+                          structures=structures_out(state.entries, state.active, handle.sent),
                           active=state.active, selection=list(state.selection),
                           can_undo=session.can_undo, can_redo=session.can_redo,
                           log_lines=len(session.log), notes=list(handle.notes))
@@ -229,7 +255,7 @@ def create_editor_session(body: EditorSessionIn, ctx: Ctx, who: Who) -> EditorSt
             structures = [replace(s, charge=body.file.charge) for s in structures]
     else:
         structures = [structure_from(r) for r in body.structures]
-    return state_out(ctx.editor_sessions.create(structures, notes, systems))
+    return state_out(ctx.editor_sessions.create(structures, notes, systems), full=True)
 
 
 @router.get("/sessions/{session_id}", response_model=EditorStateOut,
@@ -237,7 +263,7 @@ def create_editor_session(body: EditorSessionIn, ctx: Ctx, who: Who) -> EditorSt
 def show_editor_session(session_id: str, ctx: Ctx, who: Who) -> EditorStateOut:
     handle = _handle(ctx, session_id)
     with handle.lock:
-        return state_out(handle)
+        return state_out(handle, full=True)
 
 
 @router.delete("/sessions/{session_id}", status_code=204,

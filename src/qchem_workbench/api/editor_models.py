@@ -107,6 +107,8 @@ class StructureOut(Annotated2):
     # True when the structure holds a metal (core/validation_status.py, METALS); the editor then
     # shows "Metals are unvalidated. Please check your work."
     has_metal: bool = False
+    # The scene entry's ID, which stays the same across edits (m1, m2 and so on).
+    entry_id: str | None = None
 
 
 class EditorFileIn(BaseModel):
@@ -147,7 +149,10 @@ class EditorStateOut(BaseModel):
     session_id: Id
     # Counts every change of state, so a client can tell whether its copy is current.
     revision: int
-    structures: list[StructureOut]
+    # Every structure of the scene in order. In answers to commands, input, cancel and replay, a
+    # structure this client already holds unchanged, with its chemistry check done, is null; the
+    # client keeps its copy by entry_id. Opening a session and GET of its state send every one.
+    structures: list[StructureOut | None]
     active: int  # 0-based index into structures
     selection: list[int]  # 0-based atoms of the active structure
     can_undo: bool

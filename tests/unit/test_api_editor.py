@@ -480,3 +480,31 @@ def test_fetch_is_refused_with_409_while_lookups_are_turned_off(api_env):
                            headers=api_env.auth())
     assert r.status_code == 409
     assert r.json()["detail"].startswith("lookups are turned off in the settings")
+
+
+def test_answer_omits_unchanged_structures(api_env):
+    state = open_water(api_env)
+    url = f"/api/v1/editor/sessions/{state['session_id']}/commands"
+    r = api_env.client.post(url, json={"line": "select index 1"}, headers=api_env.auth())
+    assert r.json()["state"]["structures"] == [None]
+    r = api_env.client.post(url, json={"line": "move index 1, 0.1 0 0"}, headers=api_env.auth())
+    [moved] = r.json()["state"]["structures"]
+    assert moved["entry_id"] == "m1" and moved["coordinates_angstrom"][0][0] == 0.1
+    full = api_env.client.get(f"/api/v1/editor/sessions/{state['session_id']}",
+                              headers=api_env.auth()).json()
+    assert full["structures"][0]["entry_id"] == "m1"
+
+
+def test_checks_skip_standard_residues():
+    from pathlib import Path
+
+    from qchem_workbench.chem.editing import chemistry_problems
+    from qchem_workbench.structio.pdb import read_pdb
+
+    fixture = Path(__file__).parent.parent / "fixtures" / "structures" / "classes.pdb"
+    s = read_pdb(fixture.read_text(encoding="utf-8")).structures[0]
+    problems = chemistry_problems(s)
+    # Only the ethanol ligand (atoms 13 to 15) and the sodium ion are checked; without hydrogens
+    # each of their atoms lacks bonds.
+    assert {a for p in problems for a in p.atoms} <= {12, 13, 14, 17}
+    assert problems and all(p.atoms for p in problems)

@@ -152,6 +152,8 @@ def _find_problems(s: Structure) -> tuple[Problem, ...]:
                                      f"({s.elements[j]}) are {d:.2f} Å apart in the periodic "
                                      "structure, closer than any real contact")
                      for i, j, d in close_contacts(s))
+    if s.annotations.has_residues:
+        return _residue_problems(s)
     mol = to_rdkit(s)
     problems = []
     # BlockLogs silences RDKit's own log for this call and counts its users, so checks running
@@ -202,3 +204,34 @@ def _plain(message: str, atoms, s: Structure) -> str:
                                                             for n in m.group(2).split()), message)
     return _ATOM_NUMBER.sub(lambda m: f"{m.group(1).replace('# ', '').replace('#', '')}"
                                       f"{int(m.group(2)) + 1}", message)
+
+
+def _residue_problems(s: Structure) -> tuple[Problem, ...]:
+    """The checks for a structure with residues, such as a protein: standard amino-acid residues
+    and waters match their templates, so RDKit checks only the other residues (ligands,
+    cofactors, residues the researcher built), each with the bonds among its atoms, for
+    valences and missing bonds. Atom numbers stay those of the whole structure. The total charge
+    of a protein follows from its residue states (chem/protonate.py), so it is not compared."""
+    from ..structio.templates import AMINO_ACIDS, WATERS
+
+    a = s.annotations
+    keep = [i for i in range(len(s.elements))
+            if a.residues[a.residue_index[i]].name.upper() not in AMINO_ACIDS | WATERS]
+    if not keep:
+        return ()
+    position = {old: new for new, old in enumerate(keep)}
+    sub = Structure(elements=tuple(s.elements[i] for i in keep),
+                    coordinates=tuple(s.coordinates[i] for i in keep),
+                    bonds=tuple(Bond(position[b.a], position[b.b], b.order) for b in s.bonds
+                                if b.a in position and b.b in position and b.a != b.b),
+                    charge=0)
+    found = _find_problems(sub)
+    out = []
+    for problem in found:
+        if problem.message.startswith("the atoms' charges add up to"):
+            continue
+        atoms = tuple(keep[i] for i in problem.atoms)
+        message = _ATOM_NUMBER.sub(lambda m: f"{m.group(1)}{keep[int(m.group(2)) - 1] + 1}",
+                                   problem.message)
+        out.append(Problem(atoms, message, problem.fix))
+    return tuple(out)

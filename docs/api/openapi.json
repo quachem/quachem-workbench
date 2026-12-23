@@ -2164,7 +2164,14 @@
           },
           "structures": {
             "items": {
-              "$ref": "#/components/schemas/StructureOut"
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/StructureOut"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "title": "Structures",
             "type": "array"
@@ -13860,6 +13867,17 @@
             },
             "title": "Elements",
             "type": "array"
+          },
+          "entry_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entry Id"
           },
           "groups": {
             "anyOf": [
