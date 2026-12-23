@@ -192,10 +192,8 @@ service_cmds.register(app)
 project_cmds.register(app)
 molecule_cmds.register(app)
 job_cmds.register(app)
-from . import (
-    nmr_cmds,  # noqa: E402,F401  (adds the NMR commands to jobs and sets)
-    reaction_cmds,  # noqa: E402,F401  (adds the reaction-set commands to sets)
-)
+# Adds the NMR commands to jobs and sets, and the reaction-set commands to sets.
+from . import nmr_cmds, reaction_cmds  # noqa: E402,F401
 
 admin_cmds.register(app)
 edit_cmds.register(app)
