@@ -11,6 +11,11 @@ Each release has one entry, newest first, written from its GitHub release notes.
 - NMR sets: several candidate structures, each with conformers from an RDKit conformer search, Boltzmann-averaged and ranked against your measured shifts. Tests: `tests/unit/test_conformers.py`, `tests/unit/test_nmr_sets.py`, `tests/unit/test_api_nmr_sets.py`.
 - Measured shifts, group changes and the conversion are saved with each job and set, and shifts export as CSV and JCAMP-DX peak tables.
 - Commands: `qcw jobs nmr-shifts`, `nmr-measured`, `nmr-export` and `nmr-reference`, and `qcw sets nmr-submit` (with `--dry-run`), `nmr-shifts` and `nmr-measured`. Examples: `examples/nmr-2-butanol.toml` and `examples/nmr-candidates.toml`. Tests: `tests/unit/test_cli_nmr.py`.
+- Transition-state searches. A `ts` job searches for a saddle point from your structure with geomeTRIC, starting from the analytic Hessian, checks that it has one imaginary frequency, follows the reaction path (IRC) to both ends and optimises them. HF/def2-SVP on HCN to HNC finds the saddle point at −92.72140066 hartree with 1199.7i cm⁻¹, and its IRC ends at HCN and HNC. Tests: `tests/engine/test_engine_ts.py`, `tests/engine/test_engine_irc.py`.
+- Relaxed scans of one or two bond lengths, angles or dihedrals (`scan` jobs), whose highest point starts a transition-state search. Tests: `tests/engine/test_engine_scan.py`, `tests/unit/test_api_ts.py`.
+- Reaction sets: a reactant, a transition-state guess and a product from one job file, with forward and reverse barriers (E, E+ZPE, H, G in RRHO or quasi-RRHO), the 1 atm or 1 mol/L standard state, Eyring rates with an optional Wigner correction, an energy diagram, and a check that the IRC connects the transition state to the reactant and product. Tests: `tests/unit/test_reaction_sets.py`, `tests/unit/test_api_reaction_sets.py`.
+- The job page has Transition state and Scan tabs, with the imaginary mode animated and the IRC path with a slider; a reaction set's page has its barrier table and diagram; the New job form offers both tasks.
+- Commands: `qcw jobs ts`, `irc`, `mode`, `scan` and `scan-guess`, and `qcw sets reaction-submit`, `barrier` and `reaction-choices`. Examples: `examples/ts-hcn.toml`, `examples/scan-water.toml` and `examples/ts-hcn-isomerisation.toml`.
 
 ### Behaviour changes
 
@@ -19,6 +24,7 @@ Each release has one entry, newest first, written from its GitHub release notes.
 ### What is not in this release
 
 - NMR shifts are unvalidated. The NMR validation tiers are planned, and the job page's NMR view is not built yet.
+- Transition-state searches, relaxed scans and barriers are unvalidated; the barrier validation tiers are planned. Interpolation between a reactant and a product is not offered, because geomeTRIC's nudged elastic band did not converge in our test (`docs/evidence/2026-11-28-ts-probe`). Open-shell transition states are not supported.
 
 ## 0.8.0 (early preview)
 
