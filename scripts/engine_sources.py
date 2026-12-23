@@ -29,15 +29,17 @@ check-links fails on a link that answers 404 or another 4xx. A link whose server
 5xx or does not answer after the retries gives a warning and no failure, because the snapshot
 service is often unavailable for hours, and that does not mean the source is missing.
 
-base reads the dpkg status file of each base image that the Dockerfile pins (ubuntu for amd64 and
-arm64, the CUDA base for amd64), through a BuildKit build that copies the file out and runs nothing
+base reads the dpkg status file of each base image that the Dockerfile pins (ubuntu and the CUDA
+base, each for amd64 and arm64), through a BuildKit build that copies the file out and runs nothing
 in the image, so it needs no emulation. It leaves out the packages that the build installs (the
 apt-debs lists), because those are linked from source-debs.txt. It looks up the .dsc of each
 Ubuntu source package at the base image's creation time rounded up to a whole day, in the
 components main, universe, restricted and multiverse, and at later times when that version is
 missing. A package whose maintainer is NVIDIA goes to base-packages-nonubuntu.txt, which keeps the
-licence and source written for each of its source packages; a new source package gets empty
-fields, which check reports until they are written in.
+licence and source written for each of its source packages, and gives a source package new to one
+list the statement written for the same source package and version in another list (the CUDA
+base's amd64 and arm64 images share NVIDIA's source packages); any other new source package gets
+empty fields, which check reports until they are written in.
 
 check-installed reads the output of dpkg-query -W -f with the format
   ${db:Status-Status}\\t${Package}\\t${Version}\\t${source:Package}\\t${source:Version}
@@ -67,14 +69,14 @@ HEADING = "## Source links"
 VARIANTS = {"core": "cpu, gpu, cpu-full, gpu-full", "gpu": "gpu, gpu-full",
             "qmmm": "cpu-full, gpu-full", "materials": "cpu-full, gpu-full"}
 LISTS = {"cpu-amd64": "cpu, cpu-full (amd64)", "cpu-arm64": "cpu, cpu-full (arm64)",
-         "gpu-amd64": "gpu, gpu-full (amd64)"}
+         "gpu-amd64": "gpu, gpu-full (amd64)", "gpu-arm64": "gpu, gpu-full (arm64)"}
 WAITS = (10, 30, 60, 0)
 SHA256 = re.compile(r"[0-9a-f]{64}")
 COMMIT_URL = re.compile(r"https://\S+/tree/[0-9a-f]{40}")
 SNAPSHOT_TIME = re.compile(r"\d{8}T\d{6}Z")
 COMPONENTS = ("main", "universe", "restricted", "multiverse")
 # The stage of each base in the Dockerfile, and the base's lists.
-BASE_STAGES = {"cpu": "ubuntu", "gpu": "cuda-amd64"}
+BASE_STAGES = {"cpu": "ubuntu", "gpu": "cuda"}
 BASE_DEBS = ENGINE / "source-debs-base.txt"
 NONUBUNTU = ENGINE / "base-packages-nonubuntu.txt"
 # Later snapshots to try, in days after the base's own, when a version is missing from it.
@@ -565,7 +567,13 @@ def write_base(root: Path, inventories: dict[str, tuple[str, list[Package]]],
                     for pin, source in pins.items())
     lines.append("# source <list> <source>=<version> | <licence> | <source>")
     sources = sorted({(name, source) for name, pins in others.items() for source in pins.values()})
-    lines += [f"source {name} {source} | {' | '.join(notes.get((name, source), ('', '')))}"
+    shared = {source: note for (_, source), note in sorted(notes.items()) if all(note)}
+
+    def note(name: str, source: str) -> tuple[str, str]:
+        written = notes.get((name, source), ("", ""))
+        return written if all(written) else shared.get(source, written)
+
+    lines += [f"source {name} {source} | {' | '.join(note(name, source))}"
               for name, source in sources]
     (root / NONUBUNTU).write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
     if missing:

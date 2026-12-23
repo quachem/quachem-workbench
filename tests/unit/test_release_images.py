@@ -6,6 +6,7 @@ import pytest
 
 from qchem_workbench.executors.release_images import (
     ReleaseRecordError,
+    cached_release_record,
     check_pulled,
     check_record,
     download_record,
@@ -150,3 +151,18 @@ def test_a_pulled_image_passes_with_the_record_id_or_with_the_manifest_digest_do
     check_pulled(image, f"{GPU_MANIFEST} amd64", "qcw-engine:test")
     with pytest.raises(ReleaseRecordError, match="differs from the image the release records"):
         check_pulled(image, "sha256:" + "d" * 64 + " amd64", "qcw-engine:test")
+
+
+def test_the_cached_record_is_read_without_a_download_and_is_none_when_absent(tmp_path):
+    from qchem_workbench import ENGINE_VERSION, __version__
+
+    assert cached_release_record(cache=tmp_path) is None
+    record = copy.deepcopy(RECORD)
+    record["engine_version"] = ENGINE_VERSION
+    for entry in record["images"]:
+        entry["tag"] = f"{ENGINE_VERSION}-{entry['variant']}"
+    (tmp_path / f"engine-images-{__version__}.json").write_text(json.dumps(record),
+                                                                  encoding="utf-8")
+    assert cached_release_record(cache=tmp_path) == record
+    (tmp_path / f"engine-images-{__version__}.json").write_text("not json", encoding="utf-8")
+    assert cached_release_record(cache=tmp_path) is None

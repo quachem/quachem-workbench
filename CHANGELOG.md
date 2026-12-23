@@ -17,6 +17,7 @@ Each release has one entry, newest first, written from its GitHub release notes.
 - Reaction sets: a reactant, a transition-state guess and a product from one job file, with forward and reverse barriers (E, E+ZPE, H, G in RRHO or quasi-RRHO), the 1 atm or 1 mol/L standard state, Eyring rates with an optional Wigner correction, an energy diagram, and a check that the IRC connects the transition state to the reactant and product. Tests: `tests/unit/test_reaction_sets.py`, `tests/unit/test_api_reaction_sets.py`.
 - The job page has Transition state and Scan tabs, with the imaginary mode animated and the IRC path with a slider; a reaction set's page has its barrier table and diagram; the New job form offers both tasks.
 - Commands: `qcw jobs ts`, `irc`, `mode`, `scan` and `scan-guess`, and `qcw sets reaction-submit`, `barrier` and `reaction-choices`. Examples: `examples/ts-hcn.toml`, `examples/scan-water.toml` and `examples/ts-hcn-isomerisation.toml`.
+- An arm64 gpu engine image for NVIDIA GH200 nodes. The image builds GPU4PySCF 1.9.2 and the patched Libxc from source for compute capability 9.0, with the same pinned sources and patches as amd64, and the workbench chooses it for an arm64 target with NVIDIA GPUs. CI builds it on GitHub's arm64 runner and checks it without a GPU, including that Libxc never calls `cudaMallocManaged`. Tests: `tests/engine/test_engine_image.py`, `tests/unit/test_elf_calls.py`, `tests/unit/test_gpuprobe.py`.
 
 ### Behaviour changes
 
@@ -24,6 +25,7 @@ Each release has one entry, newest first, written from its GitHub release notes.
 
 ### What is not in this release
 
+- The arm64 gpu image has not run a GPU job on a GH200 yet, so GH200 results are unvalidated. Please check your work. On arm64, a GPU below compute capability 9.0 runs jobs on the CPU.
 - NMR shifts are unvalidated. The NMR validation tiers beyond the GPU-against-CPU check are planned.
 - Transition-state searches, relaxed scans and barriers are unvalidated; the barrier validation tiers are planned. Interpolation between a reactant and a product is not offered, because geomeTRIC's nudged elastic band did not converge in our test (`docs/evidence/2026-11-28-ts-probe`). Open-shell transition states are not supported.
 

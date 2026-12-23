@@ -55,7 +55,7 @@ from ..core.methods import METHODS
 from ..core.minimum import not_minimum_label
 from ..core.processes import hidden_window_options
 from ..core.setting_labels import plain_setting_label, uv_vis_setting_label
-from ..executors.arch import GPU_ARCHITECTURES_FROM_SOURCE, choose_variant, normalise_arch
+from ..executors.arch import choose_variant, normalise_arch
 from ..executors.base import EngineUnavailable
 from ..executors.local import LocalDockerExecutor
 from ..executors.release_images import (
@@ -614,10 +614,6 @@ def _build_engine(arch: str, variant: str, tag: str, jobs: int, as_json: bool) -
     if not dockerfile.is_file():
         _fail("qcw engine build --from-source needs a source checkout of Quachem Workbench. "
               "Download the published image with: qcw engine build", EXIT_ENGINE, as_json)
-    if variant.startswith("gpu") and arch not in GPU_ARCHITECTURES_FROM_SOURCE:
-        _fail(f"The {variant} image builds for x86-64 only; GPU support on {arch} is not added "
-              "yet. Build the cpu image with: qcw engine build --from-source --variant cpu",
-              EXIT_ENGINE, as_json)
     typer.echo(f"building the {variant} image for {arch}", err=True)
     _stream_docker(["docker", "build", "-f", str(dockerfile), "--target", f"engine-{variant}",
                     "-t", tag, "--build-arg", f"BUILD_JOBS={jobs}",

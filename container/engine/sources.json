@@ -72,6 +72,13 @@
       ]
     },
     {
+      "id": "gcc-14-ubuntu", "name": "GCC 14.2.0-4ubuntu2~24.04.1 of Ubuntu 24.04: libgfortran 5 (gpu4pyscf/lib/libgfortran.so.5) in the arm64 gpu images, beside GPU4PySCF's libsolvent.so", "licence": "GPL-3.0-or-later WITH GCC-exception-3.1", "layer": "gpu",
+      "links": [
+        {"label": "source package gcc-14 14.2.0-4ubuntu2~24.04.1", "sha256": "50950080874a6ec6780dd60c243e21d9cda9d736bb32bca98d16095d27cc01b5",
+         "url": "https://snapshot.ubuntu.com/ubuntu/20261124T000000Z/pool/main/g/gcc-14/gcc-14_14.2.0-4ubuntu2~24.04.1.dsc"}
+      ]
+    },
+    {
       "id": "openmm", "name": "OpenMM 8.6.1, whose OpenCL platform plugins are under the LGPL", "licence": "LGPL-3.0 (OpenCL platform), MIT (the rest)", "layer": "qmmm",
       "links": [
         {"label": "repository at tag 8.6.1", "url": "https://github.com/openmm/openmm/tree/b399af4725573963b46d6c1083fdcf7a37615857"}
