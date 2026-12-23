@@ -3,7 +3,7 @@
 Run in the full GPU engine image from the repository root:
 
     docker run --rm --gpus all -v "$PWD":/repo -w /repo qcw-engine-test:qmmm \
-        python docs/evidence/2026-12-08-qmmm-probe/probe.py
+        python docs/evidence/2026-12-08-qmmm-probe/probe.py gpu   # or cpu
 
 Each check prints one line that starts with its number.
 """
@@ -179,17 +179,20 @@ def random_charges(atoms, count, rng):
     return np.array(out), q - q.mean()
 
 
-def check6_7():
-    import cupy
-
+def check6_7(wanted=("cpu", "gpu")):
     rng = np.random.default_rng(7)
     atoms = water_cluster(20)
     for count, devices in ((5000, ("cpu", "gpu")), (20000, ("gpu",))):
+        devices = [d for d in devices if d in wanted]
+        if not devices:
+            continue
         coords, charges = random_charges(atoms, count, rng)
         cpu, gpu = wb97x3c_pair(atoms, coords, charges)
         for device in devices:
             mf = cpu if device == "cpu" else gpu
             if device == "gpu":
+                import cupy
+
                 cupy.get_default_memory_pool().free_all_blocks()
                 pool = cupy.get_default_memory_pool()
             start = time.perf_counter()
@@ -247,11 +250,17 @@ def check8():
 
 
 if __name__ == "__main__":
-    import pyscf
+    import sys
+
     import gpu4pyscf
+    import pyscf
     print(f"PySCF {pyscf.__version__}, GPU4PySCF {gpu4pyscf.__version__}")
-    for check in (check1, check2, check3, check4, check5, check8, check6_7):
+    # "gpu": the checks that need the GPU; "cpu": the others, with the CPU timing.
+    part = sys.argv[1] if len(sys.argv) > 1 else "all"
+    checks = {"gpu": (check2, check3, check8, lambda: check6_7(("gpu",))),
+              "cpu": (check1, check4, check5, lambda: check6_7(("cpu",)))}
+    for check in checks.get(part, checks["cpu"] + checks["gpu"]):
         try:
             check()
         except Exception as exc:  # noqa: BLE001
-            print(f"{check.__name__} failed: {type(exc).__name__}: {exc}")
+            print(f"{getattr(check, '__name__', 'check')} failed: {type(exc).__name__}: {exc}")

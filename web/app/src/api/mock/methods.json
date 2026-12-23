@@ -40,6 +40,19 @@
       "source": "Spec section 4, chemistry defaults table"
     },
     {
+      "name": "pbe0-d3zero",
+      "display": "PBE0-D3(0)",
+      "default_basis": "def2-tzvp",
+      "basis_fixed": false,
+      "gpu_enabled": false,
+      "cpu_gradients": true,
+      "density_fitting": false,
+      "density_fitting_provisional": true,
+      "density_fitting_source": "The workbench chose exact Coulomb and exchange for non-composite methods; provisional",
+      "notes": "PBE0 with the original zero-damped D3 correction, offered so results can be compared with published work that used it. For new work, PBE0-D3(BJ) is the usual choice.",
+      "source": "QM/MM design of 2026-12-08, decision 8: the published cross-program QM/MM comparison (Sun and Ryde, J. Chem. Theory Comput. 2025, 21, 7711) used PBE0-D3(0)/6-31G*; PySCF 2.15.1 accepts xc=\"pbe0-d3zero\" (docs/evidence/2026-12-08-qmmm-probe, item 4)"
+    },
+    {
       "name": "wb97x-3c",
       "display": "ωB97X-3c",
       "default_basis": "grimme vdzp",

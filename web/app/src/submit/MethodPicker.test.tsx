@@ -36,7 +36,7 @@ describe("the method picker", () => {
     setup();
     const labels = await optionNames(userEvent.setup(), await screen.findByLabelText("Method"));
     expect(labels).toEqual(["Default: r2SCAN-3c (provisional)", "r2SCAN-3c (default, provisional)", "B3LYP-D3(BJ)",
-      "PBE0-D3(BJ)", "ωB97X-3c", "ωB97X-V", "Hartree-Fock"]);
+      "PBE0-D3(BJ)", "PBE0-D3(0)", "ωB97X-3c", "ωB97X-V", "Hartree-Fock"]);
     expect(screen.getByText("8 settings use provisional defaults until a chemist has reviewed them.")).toBeTruthy();
     expect((await provisionalNames()).slice(0, 2)).toEqual(["Method", "Integration grid"]);
     expect(screen.getByText(/Grimme et al\./)).toBeTruthy();

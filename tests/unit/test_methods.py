@@ -1,8 +1,10 @@
 from qchem_workbench.core.methods import METHODS
 
 
-def test_every_method_is_enabled_on_the_gpu():
-    assert {name for name, spec in METHODS.items() if not spec.gpu_enabled} == set()
+def test_every_method_is_enabled_on_the_gpu_except_pbe0_d3zero_until_its_gpu_test_runs():
+    # Spec section 4: a method runs on the GPU only after its CPU-against-GPU engine test passes
+    # (tests/engine/test_engine_pbe0_d3zero.py), which has not run for PBE0-D3(0) yet.
+    assert {name for name, spec in METHODS.items() if not spec.gpu_enabled} == {"pbe0-d3zero"}
 
 
 def test_wb97x_v_has_no_cpu_gradients():

@@ -1,0 +1,3 @@
+2 wB97X-3c with three TIP3P charges: CPU -17.2794913050, GPU -17.2794913050, |diff| = 2.05e-12; ok=True
+3 CPU HF/6-31G* gradient on the charges against central differences (1e-4 bohr): max |diff| = 9.11e-10 hartree/bohr; quantum-atom gradient shape (3, 3); ok=True
+3 GPU HF/6-31G* gradient on the charges against central differences (1e-4 bohr): max |diff| = 2.95e-10 hartree/bohr; quantum-atom gradient shape (3, 3); ok=True
