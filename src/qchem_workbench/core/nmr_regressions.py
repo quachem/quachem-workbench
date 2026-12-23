@@ -6,7 +6,8 @@ validation run (tier C against DELTA50's measured shifts), and names the report,
 workbench version and profile it came from. A fit σ = m·δ_exp + b converts a shielding to a shift
 as δ = (σ − b)/m. A regression applies to a result only when its levels match, including the
 versions of PySCF, pyscf-properties and basis-set-exchange that each level records, whichever
-image or environment ran it (docs/decisions.md, "Regressions and engines").
+image or environment ran it (docs/decisions.md, "NMR references and their programs", the
+paragraph on regressions and engines).
 Every regression is provisional until the chemist collaborator reviews it.
 
 ``data/published_nmr_regressions.toml`` holds published regressions with their sources and the

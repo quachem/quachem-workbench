@@ -97,7 +97,7 @@ def test_gather_reports_a_job_without_an_outcome_as_not_run(tmp_path):
     _plan(tmp_path)
     results = batch.gather(SMOKE, Fetcher(tmp_path / "cache"), ("nmr",), tmp_path / "runs")
     [row] = results["tiers"]["nmr"]["a0"]["rows"]
-    assert row["passed"] is False and "not_run" in row["problem"]
+    assert row["passed"] is False and "the cpu job has not run yet" in row["problem"]
 
 
 def test_an_array_task_takes_its_slice_of_the_to_do_list(tmp_path):

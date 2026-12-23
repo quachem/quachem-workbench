@@ -157,10 +157,12 @@ _REGISTRY: tuple[Capability, ...] = (
              "programs\""),
     Capability(
         key="spectrum:nmr", kind="spectrum", subject="NMR shifts", plural=True,
-        status="queued", tier="A0 and C",
+        status="running", tier="A0 and C",
         reference="GPU against CPU shieldings; DELTA50 measured shifts (Cohen et al. 2023); "
                   "Teale et al. 2013 once its full text is read",
-        plan="Run the NMR tiers of docs/decisions.md, \"NMR references and their programs\""),
+        plan="Tier A0 passed: GPU and CPU shieldings agree within 1e-3 ppm "
+             "(docs/evidence/2026-12-23-nmr-tier-a0), which says nothing about agreement with "
+             "experiment. Tier C against DELTA50's measured shifts is running"),
     Capability(
         key="solvent:pcm", kind="solvent", subject="Solvent models", plural=True,
         status="queued", tier="C",

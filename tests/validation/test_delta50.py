@@ -103,6 +103,20 @@ def test_without_a_probe_set_the_report_says_leave_one_out_is_not_an_independent
     assert "it is not an error on independent molecules" in "\n".join(render_nmr_c(section))
 
 
+def test_a_compound_whose_optimisation_has_not_run_says_so_at_every_level():
+    def run(spec):
+        if spec.label.startswith("b2"):
+            return JobOutcome(spec, "failed", Path("job"), None,
+                              {"reason": "not_run", "message": "no outcome yet"})
+        return fake_run_nmr_c(spec)
+
+    levels = (DEFAULT_LEVEL, type(DEFAULT_LEVEL)("pbe0", "pcsseg-2"))
+    section = run_nmr_c(run, BENCH_PROBE, levels)
+    assert [(x["compound"], x["reason"]) for x in section["left_out"]] == [
+        ("b2", "the job has not run yet"),
+        ("b2", "the optimisation at the first level has not run yet")]
+
+
 def test_two_hydrogens_reported_apart_take_the_smaller_shielding_for_the_larger_shift():
     compound = _compound("vinyl", "[CH2:1]=[CH2:2]",
                          [("H", ["1Ha"], 5.0), ("H", ["1Hb"], 4.0)])

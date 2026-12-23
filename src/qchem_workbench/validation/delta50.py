@@ -290,7 +290,22 @@ def _structures(run, molecules: dict[str, str], levels):
     return out
 
 
+def _not_run(outcome: JobOutcome) -> bool:
+    return (outcome.status == "failed" and outcome.result is None
+            and (outcome.failure or {}).get("reason") == "not_run")
+
+
+def _missing(first: JobOutcome | None, what: str) -> str:
+    """Why a level has no outcome: its optimisation at the first level has not run yet, or
+    failed."""
+    if first is not None and _not_run(first):
+        return f"{what} at the first level has not run yet"
+    return f"{what} at the first level failed"
+
+
 def _isotropic(outcome: JobOutcome) -> list[float] | str:
+    if _not_run(outcome):
+        return "the job has not run yet"
     problems = job_problems({"job": outcome}, check_device=False)
     if problems:
         return "; ".join(problems)
@@ -316,7 +331,8 @@ def run_nmr_c(run: Callable[[JobSpec], JobOutcome], compounds: list[Delta50Compo
     rows, left_out, level_records = [], [], []
     for level in levels:
         tms = outcomes["tms"].get(level)
-        tms_iso = _isotropic(tms) if tms is not None else "the TMS optimisation failed"
+        tms_iso = (_isotropic(tms) if tms is not None
+                   else _missing(outcomes["tms"][levels[0]], "the TMS optimisation"))
         tms_ref = {}
         if isinstance(tms_iso, list):
             elements = tms.result.final_molecule.elements
@@ -330,8 +346,8 @@ def run_nmr_c(run: Callable[[JobSpec], JobOutcome], compounds: list[Delta50Compo
         points = {"H": [], "C": []}  # (set, compound, measured, shielding)
         for c in compounds:
             outcome = outcomes[c.id].get(level)
-            iso = _isotropic(outcome) if outcome is not None else (
-                "the optimisation at the first level failed")
+            iso = (_isotropic(outcome) if outcome is not None
+                   else _missing(outcomes[c.id][levels[0]], "the optimisation"))
             if isinstance(iso, str):
                 left_out.append({"compound": c.id, "level": level.label(), "reason": iso})
                 continue

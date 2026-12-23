@@ -221,7 +221,8 @@ def gather(profile, fetcher, tiers: tuple[str, ...], runs_dir: Path) -> dict:
     planned = runner.runs_dir / PLAN_FILE
     if planned.is_file():
         version = json.loads(planned.read_text(encoding="utf-8")).get("rdkit_version")
-        if version != _rdkit_version():
+        # A plan written before the version was recorded has none, and is not compared.
+        if version is not None and version != _rdkit_version():
             # Starting structures come from RDKit, so another version can give other inputs,
             # whose jobs then count as not run.
             results["batch"]["rdkit_warning"] = (

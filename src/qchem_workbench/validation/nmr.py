@@ -95,8 +95,8 @@ def render_nmr(section: dict) -> list[str]:
     for s in a0["skipped_methods"]:
         lines += [f"{s['method']} is not compared, because it runs on the CPU only: "
                   f"{s['reason']}.", ""]
-    lines += ["Tiers A1 and B against Teale et al. 2013 are not run yet (docs/decisions.md, "
-              "\"NMR references and their programs\").", ""]
+    lines += ["Tiers A1 and B against Teale et al. 2013 are not run yet "
+              "(docs/decisions.md, \"NMR references and their programs\").", ""]
     if "c" in section:
         from .delta50 import render_nmr_c
 
