@@ -141,9 +141,17 @@ def chemistry_problems(s: Structure) -> tuple[Problem, ...]:
 def _find_problems(s: Structure) -> tuple[Problem, ...]:
     from rdkit import Chem, rdBase
 
-    if not s.elements or s.lattice is not None:
-        # RDKit's valence rules know no periodic images, so a crystal is not checked.
+    if not s.elements:
         return ()
+    if s.lattice is not None:
+        # RDKit's valence rules know no periodic images, so a crystal is checked only for atoms
+        # that overlap, across cell faces too (chem/crystal.py, close_contacts).
+        from .crystal import close_contacts
+
+        return tuple(Problem((i, j), f"atoms {i + 1} ({s.elements[i]}) and {j + 1} "
+                                     f"({s.elements[j]}) are {d:.2f} Å apart in the periodic "
+                                     "structure, closer than any real contact")
+                     for i, j, d in close_contacts(s))
     mol = to_rdkit(s)
     problems = []
     # BlockLogs silences RDKit's own log for this call and counts its users, so checks running

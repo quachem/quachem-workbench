@@ -24,7 +24,8 @@ MAX_REPLAY_ATOM_LINES = 10_000_000
 # took 4.2 s for 294 atoms (14 ms for each atom) against 3.9 microseconds for each atom of an
 # ordinary line (docs/decisions.md, "Editor limits"). tests/unit/editor checks
 # that every command that records a chemistry result is listed here.
-HEAVY_COMMANDS = frozenset({"clean", "addh", "symmetrize", "replicate", "pointgroup", "validate"})
+HEAVY_COMMANDS = frozenset({"clean", "addh", "symmetrize", "replicate", "pointgroup", "validate",
+                            "primitive", "conventional", "slab", "spacegroup"})
 CHEMISTRY_WEIGHT = 3600
 CHEMISTRY_ATOM_CAP = 500
 
