@@ -83,6 +83,21 @@ MGO = PeriodicStructure(
     elements=("Mg", "O"), coordinates_angstrom=((0.0, 0.0, 0.0), (2.105, 2.105, 2.105)))
 
 
+# Aluminium nitride in the zinc-blende structure: a polar solid whose nitrogen needs a mesh with 6
+# times the points of silicon's. The tests only compare the two devices on it.
+ALN = PeriodicStructure(
+    name="AlN",
+    lattice_vectors_angstrom=((0.0, 2.19, 2.19), (2.19, 0.0, 2.19), (2.19, 2.19, 0.0)),
+    elements=("Al", "N"), coordinates_angstrom=((0.0, 0.0, 0.0), (1.095, 1.095, 1.095)))
+
+# Silicon carbide in the zinc-blende structure, for the hybrids, whose cost on the CPU grows faster
+# with the mesh.
+SIC = PeriodicStructure(
+    name="SiC",
+    lattice_vectors_angstrom=((0.0, 2.174, 2.174), (2.174, 0.0, 2.174), (2.174, 2.174, 0.0)),
+    elements=("Si", "C"), coordinates_angstrom=((0.0, 0.0, 0.0), (1.087, 1.087, 1.087)))
+
+
 def _urea() -> PeriodicStructure:
     """A urea crystal in its space group P-42_1m, close to the measured structure. The tests only
     compare the two devices on it, so it is not reference data."""
@@ -118,12 +133,12 @@ BN_LAYER = PeriodicStructure(
 # with the CPU engine. Γ, a zone-boundary point and a general point test the bands.
 SEMILOCAL_CASES = {
     "silicon": (off_site(SILICON), {"kmesh": (3, 3, 3)}),
-    "mgo": (off_site(MGO), {"kmesh": (3, 3, 3)}),
+    "aln": (off_site(ALN), {"kmesh": (3, 3, 3)}),
     "hbn": (off_site(HBN), {"kmesh": (3, 3, 1)}),
     "urea": (off_site(UREA), {"kmesh": (2, 2, 2)}),
 }
 HYBRID_CASES = {f"{name}-{method}": (structure, method, {"kmesh": (2, 2, 2)})
-                for name, structure in (("silicon", SILICON), ("mgo", MGO))
+                for name, structure in (("silicon", SILICON), ("sic", SIC))
                 for method in ("hse06", "pbe0")}
 BAND_KPOINTS = ((0.0, 0.0, 0.0), (0.5, 0.0, 0.5), (0.13, 0.21, 0.37))
 CASE_SETTINGS = {"method": "pbe-d3bj", "scf_conv_tol": 1e-9}

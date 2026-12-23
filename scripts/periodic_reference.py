@@ -4,9 +4,9 @@
     PYTHONPATH=src:tests python scripts/periodic_reference.py <case> [<case> ...]
 
 It needs the CPU engine and no GPU. Each case is independent, so the cases can run as parallel
-jobs. The semilocal cases (silicon, mgo, hbn, urea) hold the PBE-D3(BJ) energy, forces and stress
+jobs. The semilocal cases (silicon, aln, hbn, urea) hold the PBE-D3(BJ) energy, forces and stress
 and the band energies at three k-points, with plane-wave fitting (FFTDF). The hybrid cases
-(silicon-hse06, silicon-pbe0, mgo-hse06, mgo-pbe0) hold the energy and the gap twice: with FFTDF,
+(silicon-hse06, silicon-pbe0, sic-hse06, sic-pbe0) hold the energy and the gap twice: with FFTDF,
 which is the reference, and with the Gaussian density fitting that jobs use.
 """
 

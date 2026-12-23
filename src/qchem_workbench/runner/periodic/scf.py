@@ -74,6 +74,10 @@ def build_kscf(cell, resolved: ResolvedPeriodic, device: Device, *, hybrid_step:
     mf = dft.KRKS(cell, kpts, xc=method.xc)
     if method.hybrid:
         mf = mf.density_fit()
+        if device == "cpu":
+            # density_fit replaces the uniform mesh with atom-centred grids, which GPU4PySCF does
+            # not do (docs/evidence/2026-12-23-periodic-meshes).
+            mf.grids = dft.gen_grid.UniformGrids(cell)
     elif device == "gpu":
         mf = mf.multigrid_numint()
     if resolved.value("smearing") is not None:

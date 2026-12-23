@@ -155,3 +155,12 @@ def test_d3bj_is_added_to_the_energy_the_forces_and_the_stress():
     assert np.allclose(with_d3.stress_hartree_per_bohr3,
                        plain.stress_hartree_per_bohr3 + term.strain_derivative / mf.cell.vol,
                        atol=1e-10)
+
+
+@pytest.mark.parametrize("request_", [{}, {"smearing": True, "basis": "gth-dzvp-molopt-sr"}],
+                         ids=["gapped", "smeared"])
+def test_the_gradient_in_blocks_equals_pyscfs_own(request_):
+    from qchem_workbench.runner.periodic.gradient import periodic_gradient
+
+    mf, _, _ = converged(DISTORTED_SILICON, **request_)
+    assert np.allclose(periodic_gradient(mf), mf.Gradients().kernel(), atol=1e-7)
