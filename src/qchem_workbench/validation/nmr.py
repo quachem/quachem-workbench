@@ -1,7 +1,6 @@
 """NMR validation tiers. Tier A0 compares GIAO shieldings on the GPU with the CPU for each
-method enabled on the GPU. Tiers A1 and B (Teale et al. 2013) wait for the paper's full text,
-and tier C (DELTA50) for its transcription (docs/decisions.md, "NMR references and their
-programs")."""
+method enabled on the GPU. Tiers A1 and B (Teale et al. 2013) wait for the paper's full text
+(docs/decisions.md, "NMR references and their programs"); tier C (DELTA50) is in delta50.py."""
 
 import tomllib
 from collections.abc import Callable
@@ -96,6 +95,10 @@ def render_nmr(section: dict) -> list[str]:
     for s in a0["skipped_methods"]:
         lines += [f"{s['method']} is not compared, because it runs on the CPU only: "
                   f"{s['reason']}.", ""]
-    lines += ["Tiers A1 and B against Teale et al. 2013 and tier C against DELTA50 are not "
-              "run yet (docs/decisions.md, \"NMR references and their programs\").", ""]
+    lines += ["Tiers A1 and B against Teale et al. 2013 are not run yet (docs/decisions.md, "
+              "\"NMR references and their programs\").", ""]
+    if "c" in section:
+        from .delta50 import render_nmr_c
+
+        lines += render_nmr_c(section["c"])
     return lines

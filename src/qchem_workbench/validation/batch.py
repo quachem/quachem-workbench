@@ -19,7 +19,6 @@ ones finish. A job's key comes from its tier's input and not from the engine, so
 in different environments meet in one results file, and the report names each environment.
 """
 
-import hashlib
 import json
 import os
 import platform
@@ -31,7 +30,14 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from .. import __version__
-from ..core.bundle import OUTPUT_DIR, RESULT_FILE, EngineEnvironment, JobBundle, runs_in_text
+from ..core.bundle import (
+    OUTPUT_DIR,
+    RESULT_FILE,
+    EngineEnvironment,
+    JobBundle,
+    engine_key,
+    runs_in_text,
+)
 from ..core.ids import new_id
 from ..core.molecule import Molecule
 from ..core.result import Result, read_result
@@ -73,13 +79,9 @@ def fixed_molecule(spec: JobSpec) -> JobSpec:
 
 
 def engine_label(result: Result) -> str:
-    """A short key of the engine a result ran on: the image digest, or for a host environment
-    "environment:" and the start of the SHA-256 of its package list."""
-    p = result.provenance
-    if p.image is not None:
-        return p.image.digest
-    packages = ",".join(f"{k}={v}" for k, v in sorted(p.environment.packages.items()))
-    return "environment:" + hashlib.sha256(packages.encode()).hexdigest()[:16]
+    """The engine key of a result (core/bundle.py), which fitted regressions are tied to: the
+    image digest, or for a host environment "environment:" and its packages' versions."""
+    return engine_key(result.provenance)
 
 
 class BatchRunner:
@@ -200,7 +202,8 @@ def plan(profile, fetcher, tiers: tuple[str, ...], runs_dir: Path) -> dict:
     for device, name in TODO_FILES.items():
         (runs / name).write_text("".join(f"{k}\n" for k in todo[device]), encoding="utf-8")
     document = {"schema": BATCH_SCHEMA, "profile": profile.name, "tiers": list(tiers),
-                "workbench_version": __version__, "planned_at": datetime.now(UTC).isoformat(),
+                "workbench_version": __version__, "rdkit_version": _rdkit_version(),
+                "planned_at": datetime.now(UTC).isoformat(),
                 "done": runner.jobs_reused, "to_do": jobs}
     _write_atomically(runs / PLAN_FILE, json.dumps(document, indent=2))
     return document
@@ -215,7 +218,24 @@ def gather(profile, fetcher, tiers: tuple[str, ...], runs_dir: Path) -> dict:
     results = run_profile(profile, fetcher, runner, tiers)
     results["image_digest"] = runner.digest()
     results["batch"] = {"jobs_done": runner.jobs_reused, "jobs_not_run": len(runner.missing)}
+    planned = runner.runs_dir / PLAN_FILE
+    if planned.is_file():
+        version = json.loads(planned.read_text(encoding="utf-8")).get("rdkit_version")
+        if version != _rdkit_version():
+            # Starting structures come from RDKit, so another version can give other inputs,
+            # whose jobs then count as not run.
+            results["batch"]["rdkit_warning"] = (
+                f"the jobs were planned with RDKit {version} and gathered with RDKit "
+                f"{_rdkit_version()}; plan and gather in the same environment")
     return results
+
+
+def _rdkit_version() -> str | None:
+    try:
+        import rdkit
+    except ImportError:
+        return None
+    return rdkit.__version__
 
 
 def _host_environment() -> EngineEnvironment:

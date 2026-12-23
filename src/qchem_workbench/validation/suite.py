@@ -163,6 +163,17 @@ def _run_c(profile, fetcher, runner, molecules) -> dict:
             "cccbdb_release": sorted({g.release for g in cccbdb.geometries.values()})}
 
 
+def _run_nmr(profile, runner, molecules) -> dict:
+    section = {"a0": run_nmr_a0(runner.run, molecules, profile.nmr_a0_methods)}
+    if profile.nmr_c_compounds != ():
+        from .delta50 import NmrCLevel, load_delta50, run_nmr_c
+
+        compounds = _select(load_delta50(), profile.nmr_c_compounds, "DELTA50 compounds")
+        levels = tuple(NmrCLevel(m, b) for m, b in profile.nmr_c_levels)
+        section["c"] = _guarded(lambda: run_nmr_c(runner.run, compounds, levels), _failed)
+    return section
+
+
 def _compute(job_times: dict) -> dict | None:
     """The window and total time of the jobs this run used, from the jobs' own provenance, so a
     run that reuses finished jobs reports when they computed and not when it was resumed."""
@@ -206,8 +217,7 @@ def run_profile(profile: Profile, fetcher: Fetcher, runner: QcwRunner,
             lambda: _run_c(profile, fetcher, runner, c_molecules), _failed)
     if "nmr" in tiers:
         results["tiers"]["nmr"] = _guarded(
-            lambda: {"a0": run_nmr_a0(runner.run, nmr_molecules, profile.nmr_a0_methods)},
-            _failed)
+            lambda: _run_nmr(profile, runner, nmr_molecules), _failed)
     finished = datetime.now(UTC)
     results["finished_at"] = finished.isoformat()
     results["compute"] = _compute(getattr(runner, "job_times", {}))

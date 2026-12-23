@@ -43,7 +43,17 @@ class Profile:
     # NMR tier A0 (validation/nmr.py): None for every molecule in data/nmr_a0.toml.
     nmr_a0_molecules: tuple[str, ...] | None = None
     nmr_a0_methods: tuple[str, ...] = ("b3lyp", "pbe0")
+    # NMR tier C (validation/delta50.py): DELTA50 compound ids, None for every compound, () for
+    # none; and the (NMR method, basis) levels at r2SCAN-3c structures, the first the default.
+    nmr_c_compounds: tuple[str, ...] | None = ()
+    nmr_c_levels: tuple[tuple[str, str], ...] = (("b3lyp", "pcsseg-2"),)
 
+
+# NMR tier C levels: the default (B3LYP/pcSseg-2) first, then B3LYP/pcSseg-1, PBE0/pcSseg-2
+# and CAM-B3LYP/pcSseg-2, all at r2SCAN-3c structures (NMR plan, Task 25). Workbench choice,
+# provisional.
+NMR_C_LEVELS = (("b3lyp", "pcsseg-2"), ("b3lyp", "pcsseg-1"), ("pbe0", "pcsseg-2"),
+                ("cam-b3lyp", "pcsseg-2"))
 
 _R2SCAN_A1 = dict(published_page="r2SCAN-3c", published_column="r2SCAN-3c")
 _PBE0_A1 = dict(published_page="PBE0", published_column="D3(BJ)")
@@ -59,6 +69,7 @@ PROFILES: dict[str, Profile] = {
         c_methods=("b3lyp-d3bj",),
         nmr_a0_molecules=("methane",),
         nmr_a0_methods=("b3lyp",),
+        nmr_c_compounds=("acetonitrile", "acetone", "benzene"),
     ),
     "workstation": Profile(
         name="workstation",
@@ -76,6 +87,8 @@ PROFILES: dict[str, Profile] = {
         ),
         c_molecules=None,
         c_methods=ALL_METHODS,
+        nmr_c_compounds=None,
+        nmr_c_levels=NMR_C_LEVELS,
     ),
     "full": Profile(
         name="full",
@@ -93,6 +106,8 @@ PROFILES: dict[str, Profile] = {
         ),
         c_molecules=None,
         c_methods=ALL_METHODS,
+        nmr_c_compounds=None,
+        nmr_c_levels=NMR_C_LEVELS,
     ),
 }
 

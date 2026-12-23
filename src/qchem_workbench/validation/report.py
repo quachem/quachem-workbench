@@ -126,9 +126,13 @@ def report_problems(results: dict) -> tuple[list[str], list[str]]:
     errors: list[str] = []
     findings: list[str] = []
     target = results.get("environment", {}).get("target")
-    if target and target != "local":
-        errors.append(f"Run: the jobs ran on the compute target {target}, not local; the "
-                      "report's claims assume the workbench service's local executor")
+    # "validation-batch" is the target of jobs run one by one in a Python environment
+    # (validation/batch.py); the report names that environment.
+    others = sorted(set((target or "").split(", ")) - {"", "local", "validation-batch"})
+    if others:
+        errors.append(f"Run: the jobs ran on the compute target {', '.join(others)}, not local; "
+                      "the report's claims assume the workbench service's local executor or "
+                      "the validation suite's own batch runs")
     names = {"a0": "Tier A0", "gmtkn": "Tier A1/B", "c": "Tier C", "nmr": "NMR tiers"}
     for key, section in results["tiers"].items():
         tier = names.get(key, f"Tier {key}")
@@ -205,6 +209,14 @@ def report_problems(results: dict) -> tuple[list[str], list[str]]:
                     errors.append(f"{where}: {r['problem']}")
                 elif not r.get("passed"):
                     findings.append(f"{where}: outside the tolerance")
+            c = section.get("c")
+            if c and c.get("failed"):
+                errors.append(f"{tier} C: {c.get('error')}")
+            elif c:
+                errors += [f"{tier} C {r['level']} {r['nucleus']}: {r['problem']}"
+                           for r in c["rows"] if "problem" in r]
+                errors += [f"{tier} C {x['compound']} at {x['level']}: {x['reason']}"
+                           for x in c["left_out"]]
     return errors, findings
 
 
@@ -516,6 +528,11 @@ def _provenance_sentence(results: dict) -> str:
         return ("Every workbench value below was computed through the workbench service and "
                 "its local executor in the pinned engine image, as each job's provenance "
                 "records.")
+    if target and set(target.split(", ")) <= {"local", "validation-batch"}:
+        return ("Every workbench value below was computed by the workbench's runner, either "
+                "through the workbench service and its local executor in the engine image or "
+                "one job at a time in the Python environment the run section names, as each "
+                "job's provenance records.")
     if target:
         return (f"The jobs behind the values below ran on the compute target {target}, not on "
                 "the local executor, so this report does not support its usual claim for the "

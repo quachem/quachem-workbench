@@ -3,6 +3,8 @@
 Commands:
   fetch              download and verify the reference files a profile needs
   check-shimanouchi  check the Shimanouchi transcription against the PDF's text layer
+  check-delta50      check the DELTA50 transcription against the supporting information's
+                     spreadsheet
   run                run a profile's jobs through the workbench service and write
                      results-<profile>.json
   plan               write the jobs a profile still needs into a runs folder, with to-do lists
@@ -19,19 +21,20 @@ unavailable or the workbench service could not be used):
   0  the command finished and no section failed with an error. A result outside its tolerance,
      a structure that is not a minimum and a mode count that differs from Shimanouchi's are
      findings in the report and leave the code at 0.
-  1  check-shimanouchi found transcription problems, or the suite hit an unexpected internal
-     error, which is printed with its traceback.
+  1  check-shimanouchi or check-delta50 found transcription problems, or the suite hit an
+     unexpected internal error, which is printed with its traceback.
   2  a known input problem: a results file that cannot be read, a profile that names unknown
      molecules or cases, a checksum or download error, a job that could not run (including one
      that ran on another image than the pinned one), or
-     --scale-factors on results that may not become the app's factors (a profile other than
-     workstation or full, or a tier C section that is missing).
+     --scale-factors or --nmr-regressions on results that may not become the app's factors or
+     regressions (a profile other than workstation or full, or a tier C or NMR tier C section
+     that is missing).
   3  run or report found a section that failed with an error: a tier that did not run, an error
      in the CPU against GPU or Psi4 comparison, a method or plan that did not run, a subset that
      could not be loaded, a system or molecule whose job failed, a row with a problem, or tier
      A1 results scored by an earlier rule (report them with --rescore-a1). The
      results and the report are still written, and the report lists each failure first.
-     --scale-factors writes nothing in that case.
+     --scale-factors and --nmr-regressions write nothing in that case.
   4  the engine image is unavailable, or the workbench service could not be started or
      configured.
 """
@@ -69,6 +72,7 @@ from .suite import (
 
 DEFAULT_CACHE = Path("validation-cache")
 DEFAULT_RUNS = Path("validation-runs")
+REGRESSIONS_FILE = Path(__file__).parents[1] / "core" / "data" / "nmr_regressions.json"
 SCALE_FACTORS_FILE = Path(__file__).parents[1] / "core" / "data" / "frequency_scale_factors.json"
 
 
@@ -119,6 +123,8 @@ def _batch(args) -> int:
     results = batch.gather(PROFILES[args.profile], Fetcher(args.cache), args.tiers, args.runs)
     print(f"wrote {write_results(results, args.runs)}; {results['batch']['jobs_not_run']} "
           "jobs have no outcome yet")
+    if "rdkit_warning" in results["batch"]:
+        print(f"warning: {results['batch']['rdkit_warning']}", file=sys.stderr)
     return _exit_for(results)
 
 
@@ -133,6 +139,8 @@ def main(argv: list[str] | None = None) -> int:
                        help="record new checksums for the CCCBDB records instead of checking")
     check = sub.add_parser("check-shimanouchi", help="check the transcription against the PDF")
     check.add_argument("--cache", type=Path, default=DEFAULT_CACHE)
+    check50 = sub.add_parser("check-delta50", help="check the DELTA50 transcription")
+    check50.add_argument("--cache", type=Path, default=DEFAULT_CACHE)
     run = sub.add_parser("run", help="run a profile through a workbench service of its own")
     run.add_argument("--profile", choices=sorted(PROFILES), required=True)
     run.add_argument("--tiers", type=_tiers, default=TIERS)
@@ -175,6 +183,9 @@ def main(argv: list[str] | None = None) -> int:
     report.add_argument("--evidence", type=Path, default=Path("docs/evidence"))
     report.add_argument("--scale-factors", action="store_true",
                         help="also write the fitted factors to core/data for the app to use")
+    report.add_argument("--nmr-regressions", action="store_true",
+                        help="also write the NMR regressions fitted in tier C to core/data for "
+                             "the app to use")
     report.add_argument("--rescore-a1", action="store_true",
                         help="score tier A1 again with the current rule, from the results' "
                              "reaction energies and the reference files in --cache")
@@ -198,6 +209,16 @@ def main(argv: list[str] | None = None) -> int:
             if problems:
                 return 1
             print("every transcribed value appears on its PDF page")
+        elif args.command == "check-delta50":
+            from .delta50 import SI_ZIP_KEY, check_delta50, load_delta50
+
+            problems = check_delta50(load_delta50(),
+                                     Fetcher(args.cache).file(load_sources()[SI_ZIP_KEY]))
+            for problem in problems:
+                print(problem)
+            if problems:
+                return 1
+            print("every transcribed DELTA50 value and group size matches the spreadsheet")
         elif args.command == "run":
             from ..executors.local import LocalDockerExecutor
 
@@ -234,6 +255,18 @@ def main(argv: list[str] | None = None) -> int:
                                               encoding="utf-8")
                 print(f"wrote {SCALE_FACTORS_FILE}")
             code = _exit_for(results)
+            if args.nmr_regressions:
+                from .delta50 import regression_blockers, regression_document
+
+                nmr_blockers = regression_blockers(results)
+                if nmr_blockers:
+                    print("error: not writing the NMR regressions: " + "; ".join(nmr_blockers),
+                          file=sys.stderr)
+                    return code or 2
+                REGRESSIONS_FILE.write_text(json.dumps(regression_document(
+                    results, (folder / "report.md").as_posix()), indent=2) + "\n",
+                    encoding="utf-8")
+                print(f"wrote {REGRESSIONS_FILE}")
             if blockers:
                 print("error: not writing the scale factors: " + "; ".join(blockers),
                       file=sys.stderr)

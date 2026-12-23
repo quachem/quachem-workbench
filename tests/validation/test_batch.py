@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -11,7 +12,8 @@ from qchem_workbench.validation.fetch import Fetcher
 from qchem_workbench.validation.jobs import JobSpec
 from qchem_workbench.validation.profiles import PROFILES
 
-SMOKE = PROFILES["smoke"]
+# The smoke profile's NMR tier A0 only (one molecule, one method); tier C has tests of its own.
+SMOKE = replace(PROFILES["smoke"], nmr_c_compounds=())
 
 
 def _plan(tmp_path):
@@ -139,7 +141,9 @@ def test_a_spec_read_back_from_its_folder_writes_the_same_input(tmp_path):
     assert batch.read_spec(folder).input_toml() == spec.input_toml()
 
 
-def test_the_command_line_plans_and_gathers_with_exit_code_3_for_jobs_not_run(tmp_path, capsys):
+def test_the_command_line_plans_and_gathers_with_exit_code_3_for_jobs_not_run(tmp_path, capsys,
+                                                                             monkeypatch):
+    monkeypatch.setitem(PROFILES, "smoke", SMOKE)
     runs, cache = str(tmp_path / "runs"), str(tmp_path / "cache")
     assert main(["plan", "--profile", "smoke", "--tiers", "nmr", "--runs", runs,
                  "--cache", cache]) == 0
@@ -182,3 +186,19 @@ def test_a_host_run_writes_a_bundle_for_this_environment_and_saves_the_runner_re
     saved = json.loads((runs / "jobs" / key / "outcome.json").read_text())
     assert saved == {"status": "completed", "result": "bundle/output/result.json",
                      "failure": None}
+
+
+def test_tier_c_single_points_are_planned_once_their_optimisations_have_outcomes(tmp_path):
+    profile = replace(PROFILES["smoke"], nmr_a0_methods=(), nmr_c_compounds=("acetone",),
+                      nmr_c_levels=(("b3lyp", "pcsseg-2"), ("pbe0", "pcsseg-2")))
+    runs = tmp_path / "runs"
+    first = batch.plan(profile, Fetcher(tmp_path / "cache"), ("nmr",), runs)
+    assert [j["label"] for j in first["to_do"]] == ["tms b3lyp/pcsseg-2 opt",
+                                                     "acetone b3lyp/pcsseg-2 opt"]
+    for job in first["to_do"]:
+        folder = runs / "jobs" / job["key"]
+        _save(folder, [30.0] * len(batch.read_spec(folder).molecule.elements), "cpu")
+    second = batch.plan(profile, Fetcher(tmp_path / "cache"), ("nmr",), runs)
+    assert [j["label"] for j in second["to_do"]] == ["tms pbe0/pcsseg-2 single-point",
+                                                      "acetone pbe0/pcsseg-2 single-point"]
+    assert second["done"] == 2
