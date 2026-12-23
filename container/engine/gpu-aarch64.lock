@@ -14,12 +14,16 @@ cupy-cuda12x==13.4.1 ; platform_machine == 'aarch64' \
     --hash=sha256:aaa81533a0367fd42fa5af30ba60e604d9f0bed5f75ae388df0ff6b906627ab1 \
     --hash=sha256:d0d153ac5b24ad183a7bcbe83693a6df06840355bf94b30c1606c519added468 \
     --hash=sha256:fabe024270f1d0b3f3db48a58d8def81bf4bd108e211354571a65546183a8085
-    # via -r container/engine/gpu-aarch64.txt
+    # via
+    #   -c container/engine/gpu.lock
+    #   -r container/engine/gpu-aarch64.txt
 cutensor-cu12==2.2.0 ; platform_machine == 'aarch64' \
     --hash=sha256:3b4faf4a036b8b178cb15305e37f9e3263339fc3272c117c568805ce04d39f3e \
     --hash=sha256:445464d39e25d1e67761694a676c21694c37b668a3e7e23df760150957318f91 \
     --hash=sha256:ecec61eac87a903e74b069dc86e53a273c60f496fd6b7c2203fbc110c8b4819d
-    # via -r container/engine/gpu-aarch64.txt
+    # via
+    #   -c container/engine/gpu.lock
+    #   -r container/engine/gpu-aarch64.txt
 fastrlock==0.8.4 ; platform_machine == 'aarch64' \
     --hash=sha256:03b59a9c7b7360cae9b1f3a2c95b5c37e9daaf0f81467afa6f56865aaa07ec61 \
     --hash=sha256:03cee3fd46524aae2c40ab53955c8f85b04a52aeb3f86883155ab8b1d0a4322c \
@@ -125,7 +129,9 @@ fastrlock==0.8.4 ; platform_machine == 'aarch64' \
     --hash=sha256:fab249cb94bea3dedc739029c63e1525f9b516079a3da14c28592d2ca6f59038 \
     --hash=sha256:fdf2b851f168762bf8ce34177970f41d0e71108db6b8ae93e81e6572a8ead8a5 \
     --hash=sha256:fdf2f16a87e225f26f71aadad240cb5c356833f289dfe3fb2aaa5cb0ead5c04c
-    # via cupy-cuda12x
+    # via
+    #   -c container/engine/gpu.lock
+    #   cupy-cuda12x
 
 # The following packages were excluded from the output:
 # numpy

@@ -1,44 +1,23 @@
 name: arm64 gpu lists (temporary)
 
-# Writes the arm64 gpu apt lists and the base-image source lists on GitHub's runners, so no
-# developer machine runs the containers. The files are printed as a base64 tarball between
-# markers. This workflow is removed before the pull request is ready.
+# Writes the arm64 GPU build tools' apt list on GitHub's arm64 runner, so no developer machine
+# runs the containers. This workflow is removed before the pull request is ready.
 
 on:
   push:
     branches: [arm64-gh200]
-    paths: [".github/workflows/tmp-arm64-gpu-lists.yml"]
+    paths: [".github/workflows/tmp-arm64-gpu-lists.yml", "container/engine/apt-packages-build.txt"]
 
 permissions:
   contents: read
 
 jobs:
-  x86:
-    runs-on: ubuntu-26.04
-    outputs:
-      gpu_arm64: ${{ steps.out.outputs.gpu_arm64 }}
-    steps:
-      - uses: actions/checkout@v5
-      - run: bash scripts/apt-debs.sh 20261124T000000Z engine
-      - run: python3 scripts/engine_sources.py base
-      - id: out
-        run: |
-          echo "gpu_arm64=$(base64 -w0 container/engine/apt-debs-gpu-arm64.txt)" >> "$GITHUB_OUTPUT"
-          git status --short
-          echo "=====BEGIN-X86====="
-          tar czf - container/engine/apt-debs-*.txt container/engine/source-debs.txt \
-            container/engine/source-debs-base.txt container/engine/base-packages-nonubuntu.txt \
-            container/engine/licenses/SOURCES-index.md | base64 -w 120
-          echo "=====END-X86====="
   arm64:
-    needs: x86
     runs-on: ubuntu-26.04-arm
     steps:
       - uses: actions/checkout@v5
       - run: |
-          echo "${{ needs.x86.outputs.gpu_arm64 }}" | base64 -d > container/engine/apt-debs-gpu-arm64.txt
           bash scripts/apt-debs.sh 20261124T000000Z gpu-build-arm64
-          cat container/engine/apt-build-debs-arm64.txt
           echo "=====BEGIN-ARM====="
-          base64 -w 120 container/engine/apt-build-debs-arm64.txt
+          cat container/engine/apt-build-debs-arm64.txt
           echo "=====END-ARM====="

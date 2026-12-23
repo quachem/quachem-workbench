@@ -196,7 +196,8 @@ def test_engine_build_from_source_runs_docker_build_with_the_jobs_setting(fake_d
 @pytest.mark.parametrize(("server_arch", "nvidia_smi", "variant", "target"), [
     ("amd64", "/usr/bin/nvidia-smi", None, "engine-gpu"),
     ("amd64", None, None, "engine-cpu"),
-    ("arm64", "/usr/bin/nvidia-smi", None, "engine-cpu"),
+    ("arm64", "/usr/bin/nvidia-smi", None, "engine-gpu"),
+    ("arm64", None, None, "engine-cpu"),
     ("amd64", None, "gpu-full", "engine-gpu-full"),
     ("arm64", None, "cpu-full", "engine-cpu-full"),
 ])
@@ -211,11 +212,12 @@ def test_engine_build_from_source_builds_the_target_of_the_chosen_variant(
     assert build[build.index("--target") + 1] == target
 
 
-def test_engine_build_from_source_refuses_the_gpu_image_on_arm64(fake_docker):
+def test_engine_build_from_source_builds_the_gh200_gpu_image_on_arm64(fake_docker):
     result = runner.invoke(cli.app, ["engine", "build", "--from-source", "--variant", "gpu",
                                      "--json"])
-    assert result.exit_code == EXIT_ENGINE
-    assert "gpu image builds for x86-64 only" in json.loads(result.stdout)["error"]
+    assert result.exit_code == 0, result.output
+    build = next(c for c in fake_docker.commands if c[:2] == ["docker", "build"])
+    assert build[build.index("--target") + 1] == "engine-gpu"
 
 
 def test_engine_build_without_docker_says_to_install_it(fake_docker, monkeypatch):

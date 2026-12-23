@@ -8,7 +8,7 @@ import importlib.util
 import json
 import platform
 
-from qchem_workbench.core.gpu import NO_GPU_SUPPORT
+from qchem_workbench.core.gpu import ARM64_MIN_COMPUTE_CAPABILITY, NO_GPU_SUPPORT
 from qchem_workbench.runner.patches import installed_patches
 
 
@@ -25,8 +25,6 @@ def main() -> None:
     # find_spec looks for the package without importing it, because the import starts CUDA.
     if importlib.util.find_spec("gpu4pyscf") is None:
         reason = f"{NO_GPU_SUPPORT}; GPU jobs need the gpu image"
-        if platform.machine() == "aarch64":
-            reason += ", which is not published for arm64 yet"
         print(json.dumps({"available": False, "reason": reason}))
         return
     try:
@@ -37,6 +35,12 @@ def main() -> None:
             return
         p = cp.cuda.runtime.getDeviceProperties(0)
         name = p["name"].decode() if isinstance(p["name"], bytes) else str(p["name"])
+        if (platform.machine() == "aarch64"
+                and (p["major"], p["minor"]) < ARM64_MIN_COMPUTE_CAPABILITY):
+            print(json.dumps({"available": False, "reason": (
+                f"{NO_GPU_SUPPORT} for {name} (compute capability {p['major']}.{p['minor']}): "
+                "the arm64 gpu image is built for the GH200, compute capability 9.0")}))
+            return
         print(json.dumps({
             "available": True,
             "name": name,
