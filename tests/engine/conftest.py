@@ -73,6 +73,10 @@ NEEDS_PYSCF_2_15 = {
         "test_r2scan_3c_energy_of_hydrogen_iodide_equals_dft3c_with_the_def2_ecp_set_by_hand",
         "test_ecp_names_records_the_potential_of_a_plain_basis_and_of_wb97x_3c",
         "test_the_recorded_method_bases_match_what_pyscfs_dft3c_sets",
+        "test_a_saved_single_point_gives_the_jobs_energy[r2scan-3c]",
+        "test_a_saved_single_point_gives_the_jobs_energy[wb97x-3c]",
+        "test_a_saved_single_point_uses_the_jobs_core_potential_for_iodine[r2scan-3c]",
+        "test_a_saved_optimisation_ends_at_the_jobs_structure_and_energy[r2scan-3c]",
     },
     "The UV-Vis step needs PySCF 2.15: on 2.14 its triplet roots differ by electronvolts and "
     "PCM has no solvent setter": {
