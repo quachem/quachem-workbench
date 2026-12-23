@@ -64,7 +64,9 @@ def test_a_silicon_bundle_writes_a_completed_result_with_its_energy_gap_and_spac
 def test_symmetric_silicon_has_no_forces_no_charges_and_an_isotropic_stress(silicon):
     result = result_of(silicon)
     assert np.abs(result.forces_ev_per_angstrom).max() < 1e-3
-    assert result.mulliken_charges == pytest.approx((0.0, 0.0), abs=1e-6)
+    # At the default settings the plane-wave mesh and the SCF threshold leave up to about 3e-5 e
+    # on equivalent atoms (docs/evidence/2026-12-23-periodic-differences).
+    assert result.mulliken_charges == pytest.approx((0.0, 0.0), abs=1e-4)
     stress = np.array(result.stress_gpa)
     assert np.abs(stress - np.eye(3) * np.trace(stress) / 3).max() < 0.05
 

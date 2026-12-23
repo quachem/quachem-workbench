@@ -19,7 +19,7 @@ from qchem_workbench.runner.errors import CalculationFailed  # noqa: E402
 from qchem_workbench.runner.periodic.bands import (  # noqa: E402
     band_edges,
     fermi_level,
-    mulliken_charges,
+    mulliken_populations,
     scf_dos,
 )
 from qchem_workbench.runner.periodic.scf import (  # noqa: E402
@@ -75,14 +75,25 @@ def test_atoms_outside_the_cell_give_the_energy_of_the_wrapped_structure():
     assert scf(outside, **settings)[1] == pytest.approx(scf(SILICON, **settings)[1], abs=1e-8)
 
 
-def test_the_silicon_dos_holds_8_electrons_below_the_gap_and_its_charges_are_zero():
+def test_the_silicon_dos_holds_8_electrons_below_the_gap():
     mf, _, _ = scf(SILICON, method="pbe", basis="gth-szv", kmesh=(2, 2, 2))
     edges = band_edges(mf)
     dos = scf_dos(mf, 0.02, edges.vbm_ev)
     middle = (edges.vbm_ev + edges.cbm_ev) / 2
     below = np.array(dos.energies_ev) < middle
     assert np.array(dos.total)[below].sum() * 0.01 == pytest.approx(8.0, abs=0.01)
-    assert mulliken_charges(mf) == pytest.approx((0.0, 0.0), abs=1e-6)
+
+
+def test_equivalent_atoms_have_equal_charges_on_a_plane_wave_mesh_that_treats_them_alike():
+    """PySCF makes its mesh odd, which puts the atom at 0 on a grid point and the one at 1/4
+    between two; on 36 points both are on one (docs/evidence/2026-12-23-periodic-differences)."""
+    resolved = resolve_periodic(PeriodicRequest(method="pbe", basis="gth-szv", kmesh=(2, 2, 2),
+                                                device="cpu"), SILICON)
+    cell = build_cell(SILICON, resolved)
+    cell.mesh = [36, 36, 36]
+    mf = build_kscf(cell, resolved, "cpu")
+    run_kscf(mf, resolved)
+    assert np.abs(mulliken_populations(mf)).max() < 1e-8
 
 
 def test_a_metal_without_smearing_fails_with_looks_metallic():

@@ -3,6 +3,9 @@
 Neither engine's periodic SCF adds a dispersion term, so the runner adds simple-dftd3's energy,
 gradient and strain derivative through pyscf-dispersion, which passes it the lattice. The stress
 is (1/V) dE/dε, positive when the cell wants to shrink, as both engines and ASE define it.
+
+The dispersion sum keeps simple-dftd3's hard pair cutoff of 60 bohr (docs/decisions.md, "Periodic
+dispersion").
 """
 
 from dataclasses import dataclass

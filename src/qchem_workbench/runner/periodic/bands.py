@@ -127,17 +127,28 @@ def scf_dos(mf, broadening_ev: float, vbm_ev: float) -> Dos:
                              top_ev=vbm_ev + DOS_ABOVE_VBM_EV)
 
 
+# Equivalent atoms differ by up to about 3e-5 e at the default settings, through the plane-wave
+# mesh and the SCF threshold (docs/evidence/2026-12-23-periodic-differences), so a result records
+# no more digits than this.
+CHARGE_DECIMALS = 4
+
+
 def mulliken_charges(mf) -> tuple[float, ...]:
-    """Each atom's Mulliken charge: its valence charge in the pseudopotential minus the
-    population of its orbitals, averaged over the k-points."""
+    """Each atom's Mulliken charge, as the result records it."""
+    return tuple(round(float(q), CHARGE_DECIMALS) + 0.0 for q in mulliken_populations(mf))
+
+
+def mulliken_populations(mf) -> np.ndarray:
+    """Each atom's valence charge in the pseudopotential minus the population of its orbitals,
+    averaged over the k-points."""
     cell = mf.cell
     population = np.zeros(cell.nao)
     density = to_numpy(mf.make_rdm1())
     for dm, s in zip(density, overlaps(cell, to_numpy(mf.kpts)), strict=True):
         population += np.einsum("ij,ji->i", dm, s).real / len(density)
-    return tuple(float(z) - float(population[start:stop].sum())
-                 for z, (_, _, start, stop) in zip(cell.atom_charges(), cell.aoslice_by_atom(),
-                                                   strict=True))
+    return np.array([float(z) - float(population[start:stop].sum())
+                     for z, (_, _, start, stop) in zip(cell.atom_charges(),
+                                                       cell.aoslice_by_atom(), strict=True)])
 
 
 # How many k-points of a band path are computed together, which bounds the memory.

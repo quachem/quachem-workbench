@@ -14,7 +14,7 @@
 
 A ticked step is done. A step that runs engine tests is ticked only after the tests have passed in the engine image.
 
-On 2026-12-23 the CPU engine tests of a silicon single point ran on a cluster at 1ac4276: 16 passed and 3 failed. The strain derivative of D3(BJ) missed its difference by 1.3e-5 hartree, and two tests found charges of 1e-6 to 3e-5 on equivalent silicon atoms. `docs/evidence/2026-12-23-periodic-differences/probe.py` tests the suspected causes, and no tolerance changes before its results. The relaxations, band paths, the band-gap step and the GPU comparison are written, and their engine tests have not run.
+On 2026-12-23 the CPU engine tests of a silicon single point ran on a cluster at 1ac4276: 16 passed and 3 failed. A probe explained the failures (`docs/evidence/2026-12-23-periodic-differences`): simple-dftd3's hard pair cutoff, and the plane-wave mesh with the SCF threshold. The three tests now check what the probe supports, and they have not run again. The tests of relaxations, band paths, the band-gap step and the GPU comparison have not run.
 
 Where the code differs from the tasks below:
 
@@ -32,6 +32,10 @@ Where the code differs from the tasks below:
 - **Relaxations (Task 9):** every step uses the plane-wave mesh of the first, so the energies belong to one surface, and the job computes the final structure again when its own mesh differs. Fixed atoms are refused with `relax-cell` and with `keep_symmetry`.
 - **GPU comparison (Task 11):** the CPU values come from committed files that `scripts/periodic_reference.py` writes, so the GPU tests run no CPU calculation. Each case is one test.
 - **Band path (Task 10):** a cell in which ASE finds no standard lattice gives a warning and no band structure.
+- **Dispersion (Task 8):** the pair sum keeps simple-dftd3's hard cutoff, so its strain derivative is compared with differences on the Ewald sum, and a second test bounds what the cutoff changes (`docs/decisions.md`, "Periodic dispersion").
+- **Submission (Tasks 5 and 15):** a crystal is always sent as a file or written out in the job input, so the submission has no structure field. `POST /periodic/check` answers what a job input would do, for the New job form and `qcw periodic check`.
+- **Adsorption (Task 14):** `adsorbate_atoms` on one `[[crystal]]` entry gives the three jobs. Each records its role, so a set needs no new kind.
+- **Exports (Task 15):** `qcw jobs export` already writes the ZIP for a paper, which periodic jobs now have too. The structure alone comes from `qcw jobs crystal` and `GET /jobs/{job_id}/crystal`.
 - **Files (Tasks 7 to 12):** the runner's modules are a package, `runner/periodic/`, like `runner/qmmm/`.
 
 ## When this plan starts

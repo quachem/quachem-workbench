@@ -15,6 +15,8 @@ from qchem_workbench.core.periodic import (  # noqa: E402
 )
 from qchem_workbench.core.units import BOHR_IN_ANGSTROM  # noqa: E402
 from qchem_workbench.runner.periodic.forces import (  # noqa: E402
+    HARTREE_PER_BOHR3_TO_GPA,
+    Dispersion,
     dispersion,
     energy_forces_stress,
 )
@@ -83,23 +85,62 @@ def test_forces_of_a_smeared_metal_are_those_of_its_free_energy():
     assert force == pytest.approx(-(up - down) / (2 * STEP_BOHR), abs=1e-5)
 
 
-def d3(structure):
+def d3(structure, ewald: bool = False) -> Dispersion:
+    """The dispersion term as jobs compute it, or summed without a cutoff (Ewald)."""
     resolved = resolve_periodic(PeriodicRequest(kmesh=(1, 1, 1)), structure)
     cell = build_cell(structure, resolved)
-    return dispersion(cell, PERIODIC_METHODS["pbe-d3bj"]), cell.vol
+    if not ewald:
+        return dispersion(cell, PERIODIC_METHODS["pbe-d3bj"])
+    from pyscf.dispersion.dftd3 import DFTD3Dispersion
+
+    model = DFTD3Dispersion(cell, "pbe", version="d3bj")
+    model.set_ewald_summation()
+    found = model.get_dispersion(grad=True)
+    return Dispersion(float(found["energy"]), np.array(found["gradient"]),
+                      np.array(found["virial"]))
 
 
-def test_d3bj_forces_and_stress_match_differences_for_two_layers_of_boron_nitride():
-    shifted = displaced(HBN, 2, 2, 0.1)
-    found, _ = d3(shifted)
+SHIFTED_HBN = displaced(HBN, 2, 2, 0.1)
+# A tenth of the stress threshold of a cell relaxation, as a strain derivative of this cell.
+TENTH_OF_THRESHOLD = 0.01 / HARTREE_PER_BOHR3_TO_GPA * (HBN.volume_angstrom3
+                                                        / BOHR_IN_ANGSTROM**3)
+
+
+def strain_differences(ewald: bool) -> np.ndarray:
+    return np.array([
+        (d3(strained(SHIFTED_HBN, i, j, STRAIN), ewald).energy
+         - d3(strained(SHIFTED_HBN, i, j, -STRAIN), ewald).energy) / (2 * STRAIN)
+        for i, j in VOIGT])
+
+
+def components(tensor: np.ndarray) -> np.ndarray:
+    return np.array([tensor[i, j] for i, j in VOIGT])
+
+
+def test_d3bj_forces_match_differences_for_two_layers_of_boron_nitride():
+    found = d3(SHIFTED_HBN)
     assert found.energy < 0
     for axis in range(3):
-        up, down = (d3(displaced(shifted, 2, axis, s * STEP_BOHR))[0].energy for s in (1, -1))
+        up, down = (d3(displaced(SHIFTED_HBN, 2, axis, s * STEP_BOHR)).energy for s in (1, -1))
         assert found.gradient[2, axis] == pytest.approx((up - down) / (2 * STEP_BOHR), abs=1e-7)
-    for i, j in VOIGT:
-        up, down = (d3(strained(shifted, i, j, s * STRAIN))[0].energy for s in (1, -1))
-        assert found.strain_derivative[i, j] == pytest.approx((up - down) / (2 * STRAIN),
-                                                              abs=1e-5), (i, j)
+
+
+# Jobs use simple-dftd3's hard pair cutoff of 60 bohr. A strain moves pairs across it, so the
+# energy jumps, by an amount that depends on the structure and the step, while the derivative is
+# that of a fixed set of pairs (docs/evidence/2026-12-23-periodic-differences). The next test
+# therefore checks the derivative's signs, units and lattice on the sum without a cutoff, and the
+# one after it bounds what the cutoff changes.
+def test_the_d3bj_strain_derivative_matches_differences_when_no_pair_is_cut_off():
+    analytic = components(d3(SHIFTED_HBN, ewald=True).strain_derivative)
+    # The probe found 4.5e-7 at this step.
+    assert np.abs(strain_differences(ewald=True) - analytic).max() < 2e-6
+
+
+def test_the_d3bj_pair_cutoff_changes_the_stress_by_less_than_a_tenth_of_the_threshold():
+    cut, full = d3(SHIFTED_HBN), d3(SHIFTED_HBN, ewald=True)
+    analytic = components(cut.strain_derivative)
+    assert np.abs(analytic - components(full.strain_derivative)).max() < TENTH_OF_THRESHOLD
+    assert np.abs(strain_differences(ewald=False) - analytic).max() < TENTH_OF_THRESHOLD
 
 
 def test_d3bj_is_added_to_the_energy_the_forces_and_the_stress():
