@@ -90,3 +90,13 @@ def test_open_shell_embedded_zinc_complex_energy_equals_direct_pyscf_call():
     direct.conv_tol = 1e-9
     assert ours == pytest.approx(direct.kernel(), abs=1e-8)
     assert ours == pytest.approx(-1855.0410737, abs=1e-6)
+
+
+def test_qmmm_quantum_region_takes_the_jobs_memory(monkeypatch):
+    from qchem_workbench.core.result import EngineMemory
+    from qchem_workbench.runner import engine
+
+    monkeypatch.setattr(engine, "job_engine_memory", lambda: EngineMemory(
+        max_memory_mb=6144, limit_mb=8192, source="cgroup"))
+    mf = embedded_scf(WATER, CHARGE_XYZ, CHARGES, hf(), "cpu")
+    assert mf.mol.max_memory == 6144
