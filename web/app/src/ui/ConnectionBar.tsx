@@ -4,18 +4,33 @@
 // colour of the worst state, so a problem is visible from anywhere on the page.
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useId, type ComponentProps } from "react";
+import { useId, useState, type ComponentProps } from "react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useApi } from "../app/api-context";
 import { serviceView, targetView, type ConnectionView, type Tone } from "../live/connection";
 import { useLink } from "../live/LiveProvider";
+import { Dialog } from "./Dialog";
 import { CONNECTION_ICON, TONE_TEXT } from "./icons";
 
 const RANK: Record<Tone, number> = { ok: 0, busy: 1, warning: 2, error: 3 };
 
 export function worstTone(views: readonly ConnectionView[]): Tone {
   return views.reduce<Tone>((worst, v) => (RANK[v.tone] > RANK[worst] ? v.tone : worst), "ok");
+}
+
+/** The first state with the worst tone, which the narrow header shows on its own. */
+export function worstView(views: readonly ConnectionView[]): ConnectionView | undefined {
+  const tone = worstTone(views);
+  return views.find((v) => v.tone === tone);
+}
+
+/** "Target hpc · Disconnected, and 3 more": the narrow header's one chip, with a count of the others. */
+export function summaryText(views: readonly ConnectionView[]): string {
+  const worst = worstView(views);
+  if (!worst) return "";
+  const others = views.length - 1;
+  return `${worst.name} · ${worst.label}` + (others > 0 ? `, and ${others} more` : "");
 }
 
 /**
@@ -70,5 +85,44 @@ export function ConnectionBar({ views }: { views: ConnectionView[] }) {
         {views.map((v) => <Chip key={v.key} view={v} />)}
       </nav>
     </TooltipProvider>
+  );
+}
+
+/**
+ * The header's connection state on a narrow screen: one chip for the worst state with a count of
+ * the others. A phone has no hover for the tooltips, so the researcher opens the chip to read
+ * every state with its explanation.
+ */
+export function ConnectionSummary({ views }: { views: ConnectionView[] }) {
+  const [open, setOpen] = useState(false);
+  const worst = worstView(views);
+  if (!worst) return null;
+  const Glyph = CONNECTION_ICON[worst.icon];
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" data-testid="connection-summary" data-tone={worst.tone}
+        className="inline-flex h-7 min-w-0 max-w-full cursor-pointer items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-xs text-text2 transition-colors hover:border-control hover:bg-head">
+        <Glyph aria-hidden="true" className={cn("size-3.5 shrink-0", TONE_TEXT[worst.tone])} strokeWidth={2.25} />
+        <span className="truncate text-foreground">{summaryText(views)}</span>
+      </button>
+      {open && (
+        <Dialog title="Connection state" size="sm" onClose={() => setOpen(false)}>
+          <ul className="flex flex-col gap-3">
+            {views.map((v) => {
+              const Icon = CONNECTION_ICON[v.icon];
+              return (
+                <li key={v.key} data-tone={v.tone}>
+                  <p className="m-0 flex items-center gap-1.5 font-medium">
+                    <Icon aria-hidden="true" className={cn("size-3.5 shrink-0", TONE_TEXT[v.tone])} strokeWidth={2.25} />
+                    {v.name} · {v.label}</p>
+                  <p className="m-0 mt-0.5 text-sm text-text2">{v.tooltip}</p>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="mt-4 mb-0"><Link to="/targets" onClick={() => setOpen(false)}>Open Targets and queues</Link></p>
+        </Dialog>
+      )}
+    </>
   );
 }

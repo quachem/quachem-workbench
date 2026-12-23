@@ -9,6 +9,7 @@ import type { BarrierTable, ReactionAnnotationsIn } from "../api/types";
 import { useApi } from "../app/api-context";
 import { CopyBlock } from "../ui/CopyBlock";
 import { ErrorNote, Marking } from "../ui/Badges";
+import { TableScroll } from "../ui/TableScroll";
 
 const KCAL = 4.184;
 const VERDICT_TONE = { connects: "ok", differs: "error", "partly checked": "warning", "not checked": "warning" } as const;
@@ -85,17 +86,19 @@ export function ReactionSetView({ setId }: { setId: string }) {
       {t && t.rows.length > 0 && (
         <>
           <EnergyDiagram table={t} unit={unit} />
-          <table className="rows mt-2" aria-label={`Barriers in ${unitLabel}`}>
-            <thead><tr><th>Quantity</th><th className="num">Forward barrier</th><th className="num">Reverse barrier</th><th className="num">Reaction</th></tr></thead>
-            <tbody>
-              {t.rows.map((r) => (
-                <tr key={r.quantity}>
-                  <td>{r.quantity}</td><td className="num">{num(r.forward_kj, unit)}</td>
-                  <td className="num">{num(r.reverse_kj, unit)}</td><td className="num">{num(r.reaction_kj, unit)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <TableScroll>
+            <table className="rows mt-2" aria-label={`Barriers in ${unitLabel}`}>
+              <thead><tr><th>Quantity</th><th className="num">Forward barrier</th><th className="num">Reverse barrier</th><th className="num">Reaction</th></tr></thead>
+              <tbody>
+                {t.rows.map((r) => (
+                  <tr key={r.quantity}>
+                    <td>{r.quantity}</td><td className="num">{num(r.forward_kj, unit)}</td>
+                    <td className="num">{num(r.reverse_kj, unit)}</td><td className="num">{num(r.reaction_kj, unit)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableScroll>
           <Hint>{unitLabel}. ΔE‡, ΔH‡ and ΔG‡ are the transition state's energy minus the reactants'; the reverse barrier is measured from the products.</Hint>
         </>
       )}

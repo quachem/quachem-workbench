@@ -17,6 +17,7 @@ Each release has one entry, newest first, written from its GitHub release notes.
 - Reaction sets: a reactant, a transition-state guess and a product from one job file, with forward and reverse barriers (E, E+ZPE, H, G in RRHO or quasi-RRHO), the 1 atm or 1 mol/L standard state, Eyring rates with an optional Wigner correction, an energy diagram, and a check that the IRC connects the transition state to the reactant and product. Tests: `tests/unit/test_reaction_sets.py`, `tests/unit/test_api_reaction_sets.py`.
 - The job page has Transition state and Scan tabs, with the imaginary mode animated and the IRC path with a slider; a reaction set's page has its barrier table and diagram; the New job form offers both tasks.
 - Commands: `qcw jobs ts`, `irc`, `mode`, `scan` and `scan-guess`, and `qcw sets reaction-submit`, `barrier` and `reaction-choices`. Examples: `examples/ts-hcn.toml`, `examples/scan-water.toml` and `examples/ts-hcn-isomerisation.toml`.
+- The app fits a phone-width screen. Below 768 px a Sections button opens the section list, the header shows the worst connection state with a count of the others, and the result and set tables scroll sideways inside their own box, so the page keeps the window's width. Tests: `web/app/src/app/Layout.test.tsx`, `web/app/e2e/narrow.spec.ts`.
 
 ### Behaviour changes
 

@@ -25,6 +25,7 @@ import { downloadText } from "../ui/download";
 import { LABEL_ROW, LineSample, placeLabels } from "./SpectrumView";
 import { UvVisHover, type UvVisReading } from "./UvVisHover";
 import { saveText, useSavedUvVis } from "./useSavedIr";
+import { TableScroll } from "../ui/TableScroll";
 
 type Axis = "nm" | "ev" | "cm-1";
 type TraceKind = "absorbance" | "epsilon" | "log-epsilon";
@@ -262,22 +263,24 @@ export function UvVisView({ job, out }: { job: JobOut; out: ResultOut }) {
   const stateRows = (
     <>
       <h2>States</h2>
-      <table className="rows" aria-label="Computed excited states">
-        <thead><tr><th className="num">State</th><th>Spin</th><th className="num">Wavelength (nm)</th><th className="num">Energy (eV)</th>
-          <th className="num">f</th><th>Strongest orbital pairs</th>{states.some((s) => s.overlap_lambda != null) && <th className="num">Λ</th>}</tr></thead>
-        <tbody>
-          {states.map((s) => (
-            <tr key={s.index} tabIndex={0} data-highlighted={active === s.index || undefined}
-              onMouseEnter={() => setRowActive(s.index)} onMouseLeave={() => setRowActive(null)}
-              onFocus={() => setRowActive(s.index)} onBlur={() => setRowActive(null)}>
-              <td className="num">{s.index}</td><td>{s.spin}</td><td className="num">{s.wavelength_nm.toFixed(1)}</td>
-              <td className="num">{s.energy_ev.toFixed(2)}</td><td className="num">{s.spin === "triplet" ? "" : s.oscillator_strength.toFixed(3)}</td>
-              <td>{pairsText(s)}</td>
-              {states.some((x) => x.overlap_lambda != null) && <td className="num">{s.overlap_lambda == null ? "" : s.overlap_lambda.toFixed(2)}</td>}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <TableScroll>
+        <table className="rows" aria-label="Computed excited states">
+          <thead><tr><th className="num">State</th><th>Spin</th><th className="num">Wavelength (nm)</th><th className="num">Energy (eV)</th>
+            <th className="num">f</th><th>Strongest orbital pairs</th>{states.some((s) => s.overlap_lambda != null) && <th className="num">Λ</th>}</tr></thead>
+          <tbody>
+            {states.map((s) => (
+              <tr key={s.index} tabIndex={0} data-highlighted={active === s.index || undefined}
+                onMouseEnter={() => setRowActive(s.index)} onMouseLeave={() => setRowActive(null)}
+                onFocus={() => setRowActive(s.index)} onBlur={() => setRowActive(null)}>
+                <td className="num">{s.index}</td><td>{s.spin}</td><td className="num">{s.wavelength_nm.toFixed(1)}</td>
+                <td className="num">{s.energy_ev.toFixed(2)}</td><td className="num">{s.spin === "triplet" ? "" : s.oscillator_strength.toFixed(3)}</td>
+                <td>{pairsText(s)}</td>
+                {states.some((x) => x.overlap_lambda != null) && <td className="num">{s.overlap_lambda == null ? "" : s.overlap_lambda.toFixed(2)}</td>}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </TableScroll>
       <Hint>The table gives the computed values{shift ? `, without the energy shift of ${shiftText(shift)} eV that the chart and the pairing apply` : ""}.
         Λ is the overlap of the orbitals an electron moves between; a low value suggests charge-transfer character.</Hint>
     </>
@@ -418,23 +421,25 @@ export function UvVisView({ job, out }: { job: JobOut; out: ResultOut }) {
           <Hint>Each band is paired with the nearest computed state that is strong enough to see (f of {MIN_MATCH_F} or more,
             provisional). A pairing is a reading aid, not an assignment. A difference is the computed value minus the measured
             one, with any energy shift applied.</Hint>
-          <table className="rows" aria-label="Measured bands and the nearest computed state">
-            <thead><tr><th className="num">Measured (nm)</th><th className="num">Measured ε</th><th>Nearest state</th><th className="num">Its wavelength (nm)</th>
-              <th className="num">Difference (eV)</th><th className="num">Difference (nm)</th></tr></thead>
-            <tbody>
-              {matches.map((m, i) => {
-                const state = m.stateIndex === null ? null : states[m.stateIndex]!;
-                const wl = state ? stateWavelength(state) : null;
-                const signed = (v: number | null, d: number) => v === null ? "" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(d)}`;
-                return (
-                  <tr key={i}><td className="num">{m.measuredNm}</td><td className="num">{bands[i]!.epsilon == null ? "" : epsilonText(bands[i]!.epsilon!)}</td>
-                    <td>{state ? `State ${state.index}` : `No state with f of ${MIN_MATCH_F} or more`}</td>
-                    <td className="num">{wl === null ? "" : wl.toFixed(1)}</td><td className="num">{signed(m.differenceEv, 2)}</td>
-                    <td className="num">{signed(m.differenceNm, 1)}</td></tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <TableScroll>
+            <table className="rows" aria-label="Measured bands and the nearest computed state">
+              <thead><tr><th className="num">Measured (nm)</th><th className="num">Measured ε</th><th>Nearest state</th><th className="num">Its wavelength (nm)</th>
+                <th className="num">Difference (eV)</th><th className="num">Difference (nm)</th></tr></thead>
+              <tbody>
+                {matches.map((m, i) => {
+                  const state = m.stateIndex === null ? null : states[m.stateIndex]!;
+                  const wl = state ? stateWavelength(state) : null;
+                  const signed = (v: number | null, d: number) => v === null ? "" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(d)}`;
+                  return (
+                    <tr key={i}><td className="num">{m.measuredNm}</td><td className="num">{bands[i]!.epsilon == null ? "" : epsilonText(bands[i]!.epsilon!)}</td>
+                      <td>{state ? `State ${state.index}` : `No state with f of ${MIN_MATCH_F} or more`}</td>
+                      <td className="num">{wl === null ? "" : wl.toFixed(1)}</td><td className="num">{signed(m.differenceEv, 2)}</td>
+                      <td className="num">{signed(m.differenceNm, 1)}</td></tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </TableScroll>
         </>
       )}
       <div className="mt-3 flex flex-wrap gap-2">

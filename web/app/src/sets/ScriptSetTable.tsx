@@ -4,6 +4,7 @@
 import { Link } from "@tanstack/react-router";
 import type { JobOut, ScriptResultOut } from "../api/types";
 import { StateBadge } from "../ui/Badges";
+import { TableScroll } from "../ui/TableScroll";
 
 export interface ScriptColumn { kind: "energy" | "value"; label: string; header: string }
 
@@ -36,15 +37,17 @@ function cell(out: ScriptResultOut | undefined, c: ScriptColumn): string {
 export function ScriptSetTable({ jobs, results }: { jobs: readonly JobOut[]; results: readonly (ScriptResultOut | undefined)[] }) {
   const columns = scriptSetColumns(results);
   return (
-    <table className="rows" aria-label="Reported values of the set's scripts">
-      <thead><tr><th>Job</th><th>State</th>{columns.map((c) => <th key={`${c.kind}:${c.label}`} className={c.kind === "energy" ? "num" : undefined}>{c.header}</th>)}</tr></thead>
-      <tbody>{jobs.map((j, i) => (
-        <tr key={j.job_id}>
-          <td><Link to="/jobs/$jobId" params={{ jobId: j.job_id }}>{j.name}</Link></td>
-          <td><StateBadge job={j} /></td>
-          {columns.map((c) => <td key={`${c.kind}:${c.label}`} className={c.kind === "energy" ? "num" : undefined}>{cell(results[i], c)}</td>)}
-        </tr>
-      ))}</tbody>
-    </table>
+    <TableScroll>
+      <table className="rows" aria-label="Reported values of the set's scripts">
+        <thead><tr><th>Job</th><th>State</th>{columns.map((c) => <th key={`${c.kind}:${c.label}`} className={c.kind === "energy" ? "num" : undefined}>{c.header}</th>)}</tr></thead>
+        <tbody>{jobs.map((j, i) => (
+          <tr key={j.job_id}>
+            <td><Link to="/jobs/$jobId" params={{ jobId: j.job_id }}>{j.name}</Link></td>
+            <td><StateBadge job={j} /></td>
+            {columns.map((c) => <td key={`${c.kind}:${c.label}`} className={c.kind === "energy" ? "num" : undefined}>{cell(results[i], c)}</td>)}
+          </tr>
+        ))}</tbody>
+      </table>
+    </TableScroll>
   );
 }

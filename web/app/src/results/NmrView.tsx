@@ -19,6 +19,7 @@ import { atomName, StructureSlot } from "../structure/StructureSlot";
 import { Marking } from "../ui/Badges";
 import { downloadText } from "../ui/download";
 import { saveText, useSavedNmr } from "./useSavedIr";
+import { TableScroll } from "../ui/TableScroll";
 
 const NUCLEUS_NAME: Record<Nucleus, string> = { H: "1H", C: "13C" };
 /** The ppm axis of each nucleus, high to low (NMR plan, Global Constraints). */
@@ -182,23 +183,25 @@ export function NmrView({ job, out }: { job: JobOut; out: ResultOut }) {
                 stroke="var(--accent)" strokeWidth={g.key === hovered || selected.includes(g.key) ? 4 : 2}>
                 <title>{`${g.key}: ${ppm(g.shift_ppm)} ppm, ${g.count} ${g.count === 1 ? "atom" : "atoms"}`}</title></line>))}
           </svg>
-          <table className="mt-2 w-full text-sm [&_td]:pr-3 [&_th]:pr-3 [&_th]:text-left">
-            <caption className="sr-only">Computed {NUCLEUS_NAME[nucleus]} groups</caption>
-            <thead><tr><th scope="col">Group</th><th scope="col">Atoms</th><th scope="col">Count</th>
-              <th scope="col">Shielding (ppm)</th><th scope="col">Shift (ppm)</th><th scope="col"><span className="sr-only">Change</span></th></tr></thead>
-            <tbody>
-              {shown.map((g) => (
-                <tr key={g.key} aria-selected={selected.includes(g.key)} title={REASON[g.reason] ?? g.reason}
-                  className={selected.includes(g.key) ? "bg-brand-tint" : undefined}
-                  onMouseEnter={() => setHovered(g.key)} onMouseLeave={() => setHovered(null)}
-                  onFocus={() => setHovered(g.key)} onBlur={() => setHovered(null)}
-                  onClick={() => setSelected((s) => s.includes(g.key) ? s.filter((k) => k !== g.key) : [...s, g.key])}>
-                  <td>{g.key}</td><td>{atomsText(g.atoms)}</td><td>{g.count}</td><td>{ppm(g.shielding_ppm)}</td><td>{ppm(g.shift_ppm)}</td>
-                  <td>{g.atoms.length > 1 && <Button type="button" size="sm" variant="ghost"
-                    onClick={(e) => { e.stopPropagation(); split(g.atoms[g.atoms.length - 1]!); }}>Split</Button>}</td>
-                </tr>))}
-            </tbody>
-          </table>
+          <TableScroll>
+            <table className="mt-2 w-full text-sm [&_td]:pr-3 [&_th]:pr-3 [&_th]:text-left">
+              <caption className="sr-only">Computed {NUCLEUS_NAME[nucleus]} groups</caption>
+              <thead><tr><th scope="col">Group</th><th scope="col">Atoms</th><th scope="col">Count</th>
+                <th scope="col">Shielding (ppm)</th><th scope="col">Shift (ppm)</th><th scope="col"><span className="sr-only">Change</span></th></tr></thead>
+              <tbody>
+                {shown.map((g) => (
+                  <tr key={g.key} aria-selected={selected.includes(g.key)} title={REASON[g.reason] ?? g.reason}
+                    className={selected.includes(g.key) ? "bg-brand-tint" : undefined}
+                    onMouseEnter={() => setHovered(g.key)} onMouseLeave={() => setHovered(null)}
+                    onFocus={() => setHovered(g.key)} onBlur={() => setHovered(null)}
+                    onClick={() => setSelected((s) => s.includes(g.key) ? s.filter((k) => k !== g.key) : [...s, g.key])}>
+                    <td>{g.key}</td><td>{atomsText(g.atoms)}</td><td>{g.count}</td><td>{ppm(g.shielding_ppm)}</td><td>{ppm(g.shift_ppm)}</td>
+                    <td>{g.atoms.length > 1 && <Button type="button" size="sm" variant="ghost"
+                      onClick={(e) => { e.stopPropagation(); split(g.atoms[g.atoms.length - 1]!); }}>Split</Button>}</td>
+                  </tr>))}
+              </tbody>
+            </table>
+          </TableScroll>
           {sameElement && <Button type="button" size="sm" variant="outline" className="mt-1" onClick={merge}>Merge the selected groups</Button>}
           <Hint>Choose rows to merge them. Split puts the last atom of a group in a group of its own. Both are saved with the job.</Hint>
           {/* The notes about the other nucleus wait until the researcher switches to it. */}
@@ -231,15 +234,17 @@ export function NmrView({ job, out }: { job: JobOut; out: ResultOut }) {
           </Fieldset>
           {pairing.error && <Marking as="p" tone="error" role="alert">{pairing.error}</Marking>}
           {pairing.result && (<>
-            <table className="w-full text-sm [&_td]:pr-3 [&_th]:pr-3 [&_th]:text-left" aria-label="Measured shifts and the computed shifts they pair with">
-              <thead><tr><th scope="col">Measured (ppm)</th><th scope="col">Group</th><th scope="col">Computed (ppm)</th>
-                <th scope="col">Difference (ppm)</th><th scope="col">Paired</th></tr></thead>
-              <tbody>{pairing.result.pairs.map((p, i) => (
-                <tr key={i}><td>{ppm(p.measured.valuePpm)}{p.measured.label ? ` ${p.measured.label}` : ""}</td>
-                  <td>{p.groupKey ? atomsText(groups.find((g) => g.key === p.groupKey)?.atoms ?? []) || p.groupKey : "—"}</td>
-                  <td>{ppm(p.computedPpm)}</td><td>{p.differencePpm === null ? "—" : `${p.differencePpm >= 0 ? "+" : ""}${p.differencePpm.toFixed(2)}`}</td>
-                  <td>{p.how}</td></tr>))}</tbody>
-            </table>
+            <TableScroll>
+              <table className="w-full text-sm [&_td]:pr-3 [&_th]:pr-3 [&_th]:text-left" aria-label="Measured shifts and the computed shifts they pair with">
+                <thead><tr><th scope="col">Measured (ppm)</th><th scope="col">Group</th><th scope="col">Computed (ppm)</th>
+                  <th scope="col">Difference (ppm)</th><th scope="col">Paired</th></tr></thead>
+                <tbody>{pairing.result.pairs.map((p, i) => (
+                  <tr key={i}><td>{ppm(p.measured.valuePpm)}{p.measured.label ? ` ${p.measured.label}` : ""}</td>
+                    <td>{p.groupKey ? atomsText(groups.find((g) => g.key === p.groupKey)?.atoms ?? []) || p.groupKey : "—"}</td>
+                    <td>{ppm(p.computedPpm)}</td><td>{p.differencePpm === null ? "—" : `${p.differencePpm >= 0 ? "+" : ""}${p.differencePpm.toFixed(2)}`}</td>
+                    <td>{p.how}</td></tr>))}</tbody>
+              </table>
+            </TableScroll>
             {pairing.result.maePpm !== null && <p className="my-1">Mean absolute difference {pairing.result.maePpm.toFixed(2)} ppm over{" "}
               {pairing.result.pairs.filter((p) => p.differencePpm !== null).length} pairs; largest {pairing.result.maxAbsPpm!.toFixed(2)} ppm.</p>}
             <Hint>Shifts without atom numbers are paired in order of their values. Treat this pairing as a reading aid; an assignment needs your own evidence, such as 2D spectra.</Hint>
