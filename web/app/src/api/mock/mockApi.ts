@@ -11,11 +11,14 @@ import type {
   ProgressOut, SubmissionOut, TargetConfig, TargetOut, TargetPatch, Task, AuthAnswerIn, AuthPromptOut, AutomationKeyIn,
   AutomationSetupOut, ConnectionOut, ImageBuildIn, ImageStateOut, RemoteConfig, SlurmConfig, UnvalidatedCapability,
   UnvalidatedCheckIn, UnvalidatedCheckOut, ScriptFilesOut, ScriptOut, ScriptResultOut, ScriptTemplateOut,
-  EnvironmentOut, EnvironmentSetupOut, JobScriptOut,
+  EnvironmentOut, EnvironmentSetupOut, JobScriptOut, QmmmResultOut, PreparationResultOut, ProteinSystem, QmmmSetup,
+  QmmmCheckIn, QmmmCheckOut,
 } from "../types";
 import { CUSTOM_SCRIPT_NOTE, demoFinishedScript, demoRunningScript, type MockScript, readScriptTable, SCRIPT_TEMPLATES,
   scriptFromSubmission, scriptProgress, sha256Hex, standInScriptResult } from "./scripts";
 import { mockUnvalidated, roughElements } from "./unvalidated";
+import { checkSetup, METAL_NOTE, QMMM_NOTE, qmmmComparison, readProteinTable, standInPreparationResult, standInQmmmResult, standInSystem,
+  type ProteinTable } from "./protein";
 import { nextOpening, parseWindow, windowOpen } from "../../schedule/windows";
 import basisJson from "./basis.json";
 import methodsJson from "./methods.json";
@@ -220,6 +223,9 @@ interface MockJob {
   script?: MockScript;
   /** The structure a script job reads, when it has a molecule. */
   structure?: { elements: string[]; coordinates_angstrom: [number, number, number][] } | null;
+  /** A protein preparation or QM/MM job's table, its stand-in result once it finishes, and its system. */
+  protein?: { table: ProteinTable; metal: boolean; prepared: boolean;
+    result: QmmmResultOut | PreparationResultOut | null; system: ProteinSystem };
 }
 
 interface MockSet {
@@ -482,6 +488,10 @@ export class MockWorkbench implements WorkbenchApi {
         this.tickScript(job, now);
         continue;
       }
+      if (job.protein) {
+        this.tickProtein(job, now);
+        continue;
+      }
       const task = o.task;
       if (task === null) continue;
       if (o.state === "submitted" && now - job.phaseSince >= SUBMIT_SECONDS * 1000) {
@@ -697,6 +707,8 @@ export class MockWorkbench implements WorkbenchApi {
   async submit(body: SubmissionIn): Promise<SubmissionOut> {
     this.ready();
     const project = this.findProject(body.project);
+    const protein = readProteinTable(body.input_toml);
+    if (protein !== null) return this.submitProtein(body, project.project_id, protein);
     const table = readScriptTable(body.input_toml);
     if (table !== null) return this.submitScript(body, project.project_id, table);
     if (Object.keys(body.script_files ?? {}).length > 0) {
@@ -720,6 +732,98 @@ export class MockWorkbench implements WorkbenchApi {
       method: input.method, basis: input.basis, uvVis: input.uvVis, uvVisDisplay: input.uvVisDisplay });
     this.tick();
     return { ...out, jobs: out.jobs.map((j) => structuredClone(this.jobsById.get(j.job_id)!.out)) };
+  }
+
+  /** A [prepare] or [qmmm] submission: one job per setup (several make a set), or one preparation. */
+  private submitProtein(body: SubmissionIn, projectId: string, table: ProteinTable): SubmissionOut {
+    if (!this.targetConfigs.has(body.target ?? "local")) {
+      throw new ApiError(404, `there is no compute target named '${body.target}'`);
+    }
+    const files = body.script_files ?? {};
+    const read = (name: string) => {
+      if (!(name in files)) throw new ApiError(422, `the job input: the file ${name} was not sent with the job input`);
+      return JSON.parse(atob(files[name]!)) as unknown;
+    };
+    const names = table.kind === "qmmm" ? table.setups.map((s) => s.replace(/\.json$/, "").replace(/\.qmmm$/, ""))
+      : [`prepare ${table.structure.replace(/\.[^.]+$/, "")}`];
+    let metals: boolean[] = [false];
+    let prepared = false;
+    if (table.kind === "qmmm") {
+      const system = read(table.system) as ProteinSystem;
+      prepared = system.origin.preparation_job !== null;
+      metals = table.setups.map((name) => {
+        const setup = read(name) as QmmmSetup;
+        const check = checkSetup({ system, setup, movable_radius_angstrom: table.radius });
+        if (check.problems.length > 0) throw new ApiError(422, `${name}: the QM/MM setup cannot run: ${check.problems.join(" ")}`);
+        return check.metal_note !== null;
+      });
+    } else if (!(table.structure in files)) {
+      throw new ApiError(422, `the job input: the structure ${table.structure} was not sent with the job input`);
+    }
+    const out = this.create({ project_id: projectId, task: null, route: "interface", actor: null, approval_reasons: [],
+      molecules: names.map((name, i) => ({ name, result: "", atoms: 0,
+        unvalidated: [{ key: "job-type:qmmm", note: QMMM_NOTE },
+          ...(metals[i] ? [{ key: "elements:metals", note: METAL_NOTE }] : [])] })),
+      target: body.target ?? "local", not_before: body.not_before ?? null, after: body.after ?? [],
+      priority: body.priority ?? 0, set_name: body.set_name ?? null });
+    out.jobs.forEach((j, i) => {
+      const job = this.jobsById.get(j.job_id)!;
+      const qmmm = table.kind === "qmmm";
+      job.out = { ...job.out, kind: qmmm ? "qmmm" : "prepare-protein", task: qmmm ? table.task : null,
+        method: qmmm ? table.method : null, basis: qmmm ? "grimme vdzp" : null,
+        method_display: qmmm ? methodDisplay(table.method, "grimme vdzp") : null,
+        provisional_defaults: qmmm ? ["qmmm.boundary_charges", "qmmm.movable_radius_angstrom"] : [] };
+      job.protein = { table, metal: metals[i] ?? false, prepared, result: null,
+        system: standInSystem(qmmm ? null : j.job_id) };
+      this.emitJob(job.out);
+    });
+    this.tick();
+    return { ...out, jobs: out.jobs.map((j) => structuredClone(this.jobsById.get(j.job_id)!.out)) };
+  }
+
+  /** A protein job runs like a script job, then finishes with its stand-in result. */
+  private tickProtein(job: MockJob, now: number): void {
+    const o = job.out;
+    const protein = job.protein!;
+    if (o.state === "submitted" && now - job.phaseSince >= SUBMIT_SECONDS * 1000) {
+      this.moveTo(job, "running", now);
+    } else if (o.state === "running" && now - job.phaseSince >= SCRIPT_RUN_SECONDS * 1000) {
+      protein.result = protein.table.kind === "qmmm"
+        ? standInQmmmResult(o.job_id, protein.table, protein.metal, protein.prepared, iso(now), o.target)
+        : standInPreparationResult(o.job_id, protein.table.structure, protein.table.ph, iso(now), o.target);
+      this.moveTo(job, "finished", now, { outcome: "completed", result_available: true });
+    }
+  }
+
+  private finishedProtein(jobId: string, kind: "qmmm" | "prepare-protein") {
+    this.ready();
+    const job = this.findJob(jobId);
+    if (job.out.kind !== kind || !job.protein) throw new ApiError(409, `job ${jobId} is not a ${kind} job`);
+    if (job.out.state !== "finished" || !job.protein.result) {
+      throw new ApiError(409, `job ${jobId} has no result (it is ${job.out.state})`);
+    }
+    return job.protein;
+  }
+
+  async qmmmResult(jobId: string): Promise<QmmmResultOut> {
+    return structuredClone(this.finishedProtein(jobId, "qmmm").result as QmmmResultOut);
+  }
+
+  async preparationResult(jobId: string): Promise<PreparationResultOut> {
+    return structuredClone(this.finishedProtein(jobId, "prepare-protein").result as PreparationResultOut);
+  }
+
+  async jobSystem(jobId: string): Promise<ProteinSystem> {
+    this.ready();
+    const job = this.findJob(jobId);
+    if (!job.protein) throw new ApiError(409, `job ${jobId} is not a preparation or QM/MM job, so it has no protein system`);
+    if (job.out.state !== "finished") throw new ApiError(409, `job ${jobId} has no result (it is ${job.out.state})`);
+    return structuredClone(job.protein.system);
+  }
+
+  async checkQmmm(body: QmmmCheckIn): Promise<QmmmCheckOut> {
+    this.ready();
+    return checkSetup(body);
   }
 
   /** A [script] submission, as the service takes it: one job per molecule, or one job without a molecule. */
@@ -805,7 +909,7 @@ export class MockWorkbench implements WorkbenchApi {
         const filtered = (query.state?.length ?? 0) > 0 || query.q !== undefined;
         entries.push({ kind: "set", job: null, set: {
           set_id: set.set_id, project_id: set.project_id, name: set.name, created_at: set.created_at,
-          route: set.route, actor: set.actor, kind: all.some((j) => j.kind === "script") ? "script" : "calculation",
+          route: set.route, actor: set.actor, kind: all.some((j) => j.kind === "script") ? "script" : all.some((j) => j.kind === "qmmm") ? "qmmm" : "calculation",
           job_count: all.length, state_counts,
           not_minimum: all.filter((j) => j.state === "finished" && j.outcome === "completed" && j.is_minimum === false).length,
           targets: [...new Set(all.map((j) => j.target))], calculations,
@@ -1072,6 +1176,9 @@ export class MockWorkbench implements WorkbenchApi {
     if (set.job_ids.some((id) => this.jobsById.get(id)!.out.kind === "script")) {
       throw new ApiError(409, `the job set ${set.name} holds script jobs, whose results have no energy comparison`);
     }
+    const proteins = set.job_ids.map((id) => this.jobsById.get(id)!);
+    if (proteins.some((j) => j.out.kind === "qmmm")) return qmmmComparison(proteins.map((j) => ({ name: j.out.name,
+      result: j.protein?.result?.kind === "qmmm" ? j.protein.result : null })));
     const results = set.job_ids.map((id) => {
       const job = this.jobsById.get(id)!;
       return { job, result: job.out.state === "finished" ? RESULTS[job.result] : undefined };
@@ -2016,7 +2123,8 @@ export class MockWorkbench implements WorkbenchApi {
   private setOut(set: MockSet): SetOut {
     return { set_id: set.set_id, project_id: set.project_id, name: set.name,
       created_at: set.created_at, route: set.route, actor: set.actor,
-      kind: set.job_ids.some((id) => this.jobsById.get(id)!.out.kind === "script") ? "script" : "calculation",
+      kind: set.job_ids.some((id) => this.jobsById.get(id)!.out.kind === "script") ? "script"
+        : set.job_ids.some((id) => this.jobsById.get(id)!.out.kind === "qmmm") ? "qmmm" : "calculation",
       jobs: set.job_ids.map((id) => structuredClone(this.jobsById.get(id)!.out)) };
   }
 

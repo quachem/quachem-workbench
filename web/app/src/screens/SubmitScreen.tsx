@@ -24,6 +24,8 @@ import { AfterPicker } from "../submit/AfterPicker";
 import { MethodPicker } from "../submit/MethodPicker";
 import { UvVisStep } from "../submit/UvVisStep";
 import { ScriptStep } from "../submit/ScriptStep";
+import { ProteinJobForm } from "../submit/ProteinJobForm";
+import { takeHandedSystem } from "../submit/proteinHandoff";
 import { MoleculeList } from "../submit/MoleculeList";
 import { LookupNotice } from "../submit/MoleculeSources";
 import { MoleculeRow } from "../submit/MoleculeRow";
@@ -78,6 +80,9 @@ export function SubmitScreen({ project }: { project?: string }) {
     method: null, basis: null, uvVis: NO_UV_VIS, mode: "preset", script: emptyScript(), target: "", device: "auto", startAt: null,
     priority: "0", after: [], setName: "" }));
   useEffect(() => clearHandedStructure(), []);
+  // A prepared protein handed over by a preparation's job page opens the protein form with it.
+  const [handedSystem] = useState(() => takeHandedSystem());
+  const [protein, setProtein] = useState(handedSystem !== null);
   const [startText, setStartText] = useState("");
   // One molecule per row, or all the molecules of a job set as a list. Both edit the same draft.
   const [listMode, setListMode] = useState(false);
@@ -143,10 +148,21 @@ export function SubmitScreen({ project }: { project?: string }) {
   const isFrequencyTask = d.task === "freq" || d.task === "opt-freq";
   const provisional = methods.data ? provisionalTotal(draft, methods.data) : 0;
   const unvalidated = useUnvalidatedNotes(draft);
+  const kindSwitch = (
+    <SegmentedControl label="What the job is for" name="job-kind" className="mb-3" value={protein}
+      options={[{ value: false, label: "Molecules" }, { value: true, label: "Protein (QM/MM)" }]} onChange={setProtein} />);
+  if (protein) {
+    return (<>
+      <h1 className="mb-3">New job</h1>
+      {kindSwitch}
+      <ProteinJobForm project={chosen} handed={handedSystem} />
+    </>);
+  }
   return (
     <>
     <form onSubmit={send} aria-labelledby="submit-title" noValidate className="@container">
       <h1 id="submit-title" className="mb-3">New job</h1>
+      {kindSwitch}
       {/* Wide: the numbered sections, with the summary beside them in view. Narrow: the summary follows the sections. */}
       <div className="grid items-start gap-4 @min-[1100px]:grid-cols-[minmax(0,1fr)_300px]">
         <div className="flex min-w-0 flex-col gap-4">

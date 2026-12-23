@@ -680,6 +680,30 @@
         "title": "BrowserCodeOut",
         "type": "object"
       },
+      "ChainBreak": {
+        "additionalProperties": false,
+        "properties": {
+          "after_residue": {
+            "title": "After Residue",
+            "type": "integer"
+          },
+          "before_residue": {
+            "title": "Before Residue",
+            "type": "integer"
+          },
+          "chain": {
+            "title": "Chain",
+            "type": "string"
+          }
+        },
+        "required": [
+          "chain",
+          "after_residue",
+          "before_residue"
+        ],
+        "title": "ChainBreak",
+        "type": "object"
+      },
       "CheckIn": {
         "additionalProperties": false,
         "properties": {
@@ -952,9 +976,17 @@
             "type": "array"
           },
           "gas_phase": {
-            "const": "All results are gas-phase values.",
-            "title": "Gas Phase",
-            "type": "string"
+            "anyOf": [
+              {
+                "const": "All results are gas-phase values.",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The phase statement of a gas-phase set; null for a QM/MM set, whose comparison is in qmmm.",
+            "title": "Gas Phase"
           },
           "groups": {
             "items": {
@@ -974,6 +1006,17 @@
             ],
             "description": "The methods text of the set's completed results: one paragraph per level of theory, each naming its molecules, separated by a blank line; null before any job of the set has a completed result.",
             "title": "Methods Paragraph"
+          },
+          "qmmm": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QmmmComparison"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A QM/MM set's comparison: one group per partition hash, each job's total energy relative to the lowest of its group in kJ/mol, labelled one structure each; null for other sets."
           },
           "stand_in": {
             "description": "True when the stub engine wrote any of the results: their values are stand-ins and no calculation was run.",
@@ -3831,11 +3874,12 @@
             "type": "string"
           },
           "kind": {
-            "description": "calculation: a calculation the workbench sets up (task, method and basis). script: the researcher's own PySCF script (script), whose task, method, basis and method_display are null. qmmm: a QM/MM calculation on a protein system, whose task, method and basis are its quantum region's and which has no molecule.",
+            "description": "calculation: a calculation the workbench sets up (task, method and basis). script: the researcher's own PySCF script (script), whose task, method, basis and method_display are null. qmmm: a QM/MM calculation on a protein system, whose task, method and basis are its quantum region's and which has no molecule. prepare-protein: a protein preparation, whose task, method and basis are null.",
             "enum": [
               "calculation",
               "script",
-              "qmmm"
+              "qmmm",
+              "prepare-protein"
             ],
             "title": "Kind",
             "type": "string"
@@ -5101,6 +5145,306 @@
         "title": "Peak",
         "type": "object"
       },
+      "PkaEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "chain": {
+            "title": "Chain",
+            "type": "string"
+          },
+          "pka": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pka"
+          },
+          "residue": {
+            "title": "Residue",
+            "type": "string"
+          },
+          "residue_number": {
+            "title": "Residue Number",
+            "type": "integer"
+          },
+          "source": {
+            "enum": [
+              "propka",
+              "researcher"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "chain",
+          "residue_number",
+          "residue",
+          "pka",
+          "state",
+          "source"
+        ],
+        "title": "PkaEntry",
+        "type": "object"
+      },
+      "PreparationProvenance": {
+        "additionalProperties": false,
+        "properties": {
+          "actor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor"
+          },
+          "engine_versions": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Engine Versions",
+            "type": "object"
+          },
+          "environment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EngineEnvironment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "finished_at": {
+            "format": "date-time",
+            "title": "Finished At",
+            "type": "string"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EngineImage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "request": {
+            "$ref": "#/components/schemas/PrepareRequest"
+          },
+          "restraint_kj_per_mol_a2": {
+            "default": 41.84,
+            "title": "Restraint Kj Per Mol A2",
+            "type": "number"
+          },
+          "route": {
+            "enum": [
+              "cli",
+              "interface"
+            ],
+            "title": "Route",
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "structure_sha256": {
+            "title": "Structure Sha256",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          },
+          "water_layer_angstrom": {
+            "default": 8.0,
+            "title": "Water Layer Angstrom",
+            "type": "number"
+          },
+          "workbench_version": {
+            "title": "Workbench Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workbench_version",
+          "engine_versions",
+          "request",
+          "structure_sha256",
+          "target",
+          "route",
+          "actor",
+          "started_at",
+          "finished_at"
+        ],
+        "title": "PreparationProvenance",
+        "type": "object"
+      },
+      "PreparationResult": {
+        "additionalProperties": false,
+        "properties": {
+          "atom_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Atom Count"
+          },
+          "chain_breaks": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ChainBreak"
+            },
+            "title": "Chain Breaks",
+            "type": "array"
+          },
+          "failure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Failure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "prepare-protein",
+            "default": "prepare-protein",
+            "title": "Kind",
+            "type": "string"
+          },
+          "protonation": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PkaEntry"
+            },
+            "title": "Protonation",
+            "type": "array"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/PreparationProvenance"
+          },
+          "removed_heterogens": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Removed Heterogens",
+            "type": "array"
+          },
+          "result_id": {
+            "title": "Result Id",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "completed",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "system_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "System Hash"
+          },
+          "warnings": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          },
+          "water_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Water Count"
+          }
+        },
+        "required": [
+          "result_id",
+          "job_id",
+          "status",
+          "provenance"
+        ],
+        "title": "PreparationResult",
+        "type": "object"
+      },
+      "PreparationResultOut": {
+        "description": "A protein preparation's result: the pKa values and states, the chain breaks, the removed\nheterogens and the warnings. GET /jobs/{job_id}/system serves the prepared system.",
+        "properties": {
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "prepare-protein",
+            "default": "prepare-protein",
+            "title": "Kind",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/PreparationResult"
+          },
+          "unvalidated_notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unvalidated Notes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "job_id",
+          "unvalidated_notes",
+          "result"
+        ],
+        "title": "PreparationResultOut",
+        "type": "object"
+      },
       "PrepareIn": {
         "additionalProperties": false,
         "properties": {
@@ -5155,6 +5499,50 @@
           "text"
         ],
         "title": "PrepareIn",
+        "type": "object"
+      },
+      "PrepareRequest": {
+        "additionalProperties": false,
+        "description": "The [prepare] table of a job file.",
+        "properties": {
+          "force_field": {
+            "default": "amber-ff14sb-tip3p",
+            "enum": [
+              "amber-ff14sb-tip3p",
+              "amber-ff19sb-tip3p",
+              "amber-prmtop"
+            ],
+            "title": "Force Field",
+            "type": "string"
+          },
+          "ph": {
+            "default": 7.0,
+            "maximum": 14.0,
+            "minimum": 0.0,
+            "title": "Ph",
+            "type": "number"
+          },
+          "remove_waters": {
+            "default": false,
+            "title": "Remove Waters",
+            "type": "boolean"
+          },
+          "states": {
+            "items": {
+              "$ref": "#/components/schemas/ResidueState"
+            },
+            "title": "States",
+            "type": "array"
+          },
+          "structure": {
+            "title": "Structure",
+            "type": "string"
+          }
+        },
+        "required": [
+          "structure"
+        ],
+        "title": "PrepareRequest",
         "type": "object"
       },
       "PreparedOut": {
@@ -6243,6 +6631,41 @@
         "title": "QmmmCheckOut",
         "type": "object"
       },
+      "QmmmComparison": {
+        "properties": {
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/QmmmGroup"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "left_out": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Left Out",
+            "type": "array"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "groups"
+        ],
+        "title": "QmmmComparison",
+        "type": "object"
+      },
       "QmmmEnergies": {
         "additionalProperties": false,
         "description": "E = E_QM(embedded) + E_MM, and the parts of E_MM, in hartree.",
@@ -6294,6 +6717,32 @@
           "boundary_bonded_hartree"
         ],
         "title": "QmmmEnergies",
+        "type": "object"
+      },
+      "QmmmGroup": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "partition_hash": {
+            "title": "Partition Hash",
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/QmmmRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "partition_hash",
+          "label",
+          "rows"
+        ],
+        "title": "QmmmGroup",
         "type": "object"
       },
       "QmmmProvenance": {
@@ -6795,6 +7244,29 @@
           "result"
         ],
         "title": "QmmmResultOut",
+        "type": "object"
+      },
+      "QmmmRow": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "relative_kj_per_mol": {
+            "title": "Relative Kj Per Mol",
+            "type": "number"
+          },
+          "total_hartree": {
+            "title": "Total Hartree",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "total_hartree",
+          "relative_kj_per_mol"
+        ],
+        "title": "QmmmRow",
         "type": "object"
       },
       "QmmmSetup": {
@@ -7501,6 +7973,31 @@
           "warning"
         ],
         "title": "ResidualGradient",
+        "type": "object"
+      },
+      "ResidueState": {
+        "additionalProperties": false,
+        "description": "A researcher's choice of state for one residue, for example A:57 HID.",
+        "properties": {
+          "chain": {
+            "title": "Chain",
+            "type": "string"
+          },
+          "residue_number": {
+            "title": "Residue Number",
+            "type": "integer"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "chain",
+          "residue_number",
+          "state"
+        ],
+        "title": "ResidueState",
         "type": "object"
       },
       "ResolvedSetting": {
@@ -8863,7 +9360,8 @@
             "enum": [
               "calculation",
               "script",
-              "qmmm"
+              "qmmm",
+              "prepare-protein"
             ],
             "title": "Kind",
             "type": "string"
@@ -8970,7 +9468,8 @@
             "enum": [
               "calculation",
               "script",
-              "qmmm"
+              "qmmm",
+              "prepare-protein"
             ],
             "title": "Kind",
             "type": "string"
@@ -17514,6 +18013,7 @@
                   "discriminator": {
                     "mapping": {
                       "calculation": "#/components/schemas/ResultOut",
+                      "prepare-protein": "#/components/schemas/PreparationResultOut",
                       "qmmm": "#/components/schemas/QmmmResultOut",
                       "script": "#/components/schemas/ScriptResultOut"
                     },
@@ -17528,6 +18028,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/QmmmResultOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/PreparationResultOut"
                     }
                   ],
                   "title": "Response Job Result"
@@ -18100,6 +18603,152 @@
           }
         ],
         "summary": "Job Spectrum"
+      }
+    },
+    "/api/v1/jobs/{job_id}/system": {
+      "get": {
+        "description": "The protein system a finished job made: the prepared system of a preparation job, or a\nQM/MM job's system with its movable atoms at their final coordinates. 409 for other jobs, a\njob that has not finished, or a failed one.",
+        "operationId": "job_system",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+            "in": "header",
+            "name": "X-QCW-Session-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+              "title": "X-Qcw-Session-Key"
+            }
+          },
+          {
+            "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+            "in": "header",
+            "name": "X-QCW-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+              "maxLength": 100,
+              "pattern": "^[ -~]{1,100}$",
+              "title": "X-Qcw-Actor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProteinSystem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request carries no valid credential."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "A project, job, job set, target or editor session named in the request does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The operation is not possible in the current state, or the project already exists."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Job System"
       }
     },
     "/api/v1/jobs/{job_id}/uv-vis-annotations": {

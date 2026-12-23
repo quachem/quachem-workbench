@@ -5,7 +5,7 @@ import type {
   ProjectIn, ProjectOut, ProjectPatch, RebuildOut, RegisterIn, ResultOut, ScaleFactorsOut, IrAnnotations, IrAnnotationsIn, UvVisAnnotations, UvVisAnnotationsIn, StartMode, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, StartModeOut, ServiceOut, SetOut, SetPage, Settings, SettingsPatch, SubmissionIn,
   ProgressOut, SubmissionOut, TargetOut, TargetPatch, AuthAnswerIn, AuthPromptOut, AutomationKeyIn, AutomationSetupOut, ImageBuildIn,
   TargetConfig, UnvalidatedCheckIn, UnvalidatedCheckOut, ScriptFilesOut, ScriptOut, ScriptResultOut, ScriptTemplateOut,
-  JobScriptOut,
+  JobScriptOut, QmmmResultOut, PreparationResultOut, ProteinSystem, QmmmCheckIn, QmmmCheckOut,
 } from "./types";
 
 export interface JobQuery {
@@ -116,6 +116,14 @@ export interface WorkbenchApi {
   result(jobId: string): Promise<ResultOut>;
   /** A script job's result, from the same route: how the script ended, what it reported, its files and provenance. A calculation's result is refused here. */
   scriptResult(jobId: string): Promise<ScriptResultOut>;
+  /** A QM/MM job's result: the energy and its parts, the boundary, the warnings and the provenance. */
+  qmmmResult(jobId: string): Promise<QmmmResultOut>;
+  /** A protein preparation's result: the pKa values and states, the chain breaks and the warnings. */
+  preparationResult(jobId: string): Promise<PreparationResultOut>;
+  /** The protein system a finished preparation or QM/MM job made. */
+  jobSystem(jobId: string): Promise<ProteinSystem>;
+  /** Every problem a QM/MM job would refuse a setup for, the metal note and the cut bonds. */
+  checkQmmm(body: QmmmCheckIn): Promise<QmmmCheckOut>;
   /** The files a finished script job wrote, as its result lists them, then its log, script.log. */
   jobFiles(jobId: string): Promise<ScriptFilesOut>;
   /**
@@ -272,6 +280,10 @@ export const OPERATIONS: Record<Operation, { method: Method; path: string; statu
   job: { method: "get", path: "/api/v1/jobs/{job_id}", status: 200 },
   result: { method: "get", path: "/api/v1/jobs/{job_id}/result", status: 200 },
   scriptResult: { method: "get", path: "/api/v1/jobs/{job_id}/result", status: 200 },
+  qmmmResult: { method: "get", path: "/api/v1/jobs/{job_id}/result", status: 200 },
+  preparationResult: { method: "get", path: "/api/v1/jobs/{job_id}/result", status: 200 },
+  jobSystem: { method: "get", path: "/api/v1/jobs/{job_id}/system", status: 200 },
+  checkQmmm: { method: "post", path: "/api/v1/qmmm/check", status: 200 },
   jobFiles: { method: "get", path: "/api/v1/jobs/{job_id}/files", status: 200 },
   jobFile: { method: "get", path: "/api/v1/jobs/{job_id}/files/{path}", status: 200 },
   jobScript: { method: "get", path: "/api/v1/jobs/{job_id}/script", status: 200 },
@@ -341,7 +353,6 @@ export const OPERATIONS: Record<Operation, { method: Method; path: string; statu
 
 /** Operations in the document that the interface does not call, with the reason. */
 export const NOT_USED: Record<string, string> = {
-  "post /api/v1/qmmm/check": "the protein editor's QM/MM selection calls it while the researcher selects the quantum region; that selection is planned (QM/MM plan, Tasks 26 and 27)",
   "post /api/v1/service/stop": "stopping the service is a command-line action (qcw service stop)",
   "post /api/v1/auth/browser-code": "qcw open requests sign-in codes with the command-line token",
   "post /api/v1/submissions/{submission_id}/cancel-waiting": "qcw run --no-approval-wait cancels the jobs that still wait for approval; in the interface the researcher rejects a waiting job on the Approvals page",

@@ -266,6 +266,13 @@
         "--out"
       ]
     },
+    "qcw jobs system": {
+      "options": [
+        "--actor",
+        "--json",
+        "--no-input"
+      ]
+    },
     "qcw jobs uv-vis-bands": {
       "options": [
         "--actor",

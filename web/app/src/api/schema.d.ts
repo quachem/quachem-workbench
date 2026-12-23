@@ -889,6 +889,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/system": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Job System
+         * @description The protein system a finished job made: the prepared system of a preparation job, or a
+         *     QM/MM job's system with its movable atoms at their final coordinates. 409 for other jobs, a
+         *     job that has not finished, or a failed one.
+         */
+        get: operations["job_system"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}/uv-vis-annotations": {
         parameters: {
             query?: never;
@@ -2210,6 +2232,15 @@ export interface components {
             /** Path */
             path: string;
         };
+        /** ChainBreak */
+        ChainBreak: {
+            /** After Residue */
+            after_residue: number;
+            /** Before Residue */
+            before_residue: number;
+            /** Chain */
+            chain: string;
+        };
         /** CheckIn */
         CheckIn: {
             /**
@@ -2321,9 +2352,9 @@ export interface components {
             citations: components["schemas"]["Citation"][];
             /**
              * Gas Phase
-             * @constant
+             * @description The phase statement of a gas-phase set; null for a QM/MM set, whose comparison is in qmmm.
              */
-            gas_phase: "All results are gas-phase values.";
+            gas_phase: "All results are gas-phase values." | null;
             /** Groups */
             groups: components["schemas"]["IsomerGroup"][];
             /**
@@ -2331,6 +2362,8 @@ export interface components {
              * @description The methods text of the set's completed results: one paragraph per level of theory, each naming its molecules, separated by a blank line; null before any job of the set has a completed result.
              */
             methods_paragraph: string | null;
+            /** @description A QM/MM set's comparison: one group per partition hash, each job's total energy relative to the lowest of its group in kJ/mol, labelled one structure each; null for other sets. */
+            qmmm?: components["schemas"]["QmmmComparison"] | null;
             /**
              * Stand In
              * @description True when the stub engine wrote any of the results: their values are stand-ins and no calculation was run.
@@ -3465,10 +3498,10 @@ export interface components {
             job_id: string;
             /**
              * Kind
-             * @description calculation: a calculation the workbench sets up (task, method and basis). script: the researcher's own PySCF script (script), whose task, method, basis and method_display are null. qmmm: a QM/MM calculation on a protein system, whose task, method and basis are its quantum region's and which has no molecule.
+             * @description calculation: a calculation the workbench sets up (task, method and basis). script: the researcher's own PySCF script (script), whose task, method, basis and method_display are null. qmmm: a QM/MM calculation on a protein system, whose task, method and basis are its quantum region's and which has no molecule. prepare-protein: a protein preparation, whose task, method and basis are null.
              * @enum {string}
              */
-            kind: "calculation" | "script" | "qmmm";
+            kind: "calculation" | "script" | "qmmm" | "prepare-protein";
             /**
              * Last Confirmed At
              * Format: date-time
@@ -3988,6 +4021,136 @@ export interface components {
              */
             wavenumber: number;
         };
+        /** PkaEntry */
+        PkaEntry: {
+            /** Chain */
+            chain: string;
+            /** Pka */
+            pka: number | null;
+            /** Residue */
+            residue: string;
+            /** Residue Number */
+            residue_number: number;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "propka" | "researcher";
+            /** State */
+            state: string;
+        };
+        /** PreparationProvenance */
+        PreparationProvenance: {
+            /** Actor */
+            actor: string | null;
+            /** Engine Versions */
+            engine_versions: {
+                [key: string]: string;
+            };
+            environment?: components["schemas"]["EngineEnvironment"] | null;
+            /**
+             * Finished At
+             * Format: date-time
+             */
+            finished_at: string;
+            image?: components["schemas"]["EngineImage"] | null;
+            request: components["schemas"]["PrepareRequest"];
+            /**
+             * Restraint Kj Per Mol A2
+             * @default 41.84
+             */
+            restraint_kj_per_mol_a2: number;
+            /**
+             * Route
+             * @enum {string}
+             */
+            route: "cli" | "interface";
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Structure Sha256 */
+            structure_sha256: string;
+            /** Target */
+            target: string;
+            /**
+             * Water Layer Angstrom
+             * @default 8
+             */
+            water_layer_angstrom: number;
+            /** Workbench Version */
+            workbench_version: string;
+        };
+        /** PreparationResult */
+        PreparationResult: {
+            /** Atom Count */
+            atom_count?: number | null;
+            /**
+             * Chain Breaks
+             * @default []
+             */
+            chain_breaks: components["schemas"]["ChainBreak"][];
+            failure?: components["schemas"]["Failure"] | null;
+            /** Job Id */
+            job_id: string;
+            /**
+             * Kind
+             * @default prepare-protein
+             * @constant
+             */
+            kind: "prepare-protein";
+            /**
+             * Protonation
+             * @default []
+             */
+            protonation: components["schemas"]["PkaEntry"][];
+            provenance: components["schemas"]["PreparationProvenance"];
+            /**
+             * Removed Heterogens
+             * @default []
+             */
+            removed_heterogens: string[];
+            /** Result Id */
+            result_id: string;
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "completed" | "failed";
+            /** System Hash */
+            system_hash?: string | null;
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings: string[];
+            /** Water Count */
+            water_count?: number | null;
+        };
+        /**
+         * PreparationResultOut
+         * @description A protein preparation's result: the pKa values and states, the chain breaks, the removed
+         *     heterogens and the warnings. GET /jobs/{job_id}/system serves the prepared system.
+         */
+        PreparationResultOut: {
+            /** Job Id */
+            job_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "prepare-protein";
+            result: components["schemas"]["PreparationResult"];
+            /** Unvalidated Notes */
+            unvalidated_notes: string[];
+        };
         /** PrepareIn */
         PrepareIn: {
             /**
@@ -4007,6 +4170,32 @@ export interface components {
              * @description The SMILES string (at most 2000 characters) or the file's text.
              */
             text: string;
+        };
+        /**
+         * PrepareRequest
+         * @description The [prepare] table of a job file.
+         */
+        PrepareRequest: {
+            /**
+             * Force Field
+             * @default amber-ff14sb-tip3p
+             * @enum {string}
+             */
+            force_field: "amber-ff14sb-tip3p" | "amber-ff19sb-tip3p" | "amber-prmtop";
+            /**
+             * Ph
+             * @default 7
+             */
+            ph: number;
+            /**
+             * Remove Waters
+             * @default false
+             */
+            remove_waters: boolean;
+            /** States */
+            states?: components["schemas"]["ResidueState"][];
+            /** Structure */
+            structure: string;
         };
         /** PreparedOut */
         PreparedOut: {
@@ -4463,6 +4652,18 @@ export interface components {
              */
             problems: string[];
         };
+        /** QmmmComparison */
+        QmmmComparison: {
+            /** Groups */
+            groups: components["schemas"]["QmmmGroup"][];
+            /**
+             * Left Out
+             * @default []
+             */
+            left_out: string[];
+            /** Note */
+            note?: string | null;
+        };
         /**
          * QmmmEnergies
          * @description E = E_QM(embedded) + E_MM, and the parts of E_MM, in hartree.
@@ -4488,6 +4689,15 @@ export interface components {
             quantum_classical_lj_hartree: number;
             /** Total Hartree */
             total_hartree: number;
+        };
+        /** QmmmGroup */
+        QmmmGroup: {
+            /** Label */
+            label: string;
+            /** Partition Hash */
+            partition_hash: string;
+            /** Rows */
+            rows: components["schemas"]["QmmmRow"][];
         };
         /** QmmmProvenance */
         QmmmProvenance: {
@@ -4666,6 +4876,15 @@ export interface components {
              * @description The notes of the job's unvalidated capabilities, such as "QM/MM is unvalidated. Please check your work." (docs/validation-status.md).
              */
             unvalidated_notes: string[];
+        };
+        /** QmmmRow */
+        QmmmRow: {
+            /** Name */
+            name: string;
+            /** Relative Kj Per Mol */
+            relative_kj_per_mol: number;
+            /** Total Hartree */
+            total_hartree: number;
         };
         /**
          * QmmmSetup
@@ -4954,6 +5173,18 @@ export interface components {
             rms_threshold_hartree_per_bohr: number;
             /** Warning */
             readonly warning: string | null;
+        };
+        /**
+         * ResidueState
+         * @description A researcher's choice of state for one residue, for example A:57 HID.
+         */
+        ResidueState: {
+            /** Chain */
+            chain: string;
+            /** Residue Number */
+            residue_number: number;
+            /** State */
+            state: string;
         };
         /** ResolvedSetting */
         ResolvedSetting: {
@@ -5537,7 +5768,7 @@ export interface components {
              * @description script when the set's jobs run a script, which has no energy comparison; calculation otherwise.
              * @enum {string}
              */
-            kind: "calculation" | "script" | "qmmm";
+            kind: "calculation" | "script" | "qmmm" | "prepare-protein";
             /** Name */
             name: string;
             /** Project Id */
@@ -5589,7 +5820,7 @@ export interface components {
              * @description script when the set's jobs run a script, which has no energy comparison; calculation otherwise.
              * @enum {string}
              */
-            kind: "calculation" | "script" | "qmmm";
+            kind: "calculation" | "script" | "qmmm" | "prepare-protein";
             /**
              * Members
              * @description With a state filter or a search: the set's jobs that match, in the order of their submission. Null without either, so the listing stays small; GET /sets/{set_id} gives every job of the set.
@@ -10346,7 +10577,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ResultOut"] | components["schemas"]["ScriptResultOut"] | components["schemas"]["QmmmResultOut"];
+                    "application/json": components["schemas"]["ResultOut"] | components["schemas"]["ScriptResultOut"] | components["schemas"]["QmmmResultOut"] | components["schemas"]["PreparationResultOut"];
                 };
             };
             /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
@@ -10672,6 +10903,96 @@ export interface operations {
             };
             /** @description The request, its job input, a structure or a setting is not valid. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    job_system: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProteinSystem"];
+                };
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description A project, job, job set, target or editor session named in the request does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The operation is not possible in the current state, or the project already exists. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };

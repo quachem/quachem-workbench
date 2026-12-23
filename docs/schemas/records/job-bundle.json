@@ -209,6 +209,68 @@
       "title": "Molecule",
       "type": "object"
     },
+    "PrepareJob": {
+      "additionalProperties": false,
+      "description": "The preparation part of a job record and bundle: the request and the structure file's\nSHA-256; the job folder and the bundle keep the file in prepare/.",
+      "properties": {
+        "request": {
+          "$ref": "#/$defs/PrepareRequest"
+        },
+        "structure": {
+          "$ref": "#/$defs/QmmmFile"
+        }
+      },
+      "required": [
+        "request",
+        "structure"
+      ],
+      "title": "PrepareJob",
+      "type": "object"
+    },
+    "PrepareRequest": {
+      "additionalProperties": false,
+      "description": "The [prepare] table of a job file.",
+      "properties": {
+        "force_field": {
+          "default": "amber-ff14sb-tip3p",
+          "enum": [
+            "amber-ff14sb-tip3p",
+            "amber-ff19sb-tip3p",
+            "amber-prmtop"
+          ],
+          "title": "Force Field",
+          "type": "string"
+        },
+        "ph": {
+          "default": 7.0,
+          "maximum": 14,
+          "minimum": 0,
+          "title": "Ph",
+          "type": "number"
+        },
+        "remove_waters": {
+          "default": false,
+          "title": "Remove Waters",
+          "type": "boolean"
+        },
+        "states": {
+          "items": {
+            "$ref": "#/$defs/ResidueState"
+          },
+          "title": "States",
+          "type": "array"
+        },
+        "structure": {
+          "title": "Structure",
+          "type": "string"
+        }
+      },
+      "required": [
+        "structure"
+      ],
+      "title": "PrepareRequest",
+      "type": "object"
+    },
     "QmmmFile": {
       "additionalProperties": false,
       "properties": {
@@ -342,6 +404,31 @@
         "charge"
       ],
       "title": "QmmmSetup",
+      "type": "object"
+    },
+    "ResidueState": {
+      "additionalProperties": false,
+      "description": "A researcher's choice of state for one residue, for example A:57 HID.",
+      "properties": {
+        "chain": {
+          "title": "Chain",
+          "type": "string"
+        },
+        "residue_number": {
+          "title": "Residue Number",
+          "type": "integer"
+        },
+        "state": {
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "chain",
+        "residue_number",
+        "state"
+      ],
+      "title": "ResidueState",
       "type": "object"
     },
     "ResolvedCalculation": {
@@ -561,6 +648,17 @@
           "type": "null"
         }
       ]
+    },
+    "prepare": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PrepareJob"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "qmmm": {
       "anyOf": [

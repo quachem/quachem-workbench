@@ -249,11 +249,12 @@
           "type": "string"
         },
         "kind": {
-          "description": "calculation: a calculation the workbench sets up (task, method and basis). script: the researcher's own PySCF script (script), whose task, method, basis and method_display are null. qmmm: a QM/MM calculation on a protein system, whose task, method and basis are its quantum region's and which has no molecule.",
+          "description": "calculation: a calculation the workbench sets up (task, method and basis). script: the researcher's own PySCF script (script), whose task, method, basis and method_display are null. qmmm: a QM/MM calculation on a protein system, whose task, method and basis are its quantum region's and which has no molecule. prepare-protein: a protein preparation, whose task, method and basis are null.",
           "enum": [
             "calculation",
             "script",
-            "qmmm"
+            "qmmm",
+            "prepare-protein"
           ],
           "title": "Kind",
           "type": "string"
@@ -908,7 +909,8 @@
           "enum": [
             "calculation",
             "script",
-            "qmmm"
+            "qmmm",
+            "prepare-protein"
           ],
           "title": "Kind",
           "type": "string"

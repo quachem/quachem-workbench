@@ -15,6 +15,7 @@ import type {
   ProjectOut, RebuildOut, RegisterIn, ResultOut, ScaleFactorsOut, IrAnnotations, IrAnnotationsIn, UvVisAnnotations, UvVisAnnotationsIn, StartMode, StartModeOut, ServiceOut, SetOut, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, SetPage, Settings, SettingsPatch, SubmissionIn, SubmissionOut, TargetOut,
   ProgressOut, TargetPatch, AuthAnswerIn, AuthPromptOut, AutomationKeyIn, AutomationSetupOut, ImageBuildIn, TargetConfig, UnvalidatedCheckIn, UnvalidatedCheckOut,
   ScriptFilesOut, ScriptOut, ScriptResultOut, ScriptTemplateOut, JobScriptOut,
+  QmmmResultOut, PreparationResultOut, ProteinSystem, QmmmCheckIn, QmmmCheckOut,
 } from "./types";
 
 export const SESSION_KEY_STORAGE = "qcwSessionKey";
@@ -151,7 +152,23 @@ export class HttpWorkbench implements WorkbenchApi {
     if (out.kind !== "script") throw new ApiError(409, `job ${job_id} ran a calculation, so its result is not a script result`);
     return out;
   }
-  private anyResult(job_id: string): Promise<ResultOut | ScriptResultOut> {
+  async qmmmResult(job_id: string): Promise<QmmmResultOut> {
+    const out = await this.anyResult(job_id);
+    if (out.kind !== "qmmm") throw new ApiError(409, `job ${job_id} did not run QM/MM`);
+    return out;
+  }
+  async preparationResult(job_id: string): Promise<PreparationResultOut> {
+    const out = await this.anyResult(job_id);
+    if (out.kind !== "prepare-protein") throw new ApiError(409, `job ${job_id} did not prepare a protein`);
+    return out;
+  }
+  jobSystem(job_id: string): Promise<ProteinSystem> {
+    return this.call(() => this.client.GET("/api/v1/jobs/{job_id}/system", { params: { path: { job_id } } }));
+  }
+  checkQmmm(body: QmmmCheckIn): Promise<QmmmCheckOut> {
+    return this.call(() => this.client.POST("/api/v1/qmmm/check", { body }));
+  }
+  private anyResult(job_id: string): Promise<ResultOut | ScriptResultOut | QmmmResultOut | PreparationResultOut> {
     return this.call(() => this.client.GET("/api/v1/jobs/{job_id}/result", { params: { path: { job_id } } }));
   }
   jobFiles(job_id: string): Promise<ScriptFilesOut> {

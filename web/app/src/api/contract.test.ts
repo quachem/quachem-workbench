@@ -10,6 +10,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { MockWorkbench, remoteSettings, slurmSettings } from "./mock/mockApi";
 import { NOT_USED, OPERATIONS, type LiveEvent, type Operation } from "./port";
 import { REQUIRED_SCHEMAS } from "./types";
+import { standInSystem } from "./mock/protein";
 
 const CHECK_INPUT = `[calculation]
 task = "opt-freq"
@@ -93,6 +94,24 @@ describe("the published contract", () => {
   });
 });
 
+/** A fresh demonstration service with one finished QM/MM job or protein preparation, and the job's ID. */
+async function finishedProteinJob(kind: "qmmm" | "prepare"): Promise<[MockWorkbench, string]> {
+  const own = { t: Date.parse("2026-11-24T09:00:00Z"), now() { return this.t; } };
+  const fresh = new MockWorkbench({ clock: own });
+  const setup = { schema_version: 1, system_hash: `sha256:${"0".repeat(64)}`, quantum_atoms: [2, 3, 4, 5], charge: 0, multiplicity: 1 };
+  const out = await fresh.submit(kind === "qmmm"
+    ? { project: "prj-thesis", input_toml: '[qmmm]\nsetup = "a.qmmm.json"\nsystem = "s.system.json"\n',
+      script_files: { "a.qmmm.json": btoa(JSON.stringify(setup)), "s.system.json": btoa(JSON.stringify(standInSystem(null))) },
+      target: "stub", priority: 0 }
+    : { project: "prj-thesis", input_toml: '[prepare]\nstructure = "p.pdb"\n', script_files: { "p.pdb": btoa("END\n") },
+      target: "stub", priority: 0 });
+  for (const seconds of [5, 600]) {
+    own.t += seconds * 1000;
+    fresh.tick();
+  }
+  return [fresh, out.jobs[0]!.job_id];
+}
+
 describe("the mock API answers as the contract says", () => {
   const clock = { t: Date.parse("2026-11-24T09:00:00Z"), now() { return this.t; } };
   const api = new MockWorkbench({ clock });
@@ -131,6 +150,11 @@ describe("the mock API answers as the contract says", () => {
     job: () => api.job("job-water"),
     result: () => api.result("job-water"),
     scriptResult: () => api.scriptResult("job-script-scan"),
+    qmmmResult: async () => { const [m, id] = await finishedProteinJob("qmmm"); return m.qmmmResult(id); },
+    preparationResult: async () => { const [m, id] = await finishedProteinJob("prepare"); return m.preparationResult(id); },
+    jobSystem: async () => { const [m, id] = await finishedProteinJob("prepare"); return m.jobSystem(id); },
+    checkQmmm: () => api.checkQmmm({ system: standInSystem(null), setup: { schema_version: 1, system_hash: `sha256:${"0".repeat(64)}`,
+      quantum_atoms: [2, 3, 4, 5], charge: 0, multiplicity: 1, movable_atoms: null }, movable_radius_angstrom: null }),
     jobFiles: () => api.jobFiles("job-script-scan"),
     jobFile: () => api.jobFile("job-script-scan", "notes/summary.txt"),
     jobScript: () => api.jobScript("job-script-scan"),

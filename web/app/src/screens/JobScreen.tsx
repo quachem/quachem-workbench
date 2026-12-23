@@ -17,6 +17,7 @@ import { OptimisationSteps } from "../results/OptimisationSteps";
 import { SpectrumView } from "../results/SpectrumView";
 import { UvVisView } from "../results/UvVisView";
 import { ScriptResultView, TrustLabel } from "../results/ScriptResultView";
+import { PreparationResultView, QmmmResultView } from "../results/ProteinResultViews";
 import { ScriptReview } from "../ui/ScriptReview";
 import { ErrorNote, HoldList, LastChecked, Marking, ProvisionalNote, StateBadge, StateConfirmation, StubNotice } from "../ui/Badges";
 import { ApprovalActions, awaitsApproval } from "../ui/ApprovalActions";
@@ -107,6 +108,10 @@ export function JobScreen({ jobId }: { jobId: string }) {
     enabled: j?.state === "finished" && j.result_available && j.kind === "calculation" });
   const scriptResult = useQuery({ queryKey: ["result", jobId, "script"], queryFn: () => api.scriptResult(jobId),
     enabled: j?.state === "finished" && j.result_available && j.kind === "script" });
+  const qmmmResult = useQuery({ queryKey: ["result", jobId, "qmmm"], queryFn: () => api.qmmmResult(jobId),
+    enabled: j?.state === "finished" && j.result_available && j.kind === "qmmm" });
+  const preparation = useQuery({ queryKey: ["result", jobId, "prepare-protein"], queryFn: () => api.preparationResult(jobId),
+    enabled: j?.state === "finished" && j.result_available && j.kind === "prepare-protein" });
   const cancel = useMutation({ mutationFn: () => api.cancel(jobId) });
   const rerun = useMutation({ mutationFn: () => api.rerun(jobId),
     onSuccess: (out) => void navigate({ to: "/jobs/$jobId", params: { jobId: out.jobs[0]!.job_id } }) });
@@ -183,6 +188,8 @@ export function JobScreen({ jobId }: { jobId: string }) {
         )}
       </Panel>
       {isScript && !scriptApproval && <ScriptResultView job={j} out={scriptOut} labelled={false} />}
+      {j.kind === "qmmm" && <QmmmResultView job={j} out={qmmmResult.data} />}
+      {j.kind === "prepare-protein" && <PreparationResultView job={j} out={preparation.data} />}
       {out && (
         <div>
           <Tabs tabs={tabs} current={shown} onChange={setTab} />
@@ -199,7 +206,7 @@ export function JobScreen({ jobId }: { jobId: string }) {
           </Panel>
         </div>
       )}
-      <ErrorNote error={result.error ?? scriptResult.error} />
+      <ErrorNote error={result.error ?? scriptResult.error ?? qmmmResult.error ?? preparation.error} />
     </>
   );
 }
