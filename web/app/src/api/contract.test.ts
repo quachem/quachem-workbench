@@ -38,6 +38,7 @@ function responseSchema(op: Operation): object | null | "binary" {
   if (!response) throw new Error(`docs/api/openapi.json has no ${status} response for ${method} ${path}`);
   if (!response.content) return null;
   if (response.content["application/octet-stream"] && !response.content["application/json"]) return "binary";
+  if (response.content["text/csv"] && !response.content["application/json"]) return "binary";
   const schema = response.content["application/json"]?.schema;
   if (!schema) throw new Error(`the ${status} response of ${method} ${path} is not JSON`);
   return schema;
@@ -154,6 +155,18 @@ describe("the mock API answers as the contract says", () => {
     sets: () => api.sets("prj-thesis"),
     set: () => api.set("set-c2h4o"),
     setComparison: () => api.setComparison("set-c2h4o"),
+    jobNmr: () => api.jobNmr("job-butanone-nmr"),
+    submitNmrReference: () => api.submitNmrReference("job-butanone-nmr"),
+    jobNmrExport: () => api.jobNmrExport("job-butanone-nmr", "C", "csv"),
+    jobNmrAnnotations: () => api.jobNmrAnnotations("job-butanone-nmr"),
+    saveJobNmrAnnotations: () => api.saveJobNmrAnnotations("job-butanone-nmr", { measured: { H: [], C: [{ value_ppm: 209.3, atoms: [], label: "" }] },
+      merges: [], splits: [], reference: "auto", nucleus_view: "C", base_updated_at: null }),
+    submitNmrSet: () => api.submitNmrSet({ project: "Thesis chapter 3", name: "acetone",
+      input_toml: '[calculation]\ntask = "opt"\n[calculation.nmr]\n[[molecule]]\nname = "acetone"\nsmiles = "CC(C)=O"\n',
+      conformer_search: false, target: "local", files: {}, after: [], priority: 0 }),
+    setNmr: () => api.setNmr("set-menthol-nmr"),
+    setNmrAnnotations: () => api.setNmrAnnotations("set-menthol-nmr"),
+    saveSetNmrAnnotations: () => api.saveSetNmrAnnotations("set-menthol-nmr", { measured: { H: [], C: [{ value_ppm: 71.5, atoms: [], label: "" }] }, reference: "auto" }),
     spectrumMatch: () => api.spectrumMatch("set-c2h4o", { factor: 1, fwhm: 10, peaks: [1748] }),
     cancelSet: () => api.cancelSet("set-c2h4o"),
     rescheduleSet: () => api.rescheduleSet("set-c2h4o", null),
@@ -246,6 +259,11 @@ describe("the mock API answers as the contract says", () => {
   for (const op of Object.keys(OPERATIONS) as Operation[]) {
     it(`${op} returns a ${OPERATIONS[op].method.toUpperCase()} ${OPERATIONS[op].path} response`, async () => {
       const answer = await calls[op]();
+      if (op === "jobNmrExport") {
+        // A text file: the contract declares it as text/csv or chemical/x-jcamp-dx.
+        expect(answer as string).toContain("group,atoms,element,count,shielding_ppm,shift_ppm");
+        return;
+      }
       if (op === "depict") {
         // The image answer is not JSON: the contract declares it as image/svg+xml.
         expect((answer as Blob).type).toBe("image/svg+xml");

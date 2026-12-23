@@ -36,8 +36,16 @@ from ..core.calculation import resolve
 from ..core.defaults import DEFAULTS, FORM_SETTINGS, setting_label
 from ..core.errors import InputError, SettingError
 from ..core.inputfile import parse_job_input
-from ..core.methods import BASIS_DISPLAY, METHODS, UV_VIS_METHODS, UV_VIS_REFUSED
+from ..core.methods import (
+    BASIS_DISPLAY,
+    METHODS,
+    NMR_METHODS,
+    NMR_REFUSED,
+    UV_VIS_METHODS,
+    UV_VIS_REFUSED,
+)
 from ..core.molecule import Molecule, parse_xyz
+from ..core.nmr_step import NMR_DEFAULTS, NMR_SETTING_LABELS
 from ..core.setting_labels import uv_vis_setting_label
 from ..core.solvents import all_solvents
 from ..core.uvvis import uv_vis_defaults
@@ -136,6 +144,17 @@ class BasisCheckOut(BaseModel):
     suggestions: list[str] = Field(description="Close basis set names when the name is unknown.")
 
 
+class NmrMethodOut(BaseModel):
+    name: str
+    display: str
+    default_basis: str
+    gpu_enabled: bool = Field(description=(
+        "True when the NMR step of this method may run on the GPU, because its GPU-against-CPU "
+        "engine test passes."))
+    notes: str
+    source: str
+
+
 class MethodsOut(BaseModel):
     methods: list[MethodOut]
     bases: list[BasisOut]
@@ -153,6 +172,13 @@ class MethodsOut(BaseModel):
         "shift_ev, each with its source."))
     solvents: list[SolventOut] = Field(description=(
         "The solvents a UV-Vis step can name, with the constants of the solvent model."))
+    nmr_methods: list[NmrMethodOut] = Field(description=(
+        "The methods the NMR step offers."))
+    nmr_refused: list[UvVisRefusedOut] = Field(description=(
+        "Ground-state methods the NMR step refuses, each with the reason."))
+    nmr_defaults: dict[str, UvVisDefaultOut] = Field(description=(
+        "The NMR step's defaults by setting name, each with its source."))
+
 
 
 class PrepareIn(BaseModel):
@@ -228,7 +254,16 @@ def methods_out() -> MethodsOut:
                                             provisional=d.provisional)
                          for k, d in uv_vis_defaults().items()},
         solvents=[SolventOut(name=s.name, epsilon=s.epsilon,
-                             refractive_index=s.refractive_index) for s in all_solvents()])
+                             refractive_index=s.refractive_index) for s in all_solvents()],
+        nmr_methods=[NmrMethodOut(name=m.name, display=m.display, default_basis=m.default_basis,
+                                  gpu_enabled=m.gpu_supported and m.gpu_enabled, notes=m.notes,
+                                  source=m.source)
+                     for m in NMR_METHODS.values()],
+        nmr_refused=[UvVisRefusedOut(name=k, display=METHODS[k].display, reason=reason)
+                     for k, reason in NMR_REFUSED.items()],
+        nmr_defaults={k: UvVisDefaultOut(label=NMR_SETTING_LABELS.get(k, k), value=d.value,
+                                         source=d.source, provisional=d.provisional)
+                      for k, d in NMR_DEFAULTS.items()})
 
 
 @router.get("/methods", response_model=MethodsOut, responses=errors(validates=False))

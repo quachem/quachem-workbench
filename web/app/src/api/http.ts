@@ -14,8 +14,10 @@ import type {
   ApprovalLimits, ApproveIn, ScriptSwitchesOut, ArchiveLinkOut, PaperLinkOut, EntryPage, ErrorOut, HealthOut, JobOut, JobPage, MethodsOut, BasisListOut, BasisCheckOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut, EditorSessionIn, EditorStateOut, CheckOut, DepictIn, DepictOut, ProjectIn, ProjectPatch,
   ProjectOut, RebuildOut, RegisterIn, ResultOut, ScaleFactorsOut, IrAnnotations, IrAnnotationsIn, UvVisAnnotations, UvVisAnnotationsIn, StartMode, StartModeOut, ServiceOut, SetOut, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, SetPage, Settings, SettingsPatch, SubmissionIn, SubmissionOut, TargetOut,
   ProgressOut, TargetPatch, AuthAnswerIn, AuthPromptOut, AutomationKeyIn, AutomationSetupOut, ImageBuildIn, TargetConfig, UnvalidatedCheckIn, UnvalidatedCheckOut,
-  ScriptFilesOut, ScriptOut, ScriptResultOut, ScriptTemplateOut, JobScriptOut, BarrierTable, ReactionAnnotationsIn,
-  ReactionAnnotationsOut, TsFromScanIn,
+  ScriptFilesOut, ScriptOut, ScriptResultOut, ScriptTemplateOut, JobScriptOut,
+  NmrShiftsMatchOut, NmrAnnotationsOut, NmrAnnotationsIn, NmrReferenceOut, NmrSetAverage, NmrSetAnnotationsOut,
+  NmrSetAnnotationsIn, NmrSetIn, NmrSetSubmissionOut,
+  BarrierTable, ReactionAnnotationsIn, ReactionAnnotationsOut, TsFromScanIn,
 } from "./types";
 
 export const SESSION_KEY_STORAGE = "qcwSessionKey";
@@ -192,6 +194,36 @@ export class HttpWorkbench implements WorkbenchApi {
   saveUvVisAnnotations(job_id: string, body: UvVisAnnotationsIn, options: { keepalive?: boolean } = {}): Promise<UvVisAnnotations> {
     return this.call(() => this.client.PUT("/api/v1/jobs/{job_id}/uv-vis-annotations",
       { params: { path: { job_id } }, body, keepalive: options.keepalive ?? false }));
+  }
+  jobNmr(job_id: string, reference?: string): Promise<NmrShiftsMatchOut> {
+    return this.call(() => this.client.GET("/api/v1/jobs/{job_id}/nmr",
+      { params: { path: { job_id }, query: reference ? { reference } : {} } }));
+  }
+  submitNmrReference(job_id: string): Promise<NmrReferenceOut> {
+    return this.call(() => this.client.POST("/api/v1/jobs/{job_id}/nmr/reference", { params: { path: { job_id } } }));
+  }
+  jobNmrExport(job_id: string, nucleus: "H" | "C", format: "csv" | "jcamp"): Promise<string> {
+    return this.call(() => this.client.GET("/api/v1/jobs/{job_id}/nmr/export",
+      { params: { path: { job_id }, query: { nucleus, format } }, parseAs: "text" }));
+  }
+  jobNmrAnnotations(job_id: string): Promise<NmrAnnotationsOut> {
+    return this.call(() => this.client.GET("/api/v1/jobs/{job_id}/nmr-annotations", { params: { path: { job_id } } }));
+  }
+  saveJobNmrAnnotations(job_id: string, body: NmrAnnotationsIn): Promise<NmrAnnotationsOut> {
+    return this.call(() => this.client.PUT("/api/v1/jobs/{job_id}/nmr-annotations", { params: { path: { job_id } }, body }));
+  }
+  submitNmrSet(body: NmrSetIn): Promise<NmrSetSubmissionOut> {
+    return this.call(() => this.client.POST("/api/v1/sets/nmr", { body }));
+  }
+  setNmr(set_id: string, reference?: string): Promise<NmrSetAverage> {
+    return this.call(() => this.client.GET("/api/v1/sets/{set_id}/nmr",
+      { params: { path: { set_id }, query: reference ? { reference } : {} } }));
+  }
+  setNmrAnnotations(set_id: string): Promise<NmrSetAnnotationsOut> {
+    return this.call(() => this.client.GET("/api/v1/sets/{set_id}/nmr-annotations", { params: { path: { set_id } } }));
+  }
+  saveSetNmrAnnotations(set_id: string, body: NmrSetAnnotationsIn): Promise<NmrSetAnnotationsOut> {
+    return this.call(() => this.client.PUT("/api/v1/sets/{set_id}/nmr-annotations", { params: { path: { set_id } }, body }));
   }
   cancel(job_id: string): Promise<JobOut> {
     return this.call(() => this.client.POST("/api/v1/jobs/{job_id}/cancel", { params: { path: { job_id } } }));

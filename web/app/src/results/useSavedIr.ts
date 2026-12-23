@@ -7,7 +7,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "../api/port";
 import type { WorkbenchApi } from "../api/port";
-import type { IrAnnotations, IrAnnotationsIn, UvVisAnnotations, UvVisAnnotationsIn } from "../api/types";
+import type { IrAnnotations, IrAnnotationsIn, NmrAnnotationsIn, NmrAnnotationsOut, UvVisAnnotations, UvVisAnnotationsIn } from "../api/types";
 import { useApi } from "../app/api-context";
 
 export const SAVE_PAUSE_MS = 1000;
@@ -44,6 +44,17 @@ const IR_ROUTES: RecordRoutes<IrAnnotations, IrChange> = { key: "ir-annotations"
 const UV_VIS_ROUTES: RecordRoutes<UvVisAnnotations, UvVisChange> = { key: "uv-vis-annotations",
   read: (api, id) => api.uvVisAnnotations(id),
   save: (api, id, change, base, keepalive) => api.saveUvVisAnnotations(id, { ...change, base_updated_at: base }, { keepalive }) };
+
+export type NmrChange = Omit<NmrAnnotationsIn, "base_updated_at">;
+
+const NMR_ROUTES: RecordRoutes<NmrAnnotationsOut, NmrChange> = { key: "nmr-annotations",
+  read: (api, id) => api.jobNmrAnnotations(id),
+  save: (api, id, change, base) => api.saveJobNmrAnnotations(id, { ...change, base_updated_at: base }) };
+
+/** The same for the NMR data (GET and PUT /jobs/{job_id}/nmr-annotations). */
+export function useSavedNmr(jobId: string, apply: (record: NmrAnnotationsOut) => void) {
+  return useSavedRecord(NMR_ROUTES, jobId, apply);
+}
 
 /**
  * Read the saved record once it is fetched after the tab opens and hand it to `apply`; save the

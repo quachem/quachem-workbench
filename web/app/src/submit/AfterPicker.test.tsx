@@ -37,7 +37,7 @@ describe("the jobs and job sets a new job waits for", () => {
   it("offers a job set that has a failed job only as unavailable, saying why", async () => {
     const api = new MockWorkbench({ clock: { now: () => Date.parse("2026-11-24T09:00:00Z") } });
     const page = await api.sets("prj-thesis");
-    const broken = { ...page.items[0]!, name: "Broken set", jobs: page.items[0]!.jobs.map((j, i) => i === 0 ? { ...j, outcome: "failed" as const } : j) };
+    const broken = { ...page.items.find((s) => s.set_id === "set-c2h4o")!, name: "Broken set", jobs: page.items.find((s) => s.set_id === "set-c2h4o")!.jobs.map((j, i) => i === 0 ? { ...j, outcome: "failed" as const } : j) };
     vi.spyOn(api, "sets").mockResolvedValue({ ...page, items: [broken] });
     show("prj-thesis", vi.fn(), [], api);
     const box = await screen.findByRole("checkbox", { name: /^Broken set, 2 of 3 finished; 1 failed or cancelled/ });

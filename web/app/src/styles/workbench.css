@@ -77,7 +77,7 @@ table.rows tr[data-highlighted] td { background: var(--error-bg); font-weight: 6
 .structure .atom-label { font-size: 11px; fill: var(--atom-label); font-weight: 600; pointer-events: none; font-family: var(--font-ui); }
 .structure .atom-label.dark { fill: var(--atom-label-dark); }
 .structure .atom.highlighted { stroke: var(--accent); stroke-width: 4; }
-.structure .atom-number { font-size: 10px; fill: var(--text); pointer-events: none; font-family: var(--font-ui); }
+.structure .atom-number { font-size: 11px; font-weight: 600; fill: var(--text); pointer-events: none; font-family: var(--font-ui); }
 .structure g[role="button"] { cursor: pointer; }
 .structure g[role="button"]:focus-visible { outline: 2px solid var(--accent); }
 

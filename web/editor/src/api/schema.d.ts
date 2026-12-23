@@ -4463,6 +4463,23 @@ export interface components {
             /** Methods */
             methods: components["schemas"]["MethodOut"][];
             /**
+             * Nmr Defaults
+             * @description The NMR step's defaults by setting name, each with its source.
+             */
+            nmr_defaults: {
+                [key: string]: components["schemas"]["UvVisDefaultOut"];
+            };
+            /**
+             * Nmr Methods
+             * @description The methods the NMR step offers.
+             */
+            nmr_methods: components["schemas"]["NmrMethodOut"][];
+            /**
+             * Nmr Refused
+             * @description Ground-state methods the NMR step refuses, each with the reason.
+             */
+            nmr_refused: components["schemas"]["UvVisRefusedOut"][];
+            /**
              * Solvents
              * @description The solvents a UV-Vis step can name, with the constants of the solvent model.
              */
@@ -4622,6 +4639,24 @@ export interface components {
             splits: number[];
             /** Updated At */
             updated_at: string | null;
+        };
+        /** NmrMethodOut */
+        NmrMethodOut: {
+            /** Default Basis */
+            default_basis: string;
+            /** Display */
+            display: string;
+            /**
+             * Gpu Enabled
+             * @description True when the NMR step of this method may run on the GPU, because its GPU-against-CPU engine test passes.
+             */
+            gpu_enabled: boolean;
+            /** Name */
+            name: string;
+            /** Notes */
+            notes: string;
+            /** Source */
+            source: string;
         };
         /** NmrReferenceOut */
         NmrReferenceOut: {

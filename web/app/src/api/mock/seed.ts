@@ -14,6 +14,9 @@ const at = (minutes: number) => new Date(START + minutes * 60_000).toISOString()
 export const SEED_PROJECTS: ProjectOut[] = [
   { project_id: "prj-thesis", name: "Thesis chapter 3", path: "/home/researcher/qchem-workbench/thesis-chapter-3",
     created_at: at(-3000), route: "interface", actor: null, available: true, job_count: 0, set_count: 0 },
+  { project_id: "prj-nmr-references", name: "NMR references",
+    path: "/home/researcher/qchem-workbench/nmr-references", created_at: at(-800), route: "interface", actor: null,
+    available: true, job_count: 0, set_count: 0 },
   { project_id: "prj-teaching", name: "Teaching examples",
     path: "/home/researcher/qchem-workbench/teaching-examples", created_at: at(-9000), route: "cli",
     actor: null, available: true, job_count: 0, set_count: 0 },
@@ -37,6 +40,8 @@ export interface SeedJob {
   depends_on?: string[];
   approval_reasons?: string[];
   atoms: number;
+  /** True for a job with an NMR step. */
+  nmr?: boolean;
   /** The job's UV-Vis step as the service describes it (uv_vis_display); absent for a job without one. */
   uv_vis_display?: string;
   /** The measured UV-Vis bands the researcher saved with this job, so the demo shows the saved-data path. */
@@ -51,6 +56,8 @@ export const SEED_SETS = [
     route: "interface" as const, actor: null },
   { set_id: "set-hcn", project_id: "prj-thesis", name: "HCN isomerisation", created: -200,
     route: "interface" as const, actor: null, set_kind: "reaction" as const },
+  { set_id: "set-menthol-nmr", project_id: "prj-thesis", name: "menthol, conformers", created: -240,
+    route: "interface" as const, actor: null },
 ];
 
 export const SEED_JOBS: SeedJob[] = [
@@ -93,6 +100,20 @@ export const SEED_JOBS: SeedJob[] = [
     task: "opt-freq", route: "interface", actor: null, created: -200, result: "job-hnc", state: "finished", atoms: 3 },
   { job_id: "job-hcn-scan", project_id: "prj-thesis", target: "stub", set_id: null, name: "HCN, C–H scan",
     task: "scan", route: "interface", actor: null, created: -150, result: "job-hcn-scan", state: "finished", atoms: 3 },
+  // An NMR job, its TMS reference in the NMR references project, and an NMR set of menthol's conformers from the
+  // conformer search, the last of which failed (nmr.json holds what the service's NMR routes answer for them).
+  { job_id: "job-butanone-nmr", nmr: true, project_id: "prj-thesis", target: "stub", set_id: null, name: "2-butanone, NMR",
+    task: "opt-freq", route: "interface", actor: null, created: -260, result: "job-butanone-nmr", state: "finished",
+    atoms: 13 },
+  { job_id: "job-tms-nmr", nmr: true, project_id: "prj-nmr-references", target: "stub", set_id: null,
+    name: "TMS reference, B3LYP/pcSseg-2 at r2SCAN-3c structures", task: "opt", route: "interface", actor: null,
+    created: -259, result: "job-tms-nmr", state: "finished", atoms: 17 },
+  { job_id: "job-menthol-1", nmr: true, project_id: "prj-thesis", target: "stub", set_id: "set-menthol-nmr", name: "menthol, conformer 1",
+    task: "opt-freq", route: "interface", actor: null, created: -240, result: "job-menthol-1", state: "finished", atoms: 31 },
+  { job_id: "job-menthol-2", nmr: true, project_id: "prj-thesis", target: "stub", set_id: "set-menthol-nmr", name: "menthol, conformer 2",
+    task: "opt-freq", route: "interface", actor: null, created: -240, result: "job-menthol-2", state: "finished", atoms: 31 },
+  { job_id: "job-menthol-3", nmr: true, project_id: "prj-thesis", target: "stub", set_id: "set-menthol-nmr", name: "menthol, conformer 3",
+    task: "opt-freq", route: "interface", actor: null, created: -240, result: "job-menthol-3", state: "finished", atoms: 31 },
   { job_id: "job-running", project_id: "prj-thesis", target: "local", set_id: null,
     name: "water, tight convergence", task: "opt-freq", route: "interface", actor: null,
     created: -1, result: "job-water", state: "running", atoms: 3 },

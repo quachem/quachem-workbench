@@ -60,6 +60,14 @@ NMR_DEFAULTS: dict[str, Default] = {
     ),
 }
 
+# The plain name of each setting of the step, as the interface and the command line print it.
+NMR_SETTING_LABELS = {
+    "method": "NMR method", "basis": "NMR basis set", "grid_level": "NMR integration grid",
+    "gauge": "gauge origin", "shift_nuclei": "nuclei with shifts",
+    "scf_conv_tol": "NMR SCF energy convergence",
+    "scf_conv_tol_grad": "NMR SCF gradient convergence",
+}
+
 _USER = "Set in the job input"
 _GROUND_SCF = "the ground-state SCF settings of the same job"
 _DF_SOURCE = "Workbench choice: exact Coulomb and exchange; provisional"

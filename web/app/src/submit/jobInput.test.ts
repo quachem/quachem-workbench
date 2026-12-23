@@ -64,6 +64,18 @@ describe("the job input the interface sends", () => {
       '[[molecule]]\nname = "water"\nsmiles = "O"\n');
   });
 
+  it("writes the NMR step after the UV-Vis step and before the first molecule", () => {
+    const text = buildJobInput({ task: "opt", method: null, basis: null }, [water], { ...off, enabled: true },
+      { enabled: true, method: "pbe0", conformerSearch: false });
+    expect(text).toBe('[calculation]\ntask = "opt"\n\n[calculation.uv_vis]\n\n[calculation.nmr]\nmethod = "pbe0"\n\n' +
+      '[[molecule]]\nname = "water"\nsmiles = "O"\n');
+  });
+
+  it("writes no NMR step when its box is unticked", () => {
+    expect(buildJobInput({ task: "opt", method: null, basis: null }, [water], off,
+      { enabled: false, method: null, conformerSearch: false })).not.toContain("nmr");
+  });
+
   it("writes no UV-Vis step when the box is unticked or the form has none", () => {
     expect(buildJobInput({ task: "opt", method: null, basis: null }, [water], off)).not.toContain("uv_vis");
     expect(buildJobInput({ task: "opt", method: null, basis: null }, [water])).not.toContain("uv_vis");
@@ -74,12 +86,12 @@ describe("transition-state and scan inputs", () => {
   const water = [{ name: "water", source: { kind: "smiles" as const, smiles: "O" }, charge: null }];
 
   it("writes the IRC choice of a ts job in its own table", () => {
-    const text = buildJobInput({ task: "ts", method: "hf", basis: "def2-svp" }, water, undefined, { ts: { irc: false } });
+    const text = buildJobInput({ task: "ts", method: "hf", basis: "def2-svp" }, water, undefined, undefined, { ts: { irc: false } });
     expect(text).toContain('task = "ts"\nmethod = "hf"\nbasis = "def2-svp"\n\n[calculation.ts]\nirc = false\n');
   });
 
   it("writes a scan's coordinates as inline tables with 1-based atoms", () => {
-    const text = buildJobInput({ task: "scan", method: null, basis: null }, water, undefined,
+    const text = buildJobInput({ task: "scan", method: null, basis: null }, water, undefined, undefined,
       { scan: { coordinates: [{ kind: "distance", atoms: [1, 2], start: 0.9, stop: 1.3, points: 5 }] } });
     expect(text).toContain('[calculation.scan]\ncoordinates = [{ kind = "distance", atoms = [1, 2], start = 0.9, stop = 1.3, points = 5 }]\n');
   });

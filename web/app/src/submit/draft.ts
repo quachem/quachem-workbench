@@ -1,12 +1,11 @@
 // The new-job form's state, checked before it is sent. The service checks everything again;
 // these checks give the researcher feedback before a round trip.
-import type { FragmentOut, StructureRecord, SubmissionIn } from "../api/types";
+import type { FragmentOut, NmrSetIn, StructureRecord, SubmissionIn } from "../api/types";
 import { logCommands } from "../editor/editLog";
 import { fileSize } from "../format/size";
 import { utf8Length } from "./base64";
-import { buildJobInput, buildScriptInput, DEFAULT_SCAN, DEFAULT_TS, type EditRecord, type MoleculeEntry, type ScanChoice,
-  type ScriptDraft, type Task, type TsChoice,
-  type UvVisChoice } from "./jobInput";
+import { buildJobInput, buildScriptInput, DEFAULT_SCAN, DEFAULT_TS, type EditRecord, type MoleculeEntry, type NmrChoice,
+  type ScanChoice, type ScriptDraft, type Task, type TsChoice, type UvVisChoice } from "./jobInput";
 
 export interface DraftMolecule {
   name: string;
@@ -40,6 +39,7 @@ export interface Draft {
   /** The transition-state step and the relaxed scan, used with task "ts" and "scan". */
   ts?: TsChoice;
   scan?: ScanChoice;
+  nmr?: NmrChoice;
   /** A preset calculation (task, method, basis and the UV-Vis step), or the researcher's own script. A draft
    *  without a mode is a preset. */
   mode?: "preset" | "script";
@@ -235,6 +235,15 @@ export function scanProblems(scan: ScanChoice): string[] {
   return problems;
 }
 
+/** The NMR set a draft submits when its NMR step asks for a conformer search (POST /api/v1/sets/nmr); null otherwise. */
+export function toNmrSetSubmission(d: Draft): NmrSetIn | null {
+  if (d.mode === "script" || !d.nmr?.enabled || !d.nmr.conformerSearch) return null;
+  const s = toSubmission(d);
+  const name = d.setName.trim() || d.molecules.map((m) => m.name.trim()).filter(Boolean).join(", ") || "NMR set";
+  return { project: s.project, name, input_toml: s.input_toml, files: {}, conformer_search: true, target: s.target ?? "local",
+    after: s.after ?? [], priority: s.priority ?? 0 };
+}
+
 export function toSubmission(d: Draft): SubmissionIn {
   const script = d.mode === "script";
   const molecules: MoleculeEntry[] = (script ? scriptMolecules(d.molecules) : d.molecules).map((m) => ({ name: m.name.trim(),
@@ -251,7 +260,8 @@ export function toSubmission(d: Draft): SubmissionIn {
     project: d.project,
     // A transition state and a scan take no property step: it belongs at a minimum.
     input_toml: buildJobInput({ task: d.task, method: d.method, basis: d.basis }, molecules,
-      d.task === "ts" || d.task === "scan" ? undefined : d.uvVis, { ts: d.ts ?? DEFAULT_TS, scan: d.scan ?? DEFAULT_SCAN }),
+      d.task === "ts" || d.task === "scan" ? undefined : d.uvVis, d.task === "ts" || d.task === "scan" ? undefined : d.nmr,
+      { ts: d.ts ?? DEFAULT_TS, scan: d.scan ?? DEFAULT_SCAN }),
     files: {},
     target: d.target,
     device: d.device === "auto" ? null : d.device,

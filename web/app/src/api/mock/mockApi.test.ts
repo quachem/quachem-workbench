@@ -26,7 +26,7 @@ describe("the mock API", () => {
   it("reads the molecules and task of an input built by the interface", () => {
     expect(readSubmittedInput('[calculation]\ntask = "opt"\nmethod = "hf"\n\n[[molecule]]\n' +
       'name = "a"\nsmiles = "CC=O"\n\n[[molecule]]\nname = "b"\nxyz = "O 0 0 0\\nH 0 0 1"\n'))
-      .toEqual({ task: "opt", method: "hf", basis: null, uvVis: false, uvVisDisplay: null, solvent: null, molecules: [
+      .toEqual({ task: "opt", method: "hf", basis: null, uvVis: false, uvVisDisplay: null, solvent: null, nmr: false, molecules: [
         { name: "a", smiles: "CC=O", xyz: null, charge: null, atoms: 1 },
         { name: "b", smiles: null, xyz: "O 0 0 0\nH 0 0 1", charge: null, atoms: 2 }] });
   });
@@ -194,7 +194,8 @@ describe("the mock API's list order and paging", () => {
     const { api } = setup();
     const page = await api.jobs();
     expect(page.items.map((j) => j.job_id)).toEqual(["job-running", "job-script-running", "job-awaiting", "job-after-tonight",
-      "job-tonight", "job-hcn-scan", "job-hcn", "job-hcn-ts", "job-hnc", "job-script-scan", "job-acetophenone-uvvis", "job-uvvis-step-failed", "job-scf-failed", "job-not-minimum", "job-acetaldehyde", "job-vinyl-alcohol",
+      "job-tonight", "job-hcn-scan", "job-hcn", "job-hcn-ts", "job-hnc", "job-script-scan",
+      "job-menthol-1", "job-menthol-2", "job-menthol-3", "job-tms-nmr", "job-butanone-nmr", "job-acetophenone-uvvis", "job-uvvis-step-failed", "job-scf-failed", "job-not-minimum", "job-acetaldehyde", "job-vinyl-alcohol",
       "job-oxirane", "job-water"]);
     expect([page.total, page.limit, page.offset]).toEqual([SEEDED, 200, 0]);
   });
@@ -226,10 +227,10 @@ describe("the mock API's list order and paging", () => {
     }
     const first = await api.sets("prj-thesis", { limit: 50 });
     expect([first.items.length, first.total, first.items[0]!.name, first.items[49]!.name])
-      .toEqual([50, 62, "set 59", "set 10"]);
+      .toEqual([50, 63, "set 59", "set 10"]);
     const second = await api.sets("prj-thesis", { limit: 50, offset: 50 });
     expect([second.items.map((s) => s.name), second.offset])
-      .toEqual([["set 9", "set 8", "set 7", "set 6", "set 5", "set 4", "set 3", "set 2", "set 1", "HCN isomerisation", "C2H4O isomers",
+      .toEqual([["set 9", "set 8", "set 7", "set 6", "set 5", "set 4", "set 3", "set 2", "set 1", "HCN isomerisation", "menthol, conformers", "C2H4O isomers",
         "Water, optimised and constrained"], 50]);
   });
 
