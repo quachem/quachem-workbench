@@ -5,6 +5,7 @@ from .builtin.basic import DELETE, REDO, SELECT, UNDO, help_command
 from .builtin.chemistry import CHEMISTRY_COMMANDS
 from .builtin.fragment import FRAGMENT
 from .builtin.geometry import ANGLE, DIHEDRAL, DISTANCE, MOVE, ROTATE
+from .builtin.groups import GROUP
 from .builtin.interface import interface_commands
 from .builtin.scene import SCENE
 from .builtin.view import VIEW_COMMANDS
@@ -23,7 +24,7 @@ KEY_DESCRIPTIONS: dict[str, str] = {
 }
 
 STRUCTURE_COMMANDS = (SELECT, DELETE, UNDO, REDO, ADD, ELEMENT, BOND, UNBOND, CHARGE, DISTANCE,
-                      ANGLE, DIHEDRAL, ROTATE, MOVE, FRAGMENT, SCENE)
+                      ANGLE, DIHEDRAL, ROTATE, MOVE, FRAGMENT, SCENE, GROUP)
 
 
 def default_registry() -> Registry:
