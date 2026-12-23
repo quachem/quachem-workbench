@@ -45,10 +45,33 @@ class NmrSetInfo(BaseModel):
     rdkit_version: str | None = None
 
 
+ReactionRole = Literal["reactant", "product", "ts", "reactant-complex", "product-complex"]
+
+
+class ReactionMember(BaseModel):
+    """One job of a reaction set and its role in the reaction."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    job_id: str
+    role: ReactionRole
+    count: int = Field(default=1, ge=1, le=4, description=(
+        "Stoichiometric count, for example 2 for a dimerisation."))
+
+
+class ReactionSetInfo(BaseModel):
+    """The members of a reaction set (docs/decisions.md, "Reaction sets")."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    members: tuple[ReactionMember, ...] = Field(min_length=2)
+
+
 class JobSetRecord(BaseModel):
     """sets/<set id>.json: a named group of jobs created by one submission, such as the isomers
     of job 2 or the molecules of a batch run. Its members never change. Version 2 adds the set's
-    kind and the candidates and conformers of an NMR set; the reader accepts version 1."""
+    kind and the candidates and conformers of an NMR set, or the members of a reaction set
+    with their roles; the reader accepts version 1."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -60,8 +83,9 @@ class JobSetRecord(BaseModel):
     route: Route
     actor: str | None = None
     job_ids: tuple[str, ...] = Field(min_length=1)
-    kind: Literal["plain", "nmr"] = "plain"
+    kind: Literal["plain", "nmr", "reaction"] = "plain"
     nmr: NmrSetInfo | None = None
+    reaction: ReactionSetInfo | None = None
 
     @model_validator(mode="after")
     def _nmr_members(self) -> "JobSetRecord":
@@ -73,6 +97,12 @@ class JobSetRecord(BaseModel):
                 raise ValueError("every job of an NMR set is one conformer of a candidate")
             if {m.candidate for m in self.nmr.members} != set(self.nmr.candidates):
                 raise ValueError("every candidate of an NMR set has a conformer")
+        if (self.kind == "reaction") != (self.reaction is not None):
+            raise ValueError("a reaction set needs its members and their roles, and only a "
+                             "reaction set has them")
+        if self.reaction is not None and sorted(
+                m.job_id for m in self.reaction.members) != sorted(self.job_ids):
+            raise ValueError("every job of a reaction set has a role")
         return self
 
 

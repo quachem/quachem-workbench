@@ -1,0 +1,26 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "choices": {
+      "additionalProperties": true,
+      "title": "Choices",
+      "type": "object"
+    },
+    "schema": {
+      "const": "qcw.reaction-choices.v1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "set_id": {
+      "title": "Set Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "set_id",
+    "choices"
+  ],
+  "title": "ReactionChoicesDocument",
+  "type": "object"
+}

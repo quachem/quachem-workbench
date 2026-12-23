@@ -7,9 +7,10 @@ builds the table on the host.
 from collections.abc import Sequence
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict
 
 from ..chem.compare import EndComparison, compare_end
+from ..storage.records import ReactionMember, ReactionRole
 from .kinetics import (
     eyring_rate_per_s,
     half_life_s,
@@ -23,19 +24,10 @@ from .result import Result
 from .stationary import stationary_message
 from .units import HARTREE_TO_KJ_PER_MOL
 
-Role = Literal["reactant", "product", "ts", "reactant-complex", "product-complex"]
 Quantity = Literal["E", "E+ZPE", "H", "G (RRHO)", "G (quasi-RRHO)"]
+Role = ReactionRole
 
 _FROZEN = ConfigDict(frozen=True, extra="forbid")
-
-
-class ReactionMember(BaseModel):
-    model_config = _FROZEN
-
-    job_id: str
-    role: Role
-    count: int = Field(default=1, ge=1, le=4, description=(
-        "Stoichiometric count, for example 2 for a dimerisation."))
 
 
 class Choices(BaseModel):

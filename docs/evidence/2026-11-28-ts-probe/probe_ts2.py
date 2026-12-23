@@ -41,7 +41,7 @@ def section(title):
 
 
 def dihedral(c, i, j, k, l):
-    b0, b1, b2 = c[i] - c[j], c[k] - c[j], c[l] - c[k]
+    b0, b1, b2 = c[j] - c[i], c[k] - c[j], c[l] - c[k]
     n1, n2 = np.cross(b0, b1), np.cross(b1, b2)
     return np.degrees(np.arctan2(np.dot(np.cross(n1, n2), b1 / np.linalg.norm(b1)), np.dot(n1, n2)))
 
@@ -75,7 +75,8 @@ if __name__ == "__main__":
         hpath = os.path.join(tempfile.mkdtemp(), "ts.hess")
         np.savetxt(hpath, flat_ts)
         mf_ts = rhf(TS)
-        engine = geometric_solver.PySCFEngine(mf_ts)
+        mf_ts.kernel()
+        engine = geometric_solver.PySCFEngine(mf_ts.nuc_grad_method().as_scanner())
         work = tempfile.mkdtemp()
         print("PySCFEngine signature:", inspect.signature(geometric_solver.PySCFEngine.__init__))
         progress = geometric.optimize.run_optimizer(customengine=engine, input=os.path.join(work, "irc"),
@@ -125,7 +126,8 @@ if __name__ == "__main__":
         from geometric.molecule import Molecule as GMolecule
         from geometric.params import NEBParams
         hcn = np.array([[0, 0, 0], [1.156, 0, 0], [-1.065, 0, 0]], float)
-        hnc = np.array([[1.17, 0, 0], [0, 0, 0], [-0.995, 0, 0]], float)
+        # HNC with the C and N of HCN in place, so the hydrogen moves from C to N.
+        hnc = np.array([[0, 0, 0], [1.17, 0, 0], [2.165, 0, 0]], float)
         # Bend the path so the images are not collinear (a linear chain has no barrier to climb).
         chain_xyz = []
         for i in range(7):

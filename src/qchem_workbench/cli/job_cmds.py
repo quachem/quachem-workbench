@@ -18,7 +18,13 @@ from ..chem.materialise import build_molecules
 from ..core.basis import check_basis_covers, check_method_basis_covers
 from ..core.calculation import resolve
 from ..core.errors import InputError, SettingError
-from ..core.inputfile import JobInput, load_job_input, referenced_files, script_payload
+from ..core.inputfile import (
+    JobInput,
+    load_job_input,
+    referenced_files,
+    refuse_roles,
+    script_payload,
+)
 from ..core.isomers import (
     Conditions,
     EnergyUnit,
@@ -143,6 +149,7 @@ def read_input(path: Path, as_json: bool,
 
 def _check_calculation(job: JobInput, device: str | None) -> None:
     """Resolve a calculation and check that its basis set covers every molecule's elements."""
+    refuse_roles(job)
     request = job.calculation
     if device is not None:
         request = request.model_copy(update={"device": device})

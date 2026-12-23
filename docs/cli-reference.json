@@ -592,6 +592,18 @@
         "--no-input"
       ]
     },
+    "qcw sets barrier": {
+      "options": [
+        "--actor",
+        "--json",
+        "--kcal",
+        "--no-input",
+        "--no-wigner",
+        "--standard-state",
+        "--thermo",
+        "--wigner"
+      ]
+    },
     "qcw sets cancel": {
       "options": [
         "--actor",
@@ -659,6 +671,29 @@
         "--max-conformers",
         "--name",
         "--no-conformer-search",
+        "--no-input",
+        "--project",
+        "--target"
+      ]
+    },
+    "qcw sets reaction-choices": {
+      "options": [
+        "--actor",
+        "--json",
+        "--no-input",
+        "--no-wigner",
+        "--standard-state",
+        "--thermo",
+        "--unit",
+        "--wigner"
+      ]
+    },
+    "qcw sets reaction-submit": {
+      "options": [
+        "--actor",
+        "--dry-run",
+        "--json",
+        "--name",
         "--no-input",
         "--project",
         "--target"

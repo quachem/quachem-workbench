@@ -104,6 +104,60 @@
       "title": "NmrSetInfo",
       "type": "object"
     },
+    "ReactionMember": {
+      "additionalProperties": false,
+      "description": "One job of a reaction set and its role in the reaction.",
+      "properties": {
+        "count": {
+          "default": 1,
+          "description": "Stoichiometric count, for example 2 for a dimerisation.",
+          "maximum": 4,
+          "minimum": 1,
+          "title": "Count",
+          "type": "integer"
+        },
+        "job_id": {
+          "title": "Job Id",
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "reactant",
+            "product",
+            "ts",
+            "reactant-complex",
+            "product-complex"
+          ],
+          "title": "Role",
+          "type": "string"
+        }
+      },
+      "required": [
+        "job_id",
+        "role"
+      ],
+      "title": "ReactionMember",
+      "type": "object"
+    },
+    "ReactionSetInfo": {
+      "additionalProperties": false,
+      "description": "The members of a reaction set (docs/decisions.md, \"Reaction sets\").",
+      "properties": {
+        "members": {
+          "items": {
+            "$ref": "#/$defs/ReactionMember"
+          },
+          "minItems": 2,
+          "title": "Members",
+          "type": "array"
+        }
+      },
+      "required": [
+        "members"
+      ],
+      "title": "ReactionSetInfo",
+      "type": "object"
+    },
     "ResolvedSetting": {
       "properties": {
         "origin": {
@@ -138,7 +192,7 @@
     }
   },
   "additionalProperties": false,
-  "description": "sets/<set id>.json: a named group of jobs created by one submission, such as the isomers\nof job 2 or the molecules of a batch run. Its members never change. Version 2 adds the set's\nkind and the candidates and conformers of an NMR set; the reader accepts version 1.",
+  "description": "sets/<set id>.json: a named group of jobs created by one submission, such as the isomers\nof job 2 or the molecules of a batch run. Its members never change. Version 2 adds the set's\nkind and the candidates and conformers of an NMR set, or the members of a reaction set\nwith their roles; the reader accepts version 1.",
   "properties": {
     "actor": {
       "anyOf": [
@@ -169,7 +223,8 @@
       "default": "plain",
       "enum": [
         "plain",
-        "nmr"
+        "nmr",
+        "reaction"
       ],
       "title": "Kind",
       "type": "string"
@@ -194,6 +249,17 @@
     "project_id": {
       "title": "Project Id",
       "type": "string"
+    },
+    "reaction": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ReactionSetInfo"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "route": {
       "enum": [

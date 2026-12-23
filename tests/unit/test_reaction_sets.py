@@ -120,3 +120,20 @@ def test_the_diagram_puts_the_reactants_at_0_and_the_ts_and_products_at_their_g_
     assert t.diagram_quantity == "G (RRHO)"
     assert [(d.label, round(d.relative_kj, 3)) for d in t.diagram] == [
         ("Reactants", 0.0), ("Transition state", 210.009), ("Products", 40.884)]
+
+
+def test_a_reaction_set_record_needs_a_role_for_every_job():
+    from datetime import UTC, datetime
+
+    from pydantic import ValidationError
+
+    from qchem_workbench.storage.records import JobSetRecord, ReactionSetInfo
+
+    info = ReactionSetInfo(members=(ReactionMember(job_id="a", role="reactant"),
+                                    ReactionMember(job_id="b", role="ts")))
+    fields = dict(set_id="s", project_id="p", name="r", created_at=datetime(2026, 12, 23,
+                                                                             tzinfo=UTC),
+                  route="cli", kind="reaction", reaction=info)
+    assert JobSetRecord(job_ids=("a", "b"), **fields).reaction.members[1].role == "ts"
+    with pytest.raises(ValidationError, match="every job of a reaction set has a role"):
+        JobSetRecord(job_ids=("a", "b", "c"), **fields)

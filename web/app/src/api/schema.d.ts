@@ -1485,6 +1485,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sets/reaction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit Reaction Set
+         * @description Submit a reaction set from one job file: each reactant, product and complex runs as
+         *     opt-freq, and the transition-state guess as ts, all at the job file's level, named
+         *     "{set name}: {molecule name}", in one job set of kind "reaction". 422 when [calculation]
+         *     names a task, when the file has no ts molecule or more than one, no reactant, or a molecule
+         *     without a role.
+         */
+        post: operations["submit_reaction_set"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sets/{set_id}": {
         parameters: {
             query?: never;
@@ -1638,6 +1662,54 @@ export interface paths {
          *     The link works once, for 60 seconds.
          */
         post: operations["set_paper_link"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sets/{set_id}/reaction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Set Reaction
+         * @description A reaction set's barrier table: its members, the forward, reverse and reaction energies
+         *     in kJ/mol, the rates, the energy diagram, the verdict on the IRC's ends, and the reason when
+         *     no barrier can be computed. Without query parameters it uses the choices saved with the set.
+         *     404 for a set that is not a reaction set.
+         */
+        get: operations["set_reaction"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sets/{set_id}/reaction-annotations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reaction Annotations
+         * @description The display choices saved with a reaction set, or the defaults.
+         */
+        get: operations["reaction_annotations"];
+        /**
+         * Save Reaction Annotations
+         * @description Save the display choices of a reaction set: the thermochemistry (RRHO or quasi-RRHO),
+         *     the standard state, the Wigner correction and the unit.
+         */
+        put: operations["save_reaction_annotations"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2479,6 +2551,55 @@ export interface components {
              */
             wavelength_nm: number;
         };
+        /** BarrierTable */
+        BarrierTable: {
+            choices: components["schemas"]["Choices"];
+            connection: components["schemas"]["Connection"];
+            /**
+             * Diagram
+             * @default []
+             */
+            diagram: components["schemas"]["DiagramLevel"][];
+            /** Diagram Quantity */
+            diagram_quantity?: ("E" | "G (RRHO)" | "G (quasi-RRHO)") | null;
+            /** Imaginary Cm1 */
+            imaginary_cm1?: number | null;
+            /** Members */
+            members: components["schemas"]["MemberRow"][];
+            /**
+             * Methods Sentences
+             * @default
+             */
+            methods_sentences: string;
+            /**
+             * Notes
+             * @default []
+             */
+            notes: string[];
+            /** Pressure Pa */
+            pressure_pa?: number | null;
+            /**
+             * Rates
+             * @default []
+             */
+            rates: components["schemas"]["Rate"][];
+            /** Refusal */
+            refusal?: string | null;
+            /**
+             * Rows
+             * @default []
+             */
+            rows: components["schemas"]["EnergyRow"][];
+            /** Set Id */
+            set_id: string;
+            /** Temperature K */
+            temperature_k?: number | null;
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings: string[];
+        };
         /** BasisCheckIn */
         BasisCheckIn: {
             /**
@@ -2601,6 +2722,29 @@ export interface components {
             ok: boolean;
             /** Problems */
             problems: components["schemas"]["SmilesProblemOut"][];
+        };
+        /**
+         * Choices
+         * @description The researcher's display choices for a reaction set.
+         */
+        Choices: {
+            /**
+             * Standard State
+             * @default 1atm
+             * @enum {string}
+             */
+            standard_state: "1atm" | "1M";
+            /**
+             * Thermo
+             * @default rrho
+             * @enum {string}
+             */
+            thermo: "rrho" | "qrrho";
+            /**
+             * Wigner
+             * @default false
+             */
+            wigner: boolean;
         };
         /** Citation */
         Citation: {
@@ -2754,6 +2898,18 @@ export interface components {
             /** Max Conformers */
             max_conformers?: number | null;
         };
+        /** Connection */
+        Connection: {
+            backward?: components["schemas"]["EndComparison"] | null;
+            forward?: components["schemas"]["EndComparison"] | null;
+            /** Text */
+            text: string;
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "connects" | "differs" | "partly checked" | "not checked";
+        };
         /**
          * ConnectionOut
          * @description The connection state of a remote target (spec section 3, interface requirements). The
@@ -2861,6 +3017,18 @@ export interface components {
              */
             molblock: string;
         };
+        /** DiagramLevel */
+        DiagramLevel: {
+            /** Label */
+            label: string;
+            /** Relative Kj */
+            relative_kj: number;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "reactant" | "product" | "ts" | "reactant-complex" | "product-complex";
+        };
         /** EditHistory */
         EditHistory: {
             /** End Charge */
@@ -2960,6 +3128,45 @@ export interface components {
         EnabledIn: {
             /** Enabled */
             enabled: boolean;
+        };
+        /** EndComparison */
+        EndComparison: {
+            /**
+             * Compared With
+             * @enum {string}
+             */
+            compared_with: "reactant" | "product";
+            /** Job Ids */
+            job_ids: string[];
+            /** Note */
+            note?: string | null;
+            /** Rmsd Angstrom */
+            rmsd_angstrom: number[];
+            /** Same Bonding */
+            same_bonding: boolean;
+            /** Unmatched End */
+            unmatched_end: string[];
+            /** Unmatched Reference */
+            unmatched_reference: string[];
+        };
+        /**
+         * EnergyRow
+         * @description One quantity's barriers in kJ/mol; views convert to kcal/mol.
+         */
+        EnergyRow: {
+            /** Forward From Complex Kj */
+            forward_from_complex_kj?: number | null;
+            /** Forward Kj */
+            forward_kj: number | null;
+            /**
+             * Quantity
+             * @enum {string}
+             */
+            quantity: "E" | "E+ZPE" | "H" | "G (RRHO)" | "G (quasi-RRHO)";
+            /** Reaction Kj */
+            reaction_kj: number | null;
+            /** Reverse Kj */
+            reverse_kj: number | null;
         };
         /**
          * EngineEnvironment
@@ -4178,6 +4385,26 @@ export interface components {
             /** Value Ppm */
             value_ppm: number;
         };
+        /** MemberRow */
+        MemberRow: {
+            /** Count */
+            count: number;
+            /** Energy Hartree */
+            energy_hartree: number | null;
+            /** Job Id */
+            job_id: string;
+            /** Name */
+            name: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "reactant" | "product" | "ts" | "reactant-complex" | "product-complex";
+            /** State */
+            state: string;
+            /** Stationary Point */
+            stationary_point: string | null;
+        };
         /** MethodOut */
         MethodOut: {
             /**
@@ -5208,6 +5435,107 @@ export interface components {
              * @enum {string}
              */
             nucleus: "H" | "C";
+        };
+        /** Rate */
+        Rate: {
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "forward" | "reverse";
+            /** Half Life S */
+            half_life_s: number | null;
+            /** K */
+            k: number;
+            /** Kappa */
+            kappa: number;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "s^-1" | "L mol^-1 s^-1";
+        };
+        /** ReactionAnnotationsIn */
+        ReactionAnnotationsIn: {
+            /**
+             * Standard State
+             * @default 1atm
+             * @enum {string}
+             */
+            standard_state: "1atm" | "1M";
+            /**
+             * Thermo
+             * @default rrho
+             * @enum {string}
+             */
+            thermo: "rrho" | "qrrho";
+            /**
+             * Unit
+             * @default kj
+             * @enum {string}
+             */
+            unit: "kj" | "kcal";
+            /**
+             * Wigner
+             * @default false
+             */
+            wigner: boolean;
+        };
+        /** ReactionAnnotationsOut */
+        ReactionAnnotationsOut: {
+            /**
+             * Standard State
+             * @enum {string}
+             */
+            standard_state: "1atm" | "1M";
+            /**
+             * Thermo
+             * @enum {string}
+             */
+            thermo: "rrho" | "qrrho";
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "kj" | "kcal";
+            /** Updated At */
+            updated_at: string | null;
+            /** Wigner */
+            wigner: boolean;
+        };
+        /** ReactionSetIn */
+        ReactionSetIn: {
+            /** After */
+            after?: string[];
+            /**
+             * Files
+             * @description XYZ files the job file names with xyz_file, keyed by that name.
+             */
+            files?: {
+                [key: string]: string;
+            };
+            /**
+             * Input Toml
+             * @description A job file whose [calculation] has no task and whose molecules each carry a role.
+             */
+            input_toml: string;
+            /** Name */
+            name: string;
+            /**
+             * Priority
+             * @default 0
+             */
+            priority: number;
+            /**
+             * Project
+             * @description The project's name or ID.
+             */
+            project: string;
+            /**
+             * Target
+             * @default local
+             */
+            target: string;
         };
         /** RebuildOut */
         RebuildOut: {
@@ -14579,6 +14907,125 @@ export interface operations {
             };
         };
     };
+    submit_reaction_set: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReactionSetIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionOut"];
+                };
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request is refused: a browser change without this service's Origin, or an operation the credential may not perform. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description A project, job, job set, target or editor session named in the request does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The operation is not possible in the current state, or the project already exists. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request, its job input, a structure or a setting is not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The storage holding the project is full. */
+            507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
     show_set: {
         parameters: {
             query?: never;
@@ -15334,6 +15781,303 @@ export interface operations {
             };
             /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    set_reaction: {
+        parameters: {
+            query?: {
+                /** @description The Gibbs energy of the rates and the diagram; the saved choice when left out. */
+                thermo?: ("rrho" | "qrrho") | null;
+                standard_state?: ("1atm" | "1M") | null;
+                wigner?: boolean | null;
+            };
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path: {
+                set_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BarrierTable"];
+                };
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description A project, job, job set, target or editor session named in the request does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request, its job input, a structure or a setting is not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    reaction_annotations: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path: {
+                set_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReactionAnnotationsOut"];
+                };
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description A project, job, job set, target or editor session named in the request does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    save_reaction_annotations: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path: {
+                set_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReactionAnnotationsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReactionAnnotationsOut"];
+                };
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request is refused: a browser change without this service's Origin, or an operation the credential may not perform. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description A project, job, job set, target or editor session named in the request does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The operation is not possible in the current state, or the project already exists. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request, its job input, a structure or a setting is not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The storage holding the project is full. */
+            507: {
                 headers: {
                     [name: string]: unknown;
                 };
