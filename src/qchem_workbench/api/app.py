@@ -51,7 +51,7 @@ from ..core.edit_history import EditHistory
 from ..core.engine_features import refusal as engine_refusal
 from ..core.errors import InputError, SettingError
 from ..core.ids import ID_PATTERN, is_plain_id
-from ..core.inputfile import JobInput, parse_job_input, script_payload
+from ..core.inputfile import JobInput, parse_job_input, refuse_roles, script_payload
 from ..core.methods import METHODS
 from ..core.molecule import Molecule
 from ..core.nmr_step import check_nmr_basis_covers
@@ -59,6 +59,7 @@ from ..core.result import Result, is_stub, read_result
 from ..core.script import ScriptJob, resolve_script
 from ..core.script_result import ScriptResult, read_job_result
 from ..core.spectrum import UvVisDisplay
+from ..core.ts_settings import check_scan_atoms
 from ..core.validation_status import result_notes
 from ..editor.errors import EditorError
 from ..editor.sessions import SessionNotFound, SessionsFull
@@ -382,7 +383,7 @@ def _set_out(ctx: ApiContext, record: JobSetRecord,
     kind = "script" if any(j.kind == "script" for j in jobs) else "calculation"
     return SetOut(set_id=record.set_id, project_id=record.project_id, name=record.name,
                   created_at=record.created_at, route=record.route, actor=record.actor,
-                  kind=kind, jobs=jobs)
+                  kind=kind, set_kind=record.kind, jobs=jobs)
 
 
 def _set(ctx: ApiContext, set_id: str) -> SetOut:
@@ -629,16 +630,18 @@ def _submit(ctx: ApiContext, who: Caller, *, project_id: str,
             edits: Sequence[EditHistory | None] = (), names: Sequence[str] = (),
             script: ScriptJob | None = None,
             script_inputs: Mapping[str, bytes] | None = None,
-            nmr_set: Any = None) -> SubmissionOut:
+            nmr_set: Any = None, reaction_set: Any = None,
+            calculations: Sequence[ResolvedCalculation] = ()) -> SubmissionOut:
     """edits: each molecule's history in the 3D editor, in molecule order, or none. names: each
     job's name, in molecule order; by default the molecule's name. A script submission gives
     `script` and its input files in place of a calculation, and the job manager applies the
     script rules (approval and the switch) to it, so a re-run gets them again. nmr_set: the
     candidates and conformers of an NMR set, one member per molecule (storage/records.py,
-    NmrSetInfo)."""
+    NmrSetInfo). reaction_set: the roles of a reaction set's members, one per molecule, and
+    calculations: each molecule's own calculation, in molecule order."""
     config = _target_config(ctx, target)
-    if calculation is not None:
-        _refuse_unsupported(ctx, config, calculation)
+    for calc in ([calculation] if calculation is not None else []) + list(calculations):
+        _refuse_unsupported(ctx, config, calc)
     histories = list(edits) + [None] * (len(molecules) - len(edits))
     limits = ctx.settings.load().approval
     approval_reasons(who.route, molecules, target, limits)  # refuses an unknown route
@@ -656,13 +659,14 @@ def _submit(ctx: ApiContext, who: Caller, *, project_id: str,
             project_id=project_id, calculation=calculation,
             molecules=tuple(NewJob(name=name(i, m), molecule=m,
                                    approval_reasons=job_reasons(m, target, limits) if held else (),
-                                   edit=histories[i])
+                                   edit=histories[i],
+                                   calculation=calculations[i] if calculations else None)
                             for i, m in enumerate(molecules)),
             route=who.route, target=target, actor=who.actor, set_name=set_name,
             not_before=_aware(not_before), priority=priority, after=tuple(after),
             submission_reasons=submission_reasons(len(molecules), limits) if held else (),
             rerun_of=rerun_of, script=script, script_inputs=dict(script_inputs or {}),
-            nmr_set=nmr_set))
+            nmr_set=nmr_set, reaction_set=reaction_set))
     except ValidationError as exc:  # a job record built from the request's values
         raise _invalid(exc) from exc
     waiting = [v for v in views if v.status.approval == "pending"]
@@ -848,6 +852,7 @@ def submit(body: SubmissionIn, ctx: Ctx, who: Who) -> SubmissionOut:
     if body.script_files:
         raise InputError("script_files are sent only with a job input that has a [script] "
                          "table, and this one has [calculation]")
+    refuse_roles(job)
     request = job.calculation
     if body.device is not None:
         request = request.model_copy(update={"device": body.device})
@@ -861,6 +866,8 @@ def submit(body: SubmissionIn, ctx: Ctx, who: Who) -> SubmissionOut:
                 check_method_basis_covers(method, molecule.elements)
             else:
                 check_basis_covers(calculation.value("basis"), molecule.elements)
+            if calculation.scan is not None:
+                check_scan_atoms(molecule, calculation.scan)
             if calculation.nmr is not None:
                 check_nmr_basis_covers(calculation.nmr, molecule.elements)
         except SettingError as exc:
@@ -2082,15 +2089,19 @@ def create_app(ctx: ApiContext | None) -> FastAPI:
     from .molecules import add_handlers as add_molecule_handlers
     from .molecules import router as molecules_router
     from .nmr import router as nmr_router
+    from .reactions import router as reactions_router
     from .results import router as results_router
     from .scripts import router as scripts_router
     from .sets import router as sets_router
+    from .ts import router as ts_router
 
     add_molecule_handlers(app)
     add_admin_handlers(app)
     app.include_router(molecules_router)
     app.include_router(sets_router)
     app.include_router(results_router)
+    app.include_router(ts_router)
+    app.include_router(reactions_router)
     app.include_router(nmr_router)
     app.include_router(scripts_router)
     app.include_router(admin_router)

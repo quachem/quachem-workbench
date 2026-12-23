@@ -4,8 +4,8 @@ import type { FragmentOut, NmrSetIn, StructureRecord, SubmissionIn } from "../ap
 import { logCommands } from "../editor/editLog";
 import { fileSize } from "../format/size";
 import { utf8Length } from "./base64";
-import { buildJobInput, buildScriptInput, type EditRecord, type MoleculeEntry, type ScriptDraft, type Task,
-  type NmrChoice, type UvVisChoice } from "./jobInput";
+import { buildJobInput, buildScriptInput, DEFAULT_SCAN, DEFAULT_TS, type EditRecord, type MoleculeEntry, type NmrChoice,
+  type ScanChoice, type ScriptDraft, type Task, type TsChoice, type UvVisChoice } from "./jobInput";
 
 export interface DraftMolecule {
   name: string;
@@ -36,6 +36,9 @@ export interface Draft {
   basis: string | null;
   /** The optional UV-Vis step. A draft saved before the step existed has none, which reads as unticked. */
   uvVis?: UvVisChoice;
+  /** The transition-state step and the relaxed scan, used with task "ts" and "scan". */
+  ts?: TsChoice;
+  scan?: ScanChoice;
   nmr?: NmrChoice;
   /** A preset calculation (task, method, basis and the UV-Vis step), or the researcher's own script. A draft
    *  without a mode is a preset. */
@@ -196,6 +199,7 @@ export function draftProblems(d: Draft): string[] {
     }
   });
   const uv = d.uvVis;
+  if (!script && d.task === "scan") problems.push(...scanProblems(d.scan ?? DEFAULT_SCAN));
   if (script) problems.push(...scriptProblems(d.script ?? emptyScript()));
   else if (uv?.enabled) {
     if (uv.states !== null && !(Number.isInteger(uv.states) && uv.states >= 1 && uv.states <= 50)) {
@@ -206,6 +210,28 @@ export function draftProblems(d: Draft): string[] {
     }
   }
   if (!/^[+-]?\d+$/.test(d.priority.trim())) problems.push("The priority must be a whole number.");
+  return problems;
+}
+
+const ATOM_COUNT = { distance: 2, angle: 3, dihedral: 4 } as const;
+
+/** What keeps a scan from being submitted, in the service's terms (core/ts_settings.py). */
+export function scanProblems(scan: ScanChoice): string[] {
+  const problems: string[] = [];
+  let total = 1;
+  scan.coordinates.forEach((c, i) => {
+    const which = `Scan coordinate ${i + 1}`;
+    const need = ATOM_COUNT[c.kind];
+    if (c.atoms.length !== need || new Set(c.atoms).size !== need || c.atoms.some((a) => !Number.isInteger(a) || a < 1)) {
+      problems.push(`${which}: a ${c.kind} needs ${need} different atom numbers, counted from 1.`);
+    }
+    if (!(Number.isInteger(c.points) && c.points >= 2 && c.points <= 51)) problems.push(`${which}: the number of points must be a whole number from 2 to 51.`);
+    if (!Number.isFinite(c.start) || !Number.isFinite(c.stop) || c.start === c.stop) problems.push(`${which}: give two different values for the range.`);
+    else if (c.kind === "distance" && !(c.start >= 0.3 && c.stop >= 0.3 && c.start <= 10 && c.stop <= 10)) problems.push(`${which}: a distance scan runs between 0.3 and 10 Å.`);
+    else if (c.kind === "angle" && !(c.start >= 1 && c.stop >= 1 && c.start <= 179 && c.stop <= 179)) problems.push(`${which}: an angle scan runs between 1 and 179 degrees.`);
+    total *= c.points;
+  });
+  if (total > 441) problems.push(`This scan has ${total} points; a scan can have at most 441. Use fewer points per coordinate.`);
   return problems;
 }
 
@@ -232,7 +258,10 @@ export function toSubmission(d: Draft): SubmissionIn {
   }
   return {
     project: d.project,
-    input_toml: buildJobInput({ task: d.task, method: d.method, basis: d.basis }, molecules, d.uvVis, d.nmr),
+    // A transition state and a scan take no property step: it belongs at a minimum.
+    input_toml: buildJobInput({ task: d.task, method: d.method, basis: d.basis }, molecules,
+      d.task === "ts" || d.task === "scan" ? undefined : d.uvVis, d.task === "ts" || d.task === "scan" ? undefined : d.nmr,
+      { ts: d.ts ?? DEFAULT_TS, scan: d.scan ?? DEFAULT_SCAN }),
     files: {},
     target: d.target,
     device: d.device === "auto" ? null : d.device,

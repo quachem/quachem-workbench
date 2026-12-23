@@ -36,9 +36,15 @@ MAX_READ_BYTES = 1 << 20
 # UV-Vis step, its own SCF and the excited states (runner/excited.py). nmr: the NMR step, its
 # own SCF and the shielding tensors (runner/nmr.py). script: a script job's
 # script is running; its records may carry the latest message the script sent through
-# qcw_script.progress.
+# qcw_script.progress. ts_hessian: the analytic Hessian at a transition-state guess. ts_search: the
+# transition-state search, with a step per evaluation like an optimisation. irc: the intrinsic
+# reaction coordinate in both directions. irc_ends: the optimisations of the IRC's two ends.
+# scan: a relaxed scan, one constrained optimisation per point (runner/ts.py, irc.py, scan.py).
 Stage = Literal["scf", "optimisation", "final_scf", "hessian", "ir_intensities",
-                "excited_states", "nmr", "script"]
+                "excited_states", "nmr", "script", "ts_hessian", "ts_search", "irc", "irc_ends",
+                "scan"]
+# Stages whose records carry an optimisation step, an energy and gradient norms.
+STEP_STAGES = ("optimisation", "ts_search")
 MESSAGE_MAX_CHARS = 200
 
 # The stages each task runs, in the runner's order: runner/run.py runs the optimisation, then the
@@ -51,6 +57,9 @@ _PLANNED: dict[str, tuple[Stage, ...]] = {
     "opt": ("optimisation", "final_scf"),
     "freq": ("scf", "hessian", "ir_intensities"),
     "opt-freq": ("optimisation", "final_scf", "hessian", "ir_intensities"),
+    "ts": ("ts_hessian", "ts_search", "final_scf", "hessian", "ir_intensities", "irc",
+           "irc_ends"),
+    "scan": ("scan",),
     "script": ("script",),
 }
 
@@ -160,7 +169,7 @@ class ProgressTrail:
                 trail = ProgressTrail(record, trail.first_at, at)
             else:
                 trail = ProgressTrail(record, trail.first_at, trail.stage_started_at)
-            if (record.stage == "optimisation" and record.step is not None
+            if (record.stage in STEP_STAGES and record.step is not None
                     and record.energy_hartree is not None):
                 energies.append(record.energy_hartree)
         return ProgressTrail(trail.latest, trail.first_at, trail.stage_started_at,
@@ -200,13 +209,14 @@ class ProgressWriter:
         self._write(lambda: record)
 
     def optimisation_step(self, step: int, energy: float, gradient: Sequence[Sequence[float]],
-                          opt_convergence: Mapping[str, float]) -> None:
+                          opt_convergence: Mapping[str, float],
+                          stage: Stage = "optimisation") -> None:
         def build() -> ProgressRecord:
             rms, largest = gradient_norms(gradient)
             value = float(energy)
             change = None if self._last_energy is None else value - self._last_energy
             record = ProgressRecord(
-                at=self._clock(), stage="optimisation", step=step, energy_hartree=value,
+                at=self._clock(), stage=stage, step=step, energy_hartree=value,
                 energy_change_hartree=change, max_gradient_hartree_per_bohr=largest,
                 rms_gradient_hartree_per_bohr=rms,
                 thresholds=OptimisationThresholds.from_setting(opt_convergence))
@@ -284,6 +294,11 @@ _STAGE_TEXT: dict[str, str] = {
     "excited_states": "UV-Vis excited states",
     "nmr": "NMR shieldings",
     "script": "running your script",
+    "ts_hessian": "Hessian at the transition-state guess",
+    "ts_search": "transition-state search",
+    "irc": "reaction path (IRC) in both directions",
+    "irc_ends": "optimisation of the reaction path's ends",
+    "scan": "relaxed scan",
 }
 
 
@@ -297,9 +312,10 @@ def summary(record: ProgressRecord) -> str:
     """The record as one plain line, for the activity lines and the job list."""
     if record.stage == "script" and record.message:
         return f"{_STAGE_TEXT['script']}: {record.message}"
-    if record.stage != "optimisation" or record.step is None:
+    if record.stage not in STEP_STAGES or record.step is None:
         return _STAGE_TEXT[record.stage]
-    text = f"optimisation step {record.step}"
+    name = "optimisation" if record.stage == "optimisation" else "transition-state search"
+    text = f"{name} step {record.step}"
     if record.energy_hartree is None:
         return text
     text += f": energy {record.energy_hartree:.4f} hartree"

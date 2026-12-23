@@ -52,6 +52,23 @@ _ALL = [
              "S. Lehtola, C. Steigemann, M. J. T. Oliveira, M. A. L. Marques, Recent "
              "developments in libxc – A comprehensive library of functionals for density "
              "functional theory, SoftwareX 7, 1 (2018)."),
+    # Crossref confirmed on 2026-12-21: 10.1002/jcc.540150102, 10.1021/j100377a021,
+    # 10.1063/1.1749604, 10.1515/zpch-1932-1920 and 10.1002/chem.201200497.
+    Citation("bofill", "Bofill, 1994",
+             "J. M. Bofill, Updated Hessian matrix and the restricted step method for locating "
+             "transition structures, J. Comput. Chem. 15, 1 (1994)."),
+    Citation("gonzalez-schlegel", "Gonzalez and Schlegel, 1990",
+             "C. Gonzalez, H. B. Schlegel, Reaction path following in mass-weighted internal "
+             "coordinates, J. Phys. Chem. 94, 5523 (1990)."),
+    Citation("eyring", "Eyring, 1935",
+             "H. Eyring, The activated complex in chemical reactions, J. Chem. Phys. 3, 107 "
+             "(1935)."),
+    Citation("wigner", "Wigner, 1932",
+             "E. Wigner, Über das Überschreiten von Potentialschwellen bei chemischen "
+             "Reaktionen, Z. Phys. Chem. B 19, 203 (1932)."),
+    Citation("grimme-qrrho", "Grimme, 2012",
+             "S. Grimme, Supramolecular binding thermodynamics by dispersion-corrected density "
+             "functional theory, Chem. Eur. J. 18, 9955 (2012)."),
     Citation("geometric", "Wang and Song, 2016",
              "L.-P. Wang, C. Song, Geometry optimization made simple with translation and "
              "rotation coordinates, J. Chem. Phys. 144, 214108 (2016)."),

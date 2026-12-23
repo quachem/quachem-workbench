@@ -445,6 +445,46 @@ After the quantum-chemistry optimisation, two conformers count as one when their
 
 Candidates are ranked by the mean absolute difference from the measured shifts, by 13C when 13C shifts are given. DP4 is not applied, because its error distributions were fitted at other levels of theory. Is that ranking a useful aid?
 
+### D14. Transition-state search settings
+- Priority: yes
+- Now: geomeTRIC's partitioned rational-function step from an analytic Hessian at the guess, TRIC coordinates, trust radius 0.01 Å (at most 0.03 Å), the optimiser's convergence thresholds, no Hessian restart; the method's Hessian grid level
+- Check: A transition-state search starts from the analytic Hessian at the researcher's guess and stops at the optimiser's usual thresholds. Are these settings sound defaults, and should a failed search restart from a fresh Hessian by default?
+- Source: geomeTRIC 1.1.1 defaults for `transition=True`; `docs/decisions.md`, "Transition-state searches"
+- Set in: `core/ts_settings.py` (`TS_DEFAULTS`, `TS_FIXED`)
+- Checked by: nobody yet
+
+### D15. Classifying a saddle point
+- Priority: yes
+- Now: Every imaginary frequency counts; a message suggests a finer grid when every extra one is below 50i cm⁻¹
+- Check: A structure is shown as a transition state only with exactly one imaginary frequency and a residual gradient below the optimiser's thresholds. Is 50i cm⁻¹ a sensible line below which extra imaginary frequencies are likely grid noise?
+- Source: Workbench choice; `core/stationary.py`
+- Set in: `core/stationary.py` (`NOISE_THRESHOLD_CM1`)
+- Checked by: nobody yet
+
+### D16. IRC and its ends
+- Priority: yes
+- Now: Both directions, at most 300 steps each, then a full optimisation of each end; ends compared by bonding graph, with a note above 0.5 Å RMSD
+- Check: The IRC's ends are optimised and compared with the reactants and products by their bonding, and a fragment that matches but differs by more than 0.5 Å RMSD is noted as another conformation. Is bonding a sound test of "connects", and is 0.5 Å a useful threshold?
+- Source: Gonzalez and Schlegel, J. Phys. Chem. 1990, 94, 5523; `docs/decisions.md`, "Transition-state searches"
+- Set in: `core/ts_settings.py`; `chem/compare.py` (`CONFORMATION_NOTE_RMSD_ANGSTROM`)
+- Checked by: nobody yet
+
+### D17. Barrier thermochemistry: quasi-RRHO
+- Priority: yes
+- Now: RRHO by default; Grimme's quasi-RRHO entropy offered with ω₀ = 100 cm⁻¹, α = 4 and B_av = 1e-44 kg m²
+- Check: The quasi-RRHO Gibbs energies of a reaction set use ω₀ = 100 cm⁻¹ and α = 4, values taken from secondary descriptions and not yet checked against the paper's full text. Are they the values of Grimme, Chem. Eur. J. 2012, 18, 9955, and should quasi-RRHO be the default for barriers?
+- Source: Grimme, Chem. Eur. J. 2012, 18, 9955 (citation checked on Crossref; parameters unchecked)
+- Set in: `core/kinetics.py`; `web/app/src/chem/reaction.ts`
+- Checked by: nobody yet
+
+### D18. Standard state and rates
+- Priority: yes
+- Now: 1 atm by default, 1 mol/L offered; Eyring rates with κ = 1, the Wigner correction offered
+- Check: Barriers default to the gas-phase 1 atm standard state, and a bimolecular rate is shown only in the 1 mol/L standard state. Rates use Eyring's equation with a transmission coefficient of 1, and the Wigner correction is the only tunnelling correction. Are these the right defaults?
+- Source: Eyring, J. Chem. Phys. 1935, 3, 107; Wigner, Z. Phys. Chem. B 1932, 19, 203; `docs/decisions.md`, "Reaction sets"
+- Set in: `core/reaction_sets.py`; `core/kinetics.py`
+- Checked by: nobody yet
+
 ## Reference data and validation settings
 
 ### E1. Shimanouchi reference fundamentals

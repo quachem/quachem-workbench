@@ -14,6 +14,7 @@ import type {
   EnvironmentOut, EnvironmentSetupOut, JobScriptOut,
   NmrShiftsMatchOut, NmrAnnotationsOut, NmrAnnotationsIn, NmrReferenceOut, NmrSetAverage, NmrSetAnnotationsOut,
   NmrSetAnnotationsIn, NmrSetIn, NmrSetSubmissionOut,
+  BarrierTable, ReactionAnnotationsIn, ReactionAnnotationsOut, TsFromScanIn,
 } from "../types";
 import { CUSTOM_SCRIPT_NOTE, demoFinishedScript, demoRunningScript, type MockScript, readScriptTable, SCRIPT_TEMPLATES,
   scriptFromSubmission, scriptProgress, sha256Hex, standInScriptResult } from "./scripts";
@@ -32,12 +33,15 @@ import { compareIsomers, hillFormula, type IsomerInput } from "./isomers";
 import { BEST_MARGIN, bestMatch, COMMON_EXPLANATION, matchScore, PEAK_EXPLANATION, SPECTRUM_MATCH_NOTE, TRACE_EXPLANATION,
   type MeasuredInput } from "./spectrumMatch";
 import resultsJson from "./results.json";
+import reactionsJson from "./reactions.json";
 import { EMPTY_NMR_RECORD, mockJobNmr, NMR_VIEWS } from "./nmr";
 import { SEED_JOBS, SEED_PROJECTS, SEED_SETS, START } from "./seed";
 
 export { hillFormula };
 
 const RESULTS = resultsJson as unknown as Record<string, ResultOut>;
+const DEFAULT_REACTION_CHOICES: ReactionAnnotationsOut = { thermo: "rrho", standard_state: "1atm", wigner: false,
+  unit: "kj", updated_at: null };
 const METHODS = methodsJson as unknown as MethodsOut;
 const BASIS_NAMES = basisJson as unknown as [string, string, string][];
 
@@ -115,7 +119,7 @@ const START_MODE_HELP: Record<string, string> = {
 };
 const BOOT_COMMAND = "sudo qcw service install --at-boot";
 /** Seconds a job spends in each phase, by task. */
-const RUN_SECONDS: Record<Task, number> = { "single-point": 20, opt: 45, freq: 60, "opt-freq": 90 };
+const RUN_SECONDS: Record<Task, number> = { "single-point": 20, opt: 45, freq: 60, "opt-freq": 90, ts: 120, scan: 120 };
 const SUBMIT_SECONDS = 3;
 /** How long a mock script job runs before the stand-in engine's result is written. */
 const SCRIPT_RUN_SECONDS = 120;
@@ -233,6 +237,9 @@ interface MockSet {
   route: "cli" | "interface";
   actor: string | null;
   job_ids: string[];
+  /** "reaction" for the demo's reaction set, whose barrier tables reactions.json holds. */
+  set_kind?: "plain" | "nmr" | "reaction";
+  reaction?: ReactionAnnotationsOut;
 }
 
 export interface MockOptions {
@@ -334,12 +341,15 @@ const THRESHOLDS = { energy_hartree: 1e-6, rms_gradient_hartree_per_bohr: 3e-4, 
 const STAGE_SUMMARY: Record<ProgressOut["stage"], string> = { scf: "SCF on the starting structure",
   optimisation: "optimisation: SCF and gradient on the starting structure", final_scf: "SCF on the optimised structure",
   hessian: "frequencies (Hessian)", ir_intensities: "IR intensities", excited_states: "UV-Vis excited states",
-  nmr: "NMR shieldings", script: "running your script" };
+  nmr: "NMR shieldings", script: "running your script", ts_hessian: "Hessian at the transition-state guess",
+  ts_search: "transition-state search", irc: "reaction path (IRC) in both directions",
+  irc_ends: "optimisation of the reaction path's ends", scan: "relaxed scan" };
 const OPT_STEPS = 6;
 
 /** The stages each task runs, in the runner's order (core/progress.py, planned_stages). */
 const PLANNED: Record<Task, ProgressOut["stage"][]> = { "single-point": ["scf"], opt: ["optimisation", "final_scf"],
-  freq: ["scf", "hessian", "ir_intensities"], "opt-freq": ["optimisation", "final_scf", "hessian", "ir_intensities"] };
+  freq: ["scf", "hessian", "ir_intensities"], "opt-freq": ["optimisation", "final_scf", "hessian", "ir_intensities"],
+  ts: ["ts_hessian", "ts_search", "final_scf", "hessian", "ir_intensities", "irc", "irc_ends"], scan: ["scan"] };
 
 /** The stages a job runs: its task's, then "excited_states" when its input has a UV-Vis step. */
 const planned = (task: Task, uvVis: boolean): ProgressOut["stage"][] =>
@@ -1160,6 +1170,53 @@ export class MockWorkbench implements WorkbenchApi {
       method: old.out.method, basis: old.out.basis, uvVis: old.uvVis, uvVisDisplay: old.out.uv_vis_display });
     this.tick();
     return out;
+  }
+
+  async tsFromScan(jobId: string, body: TsFromScanIn): Promise<SubmissionOut> {
+    this.ready();
+    const scan = this.findJob(jobId);
+    const stored = RESULTS[scan.result]?.result.scan;
+    if (scan.out.task !== "scan" || !stored) throw new ApiError(404, `job ${jobId} is not a relaxed scan`);
+    if (scan.out.state !== "finished") throw new ApiError(409, "The scan has not finished.");
+    const index = body.point ?? stored.guess_point;
+    const point = index === null || index === undefined ? undefined : stored.points[index];
+    if (!point || !point.converged) {
+      throw new ApiError(422, `Point ${(index ?? 0) + 1} of the scan did not converge, so it cannot be used as a guess.`);
+    }
+    const out = this.create({ project_id: scan.out.project_id, task: "ts",
+      molecules: [{ name: `${scan.out.name}, transition-state search from point ${index! + 1}`, result: "job-hcn-ts",
+        atoms: scan.atoms }],
+      route: "interface", actor: null, approval_reasons: [], target: body.target ?? scan.out.target,
+      not_before: null, after: [], priority: body.priority ?? 0, set_name: null,
+      method: scan.out.method, basis: scan.out.basis });
+    this.tick();
+    return out;
+  }
+
+  private reactionSet(setId: string): MockSet {
+    const set = this.findSet(setId);
+    if (set.set_kind !== "reaction") throw new ApiError(404, `the job set ${set.name} is not a reaction set`);
+    return set;
+  }
+
+  async reactionTable(setId: string, choices: Partial<ReactionAnnotationsIn> = {}): Promise<BarrierTable> {
+    this.ready();
+    const saved = this.reactionSet(setId).reaction ?? DEFAULT_REACTION_CHOICES;
+    const key = `${choices.thermo ?? saved.thermo}/${choices.standard_state ?? saved.standard_state}/${String(choices.wigner ?? saved.wigner)}`;
+    return structuredClone((reactionsJson as Record<string, BarrierTable>)[key]!);
+  }
+
+  async reactionAnnotations(setId: string): Promise<ReactionAnnotationsOut> {
+    this.ready();
+    return structuredClone(this.reactionSet(setId).reaction ?? DEFAULT_REACTION_CHOICES);
+  }
+
+  async saveReactionAnnotations(setId: string, body: ReactionAnnotationsIn): Promise<ReactionAnnotationsOut> {
+    this.ready();
+    const set = this.reactionSet(setId);
+    set.reaction = { thermo: body.thermo ?? "rrho", standard_state: body.standard_state ?? "1atm",
+      wigner: body.wigner ?? false, unit: body.unit ?? "kj", updated_at: iso(this.clock.now()) };
+    return structuredClone(set.reaction);
   }
 
   /** Newest first by created_at; sets created together keep their order of submission. */
@@ -2006,7 +2063,8 @@ export class MockWorkbench implements WorkbenchApi {
     for (const s of SEED_SETS) {
       this.setsById.set(s.set_id, { set_id: s.set_id, project_id: s.project_id, name: s.name,
         created_at: at(s.created), route: s.route, actor: s.actor,
-        job_ids: SEED_JOBS.filter((j) => j.set_id === s.set_id).map((j) => j.job_id) });
+        job_ids: SEED_JOBS.filter((j) => j.set_id === s.set_id).map((j) => j.job_id),
+        set_kind: "set_kind" in s ? s.set_kind : "plain" });
     }
     SEED_JOBS.forEach((seed, index) => {
       const stored = RESULTS[seed.result]!;
@@ -2132,6 +2190,7 @@ export class MockWorkbench implements WorkbenchApi {
     return { set_id: set.set_id, project_id: set.project_id, name: set.name,
       created_at: set.created_at, route: set.route, actor: set.actor,
       kind: set.job_ids.some((id) => this.jobsById.get(id)!.out.kind === "script") ? "script" : "calculation",
+      set_kind: set.set_kind ?? "plain",
       jobs: set.job_ids.map((id) => structuredClone(this.jobsById.get(id)!.out)) };
   }
 

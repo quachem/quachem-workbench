@@ -565,6 +565,8 @@
             "excited_states_not_converged",
             "ground_state_unstable",
             "engine_version_unsupported",
+            "ts_search_not_converged",
+            "scan_not_converged",
             "nmr_not_converged"
           ],
           "title": "Reason",
@@ -682,6 +684,213 @@
         "largest_pool_bytes"
       ],
       "title": "GpuMemoryUse",
+      "type": "object"
+    },
+    "Irc": {
+      "additionalProperties": false,
+      "description": "The intrinsic reaction coordinate from the saddle point in both directions (geomeTRIC\nirc=True), and the optimised structure at each end.",
+      "properties": {
+        "ends": {
+          "description": "The forward end, then the backward end.",
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "$ref": "#/$defs/IrcEnd"
+            },
+            {
+              "$ref": "#/$defs/IrcEnd"
+            }
+          ],
+          "title": "Ends",
+          "type": "array"
+        },
+        "evaluations": {
+          "minimum": 0,
+          "title": "Evaluations",
+          "type": "integer"
+        },
+        "points": {
+          "items": {
+            "$ref": "#/$defs/IrcPoint"
+          },
+          "title": "Points",
+          "type": "array"
+        },
+        "problem": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Problem"
+        },
+        "topology_step": {
+          "description": "True when the runner built the molecule's topology before the IRC, which geomeTRIC 1.1.1 needs with a custom engine.",
+          "title": "Topology Step",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "points",
+        "ends",
+        "evaluations",
+        "topology_step"
+      ],
+      "title": "Irc",
+      "type": "object"
+    },
+    "IrcEnd": {
+      "additionalProperties": false,
+      "properties": {
+        "bonds": {
+          "description": "0-based bonds of the same structure.",
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array"
+          },
+          "title": "Bonds",
+          "type": "array"
+        },
+        "direction": {
+          "enum": [
+            "forward",
+            "backward"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "fragments": {
+          "description": "Formulas of the fragments of the optimised end, or of the last IRC point.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Fragments",
+          "type": "array"
+        },
+        "last_energy_hartree": {
+          "title": "Last Energy Hartree",
+          "type": "number"
+        },
+        "optimisation_converged": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Optimisation Converged"
+        },
+        "optimised": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Molecule"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "optimised_energy_hartree": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Optimised Energy Hartree"
+        },
+        "problem": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Problem"
+        }
+      },
+      "required": [
+        "direction",
+        "last_energy_hartree",
+        "optimised",
+        "optimised_energy_hartree",
+        "optimisation_converged",
+        "fragments",
+        "bonds"
+      ],
+      "title": "IrcEnd",
+      "type": "object"
+    },
+    "IrcPoint": {
+      "additionalProperties": false,
+      "properties": {
+        "coordinates_angstrom": {
+          "items": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "title": "Coordinates Angstrom",
+          "type": "array"
+        },
+        "direction": {
+          "enum": [
+            "forward",
+            "backward"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "energy_hartree": {
+          "title": "Energy Hartree",
+          "type": "number"
+        },
+        "path_bohr_amu": {
+          "description": "Mass-weighted distance from the saddle point along this direction, in bohr amu^1/2.",
+          "minimum": 0,
+          "title": "Path Bohr Amu",
+          "type": "number"
+        }
+      },
+      "required": [
+        "direction",
+        "path_bohr_amu",
+        "energy_hartree",
+        "coordinates_angstrom"
+      ],
+      "title": "IrcPoint",
       "type": "object"
     },
     "Molecule": {
@@ -1214,6 +1423,36 @@
           "default": null,
           "title": "Settings Nmr"
         },
+        "settings_scan": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/ResolvedSetting"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Settings Scan"
+        },
+        "settings_ts": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/ResolvedSetting"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Settings Ts"
+        },
         "settings_uv_vis": {
           "anyOf": [
             {
@@ -1349,6 +1588,205 @@
         "provisional"
       ],
       "title": "ResolvedSetting",
+      "type": "object"
+    },
+    "Scan": {
+      "additionalProperties": false,
+      "description": "A relaxed scan: one constrained optimisation per grid point, in visiting order.",
+      "properties": {
+        "coordinates": {
+          "items": {
+            "$ref": "#/$defs/ScanCoordinate"
+          },
+          "maxItems": 2,
+          "minItems": 1,
+          "title": "Coordinates",
+          "type": "array"
+        },
+        "guess_point": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Index into points of the guess.",
+          "title": "Guess Point"
+        },
+        "guess_warning": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Guess Warning"
+        },
+        "points": {
+          "description": "In visiting (serpentine) order.",
+          "items": {
+            "$ref": "#/$defs/ScanPoint"
+          },
+          "title": "Points",
+          "type": "array"
+        },
+        "saddle_points": {
+          "default": [],
+          "description": "Two-coordinate scans: indices into points of the discrete saddle points, lowest first.",
+          "items": {
+            "type": "integer"
+          },
+          "title": "Saddle Points",
+          "type": "array"
+        }
+      },
+      "required": [
+        "coordinates",
+        "points",
+        "guess_point",
+        "guess_warning"
+      ],
+      "title": "Scan",
+      "type": "object"
+    },
+    "ScanCoordinate": {
+      "additionalProperties": false,
+      "properties": {
+        "atoms": {
+          "description": "1-based atom numbers.",
+          "items": {
+            "type": "integer"
+          },
+          "title": "Atoms",
+          "type": "array"
+        },
+        "kind": {
+          "enum": [
+            "distance",
+            "angle",
+            "dihedral"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "unit": {
+          "enum": [
+            "angstrom",
+            "degree"
+          ],
+          "title": "Unit",
+          "type": "string"
+        },
+        "values": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Values",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "atoms",
+        "values",
+        "unit"
+      ],
+      "title": "ScanCoordinate",
+      "type": "object"
+    },
+    "ScanPoint": {
+      "additionalProperties": false,
+      "properties": {
+        "achieved": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Achieved"
+        },
+        "converged": {
+          "title": "Converged",
+          "type": "boolean"
+        },
+        "coordinates_angstrom": {
+          "anyOf": [
+            {
+              "items": {
+                "maxItems": 3,
+                "minItems": 3,
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Coordinates Angstrom"
+        },
+        "energy_hartree": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Energy Hartree"
+        },
+        "grid_index": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Grid Index",
+          "type": "array"
+        },
+        "steps": {
+          "minimum": 0,
+          "title": "Steps",
+          "type": "integer"
+        },
+        "targets": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Targets",
+          "type": "array"
+        }
+      },
+      "required": [
+        "grid_index",
+        "targets",
+        "achieved",
+        "energy_hartree",
+        "converged",
+        "steps",
+        "coordinates_angstrom"
+      ],
+      "title": "ScanPoint",
       "type": "object"
     },
     "Solvation": {
@@ -1506,7 +1944,9 @@
         "single-point",
         "opt",
         "freq",
-        "opt-freq"
+        "opt-freq",
+        "ts",
+        "scan"
       ],
       "title": "Task",
       "type": "string"
@@ -1522,6 +1962,19 @@
         "entropy_hartree_per_k": {
           "title": "Entropy Hartree Per K",
           "type": "number"
+        },
+        "excluded_imaginary_cm1": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The imaginary frequency (cm^-1, negative) left out of the vibrational terms at a first-order saddle point in a ts job; null otherwise.",
+          "title": "Excluded Imaginary Cm1"
         },
         "gibbs_hartree": {
           "description": "Absolute Gibbs energy G = H - TS, including the electronic energy E0.",
@@ -1566,6 +2019,76 @@
       "title": "Thermochemistry",
       "type": "object"
     },
+    "TsSearch": {
+      "additionalProperties": false,
+      "description": "A transition-state search: what the analytic Hessian showed at the guess, and the steps\ngeomeTRIC took (transition=True) to the saddle point.",
+      "properties": {
+        "converged": {
+          "title": "Converged",
+          "type": "boolean"
+        },
+        "guess_imaginary_count": {
+          "description": "Imaginary frequencies of the projected Hessian at the guess.",
+          "minimum": 0,
+          "title": "Guess Imaginary Count",
+          "type": "integer"
+        },
+        "guess_lowest_frequencies_cm1": {
+          "description": "The three lowest frequencies at the guess, imaginary ones negative.",
+          "items": {
+            "type": "number"
+          },
+          "title": "Guess Lowest Frequencies Cm1",
+          "type": "array"
+        },
+        "guess_molecule_hash": {
+          "title": "Guess Molecule Hash",
+          "type": "string"
+        },
+        "guess_source": {
+          "default": "structure",
+          "enum": [
+            "structure",
+            "interpolation"
+          ],
+          "title": "Guess Source",
+          "type": "string"
+        },
+        "hessian_route": {
+          "description": "file: the runner's analytic Hessian at the guess, passed to geomeTRIC as a file; pyscf: PySCF computed it for geomeTRIC.",
+          "enum": [
+            "file",
+            "pyscf"
+          ],
+          "title": "Hessian Route",
+          "type": "string"
+        },
+        "restarts": {
+          "description": "Searches restarted with a new analytic Hessian.",
+          "minimum": 0,
+          "title": "Restarts",
+          "type": "integer"
+        },
+        "trajectory": {
+          "items": {
+            "$ref": "#/$defs/OptimisationStep"
+          },
+          "title": "Trajectory",
+          "type": "array"
+        }
+      },
+      "required": [
+        "guess_molecule_hash",
+        "guess_imaginary_count",
+        "guess_lowest_frequencies_cm1",
+        "converged",
+        "restarts",
+        "trajectory",
+        "hessian_route"
+      ],
+      "title": "TsSearch",
+      "type": "object"
+    },
     "Vibrations": {
       "description": "Harmonic frequencies in cm^-1; an imaginary frequency is stored as a negative number.\n\nA structure is a minimum only when it is a stationary point (``residual_gradient``) and\nhas no imaginary frequency.",
       "properties": {
@@ -1582,6 +2105,37 @@
           },
           "title": "Ir Intensities Km Mol",
           "type": "array"
+        },
+        "normal_modes": {
+          "anyOf": [
+            {
+              "items": {
+                "items": {
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Normal Modes"
         },
         "residual_gradient": {
           "$ref": "#/$defs/ResidualGradient"
@@ -1714,6 +2268,17 @@
       "title": "Ground State Complete",
       "type": "boolean"
     },
+    "irc": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Irc"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
     "job_id": {
       "title": "Job Id",
       "type": "string"
@@ -1805,6 +2370,17 @@
       "title": "Result Id",
       "type": "string"
     },
+    "scan": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Scan"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
     "scf_converged": {
       "anyOf": [
         {
@@ -1857,6 +2433,17 @@
       ],
       "default": null,
       "title": "Thermochemistry Warning"
+    },
+    "ts_search": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/TsSearch"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "vibrations": {
       "anyOf": [

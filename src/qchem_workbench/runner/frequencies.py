@@ -1,5 +1,4 @@
 import numpy as np
-from scipy.constants import physical_constants
 
 from ..core.calculation import ResolvedCalculation
 from ..core.progress import ProgressWriter
@@ -10,6 +9,8 @@ from .symmetry import BOHR_IN_ANGSTROM, Symmetry, SymmetryUndetermined, point_gr
 
 
 def _ir_unit_km_mol() -> float:
+    from scipy.constants import physical_constants
+
     # Same expression as pyscf.prop.infrared.rhf.kernel_ir (pinned commit 4eee5a43).
     alpha = physical_constants["fine-structure constant"][0]
     amu = physical_constants["atomic mass constant"][0]
@@ -179,9 +180,10 @@ def residual_gradient(mf, calc: ResolvedCalculation) -> ResidualGradient:
 
 
 def vibrational_analysis(mf, calc: ResolvedCalculation, device: str,
-                         progress: ProgressWriter | None = None):
-    """Return the Vibrations of ``mf`` (frequencies, IR intensities and residual gradient) and
-    the harmonic frequencies in atomic units that RRHO thermochemistry takes."""
+                         progress: ProgressWriter | None = None, *, return_hessian: bool = False):
+    """Return the Vibrations of ``mf`` (frequencies, IR intensities, residual gradient and
+    normal modes) and the harmonic frequencies in atomic units that RRHO thermochemistry takes,
+    and with return_hessian the (natm, natm, 3, 3) Hessian as a third element."""
     from pyscf.hessian import thermo
 
     mol = mf.mol
@@ -194,12 +196,26 @@ def vibrational_analysis(mf, calc: ResolvedCalculation, device: str,
     intensities = _intensities_from_dipole_derivatives(
         dipole_derivatives, np.asarray(modes["norm_mode"]), mol.natm
     )
+    # norm_mode is (modes, atoms, 3): Cartesian displacements, in the order of the frequencies.
+    norm_mode = np.asarray(modes["norm_mode"], dtype=float).reshape(len(frequencies), mol.natm, 3)
     vibrations = Vibrations(
         frequencies_cm1=[float(f) for f in frequencies],
         ir_intensities_km_mol=[float(i) for i in intensities],
         residual_gradient=gradient,
+        normal_modes=[[tuple(float(v) for v in row) for row in mode] for mode in norm_mode],
     )
+    if return_hessian:
+        return vibrations, modes["freq_au"], hessian
     return vibrations, modes["freq_au"]
+
+
+def real_mode_frequencies_au(freq_au) -> np.ndarray:
+    """The positive real entries of PySCF's harmonic frequencies. With imaginary_freq=False,
+    PySCF returns an imaginary mode as a negative real number, and RRHO thermochemistry at a
+    first-order saddle leaves that mode out."""
+    values = np.asarray(freq_au)
+    values = values.real if np.iscomplexobj(values) else values
+    return values[values > 0]
 
 
 def molecular_symmetry(mol, calc: ResolvedCalculation) -> Symmetry:
@@ -226,7 +242,8 @@ def symmetry_warning(calc: ResolvedCalculation, exc: Exception) -> str:
 
 
 def rrho_thermochemistry(mf, freq_au, calc: ResolvedCalculation,
-                         symmetry: Symmetry | None = None) -> Thermochemistry:
+                         symmetry: Symmetry | None = None,
+                         excluded_imaginary_cm1: float | None = None) -> Thermochemistry:
     """Rigid-rotor harmonic-oscillator thermochemistry from PySCF's ``thermo.thermo``, with the
     workbench's symmetry number.
 
@@ -258,24 +275,42 @@ def rrho_thermochemistry(mf, freq_au, calc: ResolvedCalculation,
         gibbs_hartree=float(data["G_tot"][0]) - t * shift,
         entropy_hartree_per_k=float(data["S_tot"][0]) + shift,
         point_group=symmetry.point_group, symmetry_number=symmetry.symmetry_number,
+        excluded_imaginary_cm1=excluded_imaginary_cm1,
     )
 
 
 def harmonic_analysis_with_ir(mf, calc: ResolvedCalculation, device: str,
-                              progress: ProgressWriter | None = None):
+                              progress: ProgressWriter | None = None, *,
+                              saddle_allowed: bool = False, return_hessian: bool = False):
     """Return the Vibrations, the Thermochemistry or None, and a warning that explains why a
-    minimum has no thermochemistry, or None. progress, when given, records the Hessian and
-    IR-intensity stages as they start."""
-    vibrations, freq_au = vibrational_analysis(mf, calc, device, progress)
+    minimum has no thermochemistry, or None; with return_hessian, the (natm, natm, 3, 3)
+    Hessian as a fourth element. progress, when given, records the Hessian and IR-intensity
+    stages as they start.
+
+    saddle_allowed (ts jobs): a first-order saddle point also gets RRHO thermochemistry, from
+    its real modes only, with the imaginary frequency recorded in excluded_imaginary_cm1."""
+    vibrations, freq_au, hessian = vibrational_analysis(mf, calc, device, progress,
+                                                        return_hessian=True)
+
+    def out(thermo, warning):
+        return (vibrations, thermo, warning, hessian) if return_hessian else (
+            vibrations, thermo, warning)
+
     # RRHO thermochemistry assumes a stationary minimum, so it is computed only for a minimum:
     # no imaginary frequency and a residual gradient below the optimiser's thresholds (project
-    # lead, 2026-11-23, provisional; docs/decisions.md).
-    if not vibrations.is_minimum:
-        return vibrations, None, None
+    # lead, 2026-11-23, provisional; docs/decisions.md). A ts job also takes a first-order
+    # saddle, without its imaginary mode.
+    saddle = saddle_allowed and vibrations.stationary_point == "first-order saddle"
+    if not (vibrations.is_minimum or saddle):
+        return out(None, None)
     try:
         symmetry = molecular_symmetry(mf.mol, calc)
     except SymmetryUndetermined as exc:
         # The frequencies do not depend on the symmetry number, so only the thermochemistry
         # is withheld.
-        return vibrations, None, symmetry_warning(calc, exc)
-    return vibrations, rrho_thermochemistry(mf, freq_au, calc, symmetry), None
+        return out(None, symmetry_warning(calc, exc))
+    if saddle:
+        excluded = min(vibrations.frequencies_cm1)
+        return out(rrho_thermochemistry(mf, real_mode_frequencies_au(freq_au), calc, symmetry,
+                                        excluded_imaginary_cm1=excluded), None)
+    return out(rrho_thermochemistry(mf, freq_au, calc, symmetry), None)

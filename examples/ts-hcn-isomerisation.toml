@@ -1,0 +1,23 @@
+# A reaction set for HCN -> HNC: the reactant and product are optimised with frequencies, the
+# guess is searched for a transition state with an IRC, and the barrier table compares them.
+# Submit with: qcw sets reaction-submit examples/ts-hcn-isomerisation.toml --project PROJECT
+# then: qcw sets barrier SET
+# HF/def2-SVP runs in seconds; leave method and basis out for the default r2SCAN-3c.
+[calculation]
+method = "hf"
+basis = "def2-svp"
+
+[[molecule]]
+name = "HCN"
+role = "reactant"
+xyz = "3\n\nC 0 0 0\nN 1.156 0 0\nH -1.065 0 0"
+
+[[molecule]]
+name = "Transition-state guess"
+role = "ts"
+xyz = "3\n\nC 0 0 0\nN 1.18 0 0\nH 0.40 1.13 0"
+
+[[molecule]]
+name = "HNC"
+role = "product"
+xyz = "3\n\nC 1.17 0 0\nN 0 0 0\nH -0.995 0 0"

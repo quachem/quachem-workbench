@@ -343,6 +343,47 @@ def test_an_auto_job_on_a_target_without_a_gpu_runs_on_the_cpu_without_a_warning
     assert prov.device_reason.startswith("no NVIDIA GPU was found")
 
 
+def test_a_failed_ts_search_keeps_its_trajectory_and_last_structure(
+    monkeypatch, tmp_path, water, image_env,
+):
+    from helpers import ts_search_block
+
+    moved = water.with_coordinates([(x + 0.01, y, z) for x, y, z in water.coordinates_angstrom])
+
+    def fake_execute(bundle, devices, fields, progress):
+        fields["ts_search"] = ts_search_block(converged=False, steps=3)
+        raise CalculationFailed("ts_search_not_converged", "not converged",
+                                partial_molecule=moved)
+
+    monkeypatch.setattr(run_module, "_execute", fake_execute)
+    result = run_bundle_for(tmp_path, water, task="ts", method="hf", basis="def2-svp",
+                            device="cpu")
+    assert (result.status, result.failure.reason) == ("failed", "ts_search_not_converged")
+    assert result.final_molecule.content_hash == moved.content_hash
+    assert len(result.ts_search.trajectory) == 3 and result.vibrations is None
+
+
+def test_a_scan_result_records_its_resolved_scan_settings(monkeypatch, tmp_path, water, image_env):
+    from helpers import scan_result
+
+    block = scan_result().scan
+
+    def fake_execute(bundle, devices, fields, progress):
+        fields["scan"] = block
+        fields["final_molecule"] = water
+        fields["energy_hartree"] = -76.2
+
+    monkeypatch.setattr(run_module, "_execute", fake_execute)
+    result = run_bundle_for(tmp_path, water, task="scan", method="hf", basis="def2-svp",
+                            device="cpu", scan={"coordinates": [
+                                {"kind": "distance", "atoms": [1, 2], "start": 0.9,
+                                 "stop": 1.1, "points": 3}]})
+    assert result.status == "completed"
+    assert result.provenance.settings_scan["coordinates"].value == [
+        {"kind": "distance", "atoms": [1, 2], "start": 0.9, "stop": 1.1, "points": 3}]
+    assert [p.energy_hartree for p in result.scan.points] == [-76.0, -76.1, -76.2]
+
+
 @pytest.fixture
 def nmr_engine(monkeypatch):
     """The host's packages lack pyscf-properties, which the engine image installs; these tests

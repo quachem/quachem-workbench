@@ -1,0 +1,1186 @@
+{
+  "qrrho/1M/false": {
+    "choices": {
+      "standard_state": "1M",
+      "thermo": "qrrho",
+      "wigner": false
+    },
+    "connection": {
+      "backward": {
+        "compared_with": "reactant",
+        "job_ids": [
+          "job-hcn"
+        ],
+        "note": null,
+        "rmsd_angstrom": [
+          0.0
+        ],
+        "same_bonding": true,
+        "unmatched_end": [],
+        "unmatched_reference": []
+      },
+      "forward": {
+        "compared_with": "product",
+        "job_ids": [
+          "job-hnc"
+        ],
+        "note": null,
+        "rmsd_angstrom": [
+          0.0
+        ],
+        "same_bonding": true,
+        "unmatched_end": [],
+        "unmatched_reference": []
+      },
+      "text": "The IRC connects this transition state to the reactants and to the products.",
+      "verdict": "connects"
+    },
+    "diagram": [
+      {
+        "label": "Reactants",
+        "relative_kj": 0.0,
+        "role": "reactant"
+      },
+      {
+        "label": "Transition state",
+        "relative_kj": 175.32313038849978,
+        "role": "ts"
+      },
+      {
+        "label": "Products",
+        "relative_kj": 24.233125817656436,
+        "role": "product"
+      }
+    ],
+    "diagram_quantity": "G (quasi-RRHO)",
+    "imaginary_cm1": -1345.8,
+    "members": [
+      {
+        "count": 1,
+        "energy_hartree": -92.8013889099,
+        "job_id": "job-hcn",
+        "name": "HCN isomerisation: HCN",
+        "role": "reactant",
+        "state": "finished",
+        "stationary_point": "minimum"
+      },
+      {
+        "count": 1,
+        "energy_hartree": -92.72140066,
+        "job_id": "job-hcn-ts",
+        "name": "HCN isomerisation: transition state",
+        "role": "ts",
+        "state": "finished",
+        "stationary_point": "first-order saddle"
+      },
+      {
+        "count": 1,
+        "energy_hartree": -92.7858171779,
+        "job_id": "job-hnc",
+        "name": "HCN isomerisation: HNC",
+        "role": "product",
+        "state": "finished",
+        "stationary_point": "minimum"
+      }
+    ],
+    "methods_sentences": "Barriers were computed from the electronic energies and Gibbs energies at 298.15 K of the structures in this set, with Gibbs energies in the 1 mol/L standard state. The intrinsic reaction coordinate was followed in both directions {cite:gonzalez-schlegel}, and its end points were optimised and found to correspond to the reactant and product. Vibrational entropies use the quasi-RRHO treatment of Grimme {cite:grimme-qrrho} with a 100 cm\u207b\u00b9 cut-off. Rate constants were estimated from transition-state theory {cite:eyring}. All values refer to the gas phase.",
+    "notes": [
+      "Tunnelling and recrossing are neglected (transmission coefficient 1).",
+      "Gibbs energies refer to the 1 mol/L standard state at 298.15 K."
+    ],
+    "pressure_pa": 101325.0,
+    "rates": [
+      {
+        "direction": "forward",
+        "half_life_s": 5.792245312822907e+17,
+        "k": 1.1966813267135836e-18,
+        "kappa": 1.0,
+        "unit": "s^-1"
+      },
+      {
+        "direction": "reverse",
+        "half_life_s": 32914478814001.875,
+        "k": 2.1059035583607032e-14,
+        "kappa": 1.0,
+        "unit": "s^-1"
+      }
+    ],
+    "refusal": null,
+    "rows": [
+      {
+        "forward_from_complex_kj": null,
+        "forward_kj": 210.00912127500027,
+        "quantity": "E",
+        "reaction_kj": 40.883576752058225,
+        "reverse_kj": 169.12554452294205
+      },
+      {
+        "forward_from_complex_kj": null,
+        "forward_kj": 175.3229219871552,
+        "quantity": "E+ZPE",
+        "reaction_kj": 24.233234511289094,
+        "reverse_kj": 151.0896874758661
+      },
+      {
+        "forward_from_complex_kj": null,
+        "forward_kj": 175.3229219871552,
+        "quantity": "H",
+        "reaction_kj": 24.233234511289094,
+        "reverse_kj": 151.0896874758661
+      },
+      {
+        "forward_from_complex_kj": null,
+        "forward_kj": 175.3229219871552,
+        "quantity": "G (RRHO)",
+        "reaction_kj": 24.233234511289094,
+        "reverse_kj": 151.0896874758661
+      },
+      {
+        "forward_from_complex_kj": null,
+        "forward_kj": 175.32313038849978,
+        "quantity": "G (quasi-RRHO)",
+        "reaction_kj": 24.233125817656436,
+        "reverse_kj": 151.09000457084332
+      }
+    ],
+    "set_id": "set-hcn",
+    "temperature_k": 298.15,
+    "warnings": []
+  },
+  "qrrho/1M/true": {
+    "choices": {
+      "standard_state": "1M",
+      "thermo": "qrrho",
+      "wigner": true
+    },
+    "connection": {
+      "backward": {
+        "compared_with": "reactant",
+        "job_ids": [
+          "job-hcn"
+        ],
+        "note": null,
+        "rmsd_angstrom": [
+          0.0
+        ],
+        "same_bonding": true,
+        "unmatched_end": [],
+        "unmatched_reference": []
+      },
+      "forward": {
+        "compared_with": "product",
+        "job_ids": [
+          "job-hnc"
+        ],
+        "note": null,
+        "rmsd_angstrom": [
+          0.0
+        ],
+        "same_bonding": true,
+        "unmatched_end": [],
+        "unmatched_reference": []
+      },
+      "text": "The IRC connects this transition state to the reactants and to the products.",
+      "verdict": "connects"
+    },
+    "diagram": [
+      {
+        "label": "Reactants",
+        "relative_kj": 0.0,
+        "role": "reactant"
+      },
+      {
+        "label": "Transition state",
+        "relative_kj": 175.32313038849978,
+        "role": "ts"
+      },
+      {
+        "label": "Products",
+        "relative_kj": 24.233125817656436,
+        "role": "product"
+      }
+    ],
+    "diagram_quantity": "G (quasi-RRHO)",
+    "imaginary_cm1": -1345.8,
+    "members": [
+      {
+        "count": 1,
+        "energy_hartree": -92.8013889099,
+        "job_id": "job-hcn",
+        "name": "HCN isomerisation: HCN",
+        "role": "reactant",
+        "state": "finished",
+        "stationary_point": "minimum"
+      },
+      {
+        "count": 1,
+        "energy_hartree": -92.72140066,
+        "job_id": "job-hcn-ts",
+        "name": "HCN isomerisation: transition state",
+        "role": "ts",
+        "state": "finished",
+        "stationary_point": "first-order saddle"
+      },
+      {
+        "count": 1,
+        "energy_hartree": -92.7858171779,
+        "job_id": "job-hnc",
+        "name": "HCN isomerisation: HNC",
+        "role": "product",
+        "state": "finished",
+        "stationary_point": "minimum"
+      }
+    ],
+    "methods_sentences": "Barriers were computed from the electronic energies and Gibbs energies at 298.15 K of the structures in this set, with Gibbs energies in the 1 mol/L standard state. The intrinsic reaction coordinate was followed in both directions {cite:gonzalez-schlegel}, and its end points were optimised and found to correspond to the reactant and product. Vibrational entropies use the quasi-RRHO treatment of Grimme {cite:grimme-qrrho} with a 100 cm\u207b\u00b9 cut-off. Rate constants were estimated from transition-state theory {cite:eyring} with the Wigner tunnelling correction {cite:wigner}. All values refer to the gas phase.",
+    "notes": [
+      "Tunnelling is included only through the Wigner correction (\u03ba = 2.76), and recrossing is neglected.",
+      "Gibbs energies refer to the 1 mol/L standard state at 298.15 K."
+    ],
+    "pressure_pa": 101325.0,
+    "rates": [
+      {
+        "direction": "forward",
+        "half_life_s": 2.1006293742399546e+17,
+        "k": 3.2997119294817937e-18,
+        "kappa": 2.757385659675756,
+        "unit": "s^-1"
+      },
+      {
+        "direction": "reverse",
+        "half_life_s": 11936842675054.865,
+        "k": 5.806788272483949e-14,
+        "kappa": 2.757385659675756,
+        "unit": "s^-1"
+      }
+    ],
+    "refusal": null,
+    "rows": [
+      {
+        "forward_from_complex_kj": null,
+        "forward_kj": 210.00912127500027,
+        "quantity": "E",
+        "reaction_kj": 40.883576752058225,
+        "reverse_kj": 169.12554452294205
+      },
+      {
+        "forward_from_complex_kj": null,
+        "forward_kj": 175.3229219871552,
+        "quantity": "E+ZPE",
+        "reaction_kj": 24.233234511289094,
+        "reverse_kj": 151.0896874758661
+      },
+      {
+        "forward_from_complex_kj": null,
+        "forward_kj": 175.3229219871552,
+        "quantity": "H",
+        "reaction_kj": 24.233234511289094,
+        "reverse_kj": 151.0896874758661
+      },
+      {
+        "forward_from_complex_kj": null,
+        "forward_kj": 175.3229219871552,
+        "quantity": "G (RRHO)",
+        "reaction_kj": 24.233234511289094,
+        "reverse_kj": 151.0896874758661
+      },
+      {
+        "forward_from_complex_kj": null,
+        "forward_kj": 175.32313038849978,
+        "quantity": "G (quasi-RRHO)",
+        "reaction_kj": 24.233125817656436,
+        "reverse_kj": 151.09000457084332
+      }
+    ],
+    "set_id": "set-hcn",
+    "temperature_k": 298.15,
+    "warnings": []
+  },
+  "qrrho/1atm/false": {
+    "choices": {
+      "standard_state": "1atm",
+      "thermo": "qrrho",
+      "wigner": false
+    },
+    "connection": {
+      "backward": {
+        "compared_with": "reactant",
+        "job_ids": [
+          "job-hcn"
+        ],
+        "note": null,
+        "rmsd_angstrom": [
+          0.0
+        ],
+        "same_bonding": true,
+        "unmatched_end": [],
+        "unmatched_reference": []
+      },
+      "forward": {
+        "compared_with": "product",
+        "job_ids": [
+          "job-hnc"
+        ],
+        "note": null,
+        "rmsd_angstrom": [
+          0.0
+        ],
+        "same_bonding": true,
+        "unmatched_end": [],
+        "unmatched_reference": []
+      },
+      "text": "The IRC connects this transition state to the reactants and to the products.",
+      "verdict": "connects"
+    },
+    "diagram": [
+      {
+        "label": "Reactants",
+        "relative_kj": 0.0,
+        "role": "reactant"
+      },
+      {
+        "label": "Transition state",
+        "relative_kj": 175.32313038849978,
+        "role": "ts"
+      },
+      {
+        "label": "Products",
+        "relative_kj": 24.233125817656436,
+        "role": "product"
+      }
+    ],
+    "diagram_quantity": "G (quasi-RRHO)",
+    "imaginary_cm1": -1345.8,
+    "members": [
+      {
+        "count": 1,
+        "energy_hartree": -92.8013889099,
+        "job_id": "job-hcn",
+        "name": "HCN isomerisation: HCN",
+        "role": "reactant",
+        "state": "finished",
+        "stationary_point": "minimum"
+      },
+      {
+        "count": 1,
+        "energy_hartree": -92.72140066,
+        "job_id": "job-hcn-ts",
+        "name": "HCN isomerisation: transition state",
+        "role": "ts",
+        "state": "finished",
+        "stationary_point": "first-order saddle"
+      },
+      {
+        "count": 1,
+        "energy_hartree": -92.7858171779,
+        "job_id": "job-hnc",
+        "name": "HCN isomerisation: HNC",
+        "role": "product",
+        "state": "finished",
+        "stationary_point": "minimum"
+      }
+    ],
+    "methods_sentences": "Barriers were computed from the electronic energies and Gibbs energies at 298.15 K of the structures in this set. The intrinsic reaction coordinate was followed in both directions {cite:gonzalez-schlegel}, and its end points were optimised and found to correspond to the reactant and product. Vibrational entropies use the quasi-RRHO treatment of Grimme {cite:grimme-qrrho} with a 100 cm\u207b\u00b9 cut-off. Rate constants were estimated from transition-state theory {cite:eyring}. All values refer to the gas phase.",
+    "notes": [
+      "Tunnelling and recrossing are neglected (transmission coefficient 1).",
+      "Gibbs energies refer to the 1 atm standard state at 298.15 K."
+    ],
+    "pressure_pa": 101325.0,
+    "rates": [
+      {
+        "direction": "forward",
+        "half_life_s": 5.792245312822907e+17,
+        "k": 1.1966813267135836e-18,
+        "kappa": 1.0,
+        "unit": "s^-1"
+      },
+      {
+        "direction": "reverse",
+        "half_life_s": 32914478814001.875,
+        "k": 2.1059035583607032e-14,
+        "kappa": 1.0,
+        "unit": "s^-1"
+      }
+    ],
+    "refusal": null,
+    "rows": [
+      {
+        "forward_from_complex_kj": null,
+        "forward_kj": 210.00912127500027,
+        "quantity": "E",
+        "reaction_kj": 40.883576752058225,
+        "reverse_kj": 169.12554452294205
+      },
+      {
+        "forward_from_complex_kj": null,
+        "forward_kj": 175.3229219871552,
+        "quantity": "E+ZPE",
+        "reaction_kj": 24.233234511289094,
+        "reverse_kj": 151.0896874758661
+      },
+      {
+        "forward_from_complex_kj": null,
+        "forward_kj": 175.3229219871552,
+        "quantity": "H",
+        "reaction_kj": 24.233234511289094,
+        "reverse_kj": 151.0896874758661
+      },
+      {
+        "forward_from_complex_kj": null,
+        "forward_kj": 175.3229219871552,
+        "quantity": "G (RRHO)",
+        "reaction_kj": 24.233234511289094,
+        "reverse_kj": 151.0896874758661
+      },
+      {
+        "forward_from_complex_kj": null,
+        "forward_kj": 175.32313038849978,
+        "quantity": "G (quasi-RRHO)",
+        "reaction_kj": 24.233125817656436,
+        "reverse_kj": 151.09000457084332
+      }
+    ],
+    "set_id": "set-hcn",
+    "temperature_k": 298.15,
+    "warnings": []
+  },
+  "qrrho/1atm/true": {
+    "choices": {
+      "standard_state": "1atm",
+      "thermo": "qrrho",
+      "wigner": true
+    },
+    "connection": {
+      "backward": {
+        "compared_with": "reactant",
+        "job_ids": [
+          "job-hcn"
+        ],
+        "note": null,
+        "rmsd_angstrom": [
+          0.0
+        ],
+        "same_bonding": true,
+        "unmatched_end": [],
+        "unmatched_reference": []
+      },
+      "forward": {
+        "compared_with": "product",
+        "job_ids": [
+          "job-hnc"
+        ],
+        "note": null,
+        "rmsd_angstrom": [
+          0.0
+        ],
+        "same_bonding": true,
+        "unmatched_end": [],
+        "unmatched_reference": []
+      },
+      "text": "The IRC connects this transition state to the reactants and to the products.",
+      "verdict": "connects"
+    },
+    "diagram": [
+      {
+        "label": "Reactants",
+        "relative_kj": 0.0,
+        "role": "reactant"
+      },
+      {
+        "label": "Transition state",
+        "relative_kj": 175.32313038849978,
+        "role": "ts"
+      },
+      {
+        "label": "Products",
+        "relative_kj": 24.233125817656436,
+        "role": "product"
+      }
+    ],
+    "diagram_quantity": "G (quasi-RRHO)",
+    "imaginary_cm1": -1345.8,
+    "members": [
+      {
+        "count": 1,
+        "energy_hartree": -92.8013889099,
+        "job_id": "job-hcn",
+        "name": "HCN isomerisation: HCN",
+        "role": "reactant",
+        "state": "finished",
+        "stationary_point": "minimum"
+      },
+      {
+        "count": 1,
+        "energy_hartree": -92.72140066,
+        "job_id": "job-hcn-ts",
+        "name": "HCN isomerisation: transition state",
+        "role": "ts",
+        "state": "finished",
+        "stationary_point": "first-order saddle"
+      },
+      {
+        "count": 1,
+        "energy_hartree": -92.7858171779,
+        "job_id": "job-hnc",
+        "name": "HCN isomerisation: HNC",
+        "role": "product",
+        "state": "finished",
+        "stationary_point": "minimum"
+      }
+    ],
+    "methods_sentences": "Barriers were computed from the electronic energies and Gibbs energies at 298.15 K of the structures in this set. The intrinsic reaction coordinate was followed in both directions {cite:gonzalez-schlegel}, and its end points were optimised and found to correspond to the reactant and product. Vibrational entropies use the quasi-RRHO treatment of Grimme {cite:grimme-qrrho} with a 100 cm\u207b\u00b9 cut-off. Rate constants were estimated from transition-state theory {cite:eyring} with the Wigner tunnelling correction {cite:wigner}. All values refer to the gas phase.",
+    "notes": [
+      "Tunnelling is included only through the Wigner correction (\u03ba = 2.76), and recrossing is neglected.",
+      "Gibbs energies refer to the 1 atm standard state at 298.15 K."
+    ],
+    "pressure_pa": 101325.0,
+    "rates": [
+      {
+        "direction": "forward",
+        "half_life_s": 2.1006293742399546e+17,
+        "k": 3.2997119294817937e-18,
+        "kappa": 2.757385659675756,
+        "unit": "s^-1"
+      },
+      {
+        "direction": "reverse",
+        "half_life_s": 11936842675054.865,
+        "k": 5.806788272483949e-14,
+        "kappa": 2.757385659675756,
+        "unit": "s^-1"
+      }
+    ],
+    "refusal": null,
+    "rows": [
+      {
+        "forward_from_complex_kj": null,
+        "forward_kj": 210.00912127500027,
+        "quantity": "E",
+        "reaction_kj": 40.883576752058225,
+        "reverse_kj": 169.12554452294205
+      },
+      {
+        "forward_from_complex_kj": null,
+        "forward_kj": 175.3229219871552,
+        "quantity": "E+ZPE",
+        "reaction_kj": 24.233234511289094,
+        "reverse_kj": 151.0896874758661
+      },
+      {
+        "forward_from_complex_kj": null,
+        "forward_kj": 175.3229219871552,
+        "quantity": "H",
+        "reaction_kj": 24.233234511289094,
+        "reverse_kj": 151.0896874758661
+      },
+      {
+        "forward_from_complex_kj": null,
+        "forward_kj": 175.3229219871552,
+        "quantity": "G (RRHO)",
+        "reaction_kj": 24.233234511289094,
+        "reverse_kj": 151.0896874758661
+      },
+      {
+        "forward_from_complex_kj": null,
+        "forward_kj": 175.32313038849978,
+        "quantity": "G (quasi-RRHO)",
+        "reaction_kj": 24.233125817656436,
+        "reverse_kj": 151.09000457084332
+      }
+    ],
+    "set_id": "set-hcn",
+    "temperature_k": 298.15,
+    "warnings": []
+  },
+  "rrho/1M/false": {
+    "choices": {
+      "standard_state": "1M",
+      "thermo": "rrho",
+      "wigner": false
+    },
+    "connection": {
+      "backward": {
+        "compared_with": "reactant",
+        "job_ids": [
+          "job-hcn"
+        ],
+        "note": null,
+        "rmsd_angstrom": [
+          0.0
+        ],
+        "same_bonding": true,
+        "unmatched_end": [],
+        "unmatched_reference": []
+      },
+      "forward": {
+        "compared_with": "product",
+        "job_ids": [
+          "job-hnc"
+        ],
+        "note": null,
+        "rmsd_angstrom": [
+          0.0
+        ],
+        "same_bonding": true,
+        "unmatched_end": [],
+        "unmatched_reference": []
+      },
+      "text": "The IRC connects this transition state to the reactants and to the products.",
+      "verdict": "connects"
+    },
+    "diagram": [
+      {
+        "label": "Reactants",
+        "relative_kj": 0.0,
+        "role": "reactant"
+      },
+      {
+        "label": "Transition state",
+        "relative_kj": 175.3229219871552,
+        "role": "ts"
+      },
+      {
+        "label": "Products",
+        "relative_kj": 24.233234511289094,
+        "role": "product"
+      }
+    ],
+    "diagram_quantity": "G (RRHO)",
+    "imaginary_cm1": -1345.8,
+    "members": [
+      {
+        "count": 1,
+        "energy_hartree": -92.8013889099,
+        "job_id": "job-hcn",
+        "name": "HCN isomerisation: HCN",
+        "role": "reactant",
+        "state": "finished",
+        "stationary_point": "minimum"
+      },
+      {
+        "count": 1,
+        "energy_hartree": -92.72140066,
+        "job_id": "job-hcn-ts",
+        "name": "HCN isomerisation: transition state",
+        "role": "ts",
+        "state": "finished",
+        "stationary_point": "first-order saddle"
+      },
+      {
+        "count": 1,
+        "energy_hartree": -92.7858171779,
+        "job_id": "job-hnc",
+        "name": "HCN isomerisation: HNC",
+        "role": "product",
+        "state": "finished",
+        "stationary_point": "minimum"
+      }
+    ],
+    "methods_sentences": "Barriers were computed from the electronic energies and Gibbs energies at 298.15 K of the structures in this set, with Gibbs energies in the 1 mol/L standard state. The intrinsic reaction coordinate was followed in both directions {cite:gonzalez-schlegel}, and its end points were optimised and found to correspond to the reactant and product. Rate constants were estimated from transition-state theory {cite:eyring}. All values refer to the gas phase.",
+    "notes": [
+      "Tunnelling and recrossing are neglected (transmission coefficient 1).",
+      "Gibbs energies refer to the 1 mol/L standard state at 298.15 K."
+    ],
+    "pressure_pa": 101325.0,
+    "rates": [
+      {
+        "direction": "forward",
+        "half_life_s": 5.791758389912038e+17,
+        "k": 1.19678193373407e-18,
+        "kappa": 1.0,
+        "unit": "s^-1"
+      },
+      {
+        "direction": "reverse",
+        "half_life_s": 32910268838479.883,
+        "k": 2.1061729515545386e-14,
+        "kappa": 1.0,
+        "unit": "s^-1"
+      }
+    ],
+    "refusal": null,
+    "rows": [
+      {
+        "forward_from_complex_kj": null,
+        "forward_kj": 210.00912127500027,
+        "quantity": "E",
+        "reaction_kj": 40.883576752058225,
+        "reverse_kj": 169.12554452294205
+      },
+      {
+        "forward_from_complex_kj": null,
+        "forward_kj": 175.3229219871552,
+        "quantity": "E+ZPE",
+        "reaction_kj": 24.233234511289094,
+        "reverse_kj": 151.0896874758661
+      },
+      {
+        "forward_from_complex_kj": null,
+        "forward_kj": 175.3229219871552,
+        "quantity": "H",
+        "reaction_kj": 24.233234511289094,
+        "reverse_kj": 151.0896874758661
+      },
+      {
+        "forward_from_complex_kj": null,
+        "forward_kj": 175.3229219871552,
+        "quantity": "G (RRHO)",
+        "reaction_kj": 24.233234511289094,
+        "reverse_kj": 151.0896874758661
+      },
+      {
+        "forward_from_complex_kj": null,
+        "forward_kj": 175.32313038849978,
+        "quantity": "G (quasi-RRHO)",
+        "reaction_kj": 24.233125817656436,
+        "reverse_kj": 151.09000457084332
+      }
+    ],
+    "set_id": "set-hcn",
+    "temperature_k": 298.15,
+    "warnings": []
+  },
+  "rrho/1M/true": {
+    "choices": {
+      "standard_state": "1M",
+      "thermo": "rrho",
+      "wigner": true
+    },
+    "connection": {
+      "backward": {
+        "compared_with": "reactant",
+        "job_ids": [
+          "job-hcn"
+        ],
+        "note": null,
+        "rmsd_angstrom": [
+          0.0
+        ],
+        "same_bonding": true,
+        "unmatched_end": [],
+        "unmatched_reference": []
+      },
+      "forward": {
+        "compared_with": "product",
+        "job_ids": [
+          "job-hnc"
+        ],
+        "note": null,
+        "rmsd_angstrom": [
+          0.0
+        ],
+        "same_bonding": true,
+        "unmatched_end": [],
+        "unmatched_reference": []
+      },
+      "text": "The IRC connects this transition state to the reactants and to the products.",
+      "verdict": "connects"
+    },
+    "diagram": [
+      {
+        "label": "Reactants",
+        "relative_kj": 0.0,
+        "role": "reactant"
+      },
+      {
+        "label": "Transition state",
+        "relative_kj": 175.3229219871552,
+        "role": "ts"
+      },
+      {
+        "label": "Products",
+        "relative_kj": 24.233234511289094,
+        "role": "product"
+      }
+    ],
+    "diagram_quantity": "G (RRHO)",
+    "imaginary_cm1": -1345.8,
+    "members": [
+      {
+        "count": 1,
+        "energy_hartree": -92.8013889099,
+        "job_id": "job-hcn",
+        "name": "HCN isomerisation: HCN",
+        "role": "reactant",
+        "state": "finished",
+        "stationary_point": "minimum"
+      },
+      {
+        "count": 1,
+        "energy_hartree": -92.72140066,
+        "job_id": "job-hcn-ts",
+        "name": "HCN isomerisation: transition state",
+        "role": "ts",
+        "state": "finished",
+        "stationary_point": "first-order saddle"
+      },
+      {
+        "count": 1,
+        "energy_hartree": -92.7858171779,
+        "job_id": "job-hnc",
+        "name": "HCN isomerisation: HNC",
+        "role": "product",
+        "state": "finished",
+        "stationary_point": "minimum"
+      }
+    ],
+    "methods_sentences": "Barriers were computed from the electronic energies and Gibbs energies at 298.15 K of the structures in this set, with Gibbs energies in the 1 mol/L standard state. The intrinsic reaction coordinate was followed in both directions {cite:gonzalez-schlegel}, and its end points were optimised and found to correspond to the reactant and product. Rate constants were estimated from transition-state theory {cite:eyring} with the Wigner tunnelling correction {cite:wigner}. All values refer to the gas phase.",
+    "notes": [
+      "Tunnelling is included only through the Wigner correction (\u03ba = 2.76), and recrossing is neglected.",
+      "Gibbs energies refer to the 1 mol/L standard state at 298.15 K."
+    ],
+    "pressure_pa": 101325.0,
+    "rates": [
+      {
+        "direction": "forward",
+        "half_life_s": 2.1004527856263306e+17,
+        "k": 3.2999893418373454e-18,
+        "kappa": 2.757385659675756,
+        "unit": "s^-1"
+      },
+      {
+        "direction": "reverse",
+        "half_life_s": 11935315875382.422,
+        "k": 5.807531093413445e-14,
+        "kappa": 2.757385659675756,
+        "unit": "s^-1"
+      }
+    ],
+    "refusal": null,
+    "rows": [
+      {
+        "forward_from_complex_kj": null,
+        "forward_kj": 210.00912127500027,
+        "quantity": "E",
+        "reaction_kj": 40.883576752058225,
+        "reverse_kj": 169.12554452294205
+      },
+      {
+        "forward_from_complex_kj": null,
+        "forward_kj": 175.3229219871552,
+        "quantity": "E+ZPE",
+        "reaction_kj": 24.233234511289094,
+        "reverse_kj": 151.0896874758661
+      },
+      {
+        "forward_from_complex_kj": null,
+        "forward_kj": 175.3229219871552,
+        "quantity": "H",
+        "reaction_kj": 24.233234511289094,
+        "reverse_kj": 151.0896874758661
+      },
+      {
+        "forward_from_complex_kj": null,
+        "forward_kj": 175.3229219871552,
+        "quantity": "G (RRHO)",
+        "reaction_kj": 24.233234511289094,
+        "reverse_kj": 151.0896874758661
+      },
+      {
+        "forward_from_complex_kj": null,
+        "forward_kj": 175.32313038849978,
+        "quantity": "G (quasi-RRHO)",
+        "reaction_kj": 24.233125817656436,
+        "reverse_kj": 151.09000457084332
+      }
+    ],
+    "set_id": "set-hcn",
+    "temperature_k": 298.15,
+    "warnings": []
+  },
+  "rrho/1atm/false": {
+    "choices": {
+      "standard_state": "1atm",
+      "thermo": "rrho",
+      "wigner": false
+    },
+    "connection": {
+      "backward": {
+        "compared_with": "reactant",
+        "job_ids": [
+          "job-hcn"
+        ],
+        "note": null,
+        "rmsd_angstrom": [
+          0.0
+        ],
+        "same_bonding": true,
+        "unmatched_end": [],
+        "unmatched_reference": []
+      },
+      "forward": {
+        "compared_with": "product",
+        "job_ids": [
+          "job-hnc"
+        ],
+        "note": null,
+        "rmsd_angstrom": [
+          0.0
+        ],
+        "same_bonding": true,
+        "unmatched_end": [],
+        "unmatched_reference": []
+      },
+      "text": "The IRC connects this transition state to the reactants and to the products.",
+      "verdict": "connects"
+    },
+    "diagram": [
+      {
+        "label": "Reactants",
+        "relative_kj": 0.0,
+        "role": "reactant"
+      },
+      {
+        "label": "Transition state",
+        "relative_kj": 175.3229219871552,
+        "role": "ts"
+      },
+      {
+        "label": "Products",
+        "relative_kj": 24.233234511289094,
+        "role": "product"
+      }
+    ],
+    "diagram_quantity": "G (RRHO)",
+    "imaginary_cm1": -1345.8,
+    "members": [
+      {
+        "count": 1,
+        "energy_hartree": -92.8013889099,
+        "job_id": "job-hcn",
+        "name": "HCN isomerisation: HCN",
+        "role": "reactant",
+        "state": "finished",
+        "stationary_point": "minimum"
+      },
+      {
+        "count": 1,
+        "energy_hartree": -92.72140066,
+        "job_id": "job-hcn-ts",
+        "name": "HCN isomerisation: transition state",
+        "role": "ts",
+        "state": "finished",
+        "stationary_point": "first-order saddle"
+      },
+      {
+        "count": 1,
+        "energy_hartree": -92.7858171779,
+        "job_id": "job-hnc",
+        "name": "HCN isomerisation: HNC",
+        "role": "product",
+        "state": "finished",
+        "stationary_point": "minimum"
+      }
+    ],
+    "methods_sentences": "Barriers were computed from the electronic energies and Gibbs energies at 298.15 K of the structures in this set. The intrinsic reaction coordinate was followed in both directions {cite:gonzalez-schlegel}, and its end points were optimised and found to correspond to the reactant and product. Rate constants were estimated from transition-state theory {cite:eyring}. All values refer to the gas phase.",
+    "notes": [
+      "Tunnelling and recrossing are neglected (transmission coefficient 1).",
+      "Gibbs energies refer to the 1 atm standard state at 298.15 K."
+    ],
+    "pressure_pa": 101325.0,
+    "rates": [
+      {
+        "direction": "forward",
+        "half_life_s": 5.791758389912038e+17,
+        "k": 1.19678193373407e-18,
+        "kappa": 1.0,
+        "unit": "s^-1"
+      },
+      {
+        "direction": "reverse",
+        "half_life_s": 32910268838479.883,
+        "k": 2.1061729515545386e-14,
+        "kappa": 1.0,
+        "unit": "s^-1"
+      }
+    ],
+    "refusal": null,
+    "rows": [
+      {
+        "forward_from_complex_kj": null,
+        "forward_kj": 210.00912127500027,
+        "quantity": "E",
+        "reaction_kj": 40.883576752058225,
+        "reverse_kj": 169.12554452294205
+      },
+      {
+        "forward_from_complex_kj": null,
+        "forward_kj": 175.3229219871552,
+        "quantity": "E+ZPE",
+        "reaction_kj": 24.233234511289094,
+        "reverse_kj": 151.0896874758661
+      },
+      {
+        "forward_from_complex_kj": null,
+        "forward_kj": 175.3229219871552,
+        "quantity": "H",
+        "reaction_kj": 24.233234511289094,
+        "reverse_kj": 151.0896874758661
+      },
+      {
+        "forward_from_complex_kj": null,
+        "forward_kj": 175.3229219871552,
+        "quantity": "G (RRHO)",
+        "reaction_kj": 24.233234511289094,
+        "reverse_kj": 151.0896874758661
+      },
+      {
+        "forward_from_complex_kj": null,
+        "forward_kj": 175.32313038849978,
+        "quantity": "G (quasi-RRHO)",
+        "reaction_kj": 24.233125817656436,
+        "reverse_kj": 151.09000457084332
+      }
+    ],
+    "set_id": "set-hcn",
+    "temperature_k": 298.15,
+    "warnings": []
+  },
+  "rrho/1atm/true": {
+    "choices": {
+      "standard_state": "1atm",
+      "thermo": "rrho",
+      "wigner": true
+    },
+    "connection": {
+      "backward": {
+        "compared_with": "reactant",
+        "job_ids": [
+          "job-hcn"
+        ],
+        "note": null,
+        "rmsd_angstrom": [
+          0.0
+        ],
+        "same_bonding": true,
+        "unmatched_end": [],
+        "unmatched_reference": []
+      },
+      "forward": {
+        "compared_with": "product",
+        "job_ids": [
+          "job-hnc"
+        ],
+        "note": null,
+        "rmsd_angstrom": [
+          0.0
+        ],
+        "same_bonding": true,
+        "unmatched_end": [],
+        "unmatched_reference": []
+      },
+      "text": "The IRC connects this transition state to the reactants and to the products.",
+      "verdict": "connects"
+    },
+    "diagram": [
+      {
+        "label": "Reactants",
+        "relative_kj": 0.0,
+        "role": "reactant"
+      },
+      {
+        "label": "Transition state",
+        "relative_kj": 175.3229219871552,
+        "role": "ts"
+      },
+      {
+        "label": "Products",
+        "relative_kj": 24.233234511289094,
+        "role": "product"
+      }
+    ],
+    "diagram_quantity": "G (RRHO)",
+    "imaginary_cm1": -1345.8,
+    "members": [
+      {
+        "count": 1,
+        "energy_hartree": -92.8013889099,
+        "job_id": "job-hcn",
+        "name": "HCN isomerisation: HCN",
+        "role": "reactant",
+        "state": "finished",
+        "stationary_point": "minimum"
+      },
+      {
+        "count": 1,
+        "energy_hartree": -92.72140066,
+        "job_id": "job-hcn-ts",
+        "name": "HCN isomerisation: transition state",
+        "role": "ts",
+        "state": "finished",
+        "stationary_point": "first-order saddle"
+      },
+      {
+        "count": 1,
+        "energy_hartree": -92.7858171779,
+        "job_id": "job-hnc",
+        "name": "HCN isomerisation: HNC",
+        "role": "product",
+        "state": "finished",
+        "stationary_point": "minimum"
+      }
+    ],
+    "methods_sentences": "Barriers were computed from the electronic energies and Gibbs energies at 298.15 K of the structures in this set. The intrinsic reaction coordinate was followed in both directions {cite:gonzalez-schlegel}, and its end points were optimised and found to correspond to the reactant and product. Rate constants were estimated from transition-state theory {cite:eyring} with the Wigner tunnelling correction {cite:wigner}. All values refer to the gas phase.",
+    "notes": [
+      "Tunnelling is included only through the Wigner correction (\u03ba = 2.76), and recrossing is neglected.",
+      "Gibbs energies refer to the 1 atm standard state at 298.15 K."
+    ],
+    "pressure_pa": 101325.0,
+    "rates": [
+      {
+        "direction": "forward",
+        "half_life_s": 2.1004527856263306e+17,
+        "k": 3.2999893418373454e-18,
+        "kappa": 2.757385659675756,
+        "unit": "s^-1"
+      },
+      {
+        "direction": "reverse",
+        "half_life_s": 11935315875382.422,
+        "k": 5.807531093413445e-14,
+        "kappa": 2.757385659675756,
+        "unit": "s^-1"
+      }
+    ],
+    "refusal": null,
+    "rows": [
+      {
+        "forward_from_complex_kj": null,
+        "forward_kj": 210.00912127500027,
+        "quantity": "E",
+        "reaction_kj": 40.883576752058225,
+        "reverse_kj": 169.12554452294205
+      },
+      {
+        "forward_from_complex_kj": null,
+        "forward_kj": 175.3229219871552,
+        "quantity": "E+ZPE",
+        "reaction_kj": 24.233234511289094,
+        "reverse_kj": 151.0896874758661
+      },
+      {
+        "forward_from_complex_kj": null,
+        "forward_kj": 175.3229219871552,
+        "quantity": "H",
+        "reaction_kj": 24.233234511289094,
+        "reverse_kj": 151.0896874758661
+      },
+      {
+        "forward_from_complex_kj": null,
+        "forward_kj": 175.3229219871552,
+        "quantity": "G (RRHO)",
+        "reaction_kj": 24.233234511289094,
+        "reverse_kj": 151.0896874758661
+      },
+      {
+        "forward_from_complex_kj": null,
+        "forward_kj": 175.32313038849978,
+        "quantity": "G (quasi-RRHO)",
+        "reaction_kj": 24.233125817656436,
+        "reverse_kj": 151.09000457084332
+      }
+    ],
+    "set_id": "set-hcn",
+    "temperature_k": 298.15,
+    "warnings": []
+  }
+}

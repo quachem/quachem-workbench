@@ -25,6 +25,8 @@ import { NewProjectDialog } from "../submit/NewProjectDialog";
 import { AfterPicker } from "../submit/AfterPicker";
 import { MethodPicker } from "../submit/MethodPicker";
 import { UvVisStep } from "../submit/UvVisStep";
+import { ScanStep, TsStep } from "../submit/TsScanStep";
+import { DEFAULT_SCAN, DEFAULT_TS } from "../submit/jobInput";
 import { ScriptStep } from "../submit/ScriptStep";
 import { MoleculeList } from "../submit/MoleculeList";
 import { LookupNotice } from "../submit/MoleculeSources";
@@ -42,6 +44,8 @@ const TASK_HELP: Record<Task, string> = {
   opt: "Find the nearest minimum-energy structure.",
   freq: "Vibrational frequencies and IR intensities at the given structure, which should already be optimised with the same method.",
   "opt-freq": "Optimise, then compute frequencies, the IR spectrum and, at a minimum, thermochemistry. Use this to check a structure by IR or rank isomers.",
+  ts: "Search for the transition state near your structure, check it has one imaginary frequency, and follow the reaction path to both ends.",
+  scan: "Optimise the structure at a series of values of a bond length, angle or dihedral, to find a guess for a transition state.",
 };
 
 /** A numbered section of the form: a panel whose heading carries the step's number. */
@@ -202,7 +206,7 @@ export function SubmitScreen({ project }: { project?: string }) {
               <fieldset className="m-0 min-w-0 border-0 p-0">
                 <legend className="mb-1.5 font-medium">Task</legend>
                 <div className="grid gap-2 @min-[640px]:grid-cols-2">
-                  {(Object.keys(TASK_LABEL) as Task[]).map((t) => (
+                  {(Object.keys(TASK_HELP) as Task[]).map((t) => (
                     <OptionCard key={t} name="task" title={TASK_LABEL[t]} description={TASK_HELP[t]}
                       checked={d.task === t} onChange={() => setD({ ...d, task: t })} />
                   ))}
@@ -210,10 +214,12 @@ export function SubmitScreen({ project }: { project?: string }) {
               </fieldset>
               <MethodPicker method={d.method} basis={d.basis} task={d.task} device={d.device} molecules={d.molecules}
                 onChange={(v) => setD({ ...d, ...v })} onBasisProblem={setBasisProblem} />
+              {d.task === "ts" && <TsStep value={d.ts ?? DEFAULT_TS} onChange={(ts) => setD({ ...d, ts })} />}
+              {d.task === "scan" && <ScanStep value={d.scan ?? DEFAULT_SCAN} onChange={(scan) => setD({ ...d, scan })} />}
             </>)}
           </Section>
 
-          {!script && (
+          {!script && d.task !== "ts" && d.task !== "scan" && (
             <Section n={3} title="Spectra" id="submit-spectra">
               {isFrequencyTask && <p className="mt-0 mb-3 text-muted-foreground">Frequency tasks include the IR spectrum.</p>}
               <UvVisStep value={d.uvVis ?? NO_UV_VIS} molecules={d.molecules} onChange={(uvVis) => setD({ ...d, uvVis })}
@@ -222,7 +228,7 @@ export function SubmitScreen({ project }: { project?: string }) {
             </Section>
           )}
 
-          <Section n={script ? 3 : 4} title="Where and when" id="submit-where">
+          <Section n={script || d.task === "ts" || d.task === "scan" ? 3 : 4} title="Where and when" id="submit-where">
             <div className="grid gap-x-6 @min-[640px]:grid-cols-2">
               <div>
                 <Field label="Target">

@@ -152,3 +152,18 @@ describe("a set of script jobs", () => {
     expect(comparison).not.toHaveBeenCalled();
   });
 });
+
+describe("a reaction set", () => {
+  it("shows the HCN to HNC barriers, saves a unit change, and says that the IRC connects the ends", async () => {
+    const mock = await setup("set-hcn");
+    const save = vi.spyOn(mock, "saveReactionAnnotations");
+    const user = userEvent.setup();
+    const table = await screen.findByRole("table", { name: "Barriers in kJ/mol" });
+    expect(within(table).getAllByRole("row")[1]!.textContent).toBe("E210.0169.140.9");
+    expect(screen.getByText(/connects this transition state to the reactants and to the products/)).toBeTruthy();
+    await user.click(screen.getByRole("radio", { name: "kcal/mol" }));
+    await waitFor(() => expect(save).toHaveBeenCalledWith("set-hcn", expect.objectContaining({ unit: "kcal" })));
+    const kcal = await screen.findByRole("table", { name: "Barriers in kcal/mol" });
+    expect(within(kcal).getAllByRole("row")[1]!.textContent).toBe("E50.1940.429.77");
+  });
+});

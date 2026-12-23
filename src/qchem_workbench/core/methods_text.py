@@ -117,6 +117,76 @@ def _level_sentences(result: Result, ecp: dict[str, str] | None) -> list[str]:
     return parts
 
 
+_COORDINATE_UNIT = {"distance": "Å", "angle": "°", "dihedral": "°"}
+
+
+def _coordinate_phrase(kind: str, atoms: Sequence[int]) -> str:
+    if kind == "distance":
+        return f"distance between atoms {atoms[0]} and {atoms[1]}"
+    return f"{kind} {'-'.join(str(a) for a in atoms)}"
+
+
+def _ts_sentences(result: Result) -> list[str]:
+    """The transition-state sentences, from what the result contains (design section 4.8). The
+    paragraph never says by itself that the ends correspond to a reactant and a product: only a
+    reaction set's comparison can say that."""
+    prov, vib, irc = result.provenance, result.vibrations, result.irc
+    version = prov.engine_versions.get("geometric", "(version unknown)")
+    parts = []
+    if vib is None or vib.stationary_point != "first-order saddle":
+        parts.append(f"A transition-state search was run with geomeTRIC {version} "
+                     "{cite:geometric} using a partitioned rational-function optimisation "
+                     "{cite:bofill} started from an analytic Hessian, but the structure it "
+                     "reached is not a first-order saddle point.")
+        if vib is not None:
+            parts.append("Harmonic vibrational frequencies and IR intensities were computed "
+                         "from analytic Hessians. Frequencies are unscaled.")
+        return parts
+    imaginary = -min(vib.frequencies_cm1)
+    parts.append(f"The transition state was located with geomeTRIC {version} {{cite:geometric}} "
+                 "using a partitioned rational-function optimisation {cite:bofill} started from "
+                 "an analytic Hessian, and was characterised by a single imaginary frequency of "
+                 f"{imaginary:.1f}i cm⁻¹.")
+    parts.append("Harmonic vibrational frequencies and IR intensities were computed from "
+                 "analytic Hessians. Frequencies are unscaled.")
+    if irc is None:
+        parts.append("The intrinsic reaction coordinate was not followed, so the connection to "
+                     "a reactant and product was not checked.")
+    elif irc.problem is not None:
+        parts.append("The intrinsic reaction coordinate was followed {cite:gonzalez-schlegel}, "
+                     f"but {irc.problem[0].lower()}{irc.problem[1:]}")
+    else:
+        parts.append("The intrinsic reaction coordinate was followed in both directions "
+                     "{cite:gonzalez-schlegel}, and both ends were optimised.")
+    if result.thermochemistry is not None:
+        s = {k: v.value for k, v in prov.settings.items()}
+        parts.append(f"Thermochemical corrections were computed in the rigid-rotor "
+                     f"harmonic-oscillator approximation at {s['temperature_k']:.10g} K and "
+                     f"{s['pressure_pa']:.10g} Pa, omitting the imaginary mode at the "
+                     "transition state.")
+    return parts
+
+
+def _scan_sentences(result: Result) -> list[str]:
+    scan = result.scan
+    if scan is None:
+        return []
+    version = result.provenance.engine_versions.get("geometric", "(version unknown)")
+    phrases = []
+    for c in scan.coordinates:
+        unit = _COORDINATE_UNIT[c.kind]
+        space = " " if unit == "Å" else ""
+        phrases.append(f"the {_coordinate_phrase(c.kind, c.atoms)} from {c.values[0]:.10g} to "
+                       f"{c.values[-1]:.10g}{space}{unit} in {len(c.values)} points")
+    if len(phrases) == 1:
+        return [f"A relaxed scan of {phrases[0]} was computed with geomeTRIC {version} "
+                "{cite:geometric}, each point optimised with that coordinate held fixed."]
+    return [f"A relaxed scan over a grid of {phrases[0]} and {phrases[1]} was computed with "
+            f"geomeTRIC {version} {{cite:geometric}}.",
+            "Each point was optimised with both coordinates held fixed, starting from a "
+            "neighbouring point."]
+
+
 def _device_sentence(result: Result) -> str | None:
     prov = result.provenance
     if prov.device == "gpu" and prov.gpu is not None:
@@ -215,6 +285,40 @@ def _uv_vis_sentences(result: Result, display: UvVisDisplay,
         parts.append("Charge-transfer character was checked with the Λ diagnostic "
                      "{cite:peach2008}.")
     return parts
+
+
+NO_IMAGINARY_AT_GUESS = (
+    "The starting structure had no imaginary frequency, so it was not near a saddle point, and "
+    "the search climbed along the lowest mode. Check that the result is the transition state "
+    "you expected.")
+IRC_SKIPPED = "The IRC was not run, because this structure is not a first-order saddle point."
+
+
+def ts_warnings(result: Result) -> list[str]:
+    """The plain-language warnings of a ts or scan job."""
+    from .stationary import stationary_message
+
+    out = []
+    vib = result.vibrations
+    if result.provenance.task is Task.TS and vib is not None:
+        message = stationary_message(vib.frequencies_cm1, vib.residual_gradient.is_stationary)
+        if message:
+            out.append(message)
+        settings = result.provenance.settings_ts or {}
+        if ("irc" in settings and settings["irc"].value
+                and vib.stationary_point != "first-order saddle"):
+            out.append(IRC_SKIPPED)
+    if result.ts_search is not None and result.ts_search.guess_imaginary_count == 0:
+        out.append(NO_IMAGINARY_AT_GUESS)
+    if result.irc is not None:
+        if result.irc.problem:
+            out.append(result.irc.problem)
+        for end in result.irc.ends:
+            if end.problem:
+                out.append(f"The {end.direction} end of the IRC: {end.problem}")
+    if result.scan is not None and result.scan.guess_warning:
+        out.append(result.scan.guess_warning)
+    return out
 
 
 def uv_vis_warnings(result: Result) -> list[str]:
@@ -349,6 +453,10 @@ def _template(result: Result, display: UvVisDisplay | None = None,
         f"through Quachem Workbench {prov.workbench_version}.",
         *_level_sentences(result, prov.ecp),
     ]
+    if prov.task is Task.TS:
+        parts.extend(_ts_sentences(result))
+    if prov.task is Task.SCAN:
+        parts.extend(_scan_sentences(result))
     if prov.task in (Task.FREQ, Task.OPT_FREQ):
         if result.thermochemistry is not None:
             parts.append(_thermo_sentence(result))

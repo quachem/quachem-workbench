@@ -293,6 +293,26 @@ def _job_files(entry: PaperEntry, stem: str) -> Files:
         files[f"{stem}-measured-bands.json"] = lambda: _bands_json(entry)
     for suffix, text in entry.nmr_files:
         files[f"{stem}{suffix}"] = lambda text=text: text
+    files.update(_ts_files(stem, r))
+    return files
+
+
+def _ts_files(stem: str, r) -> dict:
+    """The transition-state and scan files: the IRC path as CSV and XYZ, the imaginary mode as
+    an XYZ animation, and the scan as CSV (core/ts_exports.py)."""
+    from ..core.ts_exports import irc_csv, irc_xyz, mode_frames, scan_csv
+
+    files = {}
+    if r.irc is not None and r.irc.points:
+        files[f"{stem}-irc.csv"] = lambda: irc_csv(r)
+        files[f"{stem}-irc.xyz"] = lambda: irc_xyz(r)
+    vib = r.vibrations
+    if (vib is not None and vib.normal_modes and r.final_molecule is not None
+            and vib.stationary_point == "first-order saddle"):
+        files[f"{stem}-imaginary-mode.xyz"] = lambda: mode_frames(r.final_molecule,
+                                                                   vib.normal_modes[0])
+    if r.scan is not None:
+        files[f"{stem}-scan.csv"] = lambda: scan_csv(r)
     return files
 
 
@@ -491,6 +511,14 @@ def _readme(entries: Sequence[PaperEntry], done: Sequence[PaperEntry],
                 ("-nmr-13C.csv", "the computed 13C shifts per group of equivalent atoms, with "
                                  "the conversion the NMR view uses; the file's header states it"),
                 ("-nmr-measured.json", "the measured NMR shifts saved with the job"),
+                ("-irc.csv", "the reaction path (IRC) from the backward end through the saddle "
+                             "point to the forward end, with energies relative to the saddle "
+                             "point in kJ/mol"),
+                ("-irc.xyz", "the structures along the reaction path, in the order of the CSV"),
+                ("-imaginary-mode.xyz", "the imaginary mode of the transition state as an "
+                                        "animation for any XYZ viewer"),
+                ("-scan.csv", "the relaxed scan's points with their energies relative to the "
+                              "lowest converged point"),
                 (".xyz", "the final structure in ångström"))
     for name in sorted(files):
         text = described.get(name)

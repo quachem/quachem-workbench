@@ -2,14 +2,15 @@ from collections.abc import Callable
 
 from ..core.calculation import ResolvedCalculation
 from ..core.molecule import Molecule
-from ..core.progress import ProgressWriter, gradient_norms
+from ..core.progress import ProgressWriter, Stage, gradient_norms
 from ..core.result import OptimisationStep
 from .engine import build_scf, to_numpy
 from .errors import CalculationFailed
 
 
 def step_callback(progress: ProgressWriter, calc: ResolvedCalculation,
-                  steps: list[OptimisationStep] | None = None) -> Callable[[dict], None]:
+                  steps: list[OptimisationStep] | None = None,
+                  stage: Stage = "optimisation") -> Callable[[dict], None]:
     """The callback for PySCF's geomeTRIC interface, which records each optimisation step in
     `steps` (for the result's trajectory) and in the progress file. The list does not depend
     on the progress file: a step is appended before it is written there.
@@ -19,8 +20,9 @@ def step_callback(progress: ProgressWriter, calc: ResolvedCalculation,
     alike: `self` is the engine, whose `cycle` counts the evaluations from 1; `energy` and
     `gradients` (natm x 3, hartree/bohr) are the scanner's results; `g_scanner.converged` says
     whether that SCF converged. A step whose SCF did not converge is not recorded, because the
-    optimisation raises there. The callback only reads these values and never raises, so it
-    cannot change the optimisation."""
+    optimisation raises there. `stage` names the progress stage of the records: a
+    transition-state search and a scan record their steps under their own stages. The callback
+    only reads these values and never raises, so it cannot change the optimisation."""
     convergence = calc.value("opt_convergence")
 
     def record(envs: dict) -> None:
@@ -34,7 +36,7 @@ def step_callback(progress: ProgressWriter, calc: ResolvedCalculation,
                 steps.append(OptimisationStep(step=cycle, energy_hartree=energy,
                                               max_gradient_hartree_per_bohr=largest,
                                               rms_gradient_hartree_per_bohr=rms))
-            progress.optimisation_step(cycle, energy, gradient, convergence)
+            progress.optimisation_step(cycle, energy, gradient, convergence, stage)
         except Exception as exc:  # progress must never fail the job
             progress.fail(exc)
 

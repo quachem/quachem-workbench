@@ -158,6 +158,16 @@
         "--state"
       ]
     },
+    "qcw jobs irc": {
+      "options": [
+        "--actor",
+        "--force",
+        "--format",
+        "--json",
+        "--no-input",
+        "--out"
+      ]
+    },
     "qcw jobs job-script": {
       "options": [
         "--actor",
@@ -179,6 +189,17 @@
         "--set",
         "--state",
         "--target"
+      ]
+    },
+    "qcw jobs mode": {
+      "options": [
+        "--actor",
+        "--force",
+        "--frames",
+        "--index",
+        "--json",
+        "--no-input",
+        "--out"
       ]
     },
     "qcw jobs move": {
@@ -278,6 +299,30 @@
         "--no-input"
       ]
     },
+    "qcw jobs scan": {
+      "options": [
+        "--actor",
+        "--csv",
+        "--force",
+        "--json",
+        "--no-input",
+        "--out"
+      ]
+    },
+    "qcw jobs scan-guess": {
+      "options": [
+        "--actor",
+        "--force",
+        "--json",
+        "--no-input",
+        "--no-irc",
+        "--out",
+        "--point",
+        "--priority",
+        "--submit",
+        "--target"
+      ]
+    },
     "qcw jobs script": {
       "options": [
         "--actor",
@@ -301,6 +346,13 @@
         "--kind",
         "--no-input",
         "--out"
+      ]
+    },
+    "qcw jobs ts": {
+      "options": [
+        "--actor",
+        "--json",
+        "--no-input"
       ]
     },
     "qcw jobs uv-vis-bands": {
@@ -540,6 +592,18 @@
         "--no-input"
       ]
     },
+    "qcw sets barrier": {
+      "options": [
+        "--actor",
+        "--json",
+        "--kcal",
+        "--no-input",
+        "--no-wigner",
+        "--standard-state",
+        "--thermo",
+        "--wigner"
+      ]
+    },
     "qcw sets cancel": {
       "options": [
         "--actor",
@@ -607,6 +671,29 @@
         "--max-conformers",
         "--name",
         "--no-conformer-search",
+        "--no-input",
+        "--project",
+        "--target"
+      ]
+    },
+    "qcw sets reaction-choices": {
+      "options": [
+        "--actor",
+        "--json",
+        "--no-input",
+        "--no-wigner",
+        "--standard-state",
+        "--thermo",
+        "--unit",
+        "--wigner"
+      ]
+    },
+    "qcw sets reaction-submit": {
+      "options": [
+        "--actor",
+        "--dry-run",
+        "--json",
+        "--name",
         "--no-input",
         "--project",
         "--target"

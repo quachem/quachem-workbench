@@ -567,3 +567,193 @@ def script_bundle(directory: Path, text: str, *, minutes: int = 1, molecule=None
     (directory / "bundle.json").write_text(bundle.model_dump_json(), encoding="utf-8")
     write_bundle_files(directory, bundle.files({}))
     return bundle
+
+
+# Transition states and scans -------------------------------------------------------------------
+
+# HF/def2-SVP saddle point of HCN <-> HNC (docs/evidence/2026-11-27-spectroscopy-ts-probe,
+# probe-ts-cpu.txt, TRIC search), and the HCN and HNC literals of tests/unit/test_compare.py.
+TS_HCN_COORDS = ((-0.0198, 0.1311, 0.0), (1.1066, -0.1692, 0.0), (0.4931, 1.1684, 0.0))
+HCN_COORDS = ((0.0, 0.0, 0.0), (1.156, 0.0, 0.0), (-1.065, 0.0, 0.0))
+HNC_COORDS = ((1.17, 0.0, 0.0), (0.0, 0.0, 0.0), (-0.995, 0.0, 0.0))
+
+
+def _hcn(coords, name="hcn-ts"):
+    from qchem_workbench.core.molecule import Molecule
+    return Molecule(name=name, elements=("C", "N", "H"), coordinates_angstrom=coords)
+
+
+def _gibbs_thermo(gibbs, excluded=None):
+    """Thermochemistry at 298.15 K and 101325 Pa whose zero-point energy is 0 and whose enthalpy
+    and Gibbs energy are both `gibbs`, so barriers in G equal barriers in that value."""
+    from qchem_workbench.core.result import Thermochemistry
+
+    return Thermochemistry(temperature_k=298.15, pressure_pa=101325.0, zpe_hartree=0.0,
+                           enthalpy_hartree=gibbs, gibbs_hartree=gibbs,
+                           entropy_hartree_per_k=0.0, point_group="C1", symmetry_number=1,
+                           excluded_imaginary_cm1=excluded)
+
+
+MINIMUM_STRUCTURES = {
+    "HCN": (("C", "N", "H"), HCN_COORDS), "HNC": (("C", "N", "H"), HNC_COORDS),
+    "H2": (("H", "H"), ((0.0, 0.0, 0.0), (0.74, 0.0, 0.0))),
+    "A": (("H", "F"), ((0.0, 0.0, 0.0), (0.92, 0.0, 0.0))),
+    "B": (("H", "Cl"), ((0.0, 0.0, 0.0), (1.27, 0.0, 0.0))),
+}
+
+
+def minimum_result(name, energy, *, gibbs=None, grid_level=None, method="hf",
+                   basis="def2-svp"):
+    """A completed opt-freq result at a stationary minimum of the named structure (HCN, HNC,
+    H2, A or B), with literal values; with `gibbs`, thermochemistry from _gibbs_thermo."""
+    from conftest import _residual_gradient, make_provenance
+
+    from qchem_workbench.core.methods import METHODS
+    from qchem_workbench.core.molecule import Molecule
+    from qchem_workbench.core.result import Vibrations
+
+    elements, coords = MINIMUM_STRUCTURES[name]
+    molecule = Molecule(name=name, elements=elements, coordinates_angstrom=coords)
+    request = {"method": method, "basis": basis}
+    if grid_level is not None:
+        request["grid_level"] = grid_level
+    prov = make_provenance(molecule, task=Task.OPT_FREQ, **request)
+    grid = None if METHODS[method].kind == "hf" else prov.settings["grid_level"].value
+    n = 3 * len(elements) - (5 if len(elements) <= 3 else 6)
+    freqs = tuple(500.0 + 700.0 * k for k in range(n))
+    stationary = tuple((1e-5, 0.0, 0.0) for _ in elements)
+    vib = Vibrations(frequencies_cm1=freqs, ir_intensities_km_mol=tuple(10.0 for _ in freqs),
+                     residual_gradient=_residual_gradient(stationary, grid_level=grid))
+    return Result(result_id="11111111-1111-4111-8111-111111111111",
+                  job_id="22222222-2222-4222-8222-222222222222", status="completed",
+                  energy_hartree=energy, final_molecule=molecule, scf_converged=True,
+                  optimisation_converged=True, vibrations=vib,
+                  thermochemistry=_gibbs_thermo(gibbs) if gibbs is not None else None,
+                  provenance=prov)
+
+
+def ts_result(frequencies=(-1199.7, 2267.3, 2902.4), *, energy=-92.72140066, task="ts",
+              thermochemistry=False, irc=False, mode_rows=3, guess_imaginary=1, ts=None,
+              gibbs=None):
+    """A completed HF/def2-SVP ts job on the HCN <-> HNC saddle point, with literal values."""
+    from conftest import _residual_gradient, make_provenance
+
+    from qchem_workbench.core.result import (
+        Irc,
+        IrcEnd,
+        IrcPoint,
+        OptimisationStep,
+        Thermochemistry,
+        TsSearch,
+        Vibrations,
+    )
+    molecule = _hcn(TS_HCN_COORDS)
+    stationary = ((1e-5, 0.0, 0.0), (1e-5, 0.0, 0.0), (1e-5, 0.0, 0.0))
+    mode = tuple((0.1, 0.0, 0.0) for _ in range(mode_rows))
+    vibrations = Vibrations(frequencies_cm1=frequencies, ir_intensities_km_mol=(30.0, 5.0, 60.0),
+                            residual_gradient=_residual_gradient(stationary, grid_level=None),
+                            normal_modes=tuple(mode for _ in frequencies))
+    imaginary = [f for f in frequencies if f < 0]
+    thermo = Thermochemistry(
+        temperature_k=298.15, pressure_pa=101325.0, zpe_hartree=0.0117, enthalpy_hartree=-92.7059,
+        gibbs_hartree=-92.7302, entropy_hartree_per_k=8.15e-5, point_group="Cs",
+        symmetry_number=1,
+        excluded_imaginary_cm1=min(imaginary) if imaginary else None) if thermochemistry else None
+    if gibbs is not None:
+        thermo = _gibbs_thermo(gibbs, min(imaginary) if imaginary else None)
+    search = None
+    irc_block = None
+    if task == "ts":
+        search = TsSearch(
+            guess_molecule_hash=molecule.content_hash, guess_imaginary_count=guess_imaginary,
+            guess_lowest_frequencies_cm1=(-1077.641, 2201.0, 2890.0), converged=True, restarts=0,
+            trajectory=(OptimisationStep(step=1, energy_hartree=-92.7194,
+                                         max_gradient_hartree_per_bohr=0.02,
+                                         rms_gradient_hartree_per_bohr=0.015),
+                        OptimisationStep(step=2, energy_hartree=energy,
+                                         max_gradient_hartree_per_bohr=1e-5,
+                                         rms_gradient_hartree_per_bohr=1e-5)),
+            hessian_route="file")
+    if irc:
+        points = tuple(
+            IrcPoint(direction=d, path_bohr_amu=s, energy_hartree=e, coordinates_angstrom=c)
+            for d, s, e, c in (("forward", 0.0, energy, TS_HCN_COORDS),
+                               ("forward", 0.5, -92.7858171779, HNC_COORDS),
+                               ("backward", 0.0, energy, TS_HCN_COORDS),
+                               ("backward", 0.5, -92.8013889099, HCN_COORDS)))
+        ends = (IrcEnd(direction="forward", last_energy_hartree=-92.7858171779,
+                       optimised=_hcn(HNC_COORDS, "hnc"), optimised_energy_hartree=-92.7858171779,
+                       optimisation_converged=True, fragments=("CHN",), bonds=((0, 1), (1, 2))),
+                IrcEnd(direction="backward", last_energy_hartree=-92.8013889099,
+                       optimised=_hcn(HCN_COORDS, "hcn"), optimised_energy_hartree=-92.8013889099,
+                       optimisation_converged=True, fragments=("CHN",), bonds=((0, 1), (0, 2))))
+        irc_block = Irc(points=points, ends=ends, evaluations=63, topology_step=True)
+    return Result(result_id="11111111-1111-4111-8111-111111111111",
+                  job_id="22222222-2222-4222-8222-222222222222", status="completed",
+                  energy_hartree=energy, final_molecule=molecule, scf_converged=True,
+                  optimisation_converged=True, vibrations=vibrations, thermochemistry=thermo,
+                  ts_search=search, irc=irc_block,
+                  provenance=make_provenance(molecule, task=Task(task), method="hf",
+                                             basis="def2-svp",
+                                             **({"ts": ts} if ts is not None else {})))
+
+
+def scan_result(values=(0.9, 1.0, 1.1), energies=(-76.0, -76.1, -76.2), guess_point=None):
+    """A completed water scan job over the O-H distance (atoms 1 and 2) with literal values."""
+    from conftest import WATER_XYZ, make_provenance
+
+    from qchem_workbench.core.molecule import Molecule
+    from qchem_workbench.core.result import Scan, ScanCoordinate, ScanPoint
+    water = Molecule.from_xyz(WATER_XYZ, name="water")
+    points = tuple(
+        ScanPoint(grid_index=(i,), targets=(values[i],),
+                  achieved=None if e is None else (values[i],),
+                  energy_hartree=e, converged=e is not None, steps=4,
+                  coordinates_angstrom=water.coordinates_angstrom)
+        for i, e in enumerate(energies))
+    scan = Scan(coordinates=(ScanCoordinate(kind="distance", atoms=(1, 2), values=values,
+                                            unit="angstrom"),),
+                points=points, guess_point=guess_point, guess_warning=None)
+    request = {"coordinates": [{"kind": "distance", "atoms": [1, 2], "start": values[0],
+                                "stop": values[-1], "points": len(values)}]}
+    return Result(result_id="11111111-1111-4111-8111-111111111111",
+                  job_id="22222222-2222-4222-8222-222222222222", status="completed",
+                  energy_hartree=-76.2, final_molecule=water, scf_converged=True,
+                  optimisation_converged=True, scan=scan,
+                  provenance=make_provenance(water, task=Task.SCAN, method="hf",
+                                             basis="def2-svp", scan=request))
+
+
+def ts_search_block(converged=True, steps=2, guess_hash=WATER_HASH):
+    """A literal TsSearch with `steps` steps whose energies fall by 1e-3 hartree each."""
+    from qchem_workbench.core.result import OptimisationStep, TsSearch
+
+    return TsSearch(
+        guess_molecule_hash=guess_hash, guess_imaginary_count=1,
+        guess_lowest_frequencies_cm1=(-1077.641, 2201.0, 2890.0), converged=converged,
+        restarts=0, hessian_route="file",
+        trajectory=tuple(OptimisationStep(step=i, energy_hartree=-92.72 - 1e-3 * i,
+                                          max_gradient_hartree_per_bohr=0.02 / i,
+                                          rms_gradient_hartree_per_bohr=0.015 / i)
+                         for i in range(1, steps + 1)))
+
+
+def hcn_set(product=True, thermo=False, **ts_kwargs):
+    """The HCN -> HNC reaction set's members (member, result, name, state) from the probe's
+    energies (tests/fixtures/barrier-arithmetic.json, barrier_hcn_hnc). With thermo, every
+    member's Gibbs energy equals its electronic energy, so the G barriers equal the E barriers."""
+    from qchem_workbench.core.reaction_sets import ReactionMember
+
+    ts_e, hcn_e, hnc_e = -92.72140066, -92.8013889099, -92.7858171779
+    g = (lambda e: e) if thermo else (lambda e: None)
+    ts_kwargs.setdefault("frequencies", (-1199.7, 2267.3, 2902.4))
+    ts_kwargs.setdefault("irc", True)
+    members = [
+        (ReactionMember(job_id="r", role="reactant"), minimum_result("HCN", hcn_e, gibbs=g(hcn_e)),
+         "HCN", "completed"),
+        (ReactionMember(job_id="t", role="ts"), ts_result(energy=ts_e, gibbs=g(ts_e), **ts_kwargs),
+         "TS", "completed")]
+    if product:
+        members.append((ReactionMember(job_id="p", role="product"),
+                        minimum_result("HNC", hnc_e, gibbs=g(hnc_e)), "HNC", "completed"))
+    return members

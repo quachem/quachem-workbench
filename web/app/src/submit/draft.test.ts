@@ -208,6 +208,17 @@ describe("the UV-Vis step in the draft", () => {
   });
 });
 
+describe("the scan's checks", () => {
+  it("names a dihedral without four different atoms and a scan above 441 points", async () => {
+    const { scanProblems } = await import("./draft");
+    expect(scanProblems({ coordinates: [{ kind: "dihedral", atoms: [1, 2, 2, 4], start: 0, stop: 180, points: 7 }] }))
+      .toEqual(["Scan coordinate 1: a dihedral needs 4 different atom numbers, counted from 1."]);
+    expect(scanProblems({ coordinates: [{ kind: "distance", atoms: [1, 2], start: 1, stop: 2, points: 51 },
+      { kind: "distance", atoms: [2, 3], start: 1, stop: 2, points: 51 }] }))
+      .toEqual(["This scan has 2601 points; a scan can have at most 441. Use fewer points per coordinate."]);
+  });
+});
+
 describe("an NMR set from the New job form", () => {
   it("is submitted as an NMR set when the NMR step asks for a conformer search", () => {
     const d = draft({ nmr: { enabled: true, method: null, conformerSearch: true }, setName: "" });
