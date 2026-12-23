@@ -19,7 +19,7 @@ states = [{ chain = "A", residue_number = 57, state = "HID" }]   # optional: you
 
 ## The job file
 
-A QM/MM job reads a protein system (`ProteinSystem`, written by the preparation job or by the import of your Amber topology) and one or more setups (`QmmmSetup`: the system's content hash, the quantum atoms by index, their charge and multiplicity). Several setups make a job set. Selecting the quantum region in the 3D editor is planned; until then you write the setup file and check it with `qcw qmmm check system.json setup.json`.
+A QM/MM job reads a protein system (`ProteinSystem`, written by the preparation job or by the import of your Amber topology) and one or more setups (`QmmmSetup`: the system's content hash, the quantum atoms by index, their charge and multiplicity). Several setups make a job set. You can select the quantum region in the 3D editor: open the system file (`prepared.system.json`), type `qmregion` with a selection, for example `qmregion byres within 4 of resn HEM and not name N+H+C+O`, and save the setup with Save as, QM/MM setup, or `qcw edit run prepared.system.json -c "qmregion ..." --out reactant.qmmm.json --format qmmm`. The editor applies the job's own check while you select. You can also write the setup file by hand and check it with `qcw qmmm check system.json setup.json`.
 
 ```toml
 [qmmm]
@@ -42,4 +42,4 @@ Compare energies only between jobs with the same partition hash: the same system
 
 ## Limits
 
-Up to 20,000 atoms, 150 quantum atoms with their link atoms, and 500 movable atoms. Single points and optimisations only; no frequencies, transition states, excited states or periodic boundaries. The environment is not polarised by the quantum region. High-spin transition-metal states may not converge with the default SCF settings: an iron(II) quintet did not in the engine's own test, and such a setup carries a warning. Selecting the quantum region in the 3D editor is planned.
+Up to 20,000 atoms, 150 quantum atoms with their link atoms, and 500 movable atoms. Single points and optimisations only; no frequencies, transition states, excited states or periodic boundaries. The environment is not polarised by the quantum region. High-spin transition-metal states may not converge with the default SCF settings: an iron(II) quintet did not in the engine's own test, and such a setup carries a warning.

@@ -75,7 +75,7 @@ function Demo() {
     <div className="demo">
       <header>
         <strong>Molecule editor demo</strong>
-        <label>Open XYZ, SDF or MOL: <input type="file" accept=".xyz,.sdf,.mol" data-testid="open-file" onChange={(e) => { const f = e.target.files?.[0]; if (f) void openFile(f); }} /></label>
+        <label>Open a structure file: <input type="file" accept=".xyz,.sdf,.mol,.json,.pdb,.cif,.mmcif,.vasp,.extxyz" data-testid="open-file" onChange={(e) => { const f = e.target.files?.[0]; if (f) void openFile(f); }} /></label>
         <button onClick={() => setOpen(sample("water"))}>Water</button>
         <button onClick={() => setOpen(sample("ethanol"))}>Ethanol</button>
         <button onClick={() => setOpen({})}>Empty</button>

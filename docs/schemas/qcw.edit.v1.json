@@ -185,8 +185,121 @@
       "title": "ProblemOut",
       "type": "object"
     },
+    "Residue": {
+      "additionalProperties": false,
+      "description": "A residue as a PDB or mmCIF file names it.",
+      "properties": {
+        "chain": {
+          "default": "A",
+          "maxLength": 4,
+          "title": "Chain",
+          "type": "string"
+        },
+        "hetero": {
+          "default": false,
+          "title": "Hetero",
+          "type": "boolean"
+        },
+        "insertion": {
+          "default": "",
+          "maxLength": 1,
+          "title": "Insertion",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 8,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "number": {
+          "maximum": 999999,
+          "minimum": -99999,
+          "title": "Number",
+          "type": "integer"
+        },
+        "secondary": {
+          "default": "none",
+          "enum": [
+            "helix",
+            "strand",
+            "none"
+          ],
+          "title": "Secondary",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "number"
+      ],
+      "title": "Residue",
+      "type": "object"
+    },
     "StructureOut": {
       "properties": {
+        "atom_names": {
+          "anyOf": [
+            {
+              "items": {
+                "maxLength": 8,
+                "type": "string"
+              },
+              "maxItems": 20000,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Atom Names"
+        },
+        "b_factors": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 20000,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "B Factors"
+        },
+        "bond_images": {
+          "anyOf": [
+            {
+              "items": {
+                "maxItems": 3,
+                "minItems": 3,
+                "prefixItems": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ],
+                "type": "array"
+              },
+              "maxItems": 80000,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Bond Images"
+        },
         "bonds": {
           "items": {
             "maxItems": 3,
@@ -257,6 +370,105 @@
           "title": "Elements",
           "type": "array"
         },
+        "entry_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Entry Id"
+        },
+        "groups": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Groups"
+        },
+        "has_metal": {
+          "default": false,
+          "title": "Has Metal",
+          "type": "boolean"
+        },
+        "lattice": {
+          "anyOf": [
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "type": "array"
+                },
+                {
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "type": "array"
+                },
+                {
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "type": "array"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lattice"
+        },
         "multiplicity": {
           "title": "Multiplicity",
           "type": "integer"
@@ -287,9 +499,69 @@
           ],
           "title": "Parent Hash"
         },
+        "pbc": {
+          "anyOf": [
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "boolean"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pbc"
+        },
+        "residue_index": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "integer"
+              },
+              "maxItems": 20000,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Residue Index"
+        },
+        "residues": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/Residue"
+              },
+              "maxItems": 20000,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Residues"
+        },
         "schema_version": {
-          "const": 1,
           "default": 1,
+          "enum": [
+            1,
+            2
+          ],
           "title": "Schema Version",
           "type": "integer"
         },

@@ -29,7 +29,11 @@ name: engine image
 #            the release and writes the Engine images section of the release notes
 
 on:
+  # Pull requests into main only, and not while they are drafts: work in progress is pushed
+  # often, and CI runs once the pull request is marked ready and on each push after that.
   pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     tags: ["v*"]
   workflow_dispatch:
@@ -48,7 +52,7 @@ concurrency:
 
 jobs:
   scope:
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
     runs-on: ubuntu-26.04
     outputs:
       engine: ${{ steps.scope.outputs.engine }}

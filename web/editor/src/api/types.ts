@@ -7,15 +7,21 @@ type Schemas = components["schemas"];
 export type StructureIn = Schemas["StructureIn"];
 export type StructureOut = Schemas["StructureOut"];
 export type EditorSessionIn = Schemas["EditorSessionIn"];
-export type EditorStateOut = Schemas["EditorStateOut"];
+/** The state as the service sends it: a structure the client already holds may be null. */
+export type EditorStateWire = Schemas["EditorStateOut"];
+/** The state as the client hands it on, with every structure filled in (api/client.ts). */
+export type EditorStateOut = Omit<EditorStateWire, "structures"> & { structures: StructureOut[] };
 export type ArgOut = Schemas["ArgOut"];
 export type ActionOut = Schemas["ActionOut"];
-export type CommandOut = Schemas["CommandOut"];
+export type CommandOut = Omit<Schemas["CommandOut"], "state"> & { state: EditorStateOut };
 export type FeedbackOut = Schemas["FeedbackOut"];
 export type PreviewOut = Schemas["PreviewOut"];
-export type InputOut = Schemas["InputOut"];
+export type InputOut = Omit<Schemas["InputOut"], "state"> & { state: EditorStateOut };
 export type CompleteOut = Schemas["CompleteOut"];
-export type ReplayOut = Schemas["ReplayOut"];
+export type ReplayOut = Omit<Schemas["ReplayOut"], "state"> & { state: EditorStateOut };
+export type FileOut = Schemas["FileOut"];
+export type WriteFormat = Schemas["FileOut"]["format"];
+export type Residue = Schemas["Residue"];
 export type ExportOut = Schemas["ExportOut"];
 export type VocabularyOut = Schemas["VocabularyOut"];
 export type ElementOut = Schemas["ElementOut"];

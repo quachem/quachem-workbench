@@ -8,6 +8,7 @@ import { Hint, Panel } from "@/components/app/layout";
 import type { IsomerGroup, IsomerRow } from "../api/types";
 import { formatRelative, fromHartree, HARTREE_TO_KJ_PER_MOL, type EnergyUnit } from "../chem/units";
 import { Marking } from "../ui/Badges";
+import { TableScroll } from "../ui/TableScroll";
 
 export type RankBy = "dG" | "dE";
 
@@ -78,30 +79,32 @@ export function Ranking({ group, unit, by, onBy }: { group: IsomerGroup; unit: E
             unit={unit} symbol={chosen === "dG" ? "G" : "E"} leadLabel={leadLabel} />
         </>
       )}
-      <table className="rows" aria-label={`Relative energies, ${group.level_display}`}>
-        <thead><tr><th className="num">Rank</th><th>Molecule</th><th className="num">ΔE</th>
-          <th className="num" title={PROVISIONAL_TIP}>ΔE+ZPE</th><th className="num">ΔG</th>
-          <th className="num" title={PROVISIONAL_TIP}>ΔH</th><th className="num" title={PROVISIONAL_TIP}>Population</th>
-          <th>Check</th></tr></thead>
-        <tbody>
-          {ranked.map(({ row: r, rank }) => (
-            <tr key={r.job_id}>
-              <td className="num">{rank ?? ""}{rank === 1 && isomers && <> <span className={leadLabel === "most stable" ? "ml-1 rounded-full bg-ok-bg px-2 py-0.5 font-sans text-xs text-ok"
-                : "ml-1 rounded-full bg-error-bg px-2 py-0.5 font-sans text-xs text-error"}>{leadLabel}</span></>}</td>
-              <td><Link to="/jobs/$jobId" params={{ jobId: r.job_id }}>{r.name}</Link>
-                {mixedSpin && r.spin_state && <Hint as="span" className="block">{r.spin_state}</Hint>}
-                {mixedStub && r.stand_in && <span className="ml-2 rounded-full bg-standin-bg px-2 py-0.5 text-xs text-standin">stand-in values</span>}</td>
-              <td className="num">{show(r.delta_e_kj)}</td>
-              <td className="num">{show(r.delta_e_zpe_kj)}</td>
-              <td className="num">{show(r.delta_g_kj)}</td>
-              <td className="num">{show(r.delta_h_kj)}</td>
-              <td className="num">{populationText(r.population)}</td>
-              <td className={r.minimum_check.startsWith("not a minimum") ? "text-error" : undefined}>{r.minimum_check}
-                {r.note && r.note !== "no result yet" && <Hint as="span" className="block">{r.note}</Hint>}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <TableScroll>
+        <table className="rows" aria-label={`Relative energies, ${group.level_display}`}>
+          <thead><tr><th className="num">Rank</th><th>Molecule</th><th className="num">ΔE</th>
+            <th className="num" title={PROVISIONAL_TIP}>ΔE+ZPE</th><th className="num">ΔG</th>
+            <th className="num" title={PROVISIONAL_TIP}>ΔH</th><th className="num" title={PROVISIONAL_TIP}>Population</th>
+            <th>Check</th></tr></thead>
+          <tbody>
+            {ranked.map(({ row: r, rank }) => (
+              <tr key={r.job_id}>
+                <td className="num">{rank ?? ""}{rank === 1 && isomers && <> <span className={leadLabel === "most stable" ? "ml-1 rounded-full bg-ok-bg px-2 py-0.5 font-sans text-xs text-ok"
+                  : "ml-1 rounded-full bg-error-bg px-2 py-0.5 font-sans text-xs text-error"}>{leadLabel}</span></>}</td>
+                <td><Link to="/jobs/$jobId" params={{ jobId: r.job_id }}>{r.name}</Link>
+                  {mixedSpin && r.spin_state && <Hint as="span" className="block">{r.spin_state}</Hint>}
+                  {mixedStub && r.stand_in && <span className="ml-2 rounded-full bg-standin-bg px-2 py-0.5 text-xs text-standin">stand-in values</span>}</td>
+                <td className="num">{show(r.delta_e_kj)}</td>
+                <td className="num">{show(r.delta_e_zpe_kj)}</td>
+                <td className="num">{show(r.delta_g_kj)}</td>
+                <td className="num">{show(r.delta_h_kj)}</td>
+                <td className="num">{populationText(r.population)}</td>
+                <td className={r.minimum_check.startsWith("not a minimum") ? "text-error" : undefined}>{r.minimum_check}
+                  {r.note && r.note !== "no result yet" && <Hint as="span" className="block">{r.note}</Hint>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </TableScroll>
       <Hint className="mt-3">{PROVISIONAL_COLUMNS}</Hint>
       {group.population_note && <Hint className="mt-1">{group.population_note}</Hint>}
     </Panel>

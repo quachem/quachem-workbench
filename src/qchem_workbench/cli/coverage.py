@@ -91,6 +91,8 @@ CLI_FOR = {
     "POST /api/v1/editor/sessions/{session_id}/commands": "qcw edit run",
     "POST /api/v1/editor/sessions/{session_id}/replay": "qcw edit run",
     "GET /api/v1/editor/sessions/{session_id}/export": "qcw edit run",
+    "GET /api/v1/editor/sessions/{session_id}/file": "qcw edit run",
+    "GET /api/v1/editor/fetch": "qcw edit fetch",
     # Remote targets (Plan 3, Task 14).
     "POST /api/v1/targets": "qcw targets add-slurm",
     "DELETE /api/v1/targets/{name}": "qcw targets remove",

@@ -10,6 +10,7 @@ import { modeFrame } from "../chem/reaction";
 import { HARTREE_TO_KJ_PER_MOL } from "../chem/units";
 import { StructureSlot } from "../structure/StructureSlot";
 import { Marking } from "../ui/Badges";
+import { TableScroll } from "../ui/TableScroll";
 
 type Result = ResultOut["result"];
 type Vec3 = [number, number, number];
@@ -147,19 +148,21 @@ export function TsView({ out, inReactionSet = false }: { out: ResultOut; inReact
         {irc?.problem && <Marking as="p" tone="warning" role="note">{irc.problem}</Marking>}
         {irc && <IrcPath result={r} />}
         {irc && (
-          <table className="rows mt-3" aria-label="The ends of the IRC">
-            <thead><tr><th>End</th><th>Fragments</th><th className="num">Energy relative to the saddle point</th><th>Note</th></tr></thead>
-            <tbody>
-              {irc.ends.map((e) => (
-                <tr key={e.direction}>
-                  <td>{e.direction === "forward" ? "Forward" : "Backward"}</td>
-                  <td>{e.fragments.join(" + ") || "—"}</td>
-                  <td className="num">{relative(e.optimised_energy_hartree)}</td>
-                  <td>{e.problem ?? ""}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <TableScroll>
+            <table className="rows mt-3" aria-label="The ends of the IRC">
+              <thead><tr><th>End</th><th>Fragments</th><th className="num">Energy relative to the saddle point</th><th>Note</th></tr></thead>
+              <tbody>
+                {irc.ends.map((e) => (
+                  <tr key={e.direction}>
+                    <td>{e.direction === "forward" ? "Forward" : "Backward"}</td>
+                    <td>{e.fragments.join(" + ") || "—"}</td>
+                    <td className="num">{relative(e.optimised_energy_hartree)}</td>
+                    <td>{e.problem ?? ""}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableScroll>
         )}
         {irc && !inReactionSet && <Hint className="mt-2">{STANDALONE_NOTE}</Hint>}
       </section>

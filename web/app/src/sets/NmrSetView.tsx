@@ -13,6 +13,7 @@ import type { NmrCandidateAverage } from "../api/types";
 import { useApi } from "../app/api-context";
 import { parseShiftList, type Nucleus } from "../chem/nmrPeaks";
 import { Marking } from "../ui/Badges";
+import { TableScroll } from "../ui/TableScroll";
 
 const NUCLEUS_NAME: Record<Nucleus, string> = { H: "1H", C: "13C" };
 const ppm = (v: number | null | undefined) => (v === null || v === undefined ? "—" : v.toFixed(2));
@@ -63,31 +64,37 @@ export function NmrSetView({ setId }: { setId: string }) {
       {data.candidates.map((c) => (
         <section key={c.name} aria-label={`Candidate ${c.name}`} className="mt-3">
           <h3 className="mb-1">{c.name}</h3>
-          <table className="w-full text-sm [&_td]:pr-3 [&_th]:pr-3 [&_th]:text-left" aria-label={`Conformers of ${c.name}`}>
-            <thead><tr><th scope="col">Conformer</th><th scope="col">State</th>
-              <th scope="col">{c.weights_from === "gibbs" ? "ΔG" : "ΔE"} (kJ/mol)</th><th scope="col">Weight</th></tr></thead>
-            <tbody>{c.conformers.map((r) => (
-              <tr key={r.conformer}><td>{r.conformer}</td><td>{r.state}</td>
-                <td>{r.relative_energy_kj_mol === null ? "—" : r.relative_energy_kj_mol.toFixed(2)}</td><td>{conformerNote(r)}</td></tr>))}</tbody>
-          </table>
+          <TableScroll>
+            <table className="w-full text-sm [&_td]:pr-3 [&_th]:pr-3 [&_th]:text-left" aria-label={`Conformers of ${c.name}`}>
+              <thead><tr><th scope="col">Conformer</th><th scope="col">State</th>
+                <th scope="col">{c.weights_from === "gibbs" ? "ΔG" : "ΔE"} (kJ/mol)</th><th scope="col">Weight</th></tr></thead>
+              <tbody>{c.conformers.map((r) => (
+                <tr key={r.conformer}><td>{r.conformer}</td><td>{r.state}</td>
+                  <td>{r.relative_energy_kj_mol === null ? "—" : r.relative_energy_kj_mol.toFixed(2)}</td><td>{conformerNote(r)}</td></tr>))}</tbody>
+            </table>
+          </TableScroll>
           {c.weights_from && <Hint>Boltzmann weights from {c.weights_from === "gibbs" ? "Gibbs" : "electronic"} energies at {c.temperature_k} K.</Hint>}
           {c.warnings.map((w) => <Hint key={w} className="text-warning">{w}</Hint>)}
           {c.shifts ? (
-            <table className="mt-2 w-full text-sm [&_td]:pr-3 [&_th]:pr-3 [&_th]:text-left" aria-label={`Averaged ${NUCLEUS_NAME[nucleus]} shifts of ${c.name}`}>
-              <thead><tr><th scope="col">Group</th><th scope="col">Count</th><th scope="col">Shielding (ppm)</th><th scope="col">Shift (ppm)</th></tr></thead>
-              <tbody>{c.shifts.groups.filter((g) => g.element === nucleus).map((g) => (
-                <tr key={g.key}><td>{g.key}</td><td>{g.count}</td><td>{ppm(g.shielding_ppm)}</td><td>{ppm(g.shift_ppm)}</td></tr>))}</tbody>
-            </table>
+            <TableScroll>
+              <table className="mt-2 w-full text-sm [&_td]:pr-3 [&_th]:pr-3 [&_th]:text-left" aria-label={`Averaged ${NUCLEUS_NAME[nucleus]} shifts of ${c.name}`}>
+                <thead><tr><th scope="col">Group</th><th scope="col">Count</th><th scope="col">Shielding (ppm)</th><th scope="col">Shift (ppm)</th></tr></thead>
+                <tbody>{c.shifts.groups.filter((g) => g.element === nucleus).map((g) => (
+                  <tr key={g.key}><td>{g.key}</td><td>{g.count}</td><td>{ppm(g.shielding_ppm)}</td><td>{ppm(g.shift_ppm)}</td></tr>))}</tbody>
+              </table>
+            </TableScroll>
           ) : <Hint>No conformer of {c.name} has finished with shieldings yet.</Hint>}
         </section>))}
       {data.ranking.length > 0 && (
-        <table className="mt-3 w-full text-sm [&_td]:pr-3 [&_th]:pr-3 [&_th]:text-left" aria-label="Candidates ranked against your measured shifts">
-          <thead><tr><th scope="col">Nucleus</th><th scope="col">Candidate</th><th scope="col">Mean absolute difference (ppm)</th>
-            <th scope="col">Largest (ppm)</th><th scope="col">Pairs</th></tr></thead>
-          <tbody>{data.ranking.map((s) => (
-            <tr key={`${s.nucleus}-${s.name}`}><td>{NUCLEUS_NAME[s.nucleus]}</td><td>{s.name}</td><td>{ppm(s.mae_ppm)}</td>
-              <td>{ppm(s.max_abs_ppm)}</td><td>{s.paired}</td></tr>))}</tbody>
-        </table>)}
+        <TableScroll>
+          <table className="mt-3 w-full text-sm [&_td]:pr-3 [&_th]:pr-3 [&_th]:text-left" aria-label="Candidates ranked against your measured shifts">
+            <thead><tr><th scope="col">Nucleus</th><th scope="col">Candidate</th><th scope="col">Mean absolute difference (ppm)</th>
+              <th scope="col">Largest (ppm)</th><th scope="col">Pairs</th></tr></thead>
+            <tbody>{data.ranking.map((s) => (
+              <tr key={`${s.nucleus}-${s.name}`}><td>{NUCLEUS_NAME[s.nucleus]}</td><td>{s.name}</td><td>{ppm(s.mae_ppm)}</td>
+                <td>{ppm(s.max_abs_ppm)}</td><td>{s.paired}</td></tr>))}</tbody>
+          </table>
+        </TableScroll>)}
       {data.notes.map((n) => <Hint key={n}>{n}</Hint>)}
       <Field label={`Measured ${NUCLEUS_NAME[nucleus]} shifts`} htmlFor={ids.measured}>
         <Textarea id={ids.measured} rows={4} value={texts[nucleus]} onChange={(e) => setTexts({ ...texts, [nucleus]: e.target.value })}

@@ -15,7 +15,10 @@ dependencies = ["pydantic>=2.14,<3"]
 [project.optional-dependencies]
 app = ["typer>=0.29,<1", "rdkit>=2026.9", "fastapi>=0.165,<1", "uvicorn>=0.54,<1",
        "httpx>=0.28,<1", "platformdirs>=4.14,<5", "desktop-notifier>=6.2,<7",
-       "keyring>=25.7,<26", "numpy>=2.5.5,<3", "asyncssh[bcrypt]>=2.24,<3"]
+       "keyring>=25.7,<26", "numpy>=2.5.5,<3", "asyncssh[bcrypt]>=2.24,<3",
+       # The 3D editor's file formats, crystal cells and protein protonation
+       # (docs/superpowers/specs/2026-12-08-editors-for-rd-design.md).
+       "gemmi>=0.7.5,<0.8", "spglib>=2.8.0,<3", "pdb2pqr>=3.8.0,<4", "propka>=3.5.1,<4"]
 # The validation suite reads the text layer of the Shimanouchi PDF (pypdf, BSD-3-Clause).
 validation = ["pypdf>=6.13,<7"]
 

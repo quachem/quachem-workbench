@@ -1,0 +1,11 @@
+Si primitive cell with one atom fixed (hand-written test fixture)
+1.0
+0.0 2.7155 2.7155
+2.7155 0.0 2.7155
+2.7155 2.7155 0.0
+Si
+2
+Selective dynamics
+Cartesian
+0.0 0.0 0.0 F F F
+1.357750 1.357750 1.357750 T T T

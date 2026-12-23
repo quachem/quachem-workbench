@@ -1,7 +1,7 @@
 // The one interface every screen uses to reach the workbench. Two adapters implement it:
 // http.ts talks to the service, and mock/mockApi.ts simulates it for development and tests.
 import type {
-  ApprovalLimits, ApproveIn, ScriptSwitchesOut, EntryPage, ErrorOut, HealthOut, JobOut, JobPage, ArchiveLinkOut, PaperLinkOut, JobState, MethodsOut, BasisListOut, BasisCheckOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut, EditorSessionIn, EditorStateOut, CheckOut, DepictIn, DepictOut,
+  ApprovalLimits, ApproveIn, ScriptSwitchesOut, EntryPage, ErrorOut, HealthOut, JobOut, JobPage, ArchiveLinkOut, PaperLinkOut, JobState, MethodsOut, BasisListOut, BasisCheckOut, MoveIn, NameLookupOut, FetchedFileOut, PrepareIn, PreparedOut, EditorSessionIn, EditorStateOut, CheckOut, DepictIn, DepictOut,
   ProjectIn, ProjectOut, ProjectPatch, RebuildOut, RegisterIn, ResultOut, ScaleFactorsOut, IrAnnotations, IrAnnotationsIn, UvVisAnnotations, UvVisAnnotationsIn, StartMode, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, StartModeOut, ServiceOut, SetOut, SetPage, Settings, SettingsPatch, SubmissionIn,
   ProgressOut, SubmissionOut, TargetOut, TargetPatch, AuthAnswerIn, AuthPromptOut, AutomationKeyIn, AutomationSetupOut, ImageBuildIn,
   TargetConfig, UnvalidatedCheckIn, UnvalidatedCheckOut, ScriptFilesOut, ScriptOut, ScriptResultOut, ScriptTemplateOut,
@@ -263,6 +263,12 @@ export interface WorkbenchApi {
    * name lookup off in the settings.
    */
   lookupName(name: string): Promise<NameLookupOut>;
+  /**
+   * Download an entry of the RCSB Protein Data Bank as mmCIF by its PDB ID, to open in the 3D
+   * editor. The service sends the ID, and only the ID, to files.rcsb.org; it answers 409 without
+   * sending anything while lookups are turned off in the settings.
+   */
+  fetchPdbEntry(pdbId: string): Promise<FetchedFileOut>;
   /** How the service starts (none, at login, at boot), with the caveats of each and the command for the boot mode. */
   startMode(): Promise<StartModeOut>;
   /**
@@ -386,6 +392,7 @@ export const OPERATIONS: Record<Operation, { method: Method; path: string; statu
   depict: { method: "post", path: "/api/v1/molecules/depict", status: 200 },
   depictMolblock: { method: "post", path: "/api/v1/molecules/depict", status: 200 },
   lookupName: { method: "get", path: "/api/v1/lookup/name", status: 200 },
+  fetchPdbEntry: { method: "get", path: "/api/v1/editor/fetch", status: 200 },
   startMode: { method: "get", path: "/api/v1/service/start-mode", status: 200 },
   setStartMode: { method: "put", path: "/api/v1/service/start-mode", status: 200 },
   projectArchive: { method: "post", path: "/api/v1/projects/{project}/archive-link", status: 200 },
@@ -419,4 +426,5 @@ export const NOT_USED: Record<string, string> = {
   "post /api/v1/editor/sessions/{session_id}/complete": "the 3D editor (@qcw/editor) calls the editor routes through its own client",
   "post /api/v1/editor/sessions/{session_id}/replay": "the 3D editor (@qcw/editor) calls the editor routes through its own client",
   "get /api/v1/editor/sessions/{session_id}/export": "the 3D editor (@qcw/editor) calls the editor routes through its own client",
+  "get /api/v1/editor/sessions/{session_id}/file": "the 3D editor (@qcw/editor) calls the editor routes through its own client",
 };

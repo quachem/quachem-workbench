@@ -62,6 +62,7 @@ export type ServiceOut = Schemas["ServiceOut"];
 export type HealthOut = Schemas["HealthOut"];
 export type RebuildOut = Schemas["RebuildOut"];
 export type NameLookupOut = Schemas["NameLookupOut"];
+export type FetchedFileOut = Schemas["FetchedFileOut"];
 export type NameMatch = Schemas["NameMatch"];
 export type StartModeOut = Schemas["StartModeOut"];
 export type StartMode = StartModeOut["mode"];
@@ -143,7 +144,7 @@ export const REQUIRED_SCHEMAS = [
   "SubmissionOut", "SetOut", "ResultOut", "ScaleFactorsOut", "ScaleFactorOut", "IrAnnotations", "IrAnnotationsIn", "UvVisAnnotations", "UvVisAnnotationsIn", "ResultSummary", "Result", "Molecule", "Provenance",
   "ResolvedSetting", "MoveIn", "TargetOut", "TargetConfig", "TargetPatch", "Settings",
   "SettingsPatch", "ApprovalLimits", "NotificationSettings", "ServiceOut", "HealthOut",
-  "RebuildOut", "JobPage", "SetPage", "ErrorOut", "MethodsOut", "BasisListOut", "BasisCheckIn", "BasisCheckOut", "DefaultOut", "PrepareIn", "PreparedOut", "EditorSessionIn", "EditorStateOut", "StructureRecord", "CheckOut", "DepictIn", "DepictOut", "FragmentOut", "NameLookupOut", "NameMatch", "StartModeOut", "ArchiveLinkOut", "PaperLinkOut",
+  "RebuildOut", "JobPage", "SetPage", "ErrorOut", "MethodsOut", "BasisListOut", "BasisCheckIn", "BasisCheckOut", "DefaultOut", "PrepareIn", "PreparedOut", "EditorSessionIn", "EditorStateOut", "StructureRecord", "CheckOut", "DepictIn", "DepictOut", "FragmentOut", "NameLookupOut", "NameMatch", "FetchedFileOut", "StartModeOut", "ArchiveLinkOut", "PaperLinkOut",
   "ConnectionOut", "AuthPromptOut", "AuthAnswerIn", "AutomationKeyIn", "AutomationSetupOut", "ImageBuildIn",
   "ImageStateOut", "RemoteConfig", "SlurmConfig", "TargetMessage", "ProjectMessage", "UnvalidatedCapability",
   "UnvalidatedCheckIn", "UnvalidatedCheckOut", "ScriptSummaryOut", "ScriptOut", "ScriptInput", "ScriptFilesOut",

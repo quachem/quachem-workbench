@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import type { TargetOut } from "../api/types";
 import { targetView, type ConnectionView } from "../live/connection";
-import { ConnectionBar } from "./ConnectionBar";
+import { ConnectionBar, summaryText, worstView } from "./ConnectionBar";
 
 const VIEW: ConnectionView = { key: "service", name: "Workbench service", tone: "warning", icon: "sync",
   label: "Reconnecting", tooltip: "The window lost its link to the workbench service." } as ConnectionView;
@@ -59,5 +59,23 @@ describe("the connection chips", () => {
     expect(a.textContent).toContain("Not checked yet");
     expect(b.textContent).toContain("Checking…");
     expect(a.querySelector("svg")!.getAttribute("class")).not.toBe(b.querySelector("svg")!.getAttribute("class"));
+  });
+});
+
+describe("the narrow header's connection summary", () => {
+  const ok = { ...VIEW, key: "service", tone: "ok", label: "Live" } as ConnectionView;
+  const down = { ...VIEW, key: "hpc", name: "Target hpc", tone: "error", label: "Disconnected" } as ConnectionView;
+  const busy = { ...VIEW, key: "local", name: "Target local", tone: "busy", label: "Checking…" } as ConnectionView;
+
+  it("names the worst state and counts the others", () => {
+    expect(summaryText([ok, down, busy, { ...ok, key: "x" }])).toBe("Target hpc · Disconnected, and 3 more");
+  });
+
+  it("names the only state without a count", () => {
+    expect(summaryText([ok])).toBe("Workbench service · Live");
+  });
+
+  it("takes the first of two states that are equally bad", () => {
+    expect(worstView([ok, { ...down, key: "a", name: "Target a" }, down])?.name).toBe("Target a");
   });
 });

@@ -1559,6 +1559,57 @@
       "title": "ResidualGradient",
       "type": "object"
     },
+    "Residue": {
+      "additionalProperties": false,
+      "description": "A residue as a PDB or mmCIF file names it.",
+      "properties": {
+        "chain": {
+          "default": "A",
+          "maxLength": 4,
+          "title": "Chain",
+          "type": "string"
+        },
+        "hetero": {
+          "default": false,
+          "title": "Hetero",
+          "type": "boolean"
+        },
+        "insertion": {
+          "default": "",
+          "maxLength": 1,
+          "title": "Insertion",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 8,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "number": {
+          "maximum": 999999,
+          "minimum": -99999,
+          "title": "Number",
+          "type": "integer"
+        },
+        "secondary": {
+          "default": "none",
+          "enum": [
+            "helix",
+            "strand",
+            "none"
+          ],
+          "title": "Secondary",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "number"
+      ],
+      "title": "Residue",
+      "type": "object"
+    },
     "ResolvedSetting": {
       "properties": {
         "origin": {
@@ -1828,8 +1879,69 @@
     },
     "StructureRecord": {
       "additionalProperties": false,
-      "description": "A structure in the molecule record format (the fields of Molecule, schema_version 1)\nwithout Molecule's version 1 checks, so it may also hold a structure version 1 cannot compute,\nsuch as an empty one or one with an odd electron count. It keeps the bonds with their orders,\nand JSON writes and reads its coordinates back as the same floats. A job keeps the structure\nthe 3D editor started from in this form (core/edit_history.py), and the editor opens a .json\nfile that holds one (editor/files.py).",
+      "description": "A structure in the molecule record format (the fields of Molecule) without Molecule's\nversion 1 checks, so it may also hold a structure version 1 cannot compute, such as an empty\none or one with an odd electron count. It keeps the bonds with their orders, and JSON writes\nand reads its coordinates back as the same floats. A job keeps the structure the 3D editor\nstarted from in this form (core/edit_history.py), and the editor opens a .json file that\nholds one (editor/files.py).\n\nVersion 2 adds optional atom names, residues, B-factors, named groups and a lattice with its\nperiodic directions. A record without them is version 1 and is written exactly as before;\nthe version follows from the fields, whatever schema_version the input gave.",
       "properties": {
+        "atom_names": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 20000,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Atom Names"
+        },
+        "b_factors": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 20000,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "B Factors"
+        },
+        "bond_images": {
+          "anyOf": [
+            {
+              "items": {
+                "maxItems": 3,
+                "minItems": 3,
+                "prefixItems": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ],
+                "type": "array"
+              },
+              "maxItems": 80000,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Bond Images"
+        },
         "bonds": {
           "anyOf": [
             {
@@ -1895,6 +2007,88 @@
           "title": "Elements",
           "type": "array"
         },
+        "groups": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Groups"
+        },
+        "lattice": {
+          "anyOf": [
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "type": "array"
+                },
+                {
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "type": "array"
+                },
+                {
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "type": "array"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lattice"
+        },
         "multiplicity": {
           "default": 1,
           "maximum": 1000,
@@ -1926,9 +2120,69 @@
           "default": null,
           "title": "Parent Hash"
         },
+        "pbc": {
+          "anyOf": [
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "boolean"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pbc"
+        },
+        "residue_index": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "integer"
+              },
+              "maxItems": 20000,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Residue Index"
+        },
+        "residues": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/Residue"
+              },
+              "maxItems": 20000,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Residues"
+        },
         "schema_version": {
-          "const": 1,
           "default": 1,
+          "enum": [
+            1,
+            2
+          ],
           "title": "Schema Version",
           "type": "integer"
         }

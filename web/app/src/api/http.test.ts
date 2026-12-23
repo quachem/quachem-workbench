@@ -47,6 +47,7 @@ const CALLS: Record<Operation, (api: WorkbenchApi) => Promise<unknown>> = {
   closeEditorSession: (a) => a.closeEditorSession("s"),
   startMode: (a) => a.startMode(), setStartMode: (a) => a.setStartMode("login"),
   lookupName: (a) => a.lookupName("water"),
+  fetchPdbEntry: (a) => a.fetchPdbEntry("1L2Y"),
   basisSets: (a) => a.basisSets("def2"),
   checkBasis: (a) => a.checkBasis("def2-tzvp", ["C", "H"]),
   checkSmiles: (a) => a.checkSmiles("CCO"),

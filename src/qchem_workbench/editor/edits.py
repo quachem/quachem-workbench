@@ -31,7 +31,8 @@ def delete_atoms(s: Structure, atoms) -> Structure:
         elements=tuple(e for i, e in enumerate(s.elements) if i not in removed),
         coordinates=tuple(c for i, c in enumerate(s.coordinates) if i not in removed),
         bonds=tuple(Bond(new_index[b.a], new_index[b.b], b.order) for b in s.bonds
-                    if b.a not in removed and b.b not in removed))
+                    if b.a not in removed and b.b not in removed),
+        annotations=s.annotations.removed(removed, len(s.elements)))
 
 
 def set_element(s: Structure, atoms, element: str) -> Structure:

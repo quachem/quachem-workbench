@@ -17,6 +17,9 @@ Field Initiative (https://openforcefield.org), used under the Creative Commons A
 licence (https://creativecommons.org/licenses/by/4.0/). The workbench copies that section
 unchanged into src/qchem_workbench/core/data/sage-2.3.0-vdw.offxml and leaves out the rest of
 the file.
+The service's own install (the app extra) uses gemmi (MPL-2.0), spglib (BSD-3-Clause),
+PDB2PQR (BSD-3-Clause), PROPKA (LGPL-2.1) and mmcif-pdbx (CC0-1.0) unmodified, each from its
+own wheel. PROPKA's licence text is in web/licences/propka-3.5.1-LICENSE.txt.
 See docs/decisions.md for the licence record. Each image keeps the licence files of its layers
 in /opt/qcw/licenses, and /opt/qcw/licenses/SOURCES.md names the source of every component under
 the GPL, the LGPL or the MPL.
