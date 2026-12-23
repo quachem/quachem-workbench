@@ -143,3 +143,51 @@ CHEMISTRY_COMMANDS = (
                          selection_default=True)),
                 _replicate, chemistry=True),
 )
+
+
+def _conformers(state, values):
+    """conformers: the NMR sets' conformer search (chem/conformers.py) with its provisional
+    defaults, each conformer added to the scene as a structure, lowest force-field energy
+    first, with its relative energy in its name."""
+    from dataclasses import replace
+
+    from ...chem.conformers import ConformerSettings, search_conformers
+    from ...core.errors import InputError
+    from ..errors import CommandError
+    from ..state import SceneEntry, check_scene_atoms
+    from .scene import MAX_STRUCTURE_NAME_CHARS, _next_id
+
+    [count] = values
+    count = 20 if count is None else count
+    if not 1 <= count <= 50:
+        raise CommandError("conformers takes a count from 1 to 50")
+    s = active_structure(state)
+    if s.lattice is not None:
+        raise CommandError("conformers works on molecules; this structure has a lattice")
+    try:
+        molecule = s.to_molecule()
+        search = search_conformers(molecule, ConformerSettings(max_conformers=count))
+    except (ValueError, InputError) as exc:
+        raise CommandError(str(exc)) from None
+    entries = state.entries
+    base = s.name or "structure"
+    for c in search.conformers:
+        name = (f"{base} conformer {c.index}, +{c.relative_energy_kj_mol:.1f} kJ/mol "
+                f"({search.force_field})")[:MAX_STRUCTURE_NAME_CHARS]
+        added = s.derive(coordinates=c.molecule.coordinates_angstrom).renamed(name, chosen=True)
+        entries = entries + (SceneEntry(_next_id(replace(state, entries=entries)), added),)
+    check_scene_atoms(entries)
+    first = len(state.entries)
+    lines = [f"{len(search.conformers)} conformers added as structures {first + 1} to "
+             f"{len(entries)}, lowest {search.force_field} energy first"]
+    lines += list(search.warnings)
+    return RunResult(replace(state, entries=entries, active=first, selection=()),
+                     "\n".join(lines))
+
+
+CONFORMERS = CommandSpec(
+    "conformers", ("conf",), "edit",
+    "Search conformers with RDKit (ETKDG and MMFF94) and add each to the scene, lowest energy "
+    "first.", "conformers [<count>]", "conformers 10",
+    (ArgSpec("count", "integer", "type how many conformers to keep at most, or press Enter "
+             "for 20", optional=True),), _conformers, chemistry=True)

@@ -25,7 +25,8 @@ MAX_REPLAY_ATOM_LINES = 10_000_000
 # ordinary line (docs/decisions.md, "Editor limits"). tests/unit/editor checks
 # that every command that records a chemistry result is listed here.
 HEAVY_COMMANDS = frozenset({"clean", "addh", "symmetrize", "replicate", "pointgroup", "validate",
-                            "primitive", "conventional", "slab", "spacegroup"})
+                            "primitive", "conventional", "slab", "spacegroup", "protonate",
+                            "conformers"})
 CHEMISTRY_WEIGHT = 3600
 CHEMISTRY_ATOM_CAP = 500
 
