@@ -15,7 +15,7 @@ import type { ProteinSystem, QmmmSetup } from "../api/types";
 import { useApi } from "../app/api-context";
 import { ErrorNote, Marking } from "../ui/Badges";
 import { bytesToBase64 } from "./base64";
-import { targetLabel } from "./summary";
+import { defaultRealTarget, realTargets, targetLabel } from "./summary";
 
 export const METAL_NOTE = "Metals are unvalidated. Please check your work.";
 export const QMMM_NOTE = "QM/MM is unvalidated. Please check your work.";
@@ -80,7 +80,7 @@ export function ProteinJobForm({ project, handed }: { project: string; handed?: 
   }
   const metal = checks.some((c) => c.data?.metal_note);
   const openShell = [...new Set(checks.flatMap((c) => c.data?.open_shell_note ? [c.data.open_shell_note] : []))];
-  const chosenTarget = target || targets.data?.find((t) => t.config.kind !== "stub")?.name || "local";
+  const chosenTarget = target || defaultRealTarget(targets.data);
   const submit = useMutation({
     mutationFn: () => {
       const files: Record<string, string> = {};
@@ -164,7 +164,7 @@ export function ProteinJobForm({ project, handed }: { project: string; handed?: 
         </>)}
         <Field label="Target">
           <SelectBox value={chosenTarget} onValueChange={setTarget}>
-            {(targets.data ?? []).filter((t) => t.config.kind !== "stub").map((t) =>
+            {realTargets(targets.data).map((t) =>
               <SelectBoxItem key={t.name} value={t.name}>{targetLabel(t)}</SelectBoxItem>)}
           </SelectBox></Field>
         <Hint>The target needs an engine image with the QM/MM layer (cpu-full or gpu-full).</Hint>

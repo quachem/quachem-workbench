@@ -3,7 +3,7 @@ import methods from "../api/mock/methods.json";
 import type { MethodsOut, TargetOut } from "../api/types";
 import type { Draft } from "./draft";
 import { NO_UV_VIS } from "./jobInput";
-import { provisionalTotal, summaryLines } from "./summary";
+import { defaultRealTarget, provisionalTotal, summaryLines } from "./summary";
 
 const LIST = methods as unknown as MethodsOut;
 const TARGETS = [{ name: "stub", config: { kind: "stub" } }, { name: "local", config: { kind: "local-docker" } }] as TargetOut[];
@@ -58,5 +58,16 @@ describe("the count of provisional defaults in the summary", () => {
   it("counts the calculation's defaults, and the UV-Vis step's only when it is on", () => {
     expect(provisionalTotal(BASE, LIST)).toBe(11);
     expect(provisionalTotal({ ...BASE, uvVis: { ...NO_UV_VIS, enabled: true } }, LIST)).toBe(17);
+  });
+});
+
+describe("the default target of a job the stub engine cannot run", () => {
+  const cluster = { name: "a-cluster", config: { kind: "slurm", engine: "stub" } } as unknown as TargetOut;
+  const lab = { name: "lab", config: { kind: "ssh", engine: "real" } } as unknown as TargetOut;
+  it("passes over every target that runs the stub engine", () => {
+    expect(defaultRealTarget([TARGETS[0]!, cluster, lab])).toBe("lab");
+  });
+  it("prefers this computer to a target listed before it", () => {
+    expect(defaultRealTarget([lab, ...TARGETS])).toBe("local");
   });
 });

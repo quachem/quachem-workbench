@@ -20,7 +20,7 @@ import { meshText } from "../results/periodic";
 import { ErrorNote, Marking } from "../ui/Badges";
 import { adsorbateShown, crystalFromFile, crystalFromRecord, EMPTY_PERIODIC, isCrystalFile, OPTIONS, periodicProblems, periodicSubmission,
   type BandGapMethod, type DraftCrystal, type PeriodicDraft, type PeriodicTask } from "./periodicInput";
-import { targetLabel } from "./summary";
+import { defaultRealTarget, realTargets, targetLabel } from "./summary";
 
 export const PERIODIC_NOTE = "Periodic DFT is unvalidated. Please check your work.";
 const METALS_NOTE = "Metals are unvalidated. Please check your work.";
@@ -56,8 +56,8 @@ export function CrystalJobForm({ project, projectName, handed }: { project: stri
   const refusal = body && !check.isPlaceholderData ? check.data?.problem ?? null : null;
   const problems = [...own, ...(refusal ? [refusal] : [])];
   // The stub engine writes no periodic results, so its targets are not offered.
-  const usable = (targets.data ?? []).filter((t) => t.config.kind !== "stub" && t.config.engine !== "stub");
-  const chosenTarget = target || (usable.find((t) => t.name === "local") ?? usable[0])?.name || "local";
+  const usable = realTargets(targets.data);
+  const chosenTarget = target || defaultRealTarget(targets.data);
   const submit = useMutation({
     mutationFn: () => api.submit({ project, ...body!, target: chosenTarget, priority: 0, ...(setName.trim() ? { set_name: setName.trim() } : {}) }),
     onSuccess: (out) => void navigate(out.set_id ? { to: "/sets/$setId", params: { setId: out.set_id } }
