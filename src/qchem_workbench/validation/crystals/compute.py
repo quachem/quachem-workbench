@@ -185,6 +185,7 @@ def relax(case: Case, note) -> dict:
             "structure": found.structure.model_dump(mode="json"),
             "lattice": found.structure.lattice_parameters().model_dump(mode="json"),
             "volume_angstrom3": found.structure.volume_angstrom3, "steps": steps,
+            "start_volume_angstrom3": case.structure.volume_angstrom3,
             "restarted": bool(earlier), **_sizes(found.mf)}
 
 

@@ -1,0 +1,149 @@
+# Lattice constants in Å for validation tier C for crystals, from Table III of Hao et al., Phys. Rev. B
+# 2012, 85, 014111 (hao2012 in crystals_sources.toml): measured values with the zero-point expansion
+# removed, and the values the paper computed with PBE and PBEsol with the all-electron code BAND.
+# The table also has metals, crystals with elements after krypton and germanium, which has no gap with
+# PBE; the tier leaves them out.
+
+[[solid]]
+id = "C"
+prototype = "diamond"
+elements = ["C"]
+a = 3.555
+paper_pbe = 3.571
+paper_pbesol = 3.553
+
+[[solid]]
+id = "Si"
+prototype = "diamond"
+elements = ["Si"]
+a = 5.422
+paper_pbe = 5.468
+paper_pbesol = 5.432
+
+[[solid]]
+id = "SiC"
+prototype = "zincblende"
+elements = ["Si", "C"]
+a = 4.348
+paper_pbe = 4.378
+paper_pbesol = 4.356
+
+[[solid]]
+id = "BN"
+prototype = "zincblende"
+elements = ["B", "N"]
+a = 3.594
+paper_pbe = 3.624
+paper_pbesol = 3.605
+
+[[solid]]
+id = "BP"
+prototype = "zincblende"
+elements = ["B", "P"]
+a = 4.527
+paper_pbe = 4.548
+paper_pbesol = 4.520
+
+[[solid]]
+id = "BAs"
+prototype = "zincblende"
+elements = ["B", "As"]
+a = 4.764
+paper_pbe = 4.809
+paper_pbesol = 4.768
+
+[[solid]]
+id = "AlP"
+prototype = "zincblende"
+elements = ["Al", "P"]
+a = 5.450
+paper_pbe = 5.504
+paper_pbesol = 5.468
+
+[[solid]]
+id = "AlAs"
+prototype = "zincblende"
+elements = ["Al", "As"]
+a = 5.649
+paper_pbe = 5.728
+paper_pbesol = 5.676
+
+[[solid]]
+id = "GaN"
+prototype = "zincblende"
+elements = ["Ga", "N"]
+a = 4.523
+paper_pbe = 4.549
+paper_pbesol = 4.499
+
+[[solid]]
+id = "GaP"
+prototype = "zincblende"
+elements = ["Ga", "P"]
+a = 5.441
+paper_pbe = 5.506
+paper_pbesol = 5.439
+
+[[solid]]
+id = "GaAs"
+prototype = "zincblende"
+elements = ["Ga", "As"]
+a = 5.641
+paper_pbe = 5.751
+paper_pbesol = 5.664
+
+[[solid]]
+id = "LiF"
+prototype = "rocksalt"
+elements = ["Li", "F"]
+a = 3.974
+paper_pbe = 4.064
+paper_pbesol = 4.005
+
+[[solid]]
+id = "LiCl"
+prototype = "rocksalt"
+elements = ["Li", "Cl"]
+a = 5.072
+paper_pbe = 5.147
+paper_pbesol = 5.063
+
+[[solid]]
+id = "NaF"
+prototype = "rocksalt"
+elements = ["Na", "F"]
+a = 4.570
+paper_pbe = 4.700
+paper_pbesol = 4.630
+
+[[solid]]
+id = "NaCl"
+prototype = "rocksalt"
+elements = ["Na", "Cl"]
+a = 5.565
+paper_pbe = 5.695
+paper_pbesol = 5.606
+
+[[solid]]
+id = "MgO"
+prototype = "rocksalt"
+elements = ["Mg", "O"]
+a = 4.188
+paper_pbe = 4.255
+paper_pbesol = 4.216
+
+[[solid]]
+id = "MgS"
+prototype = "rocksalt"
+elements = ["Mg", "S"]
+a = 5.188
+paper_pbe = 5.228
+paper_pbesol = 5.184
+
+[[solid]]
+id = "CaO"
+prototype = "rocksalt"
+elements = ["Ca", "O"]
+a = 4.781
+paper_pbe = 4.832
+paper_pbesol = 4.769

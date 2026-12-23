@@ -1,0 +1,195 @@
+# The sources of the crystal tiers (validation/crystals), in the form of sources.toml. The fetch command
+# downloads the structures of the x23b set; the other files are the ones the values were transcribed from.
+
+[dataset.acwf]
+citation = "E. Bosoni et al., How to verify the precision of density-functional-theory implementations via reproducible and universal workflows, Nat. Rev. Phys. 2024, 6, 45, https://doi.org/10.1038/s42254-023-00655-3; data: Materials Cloud Archive 2023.81, https://doi.org/10.24435/materialscloud:s4-3h"
+terms = "CC BY 4.0 for the archive, MIT for the repository the files are read from. The values used are transcribed into crystals_a1.toml."
+terms_source = "https://archive.materialscloud.org/record/2023.81"
+
+[dataset.borlido2019]
+citation = "P. Borlido, T. Aull, A. W. Huran, F. Tran, M. A. L. Marques and S. Botti, Large-Scale Benchmark of Exchange-Correlation Functionals for the Determination of Electronic Band Gaps of Solids, J. Chem. Theory Comput. 2019, 15, 5069, https://doi.org/10.1021/acs.jctc.9b00322; supporting table: https://doi.org/10.1021/acs.jctc.9b00322.s002"
+terms = "CC BY-NC 4.0. The gaps used are transcribed into crystals_b.toml with this citation; the table is not redistributed."
+terms_source = "https://acs.figshare.com/articles/dataset/9489923"
+
+[dataset.cod]
+citation = "S. Gražulis et al., Crystallography Open Database: an open-access collection of crystal structures, J. Appl. Crystallogr. 2009, 42, 726, https://doi.org/10.1107/S0021889809016690"
+terms = "Public domain (CC0). The structures used are in crystals_a0.toml and crystals_b.toml with their entry numbers."
+terms_source = "https://www.crystallography.net/cod/"
+
+[dataset.hao2012]
+citation = "P. Hao, Y. Fang, J. Sun, G. I. Csonka, P. H. T. Philipsen and J. P. Perdew, Lattice constants from semilocal density functionals with zero-point phonon correction, Phys. Rev. B 2012, 85, 014111, https://doi.org/10.1103/PhysRevB.85.014111"
+terms = "The lattice constants used are transcribed into crystals_c_lattice.toml with this citation; the paper is not redistributed."
+terms_source = "https://link.aps.org/accepted/10.1103/PhysRevB.85.014111"
+
+[dataset.x23b]
+citation = "G. A. Dolgonos, J. Hoja and A. D. Boese, Revised values for the X23 benchmark set of molecular crystals, Phys. Chem. Chem. Phys. 2019, 21, 24333, https://doi.org/10.1039/C9CP04488D; original sets: A. Otero-de-la-Roza and E. R. Johnson, J. Chem. Phys. 2012, 137, 054103, and A. M. Reilly and A. Tkatchenko, J. Chem. Phys. 2013, 139, 024705; read from https://github.com/aoterodelaroza/refdata"
+terms = "The repository is under the GPL 3.0. The lattice energies are transcribed into crystals_c_x23.toml with this citation; the structures are downloaded and not redistributed."
+terms_source = "https://github.com/aoterodelaroza/refdata"
+
+[[file]]
+key = "acwf/unaries-all-electron.json"
+url = "https://raw.githubusercontent.com/aiidateam/acwf-verification-scripts/fdb6adf581b6393e749a8cf3d6379dc3d74984c3/acwf_paper_plots/code-data/results-unaries-verification-PBE-v1-AE-average.json"
+sha256 = "d7844caa127eae860fe5087ead42f80d1b6b5eb952a686ff4b912ddaed7db48b"
+dataset = "acwf"
+
+[[file]]
+key = "acwf/unaries-cp2k-tzv2p.json"
+url = "https://raw.githubusercontent.com/aiidateam/acwf-verification-scripts/fdb6adf581b6393e749a8cf3d6379dc3d74984c3/acwf_paper_plots/code-data/results-unaries-verification-PBE-v1-cp2k_TZV2P.json"
+sha256 = "3a787c7197cc50e003b38494c4b489b72eeb553e8ca0da3a4505ed08f96e9b6e"
+dataset = "acwf"
+
+[[file]]
+key = "acwf/oxides-all-electron.json"
+url = "https://raw.githubusercontent.com/aiidateam/acwf-verification-scripts/fdb6adf581b6393e749a8cf3d6379dc3d74984c3/acwf_paper_plots/code-data/results-oxides-verification-PBE-v1-AE-average.json"
+sha256 = "6dd6873cde0d80da9126ef9b5bc8f0489ee3e1ad27d2860fab719591579c11f9"
+dataset = "acwf"
+
+[[file]]
+key = "acwf/oxides-cp2k-tzv2p.json"
+url = "https://raw.githubusercontent.com/aiidateam/acwf-verification-scripts/fdb6adf581b6393e749a8cf3d6379dc3d74984c3/acwf_paper_plots/code-data/results-oxides-verification-PBE-v1-cp2k_TZV2P.json"
+sha256 = "1acdaf3786076d40c31754f62fef51a4d5cd6349301b1426763ea59b299aac03"
+dataset = "acwf"
+
+[[file]]
+key = "borlido2019/band-gaps.xlsx"
+url = "https://ndownloader.figshare.com/files/17115581"
+sha256 = "21fc5c597411093c98e6209f3a94e907f6e81b6e27ee87611bcd73bd59ac2db0"
+dataset = "borlido2019"
+
+[[file]]
+key = "x23/x23b.din"
+url = "https://raw.githubusercontent.com/aoterodelaroza/refdata/f9a37926e37271ed764af6e65082b5970968edd1/10_din/x23.din"
+sha256 = "00a1e7b61060d507d64e88ac06222eaa8af7d601d4544d9d7b52b3b74b05b199"
+dataset = "x23b"
+
+[[file]]
+key = "x23/14-cyclohexanedione.cif"
+url = "https://raw.githubusercontent.com/aoterodelaroza/refdata/f9a37926e37271ed764af6e65082b5970968edd1/25_x23/expt/14-cyclohexanedione.cif"
+sha256 = "458b0489e49f7a5e87c615175f5b8b80a3d8648eaaa21871c7cf8ac7b74240ba"
+dataset = "x23b"
+
+[[file]]
+key = "x23/acetic_acid.cif"
+url = "https://raw.githubusercontent.com/aoterodelaroza/refdata/f9a37926e37271ed764af6e65082b5970968edd1/25_x23/expt/acetic_acid.cif"
+sha256 = "9eefea9cd5d3e20b8b91063c20b4bc70122f5d5897412b394c23409d1599ab19"
+dataset = "x23b"
+
+[[file]]
+key = "x23/adamantane.cif"
+url = "https://raw.githubusercontent.com/aoterodelaroza/refdata/f9a37926e37271ed764af6e65082b5970968edd1/25_x23/expt/adamantane.cif"
+sha256 = "879930458a7ededae6a45392d001b5e62b21ab11f17593f2489e24ca20d0ddf8"
+dataset = "x23b"
+
+[[file]]
+key = "x23/ammonia.cif"
+url = "https://raw.githubusercontent.com/aoterodelaroza/refdata/f9a37926e37271ed764af6e65082b5970968edd1/25_x23/expt/ammonia.cif"
+sha256 = "f76522686806ab726c623413a4428c96ce87b27cc1215a4d9bd5d76f4ebe56f3"
+dataset = "x23b"
+
+[[file]]
+key = "x23/anthracene.cif"
+url = "https://raw.githubusercontent.com/aoterodelaroza/refdata/f9a37926e37271ed764af6e65082b5970968edd1/25_x23/expt/anthracene.cif"
+sha256 = "20708d787994a94c96e82e6b76fdb60d7a05fded4791ace2224b5e415f0ac0b9"
+dataset = "x23b"
+
+[[file]]
+key = "x23/benzene.cif"
+url = "https://raw.githubusercontent.com/aoterodelaroza/refdata/f9a37926e37271ed764af6e65082b5970968edd1/25_x23/expt/benzene.cif"
+sha256 = "a4d9a0e4834936920ad9cf56508e466b636baec27f77945649e4f779295a744e"
+dataset = "x23b"
+
+[[file]]
+key = "x23/co2.cif"
+url = "https://raw.githubusercontent.com/aoterodelaroza/refdata/f9a37926e37271ed764af6e65082b5970968edd1/25_x23/expt/co2.cif"
+sha256 = "0a0d4fc829cb2235239f72fa6c52c204f19073f9948062d15c2f7a2ae65c0fd6"
+dataset = "x23b"
+
+[[file]]
+key = "x23/cyanamide.cif"
+url = "https://raw.githubusercontent.com/aoterodelaroza/refdata/f9a37926e37271ed764af6e65082b5970968edd1/25_x23/expt/cyanamide.cif"
+sha256 = "e82a5065ff32b5a3efdc8b13ca745b5b462ed42cd8c9a03e980443cbe660d590"
+dataset = "x23b"
+
+[[file]]
+key = "x23/cytosine.cif"
+url = "https://raw.githubusercontent.com/aoterodelaroza/refdata/f9a37926e37271ed764af6e65082b5970968edd1/25_x23/expt/cytosine.cif"
+sha256 = "37fcb618d0b5d5952573756a3173273e71f682988b0177d8d1f224c897918f4c"
+dataset = "x23b"
+
+[[file]]
+key = "x23/ethylcarbamate.cif"
+url = "https://raw.githubusercontent.com/aoterodelaroza/refdata/f9a37926e37271ed764af6e65082b5970968edd1/25_x23/expt/ethylcarbamate.cif"
+sha256 = "34eed09907d6eea46da2c67bc32acf423b2019cdad533bdbf851942b0b2530a4"
+dataset = "x23b"
+
+[[file]]
+key = "x23/formamide.cif"
+url = "https://raw.githubusercontent.com/aoterodelaroza/refdata/f9a37926e37271ed764af6e65082b5970968edd1/25_x23/expt/formamide.cif"
+sha256 = "ae29e2443f49ff3979c4564b447ec9152dee91d0a9e9d67a0ebc512438310c6c"
+dataset = "x23b"
+
+[[file]]
+key = "x23/imidazole.cif"
+url = "https://raw.githubusercontent.com/aoterodelaroza/refdata/f9a37926e37271ed764af6e65082b5970968edd1/25_x23/expt/imidazole.cif"
+sha256 = "5fafb7674bbfbbccd375106a0af471c633ca162027be422f15ba27830348ea7f"
+dataset = "x23b"
+
+[[file]]
+key = "x23/naphthalene.cif"
+url = "https://raw.githubusercontent.com/aoterodelaroza/refdata/f9a37926e37271ed764af6e65082b5970968edd1/25_x23/expt/naphthalene.cif"
+sha256 = "23f9469d719d2589a0b552f8cfd18ff77082e76a18ff5fe03a5bcbe70d3b8780"
+dataset = "x23b"
+
+[[file]]
+key = "x23/oxalic_acid_alpha.cif"
+url = "https://raw.githubusercontent.com/aoterodelaroza/refdata/f9a37926e37271ed764af6e65082b5970968edd1/25_x23/expt/oxalic_acid_alpha.cif"
+sha256 = "343efab9e601762d5283301ec2108f24e715192488ac37f24404a03fc962ae07"
+dataset = "x23b"
+
+[[file]]
+key = "x23/oxalic_acid_beta.cif"
+url = "https://raw.githubusercontent.com/aoterodelaroza/refdata/f9a37926e37271ed764af6e65082b5970968edd1/25_x23/expt/oxalic_acid_beta.cif"
+sha256 = "a3dda163c9bc7f4292f16cc6ca2f6417aebc7bf9d76b8c716fff371f22b21af0"
+dataset = "x23b"
+
+[[file]]
+key = "x23/pyrazine.cif"
+url = "https://raw.githubusercontent.com/aoterodelaroza/refdata/f9a37926e37271ed764af6e65082b5970968edd1/25_x23/expt/pyrazine.cif"
+sha256 = "299eb753acc2ff949b0924f28d2d0c5557bb00753601c1a2752ccd4202a17bb8"
+dataset = "x23b"
+
+[[file]]
+key = "x23/pyrazole.cif"
+url = "https://raw.githubusercontent.com/aoterodelaroza/refdata/f9a37926e37271ed764af6e65082b5970968edd1/25_x23/expt/pyrazole.cif"
+sha256 = "e58f2e5ef21088f80b5981ef9346e04590e8d1c84235f78792197747bb24e155"
+dataset = "x23b"
+
+[[file]]
+key = "x23/succinic_acid.cif"
+url = "https://raw.githubusercontent.com/aoterodelaroza/refdata/f9a37926e37271ed764af6e65082b5970968edd1/25_x23/expt/succinic_acid.cif"
+sha256 = "99fa388813f371ca9a2f4a24b64a2c2efea103d5055fde45604f1e98d0a1507c"
+dataset = "x23b"
+
+[[file]]
+key = "x23/triazine.cif"
+url = "https://raw.githubusercontent.com/aoterodelaroza/refdata/f9a37926e37271ed764af6e65082b5970968edd1/25_x23/expt/triazine.cif"
+sha256 = "43c38a098ce44606c9e6c09c279c35815933ebf08b3bed70c9b3230aa31a571b"
+dataset = "x23b"
+
+[[file]]
+key = "x23/trioxane.cif"
+url = "https://raw.githubusercontent.com/aoterodelaroza/refdata/f9a37926e37271ed764af6e65082b5970968edd1/25_x23/expt/trioxane.cif"
+sha256 = "a0318a2e5d4c8f565918cdc3656bcac9542fd84eda162094791c999a240e821e"
+dataset = "x23b"
+
+[[file]]
+key = "x23/uracil.cif"
+url = "https://raw.githubusercontent.com/aoterodelaroza/refdata/f9a37926e37271ed764af6e65082b5970968edd1/25_x23/expt/uracil.cif"
+sha256 = "a55f4786ed842f74c9dc28e1d38294153ec5d7f9a65c3e6a683a2c78d6b1b9bc"
+dataset = "x23b"
+
+[[file]]
+key = "x23/urea.cif"
+url = "https://raw.githubusercontent.com/aoterodelaroza/refdata/f9a37926e37271ed764af6e65082b5970968edd1/25_x23/expt/urea.cif"
+sha256 = "08443a476e89385f8745cd5175dcb6b164278717c3ed86956bcda30388e983b2"
+dataset = "x23b"

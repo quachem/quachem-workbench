@@ -4,7 +4,7 @@ result."""
 import hashlib
 import json
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Literal
 
@@ -46,17 +46,25 @@ class Case:
     def device(self) -> str:
         return self.request.get("device", "cpu")
 
+    def on(self, device: str) -> "Case":
+        """The case on another device. A derivatives case keeps its own, which its id names."""
+        if self.kind == "derivatives":
+            return self
+        return replace(self, request={**self.request, "device": device})
+
     def resolved(self) -> ResolvedPeriodic:
         request = {"device": "cpu", **self.request}
         return resolve_periodic(PeriodicRequest(**request), self.structure)
 
     @property
     def key(self) -> str:
-        """SHA-256 of what decides the case's numbers: a stored result of another key is stale."""
+        """SHA-256 of what decides the case's numbers: a stored result of another key is stale.
+        The device counts only where the case compares devices."""
         settings = self.resolved()
         payload = {"kind": self.kind, "structure": self.structure.content_hash,
                    "task": settings.task, "bands": settings.bands,
-                   "settings": {k: s.value for k, s in settings.settings.items()},
+                   "settings": {k: s.value for k, s in settings.settings.items()
+                                if k != "device" or self.kind == "derivatives"},
                    "band_gap": {k: s.value for k, s in (settings.band_gap or {}).items()},
                    "mesh_volume_ratio": self.mesh_volume_ratio}
         text = json.dumps(payload, sort_keys=True, separators=(",", ":"))

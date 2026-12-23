@@ -44,7 +44,7 @@ def off_site(structure: PeriodicStructure) -> PeriodicStructure:
     return structure.moved(xyz)
 
 
-def cases() -> list[Case]:
+def cases(cache=None) -> list[Case]:
     found = []
     default = PERIODIC_DEFAULTS["kpoint_density_angstrom"].value
     for solid in load_solids():

@@ -5,11 +5,19 @@ import json
 import numpy as np
 import pytest
 
-from qchem_workbench.validation.crystals import tier_a0
+from qchem_workbench.core.units import HARTREE_TO_EV
+from qchem_workbench.validation.crystals import tier_a0, tier_a1, tier_b, tier_c
 from qchem_workbench.validation.crystals.__main__ import main
 from qchem_workbench.validation.crystals.cases import RESULT_SCHEMA, read_case_result
+from qchem_workbench.validation.crystals.eos import EquationOfState, epsilon, fit, nu
 from qchem_workbench.validation.crystals.report import collect, render
-from qchem_workbench.validation.crystals.structures import from_prototype, scaled
+from qchem_workbench.validation.crystals.structures import (
+    first_molecule,
+    from_prototype,
+    from_volume,
+    in_box,
+    scaled,
+)
 from qchem_workbench.validation.crystals.suite import all_cases
 
 ENVIRONMENT = {"workbench_version": "0.9.0", "engine_versions": {"pyscf": "2.15.1"},
@@ -108,9 +116,134 @@ def test_the_list_command_prints_the_cases_of_a_prefix(capsys):
 
 
 def test_the_estimate_command_sizes_every_case_without_an_engine(capsys):
-    assert main(["estimate", ""]) == 0
+    assert main(["estimate"]) == 0
     rows = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
     assert [r["case"] for r in rows] == [c.id for c in all_cases()]
     silicon = rows[0]
     assert (silicon["pw_mesh"], silicon["kpoints"]) == ([41, 41, 41], 343)
     assert silicon["scf_minutes_on_8_threads"] == 8.4
+
+
+# Tier A1 ------------------------------------------------------------------------------------------
+
+EOS = EquationOfState(volume=20.0, bulk_modulus=100 / 160.2176634, bulk_derivative=4.5)
+
+
+def test_the_birch_murnaghan_fit_recovers_the_parameters_of_a_made_up_curve():
+    volumes = [20.0 * r for r in tier_a1.RATIOS]
+    found = fit(volumes, EOS.energy(volumes) - 215.3)
+    assert found.volume == pytest.approx(20.0, rel=1e-8)
+    assert found.bulk_modulus * 160.2176634 == pytest.approx(100, rel=1e-6)
+    assert found.bulk_derivative == pytest.approx(4.5, rel=1e-5)
+
+
+def test_energies_without_a_minimum_among_the_volumes_are_refused():
+    with pytest.raises(ValueError, match="no minimum"):
+        fit([22, 23, 24, 25, 26, 27, 28], EOS.energy([22, 23, 24, 25, 26, 27, 28]))
+
+
+def test_epsilon_and_nu_are_zero_for_identical_curves():
+    assert (epsilon(EOS, EOS), nu(EOS, EOS)) == (0, 0)
+
+
+def test_nu_of_a_one_percent_larger_volume_is_about_one():
+    assert nu(EquationOfState(20.2, EOS.bulk_modulus, 4.5), EOS) == pytest.approx(0.995, abs=1e-3)
+
+
+def test_the_cells_of_tier_a1_hold_the_atoms_and_the_volume_of_the_reference():
+    for crystal in tier_a1.load_crystals():
+        cell = from_volume(crystal["id"], crystal["prototype"], crystal["elements"],
+                           crystal["volume"])
+        assert len(cell.elements) == crystal["atoms"], crystal["id"]
+        assert cell.volume_angstrom3 == pytest.approx(crystal["volume"], rel=1e-9)
+
+
+def eos_points(crystal: dict, curve: EquationOfState, gap: float = 5.0) -> dict:
+    return {r: {"volume_angstrom3": crystal["volume"] * r, "band_edges": {"gap_ev": gap},
+                "energy_hartree": float(curve.energy(crystal["volume"] * r)) / HARTREE_TO_EV - 74}
+            for r in tier_a1.RATIOS}
+
+
+def test_a_volume_two_percent_off_the_all_electron_one_fails_and_one_percent_off_passes():
+    [mgo] = [c for c in tier_a1.load_crystals() if c["id"] == "MgO"]
+
+    def scored(error):
+        return tier_a1.score(mgo, eos_points(mgo, EquationOfState(
+            mgo["volume"] * (1 + error), mgo["bulk_modulus"], mgo["bulk_derivative"])))
+    assert scored(0.01)["volume_percent"] == pytest.approx(1.0, abs=1e-3)
+    assert scored(0.01)["passed"] and not scored(0.02)["passed"]
+
+
+def test_a_crystal_without_a_pbe_gap_is_left_out_of_tier_a1():
+    [ge] = [c for c in tier_a1.load_crystals() if c["id"] == "Ge-diamond"]
+    row = tier_a1.score(ge, eos_points(ge, EOS, gap=0.05))
+    assert row["excluded"] == "its PBE gap is 0.05 eV, below 0.1 eV"
+
+
+# Tier B -------------------------------------------------------------------------------------------
+
+def test_the_band_gap_solids_are_main_group_cells_of_at_most_20_atoms():
+    main_group = set("H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Ga Ge As Se Br "
+                     "Kr".split())
+    for case in tier_b.cases():
+        assert set(case.structure.elements) <= main_group and len(case.structure.elements) <= 20
+
+
+def test_the_band_gap_errors_stand_beside_the_papers_for_the_same_solids():
+    found = tier_b.section({"b/Si/pbe": {"gap_ev": 0.60}, "b/C/pbe": {"gap_ev": 4.2}})
+    assert [r["solid"] for r in found["rows"]] == ["C", "Si"]
+    # Measured 1.17 and 5.5 eV; the paper's PBE gaps are 0.6187 and 4.1509 eV.
+    assert found["statistics"]["PBE"]["mean"] == pytest.approx(-0.935)
+    assert found["statistics"]["PBE, the paper"]["mean"] == pytest.approx(-0.9502)
+    assert found["statistics"]["HSE06"] is None
+
+
+# Tier C -------------------------------------------------------------------------------------------
+
+def test_the_lattice_energy_is_the_crystal_per_molecule_minus_the_molecule():
+    assert tier_c.lattice_energy_kj_mol(-100.0, 4, -24.98) == pytest.approx(-52.51, abs=0.005)
+
+
+def test_a_lattice_constant_that_is_too_long_has_a_positive_error():
+    assert tier_c.relative_error_percent(4.255, 4.188) == pytest.approx(1.5998, abs=1e-4)
+    assert tier_c.lattice_constant(4.188**3 / 4) == pytest.approx(4.188)
+
+
+def test_the_first_urea_molecule_is_whole_and_keeps_its_bonds_in_a_box():
+    elements, xyz = first_molecule(case_named("a0/urea/kmesh-25").structure, 2, "CH4N2O")
+    assert sorted(elements) == ["C", "H", "H", "H", "H", "N", "N", "O"]
+    box = in_box("urea", elements, xyz, 20.0)
+    placed = np.array(box.coordinates_angstrom)
+    c, o = elements.index("C"), elements.index("O")
+    assert np.linalg.norm(placed[c] - placed[o]) == pytest.approx(0.2684 * 4.686, abs=1e-6)
+    assert placed.min() > 9.9 and box.lattice_parameters().a_angstrom > 20
+
+
+def test_a_cell_that_does_not_split_into_that_many_molecules_is_refused():
+    with pytest.raises(ValueError, match="8 atoms, but the cell holds 16 atoms in 4 molecules"):
+        first_molecule(case_named("a0/urea/kmesh-25").structure, 4, "CH4N2O")
+
+
+def test_a_structure_without_its_hydrogen_atoms_is_refused():
+    with pytest.raises(ValueError, match="holds CH4N2O and not C2H6O"):
+        first_molecule(case_named("a0/urea/kmesh-25").structure, 2, "C2H6O")
+
+
+def test_the_device_of_a_run_does_not_make_its_result_stale():
+    case = case_named("c-lattice/Si/pbe")
+    assert case.on("gpu").key == case.key and case.on("gpu").device == "gpu"
+    assert case_named("a0/silicon/cpu").on("gpu").device == "cpu"
+
+
+def test_a_group_name_selects_its_cases_and_not_those_of_a_longer_name(capsys):
+    assert main(["list", "c-lattice/C/"]) == 0
+    assert capsys.readouterr().out.split() == [f"c-lattice/C/{m}" for m in tier_c.METHODS]
+
+
+def test_every_tier_renders_before_anything_has_run(tmp_path):
+    text = render(collect(tmp_path))
+    assert [line for line in text.splitlines() if line.startswith("## ")] == [
+        "## Tier A0: the workbench against itself and against PySCF",
+        "## Tier A1: PBE equations of state against all-electron codes",
+        "## Tier B: band gaps against experiment",
+        "## Tier C: relaxed structures against experiment"]

@@ -5,11 +5,18 @@ import math
 
 import numpy as np
 
-from ...core.crystal import PeriodicStructure
+from ...core.cell import periodic_pairs
+from ...core.crystal import BULK, PeriodicStructure
+from ...core.molecule import hill_formula
+from ...editor.elements import COVALENT_RADIUS
 
 _FCC = ((0.0, 0.5, 0.5), (0.5, 0.0, 0.5), (0.5, 0.5, 0.0))
 _CUBE = ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
-_ANION_CUBE = [(i, j, k) for i, j, k in np.ndindex(2, 2, 2)]
+_EDGES = ((0.5, 0, 0), (0, 0.5, 0), (0, 0, 0.5))
+_FACES = ((0.5, 0.5, 0), (0.5, 0, 0.5), (0, 0.5, 0.5))
+_QUARTERS = ((0.75, 0.75, 0.25), (0.75, 0.25, 0.75), (0.25, 0.75, 0.75))
+# Two atoms of a molecule are bonded below this multiple of the sum of their covalent radii.
+BOND_FACTOR = 1.25
 
 # Each prototype: its lattice vectors in units of the cubic lattice constant a, and its sites as
 # (index of the element, position in units of a).
@@ -20,6 +27,15 @@ PROTOTYPES: dict[str, tuple[tuple, tuple]] = {
     "cscl": (_CUBE, ((0, (0, 0, 0)), (1, (0.5, 0.5, 0.5)))),
     # The first element on the fcc sites, the second in the tetrahedral holes.
     "fluorite": (_FCC, ((0, (0, 0, 0)), (1, (0.25, 0.25, 0.25)), (1, (0.75, 0.75, 0.75)))),
+    "fcc": (_FCC, ((0, (0, 0, 0)),)),
+    # The oxides XO3, X2O3 and X2O5 of the all-electron verification set (Bosoni et al., Nat. Rev.
+    # Phys. 2024, 6, 45), read from its structure files.
+    "reo3": (_CUBE, ((0, (0, 0, 0)), *((1, p) for p in _EDGES))),
+    "x2o3": (_CUBE, (*((0, p) for p in ((0.25, 0.25, 0.25), *_QUARTERS)),
+                     *((1, p) for p in (*_EDGES, *_FACES)))),
+    "x2o5": (_CUBE, (*((0, p) for p in ((0, 0, 0), *_FACES)),
+                     *((1, p) for p in (*_EDGES, (0.5, 0.5, 0.5), *_QUARTERS, (0.75, 0.25, 0.25),
+                                        (0.25, 0.75, 0.25), (0.25, 0.25, 0.75))))),
 }
 
 
@@ -36,6 +52,13 @@ def from_prototype(name: str, prototype: str, elements, a: float) -> PeriodicStr
         raise ValueError(f"{name}: {prototype} needs {len({i for i, _ in sites})} elements")
     return _structure(name, a * np.array(vectors), [elements[i] for i, _ in sites],
                       [a * np.array(position) for _, position in sites])
+
+
+def from_volume(name: str, prototype: str, elements, volume: float) -> PeriodicStructure:
+    """The prototype whose primitive cell has this volume in Å³."""
+    vectors, _ = PROTOTYPES[prototype]
+    return from_prototype(name, prototype, elements,
+                          (volume / abs(np.linalg.det(np.array(vectors)))) ** (1 / 3))
 
 
 def lattice_vectors(cell) -> np.ndarray:
@@ -71,3 +94,46 @@ def scaled(structure: PeriodicStructure, volume_ratio: float) -> PeriodicStructu
     factor = volume_ratio ** (1 / 3)
     return structure.moved(factor * np.array(structure.coordinates_angstrom),
                            factor * np.array(structure.lattice_vectors_angstrom))
+
+
+def first_molecule(crystal: PeriodicStructure,
+                   molecules: int, formula: str) -> tuple[list[str], np.ndarray]:
+    """The elements and coordinates of the molecule of the crystal's first atom, put together
+    across the cell's faces. Raises ValueError when it does not have the formula or does not hold
+    one part in `molecules` of the cell's atoms."""
+    lattice, xyz = np.array(crystal.lattice_vectors_angstrom), crystal.coordinates_angstrom
+    radius = [COVALENT_RADIUS[e] for e in crystal.elements]
+    neighbours: dict[int, list[tuple[int, np.ndarray]]] = {i: [] for i in range(len(radius))}
+    for i, j, distance, image in periodic_pairs(xyz, lattice, BULK,
+                                                2 * BOND_FACTOR * max(radius)):
+        if distance < BOND_FACTOR * (radius[i] + radius[j]):
+            shift = np.array(image, float)
+            neighbours[i].append((j, shift))
+            neighbours[j].append((i, -shift))
+    images = {0: np.zeros(3)}
+    waiting = [0]
+    while waiting:
+        i = waiting.pop()
+        for j, shift in neighbours[i]:
+            if j not in images:
+                images[j] = images[i] + shift
+                waiting.append(j)
+    atoms = sorted(images)
+    if len(atoms) * molecules != len(radius):
+        raise ValueError(f"{crystal.name}: found a molecule of {len(atoms)} atoms, but the cell "
+                         f"holds {len(radius)} atoms in {molecules} molecules")
+    elements = [crystal.elements[i] for i in atoms]
+    if hill_formula(elements) != formula:
+        raise ValueError(f"{crystal.name}: the structure holds {hill_formula(elements)} and not "
+                         f"{formula}")
+    return (elements,
+            np.array([np.array(xyz[i]) + images[i] @ lattice for i in atoms]))
+
+
+def in_box(name: str, elements, coordinates, side: float) -> PeriodicStructure:
+    """A molecule in the middle of a cubic cell whose side is the molecule's longest extent plus
+    `side` Å."""
+    xyz = np.array(coordinates)
+    side += float(np.ptp(xyz, axis=0).max())
+    xyz += side / 2 - (xyz.max(axis=0) + xyz.min(axis=0)) / 2
+    return _structure(name, side * np.eye(3), elements, xyz)

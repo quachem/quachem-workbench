@@ -9,11 +9,11 @@ from .suite import TIERS, all_cases
 RESULTS_SCHEMA = "qcw.validation-crystals.v1"
 
 
-def collect(folder: Path) -> dict:
+def collect(folder: Path, cache: Path | None = None) -> dict:
     """Score every tier from the files in `folder`."""
     values: dict[str, dict] = {}
     failed, waiting, runs = [], [], []
-    for case in all_cases():
+    for case in all_cases(cache):
         found = read_case_result(case, folder)
         if found is None:
             waiting.append(case.id)
@@ -24,6 +24,7 @@ def collect(folder: Path) -> dict:
             runs.append({"case": case.id, "seconds": found["seconds"], **found["environment"]})
     return {"schema": RESULTS_SCHEMA, "completed": len(values), "failed": failed,
             "not_run": waiting, "runs": runs,
+            "x23_fetched": any(c.id.startswith("c-x23/") for c in all_cases(cache)),
             "tiers": {name: tier.section(values) for name, tier in TIERS.items()}}
 
 
@@ -43,7 +44,9 @@ def render(results: dict) -> str:
     lines = ["# Validation of periodic DFT", "",
              "Every tolerance and default setting is provisional until a chemist's review.", "",
              f"{results['completed']} of {total} cases have completed, "
-             f"{len(results['failed'])} failed and {len(results['not_run'])} have not run.", ""]
+             f"{len(results['failed'])} failed and {len(results['not_run'])} have not run."
+             + ("" if results["x23_fetched"] else " The count leaves out the X23 crystals, whose "
+                "structures have not been downloaded."), ""]
     lines += [*_runs(results), ""]
     if results["failed"]:
         lines += ["## Failed cases", ""]
@@ -53,8 +56,8 @@ def render(results: dict) -> str:
     return "\n".join(lines).rstrip() + "\n"
 
 
-def write_report(folder: Path, out: Path) -> Path:
-    results = collect(folder)
+def write_report(folder: Path, out: Path, cache: Path | None = None) -> Path:
+    results = collect(folder, cache)
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     (out / "results.json").write_text(json.dumps(results, indent=1, ensure_ascii=False) + "\n",
