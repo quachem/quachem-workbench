@@ -235,7 +235,8 @@ class ProgressOut(BaseModel):
         "the Hessian at a transition-state guess. ts_search: the transition-state search, with "
         "steps like an optimisation. irc: the reaction path from the saddle point in both "
         "directions. irc_ends: the optimisations of the path's two ends. scan: a relaxed "
-        "scan."))
+        "scan. relaxation: the relaxation of a crystal or slab, with steps like an "
+        "optimisation. bands: its band structure. band_gap_step: its hybrid single point."))
     step: int | None = Field(description=(
         "The optimisation step reached, counting each energy and gradient evaluation from 1 for "
         "the starting structure; null outside the optimisation."))

@@ -5626,10 +5626,10 @@ export interface components {
             rms_gradient_hartree_per_bohr: number | null;
             /**
              * Stage
-             * @description scf: the SCF on the starting structure. optimisation: the geometry optimisation; without a step, its first SCF and gradient are under way. final_scf: the SCF on the optimised structure. hessian: the Hessian of a frequency calculation. ir_intensities: the dipole derivatives that give the IR intensities. excited_states: the UV-Vis step's SCF and excited states. script: a script job's script is running. ts_hessian: the Hessian at a transition-state guess. ts_search: the transition-state search, with steps like an optimisation. irc: the reaction path from the saddle point in both directions. irc_ends: the optimisations of the path's two ends. scan: a relaxed scan.
+             * @description scf: the SCF on the starting structure. optimisation: the geometry optimisation; without a step, its first SCF and gradient are under way. final_scf: the SCF on the optimised structure. hessian: the Hessian of a frequency calculation. ir_intensities: the dipole derivatives that give the IR intensities. excited_states: the UV-Vis step's SCF and excited states. script: a script job's script is running. ts_hessian: the Hessian at a transition-state guess. ts_search: the transition-state search, with steps like an optimisation. irc: the reaction path from the saddle point in both directions. irc_ends: the optimisations of the path's two ends. scan: a relaxed scan. relaxation: the relaxation of a crystal or slab, with steps like an optimisation. bands: its band structure. band_gap_step: its hybrid single point.
              * @enum {string}
              */
-            stage: "scf" | "optimisation" | "final_scf" | "hessian" | "ir_intensities" | "excited_states" | "nmr" | "script" | "ts_hessian" | "ts_search" | "irc" | "irc_ends" | "scan";
+            stage: "scf" | "optimisation" | "final_scf" | "hessian" | "ir_intensities" | "excited_states" | "nmr" | "script" | "ts_hessian" | "ts_search" | "irc" | "irc_ends" | "scan" | "relaxation" | "bands" | "band_gap_step";
             /**
              * Stage Count
              * @description How many stages the job runs: 1 for a single point, 2 for an optimisation, 3 for a frequency calculation and 4 for an optimisation then frequencies, and 1 more when the job has a UV-Vis step, whose excited_states stage runs last. A script job has 1 stage, script.

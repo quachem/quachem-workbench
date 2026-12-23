@@ -349,7 +349,9 @@ const STAGE_SUMMARY: Record<ProgressOut["stage"], string> = { scf: "SCF on the s
   hessian: "frequencies (Hessian)", ir_intensities: "IR intensities", excited_states: "UV-Vis excited states",
   nmr: "NMR shieldings", script: "running your script", ts_hessian: "Hessian at the transition-state guess",
   ts_search: "transition-state search", irc: "reaction path (IRC) in both directions",
-  irc_ends: "optimisation of the reaction path's ends", scan: "relaxed scan" };
+  irc_ends: "optimisation of the reaction path's ends", scan: "relaxed scan",
+  relaxation: "relaxation: SCF, forces and stress on the starting structure", bands: "band structure",
+  band_gap_step: "hybrid band-gap step" };
 const OPT_STEPS = 6;
 
 /** The stages each task runs, in the runner's order (core/progress.py, planned_stages). */

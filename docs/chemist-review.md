@@ -605,6 +605,43 @@ The classical energy runs on OpenMM's double-precision Reference platform, with 
 - Set in: `core/qmmm.py` (`open_shell_metal_note`, `OPEN_SHELL_METALS`)
 - Checked by: nobody yet
 
+## Crystals and surfaces
+
+### G1. Default method and pseudopotentials for crystals
+- Now: PBE-D3(BJ) with GTH-PBE pseudopotentials and the DZVP-MOLOPT-SR basis set; PBE, PBEsol and PBEsol-D3(BJ) are offered
+- Check: Is PBE-D3(BJ) the right single default, or should dense inorganic solids default to PBEsol? Is DZVP-MOLOPT-SR good enough for lattice constants, or should relaxations default to TZV2P?
+- Source: Perdew, Burke and Ernzerhof, Phys. Rev. Lett. 1996, 77, 3865; Grimme, Ehrlich and Goerigk, J. Comput. Chem. 2011, 32, 1456; VandeVondele and Hutter, J. Chem. Phys. 2007, 127, 114105
+- Set in: `core/defaults.py` (`PERIODIC_DEFAULTS`); `core/periodic.py` (`PERIODIC_METHODS`)
+- Checked by: nobody yet
+
+### G2. PBEsol with PBE pseudopotentials
+- Now: PBEsol calculations use the GTH-PBE pseudopotentials
+- Check: PySCF 2.15.1 has a GTH-PBEsol pseudopotential for boron only. Is GTH-PBE acceptable with PBEsol, and for which properties is it not?
+- Source: PySCF 2.15.1, `pyscf/pbc/gto/pseudo/gth-pbesol.dat`; workbench choice
+- Set in: `core/periodic.py` (`PERIODIC_METHODS`)
+- Checked by: nobody yet
+
+### G3. k-point density and relaxation thresholds
+- Now: 25 Å (points along a direction = 25 Å divided by the cell length, rounded up, at most 12); forces below 0.023 eV/Å and stress below 0.1 GPa
+- Check: Are the density, the limit of 12 and the two thresholds right for insulators and semiconductors?
+- Source: Workbench choice
+- Set in: `core/defaults.py` (`PERIODIC_DEFAULTS`); `core/crystal.py` (`KMESH_CAP`)
+- Checked by: nobody yet
+
+### G4. Hybrid band-gap step
+- Now: HSE06 with GTH-PBE pseudopotentials at a k-point density of 12.5 Å, half that of the geometry; PBE0 is offered
+- Check: Should the step default to HSE06 or PBE0, and is 12.5 Å dense enough for a reported gap? The cost of exact exchange grows with the square of the number of k-points.
+- Source: Heyd, Scuseria and Ernzerhof, J. Chem. Phys. 2003, 118, 8207; Krukau et al., J. Chem. Phys. 2006, 125, 224106; the density is a workbench choice
+- Set in: `core/defaults.py` (`PERIODIC_DEFAULTS`)
+- Checked by: nobody yet
+
+### G5. Metals and slabs
+- Now: a gap below 0.05 eV without smearing fails the job as metallic; smearing is Fermi-Dirac at 0.01 hartree; a slab with a dipole above 0.1 e·Å per Å² across its vacuum, from Mulliken charges, is refused
+- Check: Are the three limits sensible?
+- Source: Workbench choice
+- Set in: `runner/periodic/scf.py` (`METALLIC_GAP_EV`); `runner/periodic/slab.py` (`MAX_DIPOLE_PER_AREA`); `core/defaults.py` (`PERIODIC_DEFAULTS`)
+- Checked by: nobody yet
+
 ## Notes
 
 Paths are under `src/qchem_workbench/` unless they start with `web/`, `tests/` or `docs/`. The E items cover the validation suite (`validation/`, specified in Plan 6) and its reference extracts in `validation/data/`.

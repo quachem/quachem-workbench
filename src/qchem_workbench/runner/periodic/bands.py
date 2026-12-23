@@ -6,11 +6,11 @@ from collections.abc import Mapping, Sequence
 
 import numpy as np
 
-from ...core.periodic_result import BandEdges, Dos
+from ...core.periodic_result import BandEdges, BandPath, Dos
 from ...core.units import HARTREE_TO_EV
 from ..engine import to_numpy
 from ..errors import CalculationFailed
-from .scf import DROPPED_ORBITAL_HARTREE, Levels, levels, overlaps
+from .scf import DROPPED_ORBITAL_HARTREE, Levels, levels, overlap_threshold, overlaps
 
 # Two k-points hold the same band edge when their energies differ by less than this, so a gap
 # counts as direct when any of the equivalent k-points holds both edges.
@@ -138,3 +138,49 @@ def mulliken_charges(mf) -> tuple[float, ...]:
     return tuple(float(z) - float(population[start:stop].sum())
                  for z, (_, _, start, stop) in zip(cell.atom_charges(), cell.aoslice_by_atom(),
                                                    strict=True))
+
+
+# How many k-points of a band path are computed together, which bounds the memory.
+BAND_BLOCK = 16
+
+
+def band_energies(mf, scaled_kpoints, overlap_limit: float) -> list[np.ndarray]:
+    """The band energies in eV, lowest first, at any k-points in fractional coordinates, from
+    the density of the converged SCF. Only for a semilocal functional: neither device's Gaussian
+    density fitting gives a hybrid's bands away from its mesh reliably."""
+    kpts = mf.cell.get_abs_kpts(np.asarray(scaled_kpoints, float).reshape(-1, 3))
+    found = []
+    with overlap_threshold(overlap_limit):
+        for first in range(0, len(kpts), BAND_BLOCK):
+            energies, _ = mf.get_bands(kpts[first:first + BAND_BLOCK])
+            for e in energies:
+                e = np.sort(to_numpy(e))
+                found.append(e[e < DROPPED_ORBITAL_HARTREE] * HARTREE_TO_EV)
+    return found
+
+
+def standard_path(structure, points_per_inverse_angstrom: float):
+    """The k-points of the standard path of the lattice in fractional coordinates, their
+    distances along it, and the special points' labels and distances, from ASE (Setyawan and
+    Curtarolo 2010). A slab's path stays in the plane."""
+    from ase.cell import Cell
+
+    path = Cell(np.array(structure.lattice_vectors_angstrom)).bandpath(
+        density=points_per_inverse_angstrom, pbc=structure.periodic)
+    distances, positions, labels = path.get_linear_kpoint_axis()
+    return path.kpts, distances, labels, positions
+
+
+def band_path(mf, structure, points_per_inverse_angstrom: float, overlap_limit: float,
+              vbm_ev: float) -> BandPath:
+    """The bands along the standard path, up to DOS_ABOVE_VBM_EV above the valence-band maximum
+    of the mesh."""
+    kpoints, distances, labels, positions = standard_path(structure,
+                                                          points_per_inverse_angstrom)
+    rows = band_energies(mf, kpoints, overlap_limit)
+    shown = min(max(int((row <= vbm_ev + DOS_ABOVE_VBM_EV).sum()) for row in rows),
+                min(len(row) for row in rows))
+    return BandPath(labels=tuple(labels), label_positions=tuple(float(x) for x in positions),
+                    distances=tuple(float(x) for x in distances),
+                    energies_ev=tuple(tuple(round(float(e), 6) for e in row[:shown])
+                                      for row in rows))

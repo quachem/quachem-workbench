@@ -22,6 +22,7 @@ const STAGE_LABEL: Record<ProgressOut["stage"], string> = {
   excited_states: "UV-Vis excited states", nmr: "NMR shieldings", script: "Running your script",
   ts_hessian: "Hessian at the starting structure", ts_search: "Searching for the saddle point",
   irc: "Following the reaction path", irc_ends: "Optimising the ends of the reaction path", scan: "Scanning",
+  relaxation: "Relaxing the crystal", bands: "Band structure", band_gap_step: "Hybrid band-gap step",
 };
 
 /** Two significant figures: 3.4e-4. */

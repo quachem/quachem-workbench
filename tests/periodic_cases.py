@@ -51,3 +51,64 @@ HBN = PeriodicStructure(
     elements=("B", "N", "B", "N"),
     coordinates_angstrom=((0.0, _A / 3**0.5, 1.66525), (_A / 2, _A / (2 * 3**0.5), 1.66525),
                           (_A / 2, _A / (2 * 3**0.5), 4.99575), (0.0, _A / 3**0.5, 4.99575)))
+
+
+def off_site(structure: PeriodicStructure) -> PeriodicStructure:
+    """The structure with its first atom moved by (0.05, -0.03, 0.02) Å, so that its forces and
+    stress are not zero by symmetry."""
+    xyz = np.array(structure.coordinates_angstrom)
+    xyz[0] += (0.05, -0.03, 0.02)
+    return structure.moved(xyz)
+
+
+# Magnesium oxide's primitive rock-salt cell at a = 4.21 Å.
+MGO = PeriodicStructure(
+    name="MgO",
+    lattice_vectors_angstrom=((0.0, 2.105, 2.105), (2.105, 0.0, 2.105), (2.105, 2.105, 0.0)),
+    elements=("Mg", "O"), coordinates_angstrom=((0.0, 0.0, 0.0), (2.105, 2.105, 2.105)))
+
+
+def _urea() -> PeriodicStructure:
+    """A urea crystal in its space group P-42_1m, close to the measured structure. The tests only
+    compare the two devices on it, so it is not reference data."""
+    a, c = 5.565, 4.684
+    sites = [("C", 0.0, 0.5, 0.3260), ("O", 0.0, 0.5, 0.5953), ("N", 0.1459, 0.6459, 0.1766),
+             ("H", 0.2575, 0.7575, 0.2827), ("H", 0.1441, 0.6441, -0.0380)]
+    operations = [lambda x, y, z: (x, y, z), lambda x, y, z: (-x, -y, z),
+                  lambda x, y, z: (y, -x, -z), lambda x, y, z: (-y, x, -z)]
+    atoms: list[tuple[str, tuple[float, ...]]] = []
+    for element, *site in sites:
+        for operation in operations:
+            f = tuple(round(v % 1.0, 6) for v in operation(*site))
+            if (element, f) not in atoms:
+                atoms.append((element, f))
+    return PeriodicStructure(
+        name="urea", lattice_vectors_angstrom=((a, 0, 0), (0, a, 0), (0, 0, c)),
+        elements=tuple(e for e, _ in atoms),
+        coordinates_angstrom=tuple((a * x, a * y, c * z) for _, (x, y, z) in atoms))
+
+
+UREA = _urea()
+
+# A boron nitride monolayer with 12 Å of vacuum along c.
+BN_LAYER = PeriodicStructure(
+    name="BN layer", periodic=(True, True, False),
+    lattice_vectors_angstrom=((_A, 0.0, 0.0), (-_A / 2, _A * 0.8660254037844386, 0.0),
+                              (0.0, 0.0, 12.0)),
+    elements=("B", "N"),
+    coordinates_angstrom=((0.0, _A / 3**0.5, 6.0), (_A / 2, _A / (2 * 3**0.5), 6.0)))
+
+# The GPU-against-CPU cases: name -> (structure, [periodic] settings). The CPU values are in
+# tests/fixtures/periodic/<name>.json, which scripts/periodic_reference.py writes on a computer
+# with the CPU engine. Γ, a zone-boundary point and a general point test the bands.
+SEMILOCAL_CASES = {
+    "silicon": (off_site(SILICON), {"kmesh": (3, 3, 3)}),
+    "mgo": (off_site(MGO), {"kmesh": (3, 3, 3)}),
+    "hbn": (off_site(HBN), {"kmesh": (3, 3, 1)}),
+    "urea": (off_site(UREA), {"kmesh": (2, 2, 2)}),
+}
+HYBRID_CASES = {f"{name}-{method}": (structure, method, {"kmesh": (2, 2, 2)})
+                for name, structure in (("silicon", SILICON), ("mgo", MGO))
+                for method in ("hse06", "pbe0")}
+BAND_KPOINTS = ((0.0, 0.0, 0.0), (0.5, 0.0, 0.5), (0.13, 0.21, 0.37))
+CASE_SETTINGS = {"method": "pbe-d3bj", "scf_conv_tol": 1e-9}

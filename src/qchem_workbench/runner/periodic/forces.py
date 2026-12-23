@@ -15,6 +15,8 @@ from ..engine import to_numpy
 
 # 1 hartree/bohr³ in GPa, from CODATA 2022: 4.3597447222060e-18 J / (5.29177210544e-11 m)³.
 HARTREE_PER_BOHR3_TO_GPA = 29421.015
+# 1 eV/Å³ in GPa: the elementary charge 1.602176634e-19 C times 1e30 / 1e9 (exact in the SI).
+EV_PER_ANGSTROM3_TO_GPA = 160.2176634
 HARTREE_PER_BOHR_TO_EV_PER_ANGSTROM = HARTREE_TO_EV / BOHR_IN_ANGSTROM
 
 

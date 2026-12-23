@@ -226,6 +226,12 @@ def resolve_periodic(request: PeriodicRequest,
                          f"{', '.join(missing)}; gth-dzvp-molopt-sr covers the most elements")
     if structure.is_slab and request.task is PeriodicTask.RELAX_CELL:
         raise InputError("relax-cell would shrink a slab's vacuum; choose relax-atoms for a slab")
+    if structure.fixed_atoms and request.task is PeriodicTask.RELAX_CELL:
+        raise InputError("relax-cell moves every atom with the cell, so it takes no fixed atoms; "
+                         "choose relax-atoms to keep some in place")
+    if structure.fixed_atoms and request.keep_symmetry:
+        raise InputError("keep_symmetry moves atoms onto their symmetric sites, so it cannot be "
+                         "combined with fixed atoms")
     settings["pseudopotential"] = _pseudopotential(PERIODIC_METHODS[settings["method"].value])
     mesh, capped = _kmesh(structure, request.kmesh, request.kpoint_density,
                           "kpoint_density_angstrom")

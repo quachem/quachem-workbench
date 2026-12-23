@@ -14,12 +14,12 @@
 
 A ticked step is done. A step that runs engine tests is ticked only after the tests have passed in the engine image.
 
-The work stops after a silicon single point (Tasks 2, 4, 6, 7 and 8, and the single-point parts of Tasks 5, 10 and 12) until its engine tests have run on a cluster.
+On 2026-12-23 the CPU engine tests of a silicon single point ran on a cluster at 1ac4276: 16 passed and 3 failed. The strain derivative of D3(BJ) missed its difference by 1.3e-5 hartree, and two tests found charges of 1e-6 to 3e-5 on equivalent silicon atoms. `docs/evidence/2026-12-23-periodic-differences/probe.py` tests the suspected causes, and no tolerance changes before its results. The relaxations, band paths, the band-gap step and the GPU comparison are written, and their engine tests have not run.
 
 Where the code differs from the tasks below:
 
 - **Task 1:** the engine image's Materials layer already installs ASE and spglib, and `docs/decisions.md` already records their licences. The layer is in the `cpu-full` and `gpu-full` images only, so a periodic job needs one of them.
-- **PBEsol pseudopotentials (Task 4, design decision 3):** PySCF 2.15.1 has a GTH-PBEsol pseudopotential for boron only, as `pbc/gto/pseudo/gth-pbesol.dat` and `GTH_POTENTIALS` show. PBEsol therefore uses the GTH-PBE pseudopotentials, the setting records why. Task 1, step 6 adds the choice to the list for the chemist's review.
+- **PBEsol pseudopotentials (Task 4, design decision 3):** PySCF 2.15.1 has a GTH-PBEsol pseudopotential for boron only, as `pbc/gto/pseudo/gth-pbesol.dat` and `GTH_POTENTIALS` show. PBEsol therefore uses the GTH-PBE pseudopotentials, the setting records why. `docs/chemist-review.md` lists the choice (G2).
 - **Band-gap step (Task 4):** it has its own k-point density, 12.5 Å by default, because the cost of exact exchange grows with the square of the number of k-points. Silicon gets a 4 × 4 × 4 mesh there and 7 × 7 × 7 for its geometry.
 - **Density fitting (Task 4):** it is not a setting. The functional and the device decide it, because the other combinations fail, and the result records it.
 - **Elements (Task 2):** `core/gth_coverage.json` lists the elements each basis set covers for the valence charge that PySCF's default pseudopotential has. `scripts/gth_coverage.py` writes it, and an engine test compares it with the installed PySCF.
@@ -29,6 +29,9 @@ Where the code differs from the tasks below:
 - **Smearing (Task 7):** the energy of a smeared result is the free energy E − TS, because the engine's forces and stress are its derivatives. The result also records the energy at zero width.
 - **Record (Task 5):** `JobBundle.periodic` and `JobSpec.periodic` hold one `PeriodicJob` with the structure and the resolved settings.
 - **CIF round trip (Task 3):** a CIF stores cell lengths and angles, so a cell read back is turned into the standard orientation and has another content hash. The test compares the cell parameters and the fractional coordinates. `structio/` already has the writers.
+- **Relaxations (Task 9):** every step uses the plane-wave mesh of the first, so the energies belong to one surface, and the job computes the final structure again when its own mesh differs. Fixed atoms are refused with `relax-cell` and with `keep_symmetry`.
+- **GPU comparison (Task 11):** the CPU values come from committed files that `scripts/periodic_reference.py` writes, so the GPU tests run no CPU calculation. Each case is one test.
+- **Band path (Task 10):** a cell in which ASE finds no standard lattice gives a warning and no band structure.
 - **Files (Tasks 7 to 12):** the runner's modules are a package, `runner/periodic/`, like `runner/qmmm/`.
 
 ## When this plan starts
@@ -241,16 +244,16 @@ Read the merged code first and use its actual names where they differ from this 
 - Consumes: `energy_forces_stress`, the progress writer (`core/progress.py`).
 - Produces: `class WorkbenchCalculator(ase.calculators.calculator.Calculator)` (`implemented_properties = ["energy", "forces", "stress"]`, units eV, eV/Å, eV/Å³; rebuilds the SCF at each geometry, reusing the previous density matrix as the guess); `relax(structure, resolved, device, progress, steps: list[RelaxationStep]) -> PeriodicStructure` raising `CalculationFailed("relaxation_not_converged")` with the last structure; `space_group(structure, symprec=1e-3) -> SpaceGroup`.
 
-- [ ] **Step 1: Write the failing engine tests** (PBE, `gth-szv`, k 3×3×3, CPU):
+- [x] **Step 1: Write the failing engine tests** (PBE, `gth-szv`, k 3×3×3, CPU):
   - `test_relax_cell_of_silicon_from_5_60_angstrom_converges_with_a_cubic_lattice` — a ends between 5.40 and 5.55 Å, space group 227 before and after, largest stress below 0.1 GPa.
   - `test_relax_atoms_keeps_fixed_atoms_where_they_were` (a 2-layer Si slab with layer 1 fixed, k 3×3×1).
   - `test_relax_records_each_step_with_energy_force_stress_and_lattice`.
   - `test_relax_that_hits_the_step_limit_fails_and_keeps_the_last_structure` (`relax_max_steps = 2`).
   - `test_space_group_change_adds_a_warning` (a structure with noise of 0.02 Å and `keep_symmetry = false`).
 - [ ] **Step 2:** Run them. Expected: FAIL.
-- [ ] **Step 3:** Implement with `BFGS`, `FrechetCellFilter` for `relax-cell` (scalar pressure 0), `FixAtoms`, `FixSymmetry`; convergence when the largest force is below 0.023 eV/Å and the largest stress component below 0.1 GPa (checked by the workbench on the unfiltered atoms after each step, so the criterion does not depend on the filter's scaling).
+- [x] **Step 3:** Implement with `BFGS`, `FrechetCellFilter` for `relax-cell` (scalar pressure 0), `FixAtoms`, `FixSymmetry`; convergence when the largest force is below 0.023 eV/Å and the largest stress component below 0.1 GPa (checked by the workbench on the unfiltered atoms after each step, so the criterion does not depend on the filter's scaling).
 - [ ] **Step 4:** Run them. Expected: PASS.
-- [ ] **Step 5:** Commit: "Relax periodic structures through ASE with symmetry and fixed atoms".
+- [x] **Step 5:** Commit: "Relax periodic structures through ASE with symmetry and fixed atoms".
 
 ### Task 10: Band edges, density of states, band path and the band-gap step
 
@@ -261,7 +264,7 @@ Read the merged code first and use its actual names where they differ from this 
 **Interfaces:**
 - Produces: `band_edges(mf) -> BandEdges`; `density_of_states(energies_ev, weights, projections: dict[str, np.ndarray], broadening_ev=0.1, step_ev=0.01) -> Dos` (pure NumPy, host-testable); `element_projections(mf) -> dict[str, np.ndarray]` (Mulliken: Re(C* S C) summed over each element's AOs); `band_path(mf, cell, points_per_inverse_angstrom=40) -> BandPath` (ASE `cell.bandpath()`); `run_band_gap_step(structure, resolved, device) -> BandGapStep`.
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - Unit: `test_dos_of_one_level_is_a_unit_gaussian_of_width_0_1_ev` (the integral is 1.000 to 1e-3, the peak height 3.989).
   - Unit: `test_element_projected_dos_sums_to_the_total`.
   - Engine: `test_silicon_band_edges_on_k333_mesh_are_indirect` (gap 0.737 eV ± 0.001, `direct` False).
@@ -269,9 +272,9 @@ Read the merged code first and use its actual names where they differ from this 
   - Engine: `test_band_energies_at_gamma_match_the_scf_mesh_to_1e_6_hartree`.
   - Engine: `test_hse06_step_on_silicon_k222_gap_is_1_633_ev` (± 0.01; the GPU probe value with `gth-dzvp` and GDF, 2026-12-08; the CPU value is recorded when the test first runs).
 - [ ] **Step 2:** Run them. Expected: FAIL.
-- [ ] **Step 3:** Implement.
+- [x] **Step 3:** Implement.
 - [ ] **Step 4:** Run them. Expected: PASS.
-- [ ] **Step 5:** Commit: "Compute band edges, the density of states, band paths and the hybrid band-gap step".
+- [x] **Step 5:** Commit: "Compute band edges, the density of states, band paths and the hybrid band-gap step".
 
 ### Task 11: GPU paths and their agreement tests
 
@@ -282,7 +285,7 @@ Read the merged code first and use its actual names where they differ from this 
 **Interfaces:**
 - Produces: `choose_periodic_device(resolved, gpu_probe) -> tuple[Literal["cpu","gpu"], str]` (the device and the reason); GPU `build_kscf` with `gpu4pyscf.pbc.dft.KRKS`.
 
-- [ ] **Step 1: Write the failing GPU tests** on silicon (k 3×3×3), MgO (rock salt, a = 4.21 Å, k 3×3×3), h-BN (two layers) and urea (k 2×2×2), PBE and PBE-D3(BJ): `test_gpu_energy_matches_cpu_to_1e_6_hartree_per_atom`, `test_gpu_forces_match_cpu_to_1e_5`, `test_gpu_stress_matches_cpu_to_1e_6`, `test_gpu_band_energies_match_cpu_to_1e_3_ev`; HSE06 and PBE0 (k 2×2×2): `test_gpu_hybrid_gap_matches_the_cpu_fftdf_hybrid_to_0_01_ev` and `test_cpu_gdf_hybrid_gap_matches_the_cpu_fftdf_hybrid_to_0_01_ev`. Semilocal paths are compared with CPU FFTDF. The probe found the GPU's GDF PBE energy for silicon 1.2e-5 hartree from CPU FFTDF and 2.2e-4 hartree from CPU GDF, and PBE0 gaps of 2.453 eV (CPU GDF) and 2.461 eV (GPU GDF), so CPU GDF is not the reference for the GPU.
+- [x] **Step 1: Write the failing GPU tests** on silicon (k 3×3×3), MgO (rock salt, a = 4.21 Å, k 3×3×3), h-BN (two layers) and urea (k 2×2×2), PBE and PBE-D3(BJ): `test_gpu_energy_matches_cpu_to_1e_6_hartree_per_atom`, `test_gpu_forces_match_cpu_to_1e_5`, `test_gpu_stress_matches_cpu_to_1e_6`, `test_gpu_band_energies_match_cpu_to_1e_3_ev`; HSE06 and PBE0 (k 2×2×2): `test_gpu_hybrid_gap_matches_the_cpu_fftdf_hybrid_to_0_01_ev` and `test_cpu_gdf_hybrid_gap_matches_the_cpu_fftdf_hybrid_to_0_01_ev`. Semilocal paths are compared with CPU FFTDF. The probe found the GPU's GDF PBE energy for silicon 1.2e-5 hartree from CPU FFTDF and 2.2e-4 hartree from CPU GDF, and PBE0 gaps of 2.453 eV (CPU GDF) and 2.461 eV (GPU GDF), so CPU GDF is not the reference for the GPU.
 - [ ] **Step 2:** Run with `bash scripts/engine-tests.sh tests/engine/test_engine_periodic_gpu.py -v`. Expected: FAIL.
 - [ ] **Step 3:** Implement. Where a test fails at the stated tolerance for a method or scheme, leave `gpu_enabled = False` for it with the measured difference in `gpu_evidence`, and report it; never loosen the tolerance without the developer's yes.
 - [ ] **Step 4:** Run the tests. Expected: PASS for every path that is enabled.

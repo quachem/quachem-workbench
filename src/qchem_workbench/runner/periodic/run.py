@@ -25,7 +25,14 @@ from ...core.crystal import PeriodicStructure
 from ...core.gpu import periodic_wants_gpu
 from ...core.ids import new_id
 from ...core.periodic import PeriodicMethod, PeriodicTask, ResolvedPeriodic
-from ...core.periodic_result import PeriodicProvenance, PeriodicResult, phase_of
+from ...core.periodic_result import (
+    BandGapStep,
+    PeriodicProvenance,
+    PeriodicResult,
+    RelaxationStep,
+    SpaceGroup,
+    phase_of,
+)
 from ...core.progress import PROGRESS_FILE, ProgressWriter
 from ...core.result import Failure, write_result
 from ...core.units import HARTREE_TO_EV, HARTREE_TO_KJ_PER_MOL
@@ -125,8 +132,10 @@ def _tensor(values: np.ndarray) -> tuple[tuple[float, ...], ...]:
 
 
 def _properties(mf, structure: PeriodicStructure, resolved: ResolvedPeriodic, energy: float,
-                fields: dict) -> None:
-    """Record everything a converged SCF at the final structure gives."""
+                fields: dict, evaluated=None) -> None:
+    """Record everything a converged SCF at the final structure gives. evaluated: its energy,
+    forces and stress when a relaxation already has them; relax-atoms has no stress yet, so it
+    gives none."""
     from .bands import band_edges, fermi_level, mulliken_charges, scf_dos
     from .forces import (
         HARTREE_PER_BOHR3_TO_GPA,
@@ -147,7 +156,8 @@ def _properties(mf, structure: PeriodicStructure, resolved: ResolvedPeriodic, en
     if width is not None:
         fields["fermi_level_ev"] = fermi_level([e * HARTREE_TO_EV for e in found.energies],
                                                mf.cell.tot_electrons(), width.value)
-    evaluated = energy_forces_stress(mf, energy, resolved.method)
+    if evaluated is None:
+        evaluated = energy_forces_stress(mf, energy, resolved.method)
     atoms = len(structure.elements)
     fields["energy_hartree"] = evaluated.energy_hartree
     fields["energy_per_atom_ev"] = evaluated.energy_hartree * HARTREE_TO_EV / atoms
@@ -176,24 +186,103 @@ def _execute(structure: PeriodicStructure, resolved: ResolvedPeriodic, devices: 
     from .scf import build_cell, build_kscf, density_fitting, dropped_functions, run_kscf
     from .symmetry import space_group
 
-    if resolved.task is not PeriodicTask.SINGLE_POINT:
-        raise CalculationFailed("engine_error", f"The task {resolved.task} is not built yet.")
-    if resolved.bands or resolved.band_gap is not None:
-        raise CalculationFailed("engine_error", "The band path and the band-gap step are not "
-                                "built yet.")
     device = devices.main.device
     fields["space_group_initial"] = space_group(structure)
+    relaxed = None
+    if resolved.task is not PeriodicTask.SINGLE_POINT:
+        progress.stage("relaxation")
+        relaxed = _relax(structure, resolved, device, fields, progress)
+        structure = relaxed.structure
     cell = build_cell(structure, resolved)
     engine["pw_mesh"] = tuple(int(n) for n in cell.mesh)
     engine["density_fitting"] = density_fitting(resolved.method, device)
-    progress.stage("scf")
-    mf = build_kscf(cell, resolved, device)
+    evaluated = None
+    # The relaxation kept its first plane-wave mesh. When the final cell has the same one, the
+    # last step already is the calculation at the final structure.
+    if relaxed is not None and tuple(relaxed.mf.cell.mesh) == tuple(cell.mesh):
+        mf, energy = relaxed.mf, relaxed.scf_energy
+        if resolved.task is PeriodicTask.RELAX_CELL:
+            evaluated = relaxed.values
+    else:
+        progress.stage("scf" if relaxed is None else "final_scf")
+        mf = build_kscf(cell, resolved, device)
+        energy = run_kscf(mf, resolved)
     engine["dropped_basis_functions"] = dropped_functions(mf, resolved.value("overlap_threshold"))
-    energy = run_kscf(mf, resolved)
     fields["scf_converged"] = True
     fields["final_structure"] = structure
     fields["space_group_final"] = space_group(structure)
-    _properties(mf, structure, resolved, energy, fields)
+    _properties(mf, structure, resolved, energy, fields, evaluated)
+    if resolved.bands:
+        _bands(mf, structure, resolved, fields, progress)
+    if resolved.band_gap is not None:
+        progress.stage("band_gap_step")
+        fields["band_gap_step"] = _band_gap_step(cell, resolved, devices.step)
+
+
+def _bands(mf, structure: PeriodicStructure, resolved: ResolvedPeriodic, fields: dict,
+           progress: ProgressWriter) -> None:
+    """The band path. A cell in which ASE finds no standard lattice leaves a warning, because the
+    rest of the result does not need the path."""
+    from .bands import band_path, standard_path
+
+    density = resolved.value("band_points_per_inverse_angstrom")
+    try:
+        standard_path(structure, density)
+    except (RuntimeError, ValueError) as exc:
+        fields["warnings"] = (f"The job has no band structure, because ASE found no standard "
+                              f"path for this cell: {exc}",)
+        return
+    progress.stage("bands")
+    fields["bands"] = band_path(mf, structure, density, resolved.value("overlap_threshold"),
+                                fields["band_edges"].vbm_ev)
+
+
+def _band_gap_step(cell, resolved: ResolvedPeriodic, choice: DeviceChoice) -> BandGapStep:
+    """The hybrid single point at the final structure: its gap and density of states."""
+    from .bands import band_edges, scf_dos
+    from .scf import build_kscf, density_fitting, run_kscf
+
+    method = resolved.band_gap_method
+    mf = build_kscf(cell, resolved, choice.device, hybrid_step=True)
+    energy = run_kscf(mf, resolved)
+    edges = band_edges(mf)
+    return BandGapStep(
+        method=method.name, settings=resolved.band_gap, energy_hartree=energy, band_edges=edges,
+        dos=scf_dos(mf, resolved.value("dos_broadening_ev"), edges.vbm_ev),
+        density_fitting=density_fitting(method, choice.device), device=choice.device,
+        device_reason=choice.reason)
+
+
+def _relax(structure: PeriodicStructure, resolved: ResolvedPeriodic, device, fields: dict,
+           progress: ProgressWriter):
+    """Relax the structure. Each step and the structure it reached are in `fields` as soon as it
+    is done, so a relaxation that fails keeps them."""
+    from .forces import HARTREE_PER_BOHR_TO_EV_PER_ANGSTROM
+    from .relax import Evaluator, relax
+
+    steps: list[RelaxationStep] = []
+    fields["relaxation_trajectory"] = steps
+    fields["relaxation_converged"] = False
+
+    def on_step(step: RelaxationStep, reached: PeriodicStructure) -> None:
+        steps.append(step)
+        fields["final_structure"], fields["lattice"] = reached, step.lattice
+        progress.relaxation_step(
+            step.step, step.energy_hartree,
+            step.max_force_ev_per_angstrom / HARTREE_PER_BOHR_TO_EV_PER_ANGSTROM,
+            step.max_stress_gpa)
+
+    found = relax(structure, resolved, Evaluator(resolved, device), on_step)
+    fields["relaxation_converged"] = True
+    return found
+
+
+def symmetry_warning(initial: SpaceGroup | None, final: SpaceGroup | None) -> str | None:
+    """The warning for a relaxation that changed the space group."""
+    if initial is None or final is None or initial.number == final.number:
+        return None
+    return (f"The relaxation changed the space group from {initial.symbol} ({initial.number}) to "
+            f"{final.symbol} ({final.number}).")
 
 
 # What a failed job keeps: the structure it reached with its steps, never the properties of a
@@ -264,11 +353,15 @@ def _run(bundle: JobBundle, image: EngineImage | EngineEnvironment, out: Path) -
                               suggestions=("See output/engine.log for the traceback.",))
     if failure is not None:
         fields = {k: v for k, v in fields.items() if k in KEPT_ON_FAILURE}
-    warnings = []
+    warnings = list(fields.pop("warnings", ()))
     if resolved.kmesh_capped:
         mesh = " × ".join(str(n) for n in resolved.value("kmesh"))
         warnings.append(f"The k-mesh was limited to {mesh}: the k-point density asked for more "
                         "than 12 points along a direction. Set kmesh to use a denser mesh.")
+    changed = symmetry_warning(fields.get("space_group_initial"), fields.get("space_group_final"))
+    if changed is not None:
+        warnings.append(changed)
+    fields["relaxation_trajectory"] = tuple(fields.get("relaxation_trajectory", ()))
     try:
         main = devices.main if devices else None
         provenance = PeriodicProvenance(

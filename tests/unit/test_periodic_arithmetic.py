@@ -8,6 +8,8 @@ from periodic_cases import SILICON, slab
 from qchem_workbench.core.bundle import JobBundle
 from qchem_workbench.core.gpu import job_wants_gpu
 from qchem_workbench.core.periodic import PeriodicRequest, prepare_periodic_job
+from qchem_workbench.core.periodic_result import SpaceGroup
+from qchem_workbench.core.progress import ProgressWriter, read_progress_file, summary
 from qchem_workbench.executors.arch import job_kind, required_layers
 from qchem_workbench.runner.errors import CalculationFailed, DeviceUnavailable
 from qchem_workbench.runner.periodic.bands import (
@@ -15,7 +17,7 @@ from qchem_workbench.runner.periodic.bands import (
     edges_from_levels,
     fermi_level,
 )
-from qchem_workbench.runner.periodic.run import choose_periodic_devices
+from qchem_workbench.runner.periodic.run import choose_periodic_devices, symmetry_warning
 from qchem_workbench.runner.periodic.scf import Levels, mesh_gap_ev
 from qchem_workbench.runner.periodic.slab import check_dipole, dipole_per_area
 
@@ -77,6 +79,23 @@ def test_a_polar_slab_fails_with_slab_dipole_and_a_crystal_is_not_checked():
         check_dipole(slab(z=(0.0, 2.0)), (-1.0, 1.0), -7.0)
     assert failed.value.reason == "slab_dipole" and failed.value.last_energy_hartree == -7.0
     check_dipole(SILICON, (-1.0, 1.0), -7.0)
+
+
+def test_a_changed_space_group_is_a_warning_and_a_kept_one_is_not():
+    cubic, trigonal = (SpaceGroup(symbol="Fd-3m", number=227),
+                       SpaceGroup(symbol="R-3m", number=166))
+    assert symmetry_warning(cubic, trigonal) == (
+        "The relaxation changed the space group from Fd-3m (227) to R-3m (166).")
+    assert symmetry_warning(cubic, cubic) is None and symmetry_warning(None, None) is None
+
+
+def test_a_relaxation_step_is_reported_with_its_force_and_stress(tmp_path):
+    writer = ProgressWriter(tmp_path / "progress.jsonl")
+    writer.relaxation_step(1, -7.8, 1.2e-3, 2.5)
+    writer.relaxation_step(2, -7.9, 3.0e-4, 0.04)
+    records, _ = read_progress_file(tmp_path / "progress.jsonl", 0)
+    assert summary(records[1]) == ("relaxation step 2: energy -7.9000 hartree, down 1.0e-1; "
+                                   "max gradient 3.0e-4; max stress 0.04 GPa")
 
 
 def test_periodic_jobs_run_on_the_cpu_until_a_gpu_test_has_passed():

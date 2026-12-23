@@ -73,6 +73,14 @@ def test_a_slab_is_refused_for_relax_cell_and_for_k_points_along_its_vacuum():
         resolved(slab(), kmesh=(3, 3, 2))
 
 
+def test_fixed_atoms_are_refused_for_relax_cell_and_with_kept_symmetry():
+    fixed = SILICON.model_copy(update={"fixed_atoms": (0,)})
+    with pytest.raises(InputError, match="it takes no fixed atoms"):
+        resolved(fixed, task="relax-cell")
+    with pytest.raises(InputError, match="cannot be combined with fixed atoms"):
+        resolved(fixed, task="relax-atoms", keep_symmetry=True)
+
+
 def test_every_periodic_default_records_a_source():
     r = resolved(task="relax-cell", smearing=True, bands=True, band_gap={})
     every = {**r.settings, **{f"gap.{k}": v for k, v in r.band_gap.items()}}
