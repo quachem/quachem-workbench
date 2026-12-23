@@ -14,10 +14,9 @@ on the development workstation; PROPKA grows with the protein, and a protonation
 MAX_PROTEIN_ATOMS heavy atoms.
 """
 
-import io
 import logging
 import tempfile
-from contextlib import contextmanager, redirect_stdout
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -57,7 +56,11 @@ class Protonation:
 @contextmanager
 def _quiet():
     """PDB2PQR and PROPKA log every step; the editor reports what matters itself."""
-    loggers = [logging.getLogger(name) for name in ("pdb2pqr", "propka", "PDB2PQR")]
+    from pdb2pqr.config import VERSION
+
+    # PDB2PQR's main module logs under "PDB2PQR" with its version appended.
+    names = ("pdb2pqr", "propka", "PDB2PQR", f"PDB2PQR{VERSION}")
+    loggers = [logging.getLogger(name) for name in names]
     levels = [log.level for log in loggers]
     for log in loggers:
         log.setLevel(logging.CRITICAL)
@@ -123,8 +126,7 @@ def _run(pdb_text: str, ph: float | None):
         if ph is not None:
             args[:0] = ["--titration-state-method=propka", f"--with-ph={ph}"]
         try:
-            # PDB2PQR prints some notes to standard output as well as logging them.
-            with _quiet(), redirect_stdout(io.StringIO()):
+            with _quiet():
                 missed, pkas, _ = run_pdb2pqr(args)
         except (RuntimeError, ValueError, KeyError, IndexError) as exc:
             raise EditError(f"PDB2PQR could not protonate the protein: {exc}") from None
