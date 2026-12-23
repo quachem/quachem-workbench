@@ -27,7 +27,8 @@ Image = tuple[int, int, int]
 # The longest structure file the editor opens: a 20,000-atom mmCIF file with hydrogens is about
 # 3 MB, and the service refuses a body above 16 MiB (api/models.py, MAX_BODY_BYTES).
 MAX_EDITOR_FILE_CHARS = 12_000_000
-WriteFormat = Literal["xyz", "json", "sdf", "pdb", "mmcif", "cif", "poscar", "extxyz"]
+WriteFormat = Literal["xyz", "json", "sdf", "pdb", "mmcif", "cif", "poscar", "extxyz",
+                      "qmmm"]
 assert set(WriteFormat.__args__) == set(WRITE_FORMATS)
 
 

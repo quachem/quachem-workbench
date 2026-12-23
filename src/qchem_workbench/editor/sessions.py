@@ -56,11 +56,11 @@ class EditorSessions:
         self._handles: dict[str, EditorHandle] = {}
         self._lock = threading.Lock()
 
-    def create(self, structures=(), notes=()) -> EditorHandle:
+    def create(self, structures=(), notes=(), systems=()) -> EditorHandle:
         """A new session on the given structures, or on one empty structure. When the limit is
         reached, the session used longest ago ends to make room if it has been unused for
         evict_after_seconds; otherwise SessionsFull is raised and no session ends."""
-        session = Session(self.registry, scene_state(structures))
+        session = Session(self.registry, scene_state(structures, systems))
         with self._lock:
             now = self._clock()
             self._expire(now)

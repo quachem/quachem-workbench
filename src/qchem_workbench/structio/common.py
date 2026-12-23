@@ -17,6 +17,8 @@ class ReadResult:
 
     structures: list[Structure]
     notes: list[str] = field(default_factory=list)
+    # For each structure, the QM/MM protein system it was read from (core/protein.py), if any.
+    systems: list = field(default_factory=list)
 
 
 def plural(n: int, word: str, words: str | None = None) -> str:

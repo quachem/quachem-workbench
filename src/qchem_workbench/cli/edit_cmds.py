@@ -29,7 +29,7 @@ FileArgument = Annotated[Path, typer.Argument(
     exists=True, dir_okay=False,
     help="The structure to edit: an .xyz, .sdf, .mol, .pdb, .cif, .mmcif, .vasp or .extxyz "
          "file, a POSCAR or CONTCAR, or a molecule record in .json")]
-FORMATS = ("xyz", "json", "sdf", "pdb", "mmcif", "cif", "poscar", "extxyz")
+FORMATS = ("xyz", "json", "sdf", "pdb", "mmcif", "cif", "poscar", "extxyz", "qmmm")
 
 
 def _read(path: Path, what: str, as_json: bool) -> str:

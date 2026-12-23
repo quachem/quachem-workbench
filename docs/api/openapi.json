@@ -3340,7 +3340,8 @@
               "mmcif",
               "cif",
               "poscar",
-              "extxyz"
+              "extxyz",
+              "qmmm"
             ],
             "title": "Format",
             "type": "string"
@@ -18634,7 +18635,7 @@
     },
     "/api/v1/editor/sessions/{session_id}/file": {
       "get": {
-        "description": "One structure of the scene, the active one unless `structure` (1-based) names another,\nwritten as a file: xyz, json (the molecule record, version 2 when it has residues, groups or\na lattice), sdf, pdb, mmcif, cif (crystallographic, in P 1), poscar or extxyz. A format that\ncannot hold the structure, such as POSCAR without a lattice, is 422 with the reason.",
+        "description": "One structure of the scene, the active one unless `structure` (1-based) names another,\nwritten as a file: xyz, json (the molecule record, version 2 when it has residues, groups or\na lattice), sdf, pdb, mmcif, cif (crystallographic, in P 1), poscar, extxyz, or qmmm: the\nQM/MM setup of the qm group of a structure opened from a QM/MM protein system. A format that\ncannot hold the structure, such as POSCAR without a lattice, or a quantum region a QM/MM job\nwould refuse, is 422 with the reason.",
         "operationId": "write_editor_file",
         "parameters": [
           {
@@ -18659,7 +18660,8 @@
                 "mmcif",
                 "cif",
                 "poscar",
-                "extxyz"
+                "extxyz",
+                "qmmm"
               ],
               "title": "Format",
               "type": "string"

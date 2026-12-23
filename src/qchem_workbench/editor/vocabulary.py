@@ -2,6 +2,7 @@
 
 from .builtin.atoms import ADD, BOND, CHARGE, ELEMENT, UNBOND
 from .builtin.basic import DELETE, REDO, SELECT, UNDO, help_command
+from .builtin.biochem import BIOCHEM_COMMANDS
 from .builtin.chemistry import CHEMISTRY_COMMANDS
 from .builtin.crystal import CRYSTAL_COMMANDS
 from .builtin.fragment import FRAGMENT
@@ -29,7 +30,8 @@ STRUCTURE_COMMANDS = (SELECT, DELETE, UNDO, REDO, ADD, ELEMENT, BOND, UNBOND, CH
 
 
 def default_registry() -> Registry:
-    registry = Registry(STRUCTURE_COMMANDS + CHEMISTRY_COMMANDS + CRYSTAL_COMMANDS)
+    registry = Registry(STRUCTURE_COMMANDS + CHEMISTRY_COMMANDS + CRYSTAL_COMMANDS
+                        + BIOCHEM_COMMANDS)
     for spec in interface_commands(lambda: registry) + VIEW_COMMANDS:
         registry.add(spec)
     registry.add(help_command(lambda: registry))

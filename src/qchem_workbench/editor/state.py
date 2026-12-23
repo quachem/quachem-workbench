@@ -14,6 +14,9 @@ class SceneEntry:
 
     id: str
     structure: Structure
+    # The QM/MM protein system the structure was opened from (core/protein.py), kept so a
+    # quantum region selected here becomes a QM/MM setup that names it. None otherwise.
+    system: object | None = None
 
 
 @dataclass(frozen=True)
@@ -45,11 +48,13 @@ def check_scene_atoms(entries) -> None:
                         f"a scene, but this scene has {total}")
 
 
-def scene_state(structures=()) -> EditorState:
+def scene_state(structures=(), systems=()) -> EditorState:
     """A scene holding the given structures, the first one active; an empty structure when
-    none is given. Entry ids are m1, m2 and so on."""
+    none is given. Entry ids are m1, m2 and so on. systems gives, for each structure, the QM/MM
+    protein system it came from, or None."""
     structures = list(structures) or [Structure()]
-    entries = tuple(SceneEntry(f"m{i + 1}", s) for i, s in enumerate(structures))
+    systems = list(systems) + [None] * (len(structures) - len(systems))
+    entries = tuple(SceneEntry(f"m{i + 1}", s, systems[i]) for i, s in enumerate(structures))
     check_scene_atoms(entries)
     return EditorState(entries=entries)
 
@@ -67,7 +72,7 @@ def with_structure(state: EditorState, structure: Structure, selection=None) -> 
     if (structure.elements and not structure.name_chosen
             and hill_formula(structure.elements) != hill_formula(before)):
         structure = structure.renamed(hill_formula(structure.elements))
-    entries = tuple(SceneEntry(e.id, structure) if i == state.active else e
+    entries = tuple(replace(e, structure=structure) if i == state.active else e
                     for i, e in enumerate(state.entries))
     kept = tuple(i for i in (state.selection if selection is None else selection)
                  if i < len(structure.elements))

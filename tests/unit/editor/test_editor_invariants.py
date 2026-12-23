@@ -37,12 +37,15 @@ EDIT_EXAMPLES = {
     "primitive": "primitive",
     "conventional": "conventional",
     "slab": "slab 0 0 1, layers 1, vacuum 5",
+    "qmregion": "qmregion index 1 or (neighbor index 1 and hydrogens)",
+    "cluster": "cluster",
+    "multiplicity": "multiplicity 3",
 }
 _BOX = "cell 10, 11, 12, 90, 90, 90"
 SETUP = {"addh": ["delete 9"],  # ethanol has every hydrogen; this one takes the hydroxyl's
          "symmetrize": ["move 4, 0 0 0.003"],  # ethanol is exactly Cs; this takes it off the plane
          "wrap": [_BOX], "supercell": [_BOX], "primitive": [_BOX], "conventional": [_BOX],
-         "slab": [_BOX]}
+         "slab": [_BOX], "cluster": ["qmregion index 1 or (neighbor index 1 and hydrogens)"]}
 
 
 def edited(ethanol, name: str) -> tuple[Session, object]:
@@ -157,7 +160,7 @@ def test_every_numeric_argument_of_every_command_survives_zero_negative_huge_nan
     # scene's structure number is a text argument since scene name takes a name there, so its
     # bad numbers are added by hand.
     lines += [f"scene {action}, {bad}" for action in ("switch", "remove") for bad in BAD_NUMBERS]
-    assert len(lines) == 165 and "symmetrize Cs, 0" in lines and "scene switch, nan" in lines
+    assert len(lines) == 176 and "symmetrize Cs, 0" in lines and "scene switch, nan" in lines
     for line in lines:
         s = Session(REGISTRY, scene_state([ethanol]))
         started = time.perf_counter()

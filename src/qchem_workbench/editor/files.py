@@ -17,7 +17,7 @@ FILE_SUFFIXES = (".xyz", ".json", ".sdf", ".mol", ".pdb", ".ent", ".cif", ".mmci
 # VASP's own file names, which carry no suffix.
 VASP_NAMES = ("POSCAR", "CONTCAR")
 # The formats the editor writes, by the name `qcw edit export --format` and the export route take.
-WRITE_FORMATS = ("xyz", "json", "sdf", "pdb", "mmcif", "cif", "poscar", "extxyz")
+WRITE_FORMATS = ("xyz", "json", "sdf", "pdb", "mmcif", "cif", "poscar", "extxyz", "qmmm")
 
 _RDKIT_ORDER = {"SINGLE": 1.0, "DOUBLE": 2.0, "TRIPLE": 3.0, "AROMATIC": 1.5}
 
@@ -115,6 +115,10 @@ def read_file(file_name: str, text: str):
     if suffix == ".xyz":
         return ReadResult([read_xyz(text, name=path.stem)])
     if suffix == ".json":
+        from ..structio import system
+
+        if system.is_system_json(text):
+            return system.read_system(text, name=path.stem.removesuffix(".system"))
         return ReadResult([read_record(text, name=path.stem)])
     if suffix in (".sdf", ".mol"):
         return ReadResult(read_sdf(text))
@@ -146,9 +150,11 @@ def write_sdf(s: Structure) -> str:
     return Chem.MolToMolBlock(mol, kekulize=False) + "$$$$\n"
 
 
-def write_file(s: Structure, fmt: str) -> str:
+def write_file(s: Structure, fmt: str, system=None) -> str:
     """The structure as text in one of WRITE_FORMATS; FileError when the format cannot hold it,
-    such as POSCAR for a structure without a lattice."""
+    such as POSCAR for a structure without a lattice. qmmm writes the QM/MM setup of the qm
+    group (core/qmmm.py, QmmmSetup) for a structure opened from a QM/MM protein system, which
+    `system` gives."""
     from ..structio import cif, extxyz, pdb, poscar
 
     if not s.elements:
@@ -172,5 +178,13 @@ def write_file(s: Structure, fmt: str) -> str:
             return poscar.write_poscar(s)
         case "extxyz":
             return extxyz.write_extxyz(s)
+        case "qmmm":
+            from ..chem.qmregion import qmmm_setup
+
+            if system is None:
+                raise FileError("a QM/MM setup names a protein system; open the system the "
+                                "preparation job wrote (qcw jobs system) and select its quantum "
+                                "region there")
+            return qmmm_setup(s, system).model_dump_json(indent=2) + "\n"
     raise FileError(f"{fmt} is not a format the editor writes; use one of "
                     f"{', '.join(WRITE_FORMATS)}")

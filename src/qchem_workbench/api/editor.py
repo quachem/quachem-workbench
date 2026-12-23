@@ -220,14 +220,15 @@ def create_editor_session(body: EditorSessionIn, ctx: Ctx, who: Who) -> EditorSt
     ends the one used longest ago, and a session unused for a day ends. Close a session with
     DELETE when its window closes."""
     notes: list[str] = []
+    systems: list = []
     if body.file is not None:
         result = read_file(body.file.name, body.file.text)
-        structures, notes = result.structures, result.notes
+        structures, notes, systems = result.structures, result.notes, result.systems
         if body.file.charge is not None:
             structures = [replace(s, charge=body.file.charge) for s in structures]
     else:
         structures = [structure_from(r) for r in body.structures]
-    return state_out(ctx.editor_sessions.create(structures, notes))
+    return state_out(ctx.editor_sessions.create(structures, notes, systems))
 
 
 @router.get("/sessions/{session_id}", response_model=EditorStateOut,
@@ -354,7 +355,7 @@ def export_editor_session(session_id: str, ctx: Ctx, who: Who) -> ExportOut:
 
 
 _SUFFIX = {"xyz": ".xyz", "json": ".json", "sdf": ".sdf", "pdb": ".pdb", "mmcif": ".cif",
-           "cif": ".cif", "poscar": ".vasp", "extxyz": ".extxyz"}
+           "cif": ".cif", "poscar": ".vasp", "extxyz": ".extxyz", "qmmm": ".qmmm.json"}
 
 
 @router.get("/sessions/{session_id}/file", response_model=FileOut,
@@ -363,15 +364,17 @@ def write_editor_file(session_id: str, ctx: Ctx, who: Who, format: WriteFormat,
                       structure: int | None = None) -> FileOut:
     """One structure of the scene, the active one unless `structure` (1-based) names another,
     written as a file: xyz, json (the molecule record, version 2 when it has residues, groups or
-    a lattice), sdf, pdb, mmcif, cif (crystallographic, in P 1), poscar or extxyz. A format that
-    cannot hold the structure, such as POSCAR without a lattice, is 422 with the reason."""
+    a lattice), sdf, pdb, mmcif, cif (crystallographic, in P 1), poscar, extxyz, or qmmm: the
+    QM/MM setup of the qm group of a structure opened from a QM/MM protein system. A format that
+    cannot hold the structure, such as POSCAR without a lattice, or a quantum region a QM/MM job
+    would refuse, is 422 with the reason."""
     handle = _handle(ctx, session_id)
     with handle.lock:
         entries = handle.session.state.entries
         index = handle.session.state.active if structure is None else structure - 1
         if not 0 <= index < len(entries):
             raise FileError(f"there is no structure {structure}; the scene has {len(entries)}")
-        s = entries[index].structure
+        s, system = entries[index].structure, entries[index].system
         stem = "".join(c if c.isalnum() or c in "-_" else "_" for c in (s.name or "structure"))
         return FileOut(format=format, file_name=(stem[:80] or "structure") + _SUFFIX[format],
-                       text=write_file(s, format))
+                       text=write_file(s, format, system))
