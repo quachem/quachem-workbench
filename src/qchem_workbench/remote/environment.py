@@ -53,7 +53,7 @@ MAX_OUTPUT_LINES = 400
 # The distributions the environment check reports, by the names pip installs them under.
 PACKAGES = ("pyscf", "gpu4pyscf", "gpu4pyscf-cuda12x", "cupy", "cupy-cuda12x", "geometric",
             "pyscf-dispersion", "dftd4", "pydantic", "basis-set-exchange", "numpy", "scipy",
-            "h5py")
+            "h5py", "pyscf-properties")
 CORE_PACKAGES = ("pyscf", "geometric", "pyscf-dispersion", "pydantic", "basis-set-exchange")
 WHEELHOUSE_EXTRA = ("dftd4",)  # a site wheel; on PyPI dftd4 has no wheels
 GPU_WHEELHOUSE = ("gpu4pyscf", "cupy")
