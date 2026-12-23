@@ -4,7 +4,9 @@ tests/engine/test_engine_saved_script.py compare each script's numbers with its 
 
 import ast
 from pathlib import Path
+from types import SimpleNamespace
 
+import numpy as np
 import pytest
 from conftest import make_provenance
 
@@ -20,6 +22,7 @@ from qchem_workbench.core.result import (
     Failure,
     Irc,
     IrcEnd,
+    IrcPoint,
     NmrShieldings,
     ResidualGradient,
     Result,
@@ -33,6 +36,7 @@ from qchem_workbench.core.result import (
 )
 from qchem_workbench.core.script import ScriptRequest, resolve_script
 from qchem_workbench.saved_script import ScriptRefused, save_as_script
+from qchem_workbench.saved_script.saddle import _orientation
 
 FIXTURES = Path(__file__).parents[1] / "fixtures" / "saved-scripts"
 HYDROGEN_IODIDE = Molecule.from_xyz("2\nHI\nH 0 0 0\nI 0 0 1.609\n")
@@ -93,11 +97,18 @@ def search_block() -> TsSearch:
                     trajectory=(), hessian_route="file")
 
 
-def irc_block(molecule, problem=None) -> Irc:
+def irc_block(molecule, problem=None, *, backward=None) -> Irc:
+    """An IRC whose forward end is `molecule` and whose backward end has its last atom moved by
+    1 angstrom along x, or is at `backward`."""
+    *rest, (x, y, z) = molecule.coordinates_angstrom
+    at = {"forward": molecule.coordinates_angstrom,
+          "backward": backward or (*rest, (x + 1.0, y, z))}
     ends = tuple(IrcEnd(direction=d, last_energy_hartree=-76.0, optimised=molecule,
                         optimised_energy_hartree=-76.0, optimisation_converged=True,
                         fragments=("H2O",), bonds=()) for d in ("forward", "backward"))
-    return Irc(points=(), ends=ends, evaluations=1, topology_step=True, problem=problem)
+    points = tuple(IrcPoint(direction=d, path_bohr_amu=1.0, energy_hartree=-76.0,
+                            coordinates_angstrom=at[d]) for d in at)
+    return Irc(points=points, ends=ends, evaluations=1, topology_step=True, problem=problem)
 
 
 def scan_block(converged=(True, True, True)) -> Scan:
@@ -334,3 +345,29 @@ def test_a_result_without_a_setting_the_script_needs_is_refused(water):
     old = result.model_copy(update={"provenance": result.provenance.model_copy(
         update={"settings": settings})})
     assert "no scf_max_cycle" in refusal(water, old)
+
+
+# The direction of the reaction path -----------------------------------------------------------
+
+def turned(irc, first, last) -> list[str]:
+    """The names of the script's path, first to last, after its orientation lines ran on a path
+    from `first` to `last`."""
+    path = SimpleNamespace(qm_energies=["first", "last"], xyzs=[np.array(first), np.array(last)])
+    scope = {"np": np, "path": path}
+    exec(_orientation(irc), scope)
+    return [energy for energy, _ in scope["points"]]
+
+
+def test_the_script_turns_a_path_that_runs_the_other_way_round_from_the_jobs():
+    irc = irc_block(SADDLE)
+    forward, backward = (p.coordinates_angstrom for p in irc.points)
+    assert turned(irc, forward, backward) == ["first", "last"]
+    assert turned(irc, backward, forward) == ["last", "first"]
+
+
+def test_a_path_whose_ends_no_distance_tells_apart_says_the_ends_can_swap(water):
+    mirror = tuple((-x, y, z) for x, y, z in water.coordinates_angstrom)
+    text = saved(water, Task.TS, method="hf",
+                 blocks={"irc": irc_block(water, backward=mirror)})
+    assert "the forward and backward ends can swap between two runs" in words(text)
+    assert "points.reverse()" not in text

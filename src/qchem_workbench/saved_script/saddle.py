@@ -1,7 +1,9 @@
 """Transition-state searches, the reaction path (IRC) and relaxed scans in a saved script, as
 runner/ts.py, runner/irc.py and runner/scan.py run them."""
 
-from ..core.result import Result
+import math
+
+from ..core.result import Irc, Result
 from .ground import TO_NUMPY, write_final_structure, write_optimise
 from .writer import Script, ScriptRefused, literal, setting
 
@@ -85,6 +87,49 @@ def write_search(script: Script, result: Result) -> None:
     script.section("Transition-state search", "atoms = find_saddle(atoms)")
 
 
+# Two ends whose interatomic distances all agree this closely (angstrom), such as mirror images,
+# cannot be told apart by a distance.
+_SAME_DISTANCE = 0.05
+
+
+def _telling_distance(irc: Irc) -> tuple[int, int, float, float] | None:
+    """The 0-based pair of atoms whose distance differs most between the last points of the
+    job's path, with the distance at the forward and at the backward end; None when no distance
+    tells the ends apart."""
+    ends = [[p.coordinates_angstrom for p in irc.points if p.direction == direction][-1:]
+            for direction in ("forward", "backward")]
+    if not all(ends):
+        return None
+    (forward,), (backward,) = ends
+    pairs = [(i, j, math.dist(forward[i], forward[j]), math.dist(backward[i], backward[j]))
+             for i in range(len(forward)) for j in range(i + 1, len(forward))]
+    widest = max(pairs, key=lambda p: abs(p[2] - p[3]))
+    return widest if abs(widest[2] - widest[3]) > _SAME_DISTANCE else None
+
+
+def _orientation(irc: Irc) -> str:
+    """The lines that put the script's path in the direction of the job's. geomeTRIC starts along
+    the imaginary mode, an eigenvector whose sign is arbitrary (geometric/optimize.py,
+    IRC_step), so two runs can name the ends the other way round."""
+    found = _telling_distance(irc)
+    if found is None:
+        return "\n".join([
+            "# The sign of the imaginary mode is arbitrary, so the forward and backward ends can "
+            "swap", "# between two runs. In this job no distance tells the two ends apart.",
+            "points = list(zip(path.qm_energies, path.xyzs))"])
+    i, j, forward, backward = found
+    further = forward > backward
+    return f'''
+points = list(zip(path.qm_energies, path.xyzs))
+# The sign of the imaginary mode is arbitrary, so geomeTRIC can name the two ends the other way
+# round. In the job, atoms {i + 1} and {j + 1} were {forward:.3f} angstrom apart at the forward
+# end and {backward:.3f} at the backward end, so the path is turned to match.
+first, last = (np.linalg.norm(xyz[{i}] - xyz[{j}]) for _, xyz in (points[0], points[-1]))
+if first {'<' if further else '>'} last:
+    points.reverse()
+'''.strip()
+
+
 def write_irc(script: Script, result: Result) -> None:
     """The IRC from the frequency section's Hessian, and an optimisation of each end."""
     irc = result.irc
@@ -98,11 +143,12 @@ def write_irc(script: Script, result: Result) -> None:
     script.helper("irc_constants", "\n".join(setting(
         f"IRC_STEPS = {literal(steps.value)}", steps, "most steps in each direction", 0)))
     script.helper("follow_irc", FOLLOW_IRC)
-    script.section("Reaction path (IRC) and its two ends", '''
+    script.section("Reaction path (IRC) and its two ends", f'''
 path = follow_irc(atoms, hessian)
+{_orientation(irc)}
 elements = [element for element, _ in atoms]
-irc_ends = {}
-for direction, coordinates in (("forward", path.xyzs[0]), ("backward", path.xyzs[-1])):
+irc_ends = {{}}
+for direction, coordinates in (("forward", points[0][1]), ("backward", points[-1][1])):
     end = optimise([(e, tuple(xyz)) for e, xyz in zip(elements, coordinates.tolist())])
     irc_ends[direction] = run_scf(make_scf(end))
 ''')
@@ -110,7 +156,7 @@ for direction, coordinates in (("forward", path.xyzs[0]), ("backward", path.xyzs
         "for direction, end_energy in irc_ends.items():",
         '    print(f"IRC {direction} end energy: {end_energy:.10f} hartree")',
         'with open("irc-path.xyz", "w", encoding="utf-8") as xyz:',
-        "    for point_energy, coordinates in zip(path.qm_energies, path.xyzs):",
+        "    for point_energy, coordinates in points:",
         '        xyz.write(f"{len(elements)}\\nenergy {point_energy:.10f} hartree\\n")',
         "        for element, (x, y, z) in zip(elements, coordinates):",
         '            xyz.write(f"{element} {x:.10f} {y:.10f} {z:.10f}\\n")',

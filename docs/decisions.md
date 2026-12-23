@@ -603,6 +603,7 @@ A script job runs the researcher's own PySCF script (design: `docs/superpowers/s
 - **Refusals.** The workbench gives no script when it cannot repeat the numbers: a failed or stand-in job, QM/MM and protein preparation, a scan with a failed point, an IRC with a problem, and a basis set whose core potential PySCF 2.15.1 does not hold in the set's own file.
 - **Symmetry number.** The script holds the number the workbench found as a literal value and corrects PySCF's entropy with it, as the runner does.
 - **IR intensities.** The script holds the dipole derivatives of `runner/frequencies.py`, from pyscf-properties and GPU4PySCF (both Apache-2.0).
+- **The IRC's direction.** The sign of the imaginary mode is arbitrary, so two runs can swap the forward and backward ends. The script turns its path to match the job's, by the interatomic distance that differs most between the job's two ends. When no distance tells them apart, as for mirror images, a comment says that the ends can swap.
 - **The log.** The script passes `dump_input=False`, because PySCF otherwise copies the script into its log at `verbose=4`.
 - **When the runner changes.** A change to how the runner sets up a calculation needs the same change in `saved_script/`. `tests/engine/test_engine_saved_script.py` runs each kind of job and its script and compares the numbers.
 

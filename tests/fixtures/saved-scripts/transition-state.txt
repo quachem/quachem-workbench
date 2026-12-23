@@ -244,9 +244,16 @@ gibbs = data["G_tot"][0] - TEMPERATURE * change
 
 # --- Reaction path (IRC) and its two ends ---
 path = follow_irc(atoms, hessian)
+points = list(zip(path.qm_energies, path.xyzs))
+# The sign of the imaginary mode is arbitrary, so geomeTRIC can name the two ends the other way
+# round. In the job, atoms 1 and 3 were 1.199 angstrom apart at the forward
+# end and 1.799 at the backward end, so the path is turned to match.
+first, last = (np.linalg.norm(xyz[0] - xyz[2]) for _, xyz in (points[0], points[-1]))
+if first > last:
+    points.reverse()
 elements = [element for element, _ in atoms]
 irc_ends = {}
-for direction, coordinates in (("forward", path.xyzs[0]), ("backward", path.xyzs[-1])):
+for direction, coordinates in (("forward", points[0][1]), ("backward", points[-1][1])):
     end = optimise([(e, tuple(xyz)) for e, xyz in zip(elements, coordinates.tolist())])
     irc_ends[direction] = run_scf(make_scf(end))
 
@@ -275,7 +282,7 @@ print(f"Entropy: {entropy:.12f} hartree/K")
 for direction, end_energy in irc_ends.items():
     print(f"IRC {direction} end energy: {end_energy:.10f} hartree")
 with open("irc-path.xyz", "w", encoding="utf-8") as xyz:
-    for point_energy, coordinates in zip(path.qm_energies, path.xyzs):
+    for point_energy, coordinates in points:
         xyz.write(f"{len(elements)}\nenergy {point_energy:.10f} hartree\n")
         for element, (x, y, z) in zip(elements, coordinates):
             xyz.write(f"{element} {x:.10f} {y:.10f} {z:.10f}\n")
