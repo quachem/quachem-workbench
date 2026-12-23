@@ -10,9 +10,15 @@
 
 ## GPU checks (`probe-output-gpu.txt`)
 
-These ran on 2026-12-23 on an RTX 3070 with `probe.py gpu`.
+These ran on 2026-12-23 on an RTX 3070 with `probe.py gpu`, in `qcw-engine-test:qmmm` with the branch sources mounted, 2 CPU threads and CuPy's memory capped at half the card.
 
-- **2.** `gpu4pyscf.qmmm.mm_charge` wraps the ωB97X-3c GPU object, and its energy for water with Psi4 extern1's three TIP3P charges matches the CPU to 2.05e-12 hartree.
-- **3.** The gradient on the point charges, `grad_hcore_mm(dm) + grad_nuc_mm()`, matches central differences (1e-4 bohr) to 9.1e-10 hartree/bohr on the CPU and 3.0e-10 hartree/bohr on the GPU.
+- **2.** `gpu4pyscf.qmmm.mm_charge` wraps the ωB97X-3c GPU object, and its energy for water with Psi4 extern1's three TIP3P charges matches the CPU to 2.07e-12 hartree.
+- **3.** The gradient on the point charges, `grad_hcore_mm(dm) + grad_nuc_mm()`, matches central differences (1e-4 bohr) to 5.8e-10 hartree/bohr on the CPU and 3.1e-10 hartree/bohr on the GPU.
+- **6 and 7.** A 60-atom quantum region (20 waters, ωB97X-3c) with 5,000 point charges 8 Å or more away took 586 s for the SCF, the gradient and the charge gradient on the GPU, and with 20,000 charges 1,142 s; CuPy's memory pool held 0.37 and 0.40 GiB. The cost grows with the number of charges, so a 20,000-atom system costs about twice as much per step as a 5,000-atom one on this card.
+- **8, metals.** An open-shell zinc(I) doublet, [Zn(H2O)]+, converged on both devices, and the energies agree to 3.3e-11 hartree with ωB97X-3c and 2.2e-10 hartree with PBE0-D3(BJ)/def2-SVP; the charge gradients agree to 6e-8 hartree/bohr. A high-spin iron(II) quintet, [Fe(H2O)]2+, converged on neither device with the default SCF settings (100 cycles); the unconverged energies differ by 1.5e-2 hartree with ωB97X-3c and 2.5e-3 hartree with PBE0-D3(BJ). The workbench therefore warns about a high-spin transition metal in the quantum region (core/qmmm.py, `open_shell_metal_note`) and fails such a job plainly when its SCF does not converge; it does not change the SCF settings without evidence that a change converges these states.
 
-Items 6 and 7 (the time and GPU memory of a 60-atom quantum region with 5,000 and 20,000 charges) and item 8 (open-shell zinc and iron complexes on the CPU and GPU) have not run yet. The runner and `probe.py` pass an unrestricted SCF's total density to `grad_hcore_mm`, which takes one density matrix; an earlier run of item 8 that passed both spin densities failed with an einsum error.
+The runner and `probe.py` pass an unrestricted SCF's total density to `grad_hcore_mm`, which takes one density matrix.
+
+## Engine tests on a cluster's CPUs
+
+On 2026-12-23 the QM/MM engine test files (`test_engine_qmmm_mm.py`, `_qm.py`, `_total.py`, `_optimise.py`, `_run_bundle.py` and `test_engine_prepare_protein.py`) passed, 37 of 37, on a Slurm cluster's CPU nodes. The whole engine suite without the GPU tests passed 257 of 258 there; the one failure, `test_a_script_job_cannot_open_a_network_connection`, checks the engine container's `--network none`, which the cluster environment does not have. On the RTX 3070, `test_embedded_energy_on_gpu_matches_cpu` and the PBE0-D3(0) GPU test passed.

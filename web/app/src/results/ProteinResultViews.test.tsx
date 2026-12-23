@@ -66,6 +66,19 @@ describe("the New job form for proteins", () => {
     expect((await screen.findByTestId("metal-note")).textContent).toBe(METAL_NOTE);
   });
 
+  it("warns about a high-spin iron quantum region and still lets the job be submitted", async () => {
+    const { mock } = clocked();
+    form(mock);
+    fireEvent.click(await screen.findByRole("radio", { name: "QM/MM" }));
+    const system = standInSystem(null);
+    system.atoms.push({ element: "Fe", name: "FE", residue: "FE2", residue_number: 3, insertion_code: "", chain: "A", xyz: [3, 3, 3] });
+    fireEvent.change(screen.getByLabelText("Protein system file"), { target: { files: [file("fe.system.json", system)] } });
+    fireEvent.change(screen.getByLabelText("Setup files"), { target: { files: [file("fe.qmmm.json", { ...setup([8], 2), multiplicity: 5 })] } });
+    expect((await screen.findByTestId("open-shell-note")).textContent)
+      .toMatch(/^The quantum region holds Fe in a state of multiplicity 5\. .*an iron\(II\) quintet did not converge/);
+    await waitFor(() => expect((screen.getByRole("button", { name: "Submit" }) as HTMLButtonElement).disabled).toBe(false));
+  });
+
   it("lists each setup's problems and keeps Submit disabled while any remain", async () => {
     const { mock } = clocked();
     form(mock);

@@ -4647,6 +4647,11 @@ export interface components {
              */
             movable_atoms: number[];
             /**
+             * Open Shell Note
+             * @description A warning when the quantum region holds a transition metal of groups 3 to 11 in a high-spin state (multiplicity above 2), which the engine's own test could not converge for iron(II); null otherwise. The job still runs.
+             */
+            open_shell_note?: string | null;
+            /**
              * Problems
              * @description Every reason a QM/MM job would refuse the setup, in plain words; empty when it can run.
              */

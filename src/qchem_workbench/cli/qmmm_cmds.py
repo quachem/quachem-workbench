@@ -38,6 +38,8 @@ def check(system: Annotated[Path, typer.Argument(help="The ProteinSystem JSON fi
                        f"{len(out['movable_atoms'])} movable atoms.")
         if out["metal_note"]:
             typer.echo(out["metal_note"])
+        if out.get("open_shell_note"):
+            typer.echo(f"warning: {out['open_shell_note']}")
 
     emit(document("qcw.qmmm-check.v1", **out), as_json, text)
     if out["problems"]:

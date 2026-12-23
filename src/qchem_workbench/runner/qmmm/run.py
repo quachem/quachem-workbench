@@ -128,7 +128,7 @@ def _run(bundle: JobBundle, image, bundle_dir: Path, out: Path) -> int:
     fields: dict = {"scf_converged": None, "optimisation_converged": None}
     steps: list = []
     model = None
-    warnings = qmmm_warnings(system, job.metal_note)
+    warnings = qmmm_warnings(system, job.metal_note, job.open_shell_note)
     try:
         patches = installed_patches()
         problems = check_setup(system, setup,
@@ -189,8 +189,13 @@ def _run(bundle: JobBundle, image, bundle_dir: Path, out: Path) -> int:
                                               for p in evaluation.links)
         _write_structures(out, model, coords, evaluation.links)
     except CalculationFailed as exc:
+        suggestions = tuple(exc.suggestions)
+        if exc.reason == "scf_not_converged" and job.open_shell_note:
+            suggestions += ("The quantum region holds a high-spin transition metal; check its "
+                            "charge and multiplicity against the metal's oxidation and spin "
+                            "state.",)
         failure = Failure(reason=exc.reason, message=exc.message,
-                          suggestions=tuple(exc.suggestions),
+                          suggestions=suggestions,
                           last_energy_hartree=exc.last_energy_hartree)
         if exc.reason == "scf_not_converged":
             fields["scf_converged"] = False

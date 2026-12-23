@@ -188,6 +188,7 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
     _document("qcw.system.v1", system=(ProteinSystem, ...)),
     # POST /qmmm/check: every problem of a QM/MM setup on its system.
     _document("qcw.qmmm-check.v1", problems=(list[str], ...), metal_note=(str | None, ...),
+              open_shell_note=(str | None, None),
               boundary_bonds=(list[tuple[int, int]], ...), movable_atoms=(list[int], ...)),
     # The output files of a script job copied into folder: each as listed by GET
     # /jobs/{job_id}/files, written to folder/path.

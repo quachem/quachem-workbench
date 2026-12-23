@@ -27,7 +27,8 @@ def test_qmmm_check_returns_no_problems_and_the_cut_bond_for_the_alanine_side_ch
     r = check(api_env, {"system": SYSTEM_JSON, "setup": setup([10, 11, 12, 13]),
                         "movable_radius_angstrom": 2.0})
     assert r.status_code == 200, r.text
-    assert r.json() == {"problems": [], "metal_note": None, "boundary_bonds": [[10, 8]],
+    assert r.json() == {"problems": [], "metal_note": None, "open_shell_note": None,
+                        "boundary_bonds": [[10, 8]],
                         "movable_atoms": list(range(6, 16))}
 
 

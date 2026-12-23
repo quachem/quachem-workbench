@@ -79,6 +79,7 @@ export function ProteinJobForm({ project, handed }: { project: string; handed?: 
     if (!(radiusValue >= 0 && radiusValue <= 20)) problems.push("The movable radius must be a number from 0 to 20 Å.");
   }
   const metal = checks.some((c) => c.data?.metal_note);
+  const openShell = [...new Set(checks.flatMap((c) => c.data?.open_shell_note ? [c.data.open_shell_note] : []))];
   const chosenTarget = target || targets.data?.find((t) => t.config.kind !== "stub")?.name || "local";
   const submit = useMutation({
     mutationFn: () => {
@@ -169,6 +170,7 @@ export function ProteinJobForm({ project, handed }: { project: string; handed?: 
         <Hint>The target needs an engine image with the QM/MM layer (cpu-full or gpu-full).</Hint>
         <Marking as="p" tone="warning" role="note">{QMMM_NOTE}</Marking>
         {metal && <Marking as="p" tone="warning" role="note" data-testid="metal-note">{METAL_NOTE}</Marking>}
+        {openShell.map((n) => <Marking key={n} as="p" tone="warning" role="note" data-testid="open-shell-note">{n}</Marking>)}
         {(tried || kind === "qmmm") && problems.length > 0 && (
           <Marking as="ul" tone="error" role="alert" className="list-disc pl-8">{problems.map((p) => <li key={p}>{p}</li>)}</Marking>)}
         <ErrorNote error={submit.error} />

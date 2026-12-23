@@ -20,6 +20,7 @@ from .qmmm import (
     ResolvedQmmm,
     check_setup,
     metal_note,
+    open_shell_metal_note,
     resolve_qmmm,
 )
 from .script import sha256_hex
@@ -66,6 +67,8 @@ class QmmmJob(BaseModel):
     topology: QmmmFile | None = None
     # The standing metal note, when the quantum region holds a metal.
     metal_note: str | None = None
+    # The warning for a high-spin transition metal in the quantum region (core/qmmm.py).
+    open_shell_note: str | None = Field(default=None, exclude_if=lambda v: v is None)
 
     @model_validator(mode="after")
     def _names(self) -> "QmmmJob":
@@ -137,7 +140,8 @@ def prepare_qmmm_job(system_data: bytes, setup: QmmmSetup, request: QmmmRequest,
     job = QmmmJob(setup=setup, settings=resolved.settings,
                   system=QmmmFile.of(SYSTEM_FILE, system_data),
                   topology=QmmmFile.of(TOPOLOGY_FILE, topology) if topology is not None else None,
-                  metal_note=metal_note(system, setup))
+                  metal_note=metal_note(system, setup),
+                  open_shell_note=open_shell_metal_note(system, setup))
     return resolved, job, system, files
 
 

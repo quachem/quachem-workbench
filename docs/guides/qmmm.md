@@ -42,4 +42,4 @@ Compare energies only between jobs with the same partition hash: the same system
 
 ## Limits
 
-Up to 20,000 atoms, 150 quantum atoms with their link atoms, and 500 movable atoms. Single points and optimisations only; no frequencies, transition states, excited states or periodic boundaries. The environment is not polarised by the quantum region. Selecting the quantum region in the 3D editor is planned.
+Up to 20,000 atoms, 150 quantum atoms with their link atoms, and 500 movable atoms. Single points and optimisations only; no frequencies, transition states, excited states or periodic boundaries. The environment is not polarised by the quantum region. High-spin transition-metal states may not converge with the default SCF settings: an iron(II) quintet did not in the engine's own test, and such a setup carries a warning. Selecting the quantum region in the 3D editor is planned.

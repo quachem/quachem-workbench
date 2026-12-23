@@ -509,6 +509,13 @@ The edition changes no conclusion, so it matters only that the app and the repor
 
 The classical energy runs on OpenMM's double-precision Reference platform, with every charge and no cutoff.
 
+### F6. High-spin transition metals in the quantum region
+- Now: a warning, not a refusal, for a transition metal of groups 3 to 11 with a multiplicity above 2; the default SCF settings are kept
+- Check: An iron(II) quintet did not converge with the default SCF settings in the engine's test. Should the workbench use another SCF strategy for such states (for example level shifting, damping or a fragment guess), and which states should it warn about?
+- Source: docs/evidence/2026-12-08-qmmm-probe, item 8; workbench choice
+- Set in: `core/qmmm.py` (`open_shell_metal_note`, `OPEN_SHELL_METALS`)
+- Checked by: nobody yet
+
 ## Notes
 
 Paths are under `src/qchem_workbench/` unless they start with `web/`, `tests/` or `docs/`. The E items cover the validation suite (`validation/`, specified in Plan 6) and its reference extracts in `validation/data/`.

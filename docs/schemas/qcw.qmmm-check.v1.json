@@ -36,6 +36,18 @@
       "title": "Movable Atoms",
       "type": "array"
     },
+    "open_shell_note": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Open Shell Note"
+    },
     "problems": {
       "items": {
         "type": "string"

@@ -15,6 +15,15 @@ const HARTREE_TO_KJ = 2625.499639479;
 const NONMETALS = new Set(["H", "He", "B", "C", "N", "O", "F", "Ne", "Si", "P", "S", "Cl", "Ar", "Ge", "As", "Se", "Br",
   "Kr", "Sb", "Te", "I", "Xe", "At", "Rn"]);
 export const isMetal = (element: string) => !NONMETALS.has(element);
+// core/qmmm.py, OPEN_SHELL_METALS: the d-block metals of groups 3 to 11.
+const OPEN_SHELL_METALS = new Set(["Sc", "Ti", "V", "Cr", "Mn", "Fe", "Co", "Ni", "Cu", "Y", "Zr", "Nb", "Mo", "Tc", "Ru",
+  "Rh", "Pd", "Ag", "La", "Hf", "Ta", "W", "Re", "Os", "Ir", "Pt", "Au"]);
+/** core/qmmm.py, open_shell_metal_note, word for word. */
+export function openShellNote(metals: string[], multiplicity: number): string {
+  return `The quantum region holds ${metals.join(", ")} in a state of multiplicity ${multiplicity}. High-spin transition-metal ` +
+    "states often fail to converge with the default SCF settings: in the engine's own test, an iron(II) quintet did not " +
+    "converge on the CPU or the GPU. The job then stops with an SCF that did not converge, and no energy is reported.";
+}
 
 export type ProteinTable =
   | { kind: "prepare"; structure: string; ph: number }
@@ -76,7 +85,11 @@ export function checkSetup(body: QmmmCheckIn): QmmmCheckOut {
     }
   }
   const metal = setup.quantum_atoms.some((i) => isMetal(system.atoms[i]!.element));
-  return { problems, metal_note: metal ? METAL_NOTE : null, boundary_bonds: cuts,
+  const openShell = [...new Set(setup.quantum_atoms.map((i) => system.atoms[i]!.element))]
+    .filter((e) => OPEN_SHELL_METALS.has(e)).sort();
+  return { problems, metal_note: metal ? METAL_NOTE : null,
+    open_shell_note: openShell.length > 0 && (setup.multiplicity ?? 1) > 2 ? openShellNote(openShell, setup.multiplicity!) : null,
+    boundary_bonds: cuts,
     movable_atoms: [...setup.quantum_atoms].sort((x, y) => x - y) };
 }
 

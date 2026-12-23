@@ -151,6 +151,31 @@ def metal_note(system: ProteinSystem, setup: QmmmSetup) -> str | None:
     return None
 
 
+# The d-block metals of groups 3 to 11, whose partly filled d shells give the open-shell states
+# that the engine probe could not converge (docs/evidence/2026-12-08-qmmm-probe, item 8). Zinc,
+# cadmium and mercury (group 12) are left out: a zinc(I) doublet converged on both devices.
+OPEN_SHELL_METALS = frozenset({
+    "Sc", "Ti", "V", "Cr", "Mn", "Fe", "Co", "Ni", "Cu", "Y", "Zr", "Nb", "Mo", "Tc", "Ru", "Rh",
+    "Pd", "Ag", "La", "Hf", "Ta", "W", "Re", "Os", "Ir", "Pt", "Au"})
+
+
+def open_shell_metal_note(system: ProteinSystem, setup: QmmmSetup) -> str | None:
+    """A warning for a quantum region that holds a transition metal of groups 3 to 11 with a
+    multiplicity above 2 (a high-spin state), or None. In the engine probe of 2026-12-23 an
+    iron(II) quintet did not converge with the default SCF settings on the CPU or the GPU, while
+    a zinc(I) doublet did. A job whose SCF does not converge fails with that reason, so the
+    warning concerns the chance of a failed job, not the values of a converged one."""
+    in_range = [i for i in setup.quantum_atoms if 0 <= i < len(system.atoms)]
+    metals = sorted({system.atoms[i].element for i in in_range} & OPEN_SHELL_METALS)
+    if not metals or setup.multiplicity <= 2:
+        return None
+    return (f"The quantum region holds {', '.join(metals)} in a state of multiplicity "
+            f"{setup.multiplicity}. High-spin transition-metal states often fail to converge "
+            "with the default SCF settings: in the engine's own test, an iron(II) quintet did not "
+            "converge on the CPU or the GPU. The job then stops with an SCF that did not "
+            "converge, and no energy is reported.")
+
+
 def check_setup(system: ProteinSystem, setup: QmmmSetup, *, movable_radius: float | None = None,
                 max_quantum_atoms: int | None = None,
                 max_movable_atoms: int | None = None) -> list[str]:

@@ -19,6 +19,7 @@ from qchem_workbench.core.qmmm import (
     check_setup,
     metal_note,
     movable_atoms,
+    open_shell_metal_note,
     resolve_qmmm,
 )
 
@@ -194,3 +195,30 @@ def test_resolve_qmmm_takes_the_researchers_scheme_and_method():
 @pytest.mark.parametrize("scheme", ["rcd", "z1"])
 def test_qmmm_request_accepts_both_boundary_schemes(scheme):
     assert QmmmRequest(boundary_charges=scheme).boundary_charges == scheme
+
+
+def with_iron_bound_to_first_water() -> ProteinSystem:
+    data = load()
+    o = data["atoms"][22]["xyz"]
+    data["atoms"].append({"element": "Fe", "name": "FE", "residue": "FE2", "residue_number": 6,
+                          "chain": "A", "xyz": [o[0], o[1], o[2] - 2.1]})
+    data["bonds"].append([22, 28, 1.0])
+    return system_of(data)
+
+
+def test_a_high_spin_iron_quantum_region_gets_the_open_shell_warning():
+    system = with_iron_bound_to_first_water()
+    # Fe(II) and water: 26 + 10 - 2 = 34 electrons, a quintet.
+    setup = setup_for(system, [22, 23, 24, 28], charge=2, multiplicity=5)
+    assert check_setup(system, setup) == []
+    note = open_shell_metal_note(system, setup)
+    assert note.startswith("The quantum region holds Fe in a state of multiplicity 5. ")
+    assert "an iron(II) quintet did not converge on the CPU or the GPU" in note
+
+
+def test_a_low_spin_iron_or_an_open_shell_zinc_region_gets_no_open_shell_warning():
+    iron = with_iron_bound_to_first_water()
+    assert open_shell_metal_note(iron, setup_for(iron, [22, 23, 24, 28], charge=2)) is None
+    zinc = with_zinc_bound_to_first_water()
+    assert open_shell_metal_note(zinc, setup_for(zinc, [22, 23, 24, 28], charge=1,
+                                                 multiplicity=2)) is None

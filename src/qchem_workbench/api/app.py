@@ -70,6 +70,7 @@ from ..core.qmmm import (
     check_setup,
     metal_note,
     movable_atoms,
+    open_shell_metal_note,
 )
 from ..core.qmmm_job import QmmmFile, QmmmJob, prepare_qmmm_job
 from ..core.qmmm_result import QmmmResult, final_system
@@ -965,6 +966,7 @@ def qmmm_check(body: QmmmCheckIn, ctx: Ctx, who: Who) -> QmmmCheckOut:
     return QmmmCheckOut(
         problems=problems,
         metal_note=metal_note(body.system, body.setup),
+        open_shell_note=open_shell_metal_note(body.system, body.setup),
         boundary_bonds=[(q, m) for q, m, _ in boundary_bonds(body.system, quantum)]
         if in_range else [],
         movable_atoms=movable_atoms(body.system, body.setup, radius) if in_range else [])

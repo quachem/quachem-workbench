@@ -102,3 +102,11 @@ def test_partition_hash_ignores_movable_atom_coordinates():
 def test_completed_qmmm_result_needs_its_energies():
     with pytest.raises(ValidationError, match="has its energies"):
         result(energies=None)
+
+
+def test_qmmm_warnings_put_the_metal_note_then_the_open_shell_warning():
+    from qchem_workbench.core.qmmm_result import qmmm_warnings
+
+    assert qmmm_warnings(SYSTEM, "Metals are unvalidated. Please check your work.",
+                         "High spin.") == ("Metals are unvalidated. Please check your work.",
+                                           "High spin.")

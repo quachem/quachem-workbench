@@ -828,6 +828,10 @@ class QmmmCheckOut(BaseModel):
     metal_note: str | None = Field(description=(
         "\"Metals are unvalidated. Please check your work.\" when the quantum region holds a "
         "metal; null otherwise."))
+    open_shell_note: str | None = Field(default=None, description=(
+        "A warning when the quantum region holds a transition metal of groups 3 to 11 in a "
+        "high-spin state (multiplicity above 2), which the engine's own test could not "
+        "converge for iron(II); null otherwise. The job still runs."))
     boundary_bonds: list[tuple[int, int]] = Field(description=(
         "Each cut bond as (quantum atom, classical atom), by atom index."))
     movable_atoms: list[int] = Field(description="The atoms an optimisation would move.")
