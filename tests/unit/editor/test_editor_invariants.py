@@ -30,6 +30,7 @@ EDIT_EXAMPLES = {
     "addh": "addh",
     "symmetrize": "symmetrize",
     "replicate": "replicate Ci, 9",
+    "group": "group hydroxyl, elem O",
 }
 SETUP = {"addh": ["delete 9"],  # ethanol has every hydrogen; this one takes the hydroxyl's
          "symmetrize": ["move 4, 0 0 0.003"]}  # ethanol is exactly Cs; this takes it off the plane

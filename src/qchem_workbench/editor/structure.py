@@ -243,14 +243,16 @@ class Structure:
         return self.annotations.appended(added, [partner.get(old + k) for k in range(len(added))])
 
     def with_annotations(self, annotations: Annotations) -> "Structure":
-        """The same structure with other annotations. They are not part of the content hash, so
-        the structure keeps its parent and its cached values."""
+        """The same atoms with other annotations, recording this structure as the parent as
+        every edit does. Annotations are not part of the content hash, so the cached values are
+        shared."""
         problem = annotations.problem(len(self.elements))
         if problem is not None:
             raise EditError(problem)
         new = object.__new__(Structure)
         new.__dict__.update(self.__dict__)
         object.__setattr__(new, "annotations", annotations)
+        object.__setattr__(new, "parent_hash", self.content_hash)
         return new
 
     def renamed(self, name: str | None, *, chosen: bool | None = None) -> "Structure":
