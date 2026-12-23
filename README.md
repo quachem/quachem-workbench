@@ -81,7 +81,7 @@ The project has verified these steps on Windows 11 with Docker Desktop and an RT
 - Molecule input from SMILES, structure files, PubChem names and a 2D sketcher, with a 3D editor that runs in the app and from `qcw edit`.
 - Optimisations, harmonic frequencies, IR spectra compared with measured peaks, single points, and isomer ranking across a job set, for closed-shell organic molecules in the gas phase.
 - UV-Vis spectra from TDDFT, TDA, TDHF or CIS, in the gas phase or an implicit solvent, compared with measured bands or a measured spectrum. These results are not yet validated against published reference data.
-- 1H and 13C NMR chemical shifts from GIAO shieldings, against TMS computed at the same level, for one structure or for candidate structures with an RDKit conformer search, compared with your measured shifts from the command line (`qcw jobs nmr-shifts`, `qcw sets nmr-submit`). The job page's NMR view is planned. These results are not yet validated against published reference data.
+- 1H and 13C NMR chemical shifts from GIAO shieldings, against TMS computed at the same level, for one structure or for candidate structures with an RDKit conformer search, compared with your measured shifts on the job's NMR tab, the set page or the command line (`qcw jobs nmr-shifts`, `qcw sets nmr-submit`). These results are not yet validated against published reference data.
 - Six methods (r2SCAN-3c, B3LYP-D3(BJ), PBE0-D3(BJ), ωB97X-3c, ωB97X-V and Hartree-Fock), with every chemistry default marked provisional until a chemist reviews it.
 - Jobs on this computer's GPU or CPU, on Linux workstations over SSH, and on Slurm clusters with the cluster's own Python and PySCF modules as ordinary sbatch jobs, or with the engine image through Apptainer or Pyxis and enroot, with a queue, approvals and scheduled starts (docs/guides/cluster-software.md).
 - Your own PySCF scripts as jobs, written in the New job form or named in a job file, on any target with no network and a read-only job folder, with reported values, output files and full provenance. Every script an agent submits waits for your approval unless you turn that off in the workbench window (docs/guides/script-jobs.md).
@@ -90,7 +90,7 @@ The project has verified these steps on Windows 11 with Docker Desktop and an RT
 
 ## Roadmap
 
-- **Planned:** validation of the UV-Vis spectra, saving a job as a PySCF script, the NMR view on the job page and the NMR validation tiers, then transition-state searches for reaction barriers, QM/MM for enzyme active sites and bound ligands, plus an installer that needs no source checkout and a chemist's review of every default.
+- **Planned:** validation of the UV-Vis spectra, saving a job as a PySCF script, the NMR validation tiers, then transition-state searches for reaction barriers, QM/MM for enzyme active sites and bound ligands, plus an installer that needs no source checkout and a chemist's review of every default.
 - **Later:** molecular dynamics, docking, other protein calculations and larger molecules, in an order that chemists' feedback will set.
 
 The [roadmap](https://quachem.org/roadmap/) has the details and what has changed on the main branch since the latest release.

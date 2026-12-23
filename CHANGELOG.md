@@ -10,6 +10,7 @@ Each release has one entry, newest first, written from its GitHub release notes.
 - 1H and 13C shifts are taken against TMS optimised and computed at the same levels. The service submits a TMS reference job in a project named "NMR references" the first time a level is used and reuses it after. Equivalent atoms are averaged, methyl hydrogens always and diastereotopic atoms kept apart, and you can merge or split groups. Tests: `tests/unit/test_nmr_shifts.py`, `tests/unit/test_nmr_references.py`, `tests/unit/test_nmr_equivalence.py`, `tests/unit/test_api_nmr.py`.
 - NMR sets: several candidate structures, each with conformers from an RDKit conformer search, Boltzmann-averaged and ranked against your measured shifts. Tests: `tests/unit/test_conformers.py`, `tests/unit/test_nmr_sets.py`, `tests/unit/test_api_nmr_sets.py`.
 - Measured shifts, group changes and the conversion are saved with each job and set, and shifts export as CSV and JCAMP-DX peak tables.
+- The interface: the New job form's NMR option, with a conformer search that submits an NMR set; the job page's NMR shifts tab, with a stick spectrum, the groups beside the structure with atom numbers, merges and splits, measured shifts typed or loaded from JCAMP-DX, TopSpin or CSV peak lists, the pairing and the exports; and the set page's NMR section with each conformer's weight and the candidates' ranking. Tests: `web/app/src/results/NmrView.test.tsx`, `web/app/src/sets/NmrSetView.test.tsx`, `web/app/src/submit/NmrStep.test.tsx`.
 - Commands: `qcw jobs nmr-shifts`, `nmr-measured`, `nmr-export` and `nmr-reference`, and `qcw sets nmr-submit` (with `--dry-run`), `nmr-shifts` and `nmr-measured`. Examples: `examples/nmr-2-butanol.toml` and `examples/nmr-candidates.toml`. Tests: `tests/unit/test_cli_nmr.py`.
 
 ### Behaviour changes
@@ -18,7 +19,7 @@ Each release has one entry, newest first, written from its GitHub release notes.
 
 ### What is not in this release
 
-- NMR shifts are unvalidated. The NMR validation tiers are planned, and the job page's NMR view is not built yet.
+- NMR shifts are unvalidated. The NMR validation tiers beyond the GPU-against-CPU check are planned.
 
 ## 0.8.0 (early preview)
 
