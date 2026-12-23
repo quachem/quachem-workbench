@@ -33,7 +33,7 @@ from ..api.models import (
 from ..api.molecules import FragmentOut
 from ..api.ts import ScanOut, TsOut
 from ..core.bundle import JobBundle
-from ..core.molecule import Molecule
+from ..core.molecule import Molecule, StructureRecord
 from ..core.prepare_result import PreparationResult
 from ..core.protein import ProteinSystem
 from ..core.qmmm_result import QmmmResult
@@ -301,6 +301,9 @@ RECORDS: dict[str, type[BaseModel]] = {
     "project": ProjectRecord, "job-set": JobSetRecord, "molecule": Molecule,
     "ir-annotations": IrAnnotations, "uv-vis-annotations": UvVisAnnotations,
     "nmr-annotations": NmrAnnotations, "nmr-set-annotations": NmrSetAnnotations,
+    # The structure record, versions 1 and 2: the form a job keeps its starting structure in and
+    # the editor's .json files, and the hand-off to QM/MM and periodic jobs.
+    "structure": StructureRecord,
 }
 
 

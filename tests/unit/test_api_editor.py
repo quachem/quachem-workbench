@@ -395,3 +395,78 @@ def test_a_structure_whose_name_the_researcher_typed_keeps_it_when_its_formula_c
                                 json={"line": "fragment methyl, 3"},
                                 headers=api_env.auth()).json()["state"]
     assert state["structures"][0]["name"] == "my water"
+
+
+# Structure record version 2 ----------------------------------------------------------------
+
+def _fixture(name: str) -> str:
+    from pathlib import Path
+
+    return (Path(__file__).parent.parent / "fixtures" / "structures" / name).read_text(
+        encoding="utf-8")
+
+
+def test_state_round_trips_residues_and_lattice(api_env):
+    record = {"name": "nacl", "elements": ["Na", "Cl"],
+              "coordinates_angstrom": [[0, 0, 0], [2.82, 0, 0]],
+              "atom_names": ["NA", "CL"], "residue_index": [0, 1],
+              "residues": [{"name": "NA", "number": 1, "hetero": True},
+                           {"name": "CL", "number": 2, "hetero": True}],
+              "groups": {"ions": [0, 1]},
+              "lattice": [[5.64, 0, 0], [0, 5.64, 0], [0, 0, 5.64]], "pbc": [True, True, False]}
+    r = api_env.client.post("/api/v1/editor/sessions", json={"structures": [record]},
+                            headers=api_env.auth())
+    assert r.status_code == 201, r.text
+    [s] = r.json()["structures"]
+    assert s["schema_version"] == 2
+    assert s["atom_names"] == ["NA", "CL"]
+    assert s["residues"][1]["name"] == "CL"
+    assert s["groups"] == {"ions": [0, 1]}
+    assert s["lattice"] == [[5.64, 0, 0], [0, 5.64, 0], [0, 0, 5.64]]
+    assert s["pbc"] == [True, True, False]
+    assert s["v1_issues"][-1].startswith("the structure has a lattice")
+
+
+def test_state_reports_has_metal_after_adding_zinc(api_env):
+    state = open_water(api_env)
+    assert state["structures"][0]["has_metal"] is False
+    r = api_env.client.post(f"/api/v1/editor/sessions/{state['session_id']}/commands",
+                            json={"line": "add Zn, 5 5 5"}, headers=api_env.auth())
+    assert r.json()["state"]["structures"][0]["has_metal"] is True
+
+
+def test_a_pdb_file_opens_with_residues_and_the_readers_notes(api_env):
+    r = api_env.client.post("/api/v1/editor/sessions",
+                            json={"file": {"name": "1abc.pdb", "text": _fixture("altloc.pdb")}},
+                            headers=api_env.auth())
+    assert r.status_code == 201, r.text
+    state = r.json()
+    assert state["structures"][0]["atom_names"] == ["N", "CA", "C", "O", "CB"]
+    assert "1 alternate location dropped; the editor keeps the location with the highest " \
+           "occupancy" in state["notes"]
+
+
+def test_a_poscar_named_file_opens_as_a_crystal(api_env):
+    r = api_env.client.post("/api/v1/editor/sessions",
+                            json={"file": {"name": "POSCAR", "text": _fixture("si.poscar")}},
+                            headers=api_env.auth())
+    assert r.status_code == 201, r.text
+    assert r.json()["structures"][0]["lattice"][0] == [5.431, 0, 0]
+
+
+def test_the_file_route_writes_the_active_structure_as_pdb(api_env):
+    state = open_water(api_env)
+    r = api_env.client.get(f"/api/v1/editor/sessions/{state['session_id']}/file",
+                           params={"format": "pdb"}, headers=api_env.auth())
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert (body["format"], body["file_name"]) == ("pdb", "water.pdb")
+    assert "HETATM" in body["text"] and "UNL" in body["text"]
+
+
+def test_the_file_route_refuses_poscar_without_a_lattice(api_env):
+    state = open_water(api_env)
+    r = api_env.client.get(f"/api/v1/editor/sessions/{state['session_id']}/file",
+                           params={"format": "poscar"}, headers=api_env.auth())
+    assert (r.status_code, r.json()["detail"]) == (
+        422, "a POSCAR file needs a lattice; set one with cell first")

@@ -38,6 +38,12 @@ class Problem:
     fix: str | None = None
 
 
+def _refuse_lattice(s: Structure, command: str) -> None:
+    if s.lattice is not None:
+        raise EditError(f"{command} works on molecules, and RDKit's force fields and valence "
+                        "rules have no periodic images; this structure has a lattice")
+
+
 def clean(s: Structure, fixed=()) -> CleanResult:
     """Optimises the geometry with a force field, keeping the fixed atoms in place."""
     from rdkit import Chem
@@ -45,6 +51,7 @@ def clean(s: Structure, fixed=()) -> CleanResult:
 
     if not s.elements:
         raise EditError("there are no atoms to clean")
+    _refuse_lattice(s, "clean")
     if len(s.elements) > CLEAN_MAX_ATOMS:
         raise EditError(f"clean works on at most {CLEAN_MAX_ATOMS} atoms, because the force "
                         "field's time grows faster than the atom count; this structure has "
@@ -75,6 +82,7 @@ def add_hydrogens(s: Structure) -> Structure:
     """Adds hydrogens so each atom has its usual valence, placed by RDKit from the geometry."""
     from rdkit import Chem
 
+    _refuse_lattice(s, "addh")
     if len(s.elements) > CLEAN_MAX_ATOMS:
         raise EditError(f"addh works on at most {CLEAN_MAX_ATOMS} atoms; this structure has "
                         f"{len(s.elements)}")
@@ -133,7 +141,8 @@ def chemistry_problems(s: Structure) -> tuple[Problem, ...]:
 def _find_problems(s: Structure) -> tuple[Problem, ...]:
     from rdkit import Chem, rdBase
 
-    if not s.elements:
+    if not s.elements or s.lattice is not None:
+        # RDKit's valence rules know no periodic images, so a crystal is not checked.
         return ()
     mol = to_rdkit(s)
     problems = []

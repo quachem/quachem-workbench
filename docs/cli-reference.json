@@ -60,6 +60,7 @@
         "--actor",
         "--charge",
         "--command",
+        "--format",
         "--json",
         "--log-out",
         "--no-input",

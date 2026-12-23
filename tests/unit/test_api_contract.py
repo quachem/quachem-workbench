@@ -196,6 +196,7 @@ ROUTES = {
     "POST /api/v1/editor/sessions/{session_id}/complete": WITH_BODY | {404},
     "POST /api/v1/editor/sessions/{session_id}/replay": WITH_BODY | {404},
     "GET /api/v1/editor/sessions/{session_id}/export": NO_INPUT | {404},
+    "GET /api/v1/editor/sessions/{session_id}/file": BASE | {404},
 }
 
 SUCCESS = {"POST /api/v1/service/stop": "202", "POST /api/v1/projects": "201",

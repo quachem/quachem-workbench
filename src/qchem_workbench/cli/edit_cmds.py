@@ -27,7 +27,9 @@ edit_app = typer.Typer(no_args_is_help=True, help=(
 
 FileArgument = Annotated[Path, typer.Argument(
     exists=True, dir_okay=False,
-    help="The structure to edit: an .xyz, .sdf or .mol file, or a molecule record in .json")]
+    help="The structure to edit: an .xyz, .sdf, .mol, .pdb, .cif, .mmcif, .vasp or .extxyz "
+         "file, a POSCAR or CONTCAR, or a molecule record in .json")]
+FORMATS = ("xyz", "json", "sdf", "pdb", "mmcif", "cif", "poscar", "extxyz")
 
 
 def _read(path: Path, what: str, as_json: bool) -> str:
@@ -44,13 +46,14 @@ def _script_lines(text: str) -> list[str]:
 
 def _write_outputs(export: dict, out: Path | None, log_out: Path | None,
                    as_json: bool) -> list[str]:
-    """Write the XYZ file and the log. A full disk exits 7; any other failure to write a file
-    is the caller's path, which exits 2."""
-    if out is not None and export["xyz"] is None:
+    """Write the structure file (XYZ, or the text of the chosen format in export["file"]) and
+    the log. A full disk exits 7; any other failure to write a file is the caller's path, which
+    exits 2."""
+    if out is not None and export.get("file") is None and export["xyz"] is None:
         fail("the active structure has no atoms, so there is no XYZ file to write", EXIT_INPUT,
              as_json)
     written = []
-    for path, text in ((out, export["xyz"]), (log_out, export["log"])):
+    for path, text in ((out, export.get("file") or export["xyz"]), (log_out, export["log"])):
         if path is None:
             continue
         try:
@@ -90,7 +93,9 @@ def _print_result(doc: dict) -> None:
     "that fails and exits 2 without writing files. Window commands (tool, bind, keys, and the "
     "view and display commands) are refused, because the command line has no window. Example: "
     "qcw edit run water.xyz -c \"distance 1, 2, 0.96\" -c \"angle 2, 1, 3, 104.5\" "
-    "--out water-edited.xyz --json"))
+    "--out water-edited.xyz --json. With --format, --out is written as PDB, mmCIF, CIF, POSCAR, "
+    "extended XYZ, SDF or the molecule record: qcw edit run si.cif -c \"supercell 2 2 2\" "
+    "--out POSCAR --format poscar"))
 def run(file: FileArgument,
         commands: Annotated[list[str] | None, typer.Option(
             "--command", "-c", help="One command line; repeat for more")] = None,
@@ -102,10 +107,14 @@ def run(file: FileArgument,
             help="The structure's charge; without it, a molecule record's charge or an SDF "
                  "or MOL file's formal charges give it, and an XYZ file has charge 0")] = None,
         out: Annotated[Path | None, typer.Option(
-            help="Write the active structure here as XYZ")] = None,
+            help="Write the active structure here, as XYZ unless --format says otherwise")] = None,
+        out_format: Annotated[str, typer.Option(
+            "--format", help="The format of --out: " + ", ".join(FORMATS))] = "xyz",
         log_out: Annotated[Path | None, typer.Option(
             "--log-out", help="Write the command log here")] = None,
         actor: ActorOption = None, as_json: JsonOption = False) -> None:
+    if out_format not in FORMATS:
+        fail(f"--format must be one of {', '.join(FORMATS)}", EXIT_INPUT, as_json)
     # Every file is read before the service is asked, so a bad path changes nothing.
     text = _read(file, "structure file", as_json)
     lines = list(commands or []) + (_script_lines(_read(script, "script", as_json))
@@ -132,6 +141,9 @@ def run(file: FileArgument,
                 error = f'"{r["line"]}": {r["error"]}'
                 break
         export = api(as_json, lambda: client.get(f"{session}/export"))
+        if error is None and out is not None and out_format != "xyz":
+            written_file = api(as_json, lambda: client.get(f"{session}/file", format=out_format))
+            export = {**export, "file": written_file["text"]}
     finally:
         # The session would also end after a day unused, or as the 33rd opens.
         try:

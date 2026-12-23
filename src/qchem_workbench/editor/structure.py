@@ -39,13 +39,20 @@ BOND_TOLERANCE_ANGSTROM = 0.45
 MIN_BOND_ANGSTROM = 0.4
 
 
+NO_IMAGE = (0, 0, 0)
+
+
 @dataclass(frozen=True)
 class Bond:
-    """A bond between atoms a < b, 0-based, with order 1, 1.5 (aromatic), 2 or 3."""
+    """A bond between atoms a < b, 0-based, with order 1, 1.5 (aromatic), 2 or 3. In a
+    structure with a lattice, `image` is the cell, in whole lattice vectors, of the atom b that
+    a bonds to, so a bond across a cell face joins a to an image of b; two atoms may then be
+    bonded through several images. It is (0, 0, 0) in a molecule."""
 
     a: int
     b: int
     order: float = 1.0
+    image: tuple[int, int, int] = NO_IMAGE
 
 
 def check_atom_limit(count: int) -> None:
@@ -82,21 +89,25 @@ def _bonds(bonds, atom_count: int) -> tuple[Bond, ...]:
     out, kept = [], True
     for bond in bonds:
         a, b = sorted((bond.a, bond.b))
+        image = bond.image
         if a < 0 or b >= atom_count:
             raise EditError(f"a bond names atom {b + 1}, but the structure has {atom_count} atoms")
-        if a == b:
+        if a == b and image == NO_IMAGE:
             raise EditError(f"atom {a + 1} cannot bond to itself")
         if float(bond.order) not in BOND_ORDERS:
             raise EditError(f"bond order {bond.order:g} is not one of 1, 1.5, 2, 3")
+        if bond.a > bond.b and image != NO_IMAGE:
+            image = (-image[0], -image[1], -image[2])
         if not (type(bond) is Bond and bond.a == a and type(bond.a) is int
-                and type(bond.b) is int and type(bond.order) is float):
-            bond, kept = Bond(a, b, float(bond.order)), False
+                and type(bond.b) is int and type(bond.order) is float and image == bond.image):
+            bond, kept = Bond(a, b, float(bond.order), tuple(int(x) for x in image)), False
         out.append(bond)
-    ordered = all((x.a, x.b) < (y.a, y.b) for x, y in zip(out, out[1:], strict=False))
+    ordered = all((x.a, x.b, x.image) < (y.a, y.b, y.image)
+                  for x, y in zip(out, out[1:], strict=False))
     if not ordered:
-        out.sort(key=lambda x: (x.a, x.b))
+        out.sort(key=lambda x: (x.a, x.b, x.image))
         for first, second in zip(out, out[1:], strict=False):
-            if (first.a, first.b) == (second.a, second.b):
+            if (first.a, first.b, first.image) == (second.a, second.b, second.image):
                 raise EditError(f"atoms {first.a + 1} and {first.b + 1} are bonded twice")
     return bonds if kept and ordered and type(bonds) is tuple else tuple(out)
 
@@ -168,8 +179,13 @@ class Structure:
         shared by fragments, sides, selections and atom placement."""
         out: list[list[int]] = [[] for _ in self.elements]
         for bond in self.bonds:
+            if bond.a == bond.b:
+                continue
             out[bond.a].append(bond.b)
             out[bond.b].append(bond.a)
+        if self.lattice is not None:
+            # Two atoms bonded through several images are each other's neighbour once.
+            return tuple(tuple(dict.fromkeys(n)) for n in out)
         return tuple(tuple(n) for n in out)
 
     @property
@@ -266,6 +282,9 @@ class Structure:
                                coordinates_angstrom=self.coordinates, charge=self.charge,
                                multiplicity=self.multiplicity,
                                bonds=tuple((b.a, b.b, b.order) for b in self.bonds),
+                               bond_images=(tuple(b.image for b in self.bonds)
+                                            if any(b.image != NO_IMAGE for b in self.bonds)
+                                            else None),
                                parent_hash=self.parent_hash, atom_names=a.atom_names,
                                residue_index=a.residue_index, residues=a.residues,
                                b_factors=a.b_factors, groups=a.group_map() or None,
@@ -289,6 +308,8 @@ def perceive_bonds(elements, coordinates, *, lattice=None, pbc=None) -> tuple[Bo
     radii = [COVALENT_RADIUS.get(e, 0.0) for e in elements]
     if not radii:
         return ()
+    if lattice is not None:
+        return _perceive_periodic(elements, coordinates, radii, lattice, pbc or (True,) * 3)
     cell = 2 * max(radii) + BOND_TOLERANCE_ANGSTROM
     grid: dict[tuple[int, int, int], list[int]] = {}
     keys = []
@@ -311,6 +332,18 @@ def perceive_bonds(elements, coordinates, *, lattice=None, pbc=None) -> tuple[Bo
     return tuple(sorted(bonds, key=lambda b: (b.a, b.b)))
 
 
+def _perceive_periodic(elements, coordinates, radii, lattice, pbc) -> tuple[Bond, ...]:
+    """Bonds by the same distance rule between each atom and every image of every atom, so a
+    bond across a cell face is found. Each bond records the image of its second atom."""
+    from ..core.cell import periodic_pairs
+
+    cutoff = 2 * max(radii) + BOND_TOLERANCE_ANGSTROM
+    bonds = [Bond(i, j, 1.0, image)
+             for i, j, d, image in periodic_pairs(coordinates, lattice, pbc, cutoff)
+             if MIN_BOND_ANGSTROM < d < radii[i] + radii[j] + BOND_TOLERANCE_ANGSTROM]
+    return tuple(sorted(bonds, key=lambda b: (b.a, b.b, b.image)))
+
+
 def from_molecule(molecule: Molecule) -> Structure:
     """A Molecule as a structure; a molecule without bonds gets bonds perceived from distances."""
     if molecule.bonds is None:
@@ -327,9 +360,12 @@ def from_record(record: StructureRecord, name: str | None = None) -> Structure:
     their orders; a record without bonds gets them from the distances. Its name, or else
     `name`, names the structure."""
     check_atom_limit(len(record.elements))
+    images = record.bond_images or [NO_IMAGE] * len(record.bonds or ())
     bonds = (perceive_bonds(record.elements, record.coordinates_angstrom, lattice=record.lattice,
                             pbc=record.periodic)
-             if record.bonds is None else tuple(Bond(a, b, order) for a, b, order in record.bonds))
+             if record.bonds is None else tuple(Bond(a, b, order, tuple(image))
+                                                for (a, b, order), image
+                                                in zip(record.bonds, images, strict=True)))
     return Structure(elements=record.elements, coordinates=record.coordinates_angstrom,
                      bonds=bonds, name=record.name or name, charge=record.charge,
                      multiplicity=record.multiplicity, parent_hash=record.parent_hash,

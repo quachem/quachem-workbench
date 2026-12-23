@@ -9,22 +9,47 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from ..core.annotations import Residue
 from ..core.molecule import Molecule, StructureRecord
 from ..editor.commands import CommandKind
+from ..editor.files import WRITE_FORMATS
 from ..editor.parsing import MAX_LINE_LENGTH
 from ..editor.session import Source
 from ..editor.structure import MAX_ATOMS
-from .models import MAX_FILE_CHARS, MAX_INPUT_CHARS, MAX_NAME_CHARS, Id
+from .models import MAX_INPUT_CHARS, MAX_NAME_CHARS, Id
 
 MAX_STRUCTURES = 1_000
 HASH_PATTERN = r"^sha256:[0-9a-f]{64}$"
 ELEMENT_PATTERN = r"^[A-Z][a-z]{0,2}$"
 
 Vector = tuple[float, float, float]
+Image = tuple[int, int, int]
+# The longest structure file the editor opens: a 20,000-atom mmCIF file with hydrogens is about
+# 3 MB, and the service refuses a body above 16 MiB (api/models.py, MAX_BODY_BYTES).
+MAX_EDITOR_FILE_CHARS = 12_000_000
+WriteFormat = Literal["xyz", "json", "sdf", "pdb", "mmcif", "cif", "poscar", "extxyz"]
+assert set(WriteFormat.__args__) == set(WRITE_FORMATS)
 
 
-class StructureIn(BaseModel):
-    """A structure as core/molecule.py records it (schema_version 1), which may also be in a
+class Annotated2(BaseModel):
+    """The optional fields of structure record version 2 (core/molecule.py, StructureRecord):
+    atom names, residues, B-factors and named groups, which are not part of the content hash,
+    and a lattice with its periodic directions, which is. bond_images gives, for a structure with
+    a lattice, the cell of each bond's second atom in whole lattice vectors."""
+
+    atom_names: list[Annotated[str, Field(max_length=8)]] | None = Field(default=None,
+                                                                         max_length=MAX_ATOMS)
+    residue_index: list[int] | None = Field(default=None, max_length=MAX_ATOMS)
+    residues: list[Residue] | None = Field(default=None, max_length=MAX_ATOMS)
+    b_factors: list[float] | None = Field(default=None, max_length=MAX_ATOMS)
+    groups: dict[str, list[int]] | None = None
+    lattice: tuple[Vector, Vector, Vector] | None = None
+    pbc: tuple[bool, bool, bool] | None = None
+    bond_images: list[Image] | None = Field(default=None, max_length=4 * MAX_ATOMS)
+
+
+class StructureIn(Annotated2):
+    """A structure as core/molecule.py records it (schema_version 1 or 2), which may also be in a
     state version 1 cannot compute, such as an empty structure or an odd electron count. A
     molecule record from a result is a valid StructureIn. Bonds are (atom, atom, order) with
     0-based atoms and an order of 1, 1.5, 2 or 3; without bonds the service perceives them from
@@ -32,7 +57,7 @@ class StructureIn(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    schema_version: Literal[1] = 1
+    schema_version: Literal[1, 2] = 1
     name: str | None = Field(default=None, max_length=MAX_NAME_CHARS)
     # Each an element symbol: a capital letter and up to two lower-case letters. A symbol of
     # that form that names no element is reported in v1_issues.
@@ -57,8 +82,8 @@ class ProblemOut(BaseModel):
     fix: str | None = None
 
 
-class StructureOut(BaseModel):
-    schema_version: Literal[1] = 1
+class StructureOut(Annotated2):
+    schema_version: Literal[1, 2] = 1
     name: str | None
     elements: list[str]
     coordinates_angstrom: list[Vector]
@@ -78,15 +103,22 @@ class StructureOut(BaseModel):
     # answer are bounded (api/editor.py, CHECK_BUDGET_ATOMS); then chemistry_problems is empty
     # and the validate command checks it.
     chemistry_checked: bool
+    # True when the structure holds a metal (core/validation_status.py, METALS); the editor then
+    # shows "Metals are unvalidated. Please check your work."
+    has_metal: bool = False
 
 
 class EditorFileIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    name: str = Field(min_length=1, max_length=255, pattern=r"(?i)^[^/\\]+\.(xyz|json|sdf|mol)$",
+    name: str = Field(min_length=1, max_length=255,
+                      pattern=r"(?i)^([^/\\]+\.(xyz|json|sdf|mol|pdb|ent|cif|mmcif|vasp|poscar|"
+                              r"extxyz)|(POSCAR|CONTCAR)([._][^/\\]*)?)$",
                       description="The file's name; its suffix (.xyz, .json for a molecule "
-                                  "record, .sdf or .mol) says how to read it.")
-    text: str = Field(max_length=MAX_FILE_CHARS)
+                                  "record, .sdf, .mol, .pdb, .ent, .cif, .mmcif, .vasp, .poscar "
+                                  "or .extxyz) or the name POSCAR or CONTCAR says how to read "
+                                  "it.")
+    text: str = Field(max_length=MAX_EDITOR_FILE_CHARS)
     charge: int | None = Field(default=None, ge=-1000, le=1000,
                                description="The charge of every structure in the file; "
                                            "without it, a molecule record's charge or an SDF "
@@ -120,6 +152,9 @@ class EditorStateOut(BaseModel):
     can_undo: bool
     can_redo: bool
     log_lines: int
+    # What the file reader left out or changed when the session opened, such as alternate
+    # locations or later models.
+    notes: list[str] = Field(default_factory=list)
 
 
 class ArgOut(BaseModel):
@@ -265,3 +300,11 @@ class VocabularyOut(BaseModel):
     # The hotkey list's plain words for command lines that are not one command alone, such as
     # ":cancel" or "delete sele"; a line that names one command is described by its summary.
     key_descriptions: dict[str, str]
+
+
+class FileOut(BaseModel):
+    """One structure of the scene written as a file."""
+
+    format: WriteFormat
+    file_name: str
+    text: str

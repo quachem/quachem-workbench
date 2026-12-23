@@ -149,7 +149,8 @@ def lattice_problem(lattice: Sequence[Sequence[float]]) -> str | None:
 
 
 # The fields record version 2 adds; a record without any of them is written as version 1.
-V2_FIELDS = ("atom_names", "residue_index", "residues", "b_factors", "groups", "lattice", "pbc")
+V2_FIELDS = ("atom_names", "residue_index", "residues", "b_factors", "groups", "lattice", "pbc",
+             "bond_images")
 
 
 class StructureRecord(BaseModel):
@@ -186,6 +187,10 @@ class StructureRecord(BaseModel):
     # The lattice vectors a, b and c in Å, as rows, and which of them are periodic.
     lattice: Lattice | None = None
     pbc: Periodic | None = None
+    # For a structure with a lattice, the cell of each bond's second atom, in whole lattice
+    # vectors, one entry per bond; None when every bond joins atoms of the same cell.
+    bond_images: tuple[tuple[int, int, int], ...] | None = Field(default=None,
+                                                                   max_length=4 * MAX_RECORD_ATOMS)
 
     @model_validator(mode="before")
     @classmethod
@@ -206,6 +211,12 @@ class StructureRecord(BaseModel):
             problem = lattice_problem(self.lattice)
             if problem is not None:
                 raise ValueError(problem)
+        if self.bond_images is not None:
+            if self.lattice is None:
+                raise ValueError("bond_images needs a lattice")
+            if len(self.bond_images) != len(self.bonds or ()):
+                raise ValueError(f"bond_images has {len(self.bond_images)} entries for "
+                                 f"{len(self.bonds or ())} bonds")
         return self
 
     @model_serializer(mode="wrap")
@@ -259,18 +270,20 @@ def record_problem(record: StructureRecord) -> str | None:
                         f"between -{MAX_COORDINATE_ANGSTROM:.0f} and "
                         f"{MAX_COORDINATE_ANGSTROM:.0f} Å")
     orders = ", ".join(f"{o:g}" for o in BOND_ORDERS)
-    seen: dict[tuple[int, int], int] = {}
-    for i, (a, b, order) in enumerate(record.bonds or ()):
+    seen: dict[tuple, int] = {}
+    images = record.bond_images or ((0, 0, 0),) * len(record.bonds or ())
+    for i, ((a, b, order), image) in enumerate(zip(record.bonds or (), images, strict=True)):
         bond = f"bonds[{i}] is [{a}, {b}, {order:g}]"
         for atom in (a, b):
             if not 0 <= atom < n:
                 return (f"{bond}, and atom index {atom} is outside 0 to {n - 1} for a structure "
                         f"of {n} atoms")
-        if a == b:
+        if a == b and tuple(image) == (0, 0, 0):
             return f"{bond}, which bonds atom {a} to itself"
         if order not in BOND_ORDERS:
             return f"{bond}, and {order:g} is not a bond order the record allows ({orders})"
-        pair = (min(a, b), max(a, b))
+        image = tuple(image) if a <= b else tuple(-x for x in image)
+        pair = (min(a, b), max(a, b), image)
         if pair in seen:
             # The editor's wording (editor/structure.py, _bonds), with the record's 0-based
             # atom indices.

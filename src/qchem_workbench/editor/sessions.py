@@ -42,6 +42,8 @@ class EditorHandle:
     lock: threading.Lock = field(default_factory=threading.Lock)
     # Set when the session is closed, expires or is evicted; a replay checks it between lines.
     closed: threading.Event = field(default_factory=threading.Event)
+    # What the file reader left out or changed when the session opened (structio/common.py).
+    notes: tuple[str, ...] = ()
 
 
 class EditorSessions:
@@ -54,7 +56,7 @@ class EditorSessions:
         self._handles: dict[str, EditorHandle] = {}
         self._lock = threading.Lock()
 
-    def create(self, structures=()) -> EditorHandle:
+    def create(self, structures=(), notes=()) -> EditorHandle:
         """A new session on the given structures, or on one empty structure. When the limit is
         reached, the session used longest ago ends to make room if it has been unused for
         evict_after_seconds; otherwise SessionsFull is raised and no session ends."""
@@ -72,7 +74,8 @@ class EditorSessions:
                 self._end(oldest.session_id)
             # 32 lowercase hexadecimal characters, which match the workbench's ID rule
             # (core/ids.py).
-            handle = EditorHandle(secrets.token_hex(16), session, CommandLine(session), now)
+            handle = EditorHandle(secrets.token_hex(16), session, CommandLine(session), now,
+                                  notes=tuple(notes))
             self._handles[handle.session_id] = handle
             return handle
 
