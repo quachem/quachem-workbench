@@ -1,0 +1,149 @@
+"""Comparing the energies of a periodic job set: polymorphs of one compound per formula unit, or
+an adsorption energy from a slab with its adsorbate, the slab alone and the adsorbate alone
+(docs/superpowers/specs/2026-12-08-periodic-dft-design.md, section 6.3).
+
+Two periodic energies are compared only when they come from the same method, basis set,
+pseudopotential, k-point density and smearing. A gas-phase molecular result never enters: its
+basis set and its core electrons are different.
+"""
+
+from collections.abc import Sequence
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict
+
+from .periodic_result import PeriodicResult
+from .units import HARTREE_TO_EV, HARTREE_TO_KJ_PER_MOL
+
+Role = Literal["combined", "slab", "adsorbate"]
+# The settings two energies must share, with their names in the reason.
+SHARED = (("method", "method"), ("basis", "basis set"), ("pseudopotential", "pseudopotential"),
+          ("smearing", "smearing"), ("smearing_width_ev", "smearing width"))
+NOT_PERIODIC = ("Only periodic results enter this comparison. A gas-phase result has another "
+                "basis set and other core electrons.")
+
+
+class PolymorphRow(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    name: str
+    space_group: str | None
+    formula_units: int
+    volume_per_formula_unit_angstrom3: float
+    energy_hartree: float
+    relative_kj_per_mol: float
+
+
+class PolymorphTable(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    formula: str
+    rows: tuple[PolymorphRow, ...]
+
+
+class AdsorptionEnergy(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    combined_hartree: float
+    slab_hartree: float
+    adsorbate_hartree: float
+    kj_per_mol: float
+    ev: float
+
+
+class PeriodicComparison(BaseModel):
+    """The comparison of a periodic set: one of polymorphs and adsorption, or the reason there
+    is none yet."""
+
+    model_config = ConfigDict(frozen=True)
+
+    polymorphs: PolymorphTable | None = None
+    adsorption: AdsorptionEnergy | None = None
+    reason: str | None = None
+    # The jobs without a completed periodic result.
+    left_out: tuple[str, ...] = ()
+
+
+def _value(result: PeriodicResult, key: str):
+    setting = result.provenance.settings.get(key)
+    return None if setting is None else setting.value
+
+
+def comparable(results: Sequence[object]) -> str | None:
+    """Why these results are not compared, or None."""
+    if any(not isinstance(r, PeriodicResult) for r in results):
+        return NOT_PERIODIC
+    for key, label in SHARED:
+        if len({_value(r, key) for r in results}) > 1:
+            return f"These jobs differ in their {label}, so their energies are not compared."
+    densities = {_value(r, "kpoint_density_angstrom") for r in results}
+    if len(densities) > 1:
+        return ("These jobs differ in their k-point density, so their energies are not "
+                "compared.")
+    if densities == {None}:
+        # Meshes from the job input: the same mesh means the same density only in equal cells.
+        cells = {tuple(round(c, 6) for row in r.final_structure.lattice_vectors_angstrom
+                       for c in row) for r in results}
+        if len(cells) > 1 or len({r.provenance.kmesh for r in results}) > 1:
+            return ("These jobs name their own k-meshes, which are not the same density in "
+                    "different cells. Give kpoint_density in place of kmesh to compare them.")
+    return None
+
+
+def polymorph_table(results: Sequence[tuple[str, PeriodicResult]]) -> PolymorphTable:
+    """The energies per formula unit relative to the lowest, in kJ/mol, lowest first. The
+    results must be comparable() and of one compound."""
+    lowest = min(r.energy_hartree / r.final_structure.formula_units for _, r in results)
+    rows = []
+    for name, r in results:
+        s = r.final_structure
+        each = r.energy_hartree / s.formula_units
+        rows.append(PolymorphRow(
+            name=name, space_group=r.space_group_final.symbol if r.space_group_final else None,
+            formula_units=s.formula_units,
+            volume_per_formula_unit_angstrom3=s.volume_angstrom3 / s.formula_units,
+            energy_hartree=r.energy_hartree,
+            relative_kj_per_mol=(each - lowest) * HARTREE_TO_KJ_PER_MOL))
+    return PolymorphTable(formula=results[0][1].final_structure.reduced_formula,
+                          rows=tuple(sorted(rows, key=lambda row: row.relative_kj_per_mol)))
+
+
+def adsorption_energy(combined: PeriodicResult, slab: PeriodicResult,
+                      adsorbate: PeriodicResult) -> AdsorptionEnergy:
+    """E(slab with adsorbate) - E(slab) - E(adsorbate): negative when the adsorbate binds."""
+    value = combined.energy_hartree - slab.energy_hartree - adsorbate.energy_hartree
+    return AdsorptionEnergy(
+        combined_hartree=combined.energy_hartree, slab_hartree=slab.energy_hartree,
+        adsorbate_hartree=adsorbate.energy_hartree, kj_per_mol=value * HARTREE_TO_KJ_PER_MOL,
+        ev=value * HARTREE_TO_EV)
+
+
+def compare_periodic(jobs: Sequence[tuple[str, Role | None, object]]) -> PeriodicComparison:
+    """The comparison of (job name, role, result) triples; a result is None before the job has
+    one. Jobs with roles give an adsorption energy, and the others a polymorph table."""
+    done = [(name, role, r) for name, role, r in jobs if r is not None
+            and getattr(r, "status", None) == "completed"]
+    left_out = tuple(name for name, _, r in jobs if r is None
+                     or getattr(r, "status", None) != "completed")
+
+    def none(reason: str) -> PeriodicComparison:
+        return PeriodicComparison(reason=reason, left_out=left_out)
+
+    adsorption = any(role is not None for _, role, _ in jobs)
+    if adsorption and len(done) < 3:
+        return none("The adsorption energy needs the results of all three jobs.")
+    if len(done) < 2:
+        return none("The comparison needs at least two completed results.")
+    if (reason := comparable([r for _, _, r in done])) is not None:
+        return none(reason)
+    if adsorption:
+        by_role = {role: r for _, role, r in done}
+        if set(by_role) != {"combined", "slab", "adsorbate"}:
+            return none("The adsorption energy needs the slab with its adsorbate, the slab "
+                        "alone and the adsorbate alone.")
+        return PeriodicComparison(adsorption=adsorption_energy(
+            by_role["combined"], by_role["slab"], by_role["adsorbate"]))
+    if len({r.final_structure.reduced_formula for _, _, r in done}) > 1:
+        return none("These crystals have different formulas, so their energies are not compared.")
+    return PeriodicComparison(polymorphs=polymorph_table([(n, r) for n, _, r in done]),
+                              left_out=left_out)

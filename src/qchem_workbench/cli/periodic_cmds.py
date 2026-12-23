@@ -1,0 +1,47 @@
+"""qcw periodic: check the job file of a crystal or slab before submitting it."""
+
+from pathlib import Path
+from typing import Annotated
+
+import typer
+
+from . import common
+from .common import EXIT_FAILED, JsonOption, api, emit
+from .documents import document
+
+periodic_app = typer.Typer(no_args_is_help=True, help="Check job files for crystals and slabs.")
+
+
+@periodic_app.command("check", help="Read a job file with a [periodic] table as qcw submit would, "
+                      "and print each job it gives with its cell and k-mesh. Exits 3 when the "
+                      "file is refused. Example: qcw periodic check silicon.toml")
+def check(input_file: Annotated[Path, typer.Argument(help="The job file")],
+          as_json: JsonOption = False) -> None:
+    from .job_cmds import read_input
+
+    text, _, script_files = read_input(input_file, as_json)
+    client = common.service(None, as_json)
+    out = api(as_json, lambda: client.post("/periodic/check", {
+        "input_toml": text, "script_files": script_files}))
+
+    def lines() -> None:
+        if out["problem"]:
+            typer.echo(f"problem: {out['problem']}")
+        for job in out["jobs"]:
+            cell = job["lattice"]
+            what = "slab" if job["slab"] else "crystal"
+            typer.echo(f"{job['name'] or job['reduced_formula']}: {job['task']} of a {what} of "
+                       f"{job['atoms']} atoms ({job['formula']})")
+            typer.echo(f"  a = {cell['a_angstrom']:.4f}, b = {cell['b_angstrom']:.4f}, c = "
+                       f"{cell['c_angstrom']:.4f} Å, volume {cell['volume_angstrom3']:.2f} Å³")
+            typer.echo(f"  {job['method_display']}, {' × '.join(map(str, job['kmesh']))} k-mesh"
+                       + (" (limited to 12 along a direction)" if job["kmesh_capped"] else ""))
+            if job["band_gap_display"]:
+                typer.echo(f"  band-gap step: {job['band_gap_display']}")
+    emit(document("qcw.periodic-check.v1", **out), as_json, lines)
+    if out["problem"]:
+        raise typer.Exit(EXIT_FAILED)
+
+
+def register(app: typer.Typer) -> None:
+    app.add_typer(periodic_app, name="periodic")

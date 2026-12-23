@@ -198,6 +198,58 @@ _ALL = [
              "A. Najibi, L. Goerigk, The nonlocal kernel in van der Waals density functionals "
              "as an additive correction: An extensive analysis with special emphasis on the "
              "B97M-V and ωB97M-V approaches, J. Chem. Theory Comput. 14, 5725 (2018)."),
+    # Periodic DFT. Crossref confirmed on 2026-12-23: 10.1103/PhysRevLett.77.3865 and .100.136406,
+    # 10.1063/1.1564060, 1.2204597, 1.2404663, 1.2770708 and 1.4998644, 10.1103/PhysRevB.54.1703,
+    # .58.3641 and .13.5188, 10.1007/s00214-005-0655-y, 10.1021/acs.jctc.1c01245,
+    # 10.1016/j.commatsci.2010.05.010, 10.1088/1361-648X/aa680e and
+    # 10.1080/27660400.2024.2384822.
+    Citation("pbe", "Perdew et al., 1996",
+             "J. P. Perdew, K. Burke, M. Ernzerhof, Generalized Gradient Approximation Made "
+             "Simple, Phys. Rev. Lett. 77, 3865 (1996)."),
+    Citation("pbesol", "Perdew et al., 2008",
+             "J. P. Perdew et al., Restoring the Density-Gradient Expansion for Exchange in "
+             "Solids and Surfaces, Phys. Rev. Lett. 100, 136406 (2008)."),
+    Citation("hse03", "Heyd et al., 2003",
+             "J. Heyd, G. E. Scuseria, M. Ernzerhof, Hybrid functionals based on a screened "
+             "Coulomb potential, J. Chem. Phys. 118, 8207 (2003)."),
+    Citation("hse-erratum", "Heyd et al., 2006",
+             "J. Heyd, G. E. Scuseria, M. Ernzerhof, Erratum: Hybrid functionals based on a "
+             "screened Coulomb potential, J. Chem. Phys. 124, 219906 (2006)."),
+    Citation("krukau", "Krukau et al., 2006",
+             "A. V. Krukau, O. A. Vydrov, A. F. Izmaylov, G. E. Scuseria, Influence of the "
+             "exchange screening parameter on the performance of screened hybrid functionals, "
+             "J. Chem. Phys. 125, 224106 (2006)."),
+    Citation("gth96", "Goedecker et al., 1996",
+             "S. Goedecker, M. Teter, J. Hutter, Separable dual-space Gaussian "
+             "pseudopotentials, Phys. Rev. B 54, 1703 (1996)."),
+    Citation("hgh98", "Hartwigsen et al., 1998",
+             "C. Hartwigsen, S. Goedecker, J. Hutter, Relativistic separable dual-space "
+             "Gaussian pseudopotentials from H to Rn, Phys. Rev. B 58, 3641 (1998)."),
+    Citation("krack", "Krack, 2005",
+             "M. Krack, Pseudopotentials for H to Kr optimized for gradient-corrected "
+             "exchange-correlation functionals, Theor. Chem. Acc. 114, 145 (2005)."),
+    Citation("molopt", "VandeVondele and Hutter, 2007",
+             "J. VandeVondele, J. Hutter, Gaussian basis sets for accurate calculations on "
+             "molecular systems in gas and condensed phases, J. Chem. Phys. 127, 114105 "
+             "(2007)."),
+    Citation("gth-cc", "Ye and Berkelbach, 2022",
+             "H.-Z. Ye, T. C. Berkelbach, Correlation-Consistent Gaussian Basis Sets for "
+             "Solids Made Simple, J. Chem. Theory Comput. 18, 1595 (2022)."),
+    Citation("monkhorst-pack", "Monkhorst and Pack, 1976",
+             "H. J. Monkhorst, J. D. Pack, Special points for Brillouin-zone integrations, "
+             "Phys. Rev. B 13, 5188 (1976)."),
+    Citation("setyawan-curtarolo", "Setyawan and Curtarolo, 2010",
+             "W. Setyawan, S. Curtarolo, High-throughput electronic band structure "
+             "calculations: Challenges and tools, Comput. Mater. Sci. 49, 299 (2010)."),
+    Citation("ase", "Hjorth Larsen et al., 2017",
+             "A. Hjorth Larsen et al., The atomic simulation environment—a Python library for "
+             "working with atoms, J. Phys.: Condens. Matter 29, 273002 (2017)."),
+    Citation("spglib", "Togo et al., 2024",
+             "A. Togo, K. Shinohara, I. Tanaka, Spglib: a software library for crystal "
+             "symmetry search, Sci. Technol. Adv. Mater.: Methods 4, 2384822 (2024)."),
+    Citation("sun2017", "Sun et al., 2017",
+             "Q. Sun, T. C. Berkelbach, J. D. McClain, G. K.-L. Chan, Gaussian and plane-wave "
+             "mixed density fitting for periodic systems, J. Chem. Phys. 147, 164119 (2017)."),
     # QM/MM. Crossref confirmed each DOI on 2026-12-21.
     Citation("openmm8", "Eastman et al., 2024",
              "P. Eastman et al., OpenMM 8: Molecular dynamics simulation with machine "

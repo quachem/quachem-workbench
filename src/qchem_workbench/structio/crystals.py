@@ -1,0 +1,168 @@
+"""The crystals of a periodic job file: reading a [[crystal]] entry from a CIF, POSCAR, extended
+XYZ or structure record file, or from the lattice and atoms written out, and writing a job's
+structure as a file. The formats are the editor's (cif.py, poscar.py, extxyz.py)."""
+
+import hashlib
+from collections.abc import Callable
+from pathlib import PurePosixPath
+
+from pydantic import ValidationError
+
+from ..core.cell import to_cartesian
+from ..core.crystal import BULK, SLAB, PeriodicStructure, StructureOrigin
+from ..core.elements import normalise_symbol
+from ..core.errors import InputError
+from ..core.inputfile import CrystalSpec, JobInput, crystal_file
+from ..core.molecule import StructureRecord
+from ..core.periodic import PeriodicJob, PeriodicRequest, prepare_periodic_job
+from ..editor.errors import FileError
+from ..editor.files import VASP_NAMES
+from ..editor.structure import Structure, from_record
+from .cif import read_cif, write_cif
+from .extxyz import read_extxyz, write_extxyz
+from .poscar import read_poscar, write_poscar
+
+WRITERS: dict[str, Callable[[Structure], str]] = {
+    "cif": write_cif, "poscar": write_poscar, "extxyz": write_extxyz}
+SUFFIXES = {"cif": ".cif", "poscar": ".vasp", "extxyz": ".extxyz"}
+
+
+def _message(exc: ValidationError) -> str:
+    return "; ".join(e["msg"].removeprefix("Value error, ") for e in exc.errors())
+
+
+def _record(structure: Structure) -> StructureRecord:
+    return StructureRecord(
+        name=structure.name, elements=structure.elements,
+        coordinates_angstrom=structure.coordinates, charge=structure.charge,
+        multiplicity=structure.multiplicity, lattice=structure.lattice, pbc=structure.pbc,
+        groups=structure.groups or None)
+
+
+def read_crystal_file(name: str, data: bytes) -> tuple[StructureRecord, StructureOrigin]:
+    """The one structure of a crystal file and where it came from. The format follows the file's
+    name; InputError when the file is not a crystal or holds several."""
+    path = PurePosixPath(name)
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise InputError(f"{name} is not UTF-8 text: {exc}") from exc
+    suffix = path.suffix.lower()
+    try:
+        if suffix == ".json":
+            record = StructureRecord.model_validate_json(text)
+            return record, StructureOrigin(source_format="built", source_name=name)
+        if suffix == ".cif":
+            source, found = "cif", read_cif(text, path.stem).structures
+        elif suffix in (".vasp", ".poscar") or path.name.upper().startswith(VASP_NAMES):
+            source, found = "poscar", read_poscar(text).structures
+        elif suffix == ".extxyz":
+            source, found = "extxyz", read_extxyz(text, path.stem).structures
+        else:
+            raise InputError(f"{name} is not a crystal file; a [[crystal]] table reads .cif, "
+                             "POSCAR or CONTCAR, .vasp, .extxyz and .json files")
+    except FileError as exc:
+        raise InputError(f"{name}: {exc}") from exc
+    except ValidationError as exc:
+        raise InputError(f"{name} is not a structure record: {_message(exc)}") from exc
+    if len(found) != 1:
+        raise InputError(f"{name} holds {len(found)} structures; a [[crystal]] table takes one")
+    return _record(found[0]), StructureOrigin(
+        source_format=source, source_name=name, source_sha256=hashlib.sha256(data).hexdigest())
+
+
+def build_crystal(spec: CrystalSpec, data: bytes | None, source: str) -> PeriodicStructure:
+    """The structure of a [[crystal]] entry; `data` is its file's content. An entry's own name,
+    fixed atoms and slab flag take the place of the file's."""
+    try:
+        if spec.file is not None:
+            record, origin = read_crystal_file(spec.file, data or b"")
+            if record.lattice is None:
+                raise InputError(f"{spec.file} has no lattice, so it is not a crystal")
+            structure = {
+                "lattice_vectors_angstrom": record.lattice, "periodic": record.periodic,
+                "elements": record.elements,
+                "coordinates_angstrom": record.coordinates_angstrom, "charge": record.charge,
+                "multiplicity": record.multiplicity, "origin": origin,
+                "fixed_atoms": record.annotations().group("fixed") or (),
+                "name": record.name or PurePosixPath(spec.file).stem,
+                "parent_hash": record.parent_hash}
+        else:
+            rows = [row[1:] for row in spec.atoms]
+            if spec.fractional:
+                rows = [tuple(float(x) for x in r) for r in to_cartesian(rows, spec.lattice)]
+            structure = {"lattice_vectors_angstrom": spec.lattice, "periodic": BULK,
+                         "elements": [normalise_symbol(row[0]) for row in spec.atoms],
+                         "coordinates_angstrom": rows, "name": spec.name,
+                         "origin": StructureOrigin(source_format="built")}
+        if spec.name is not None:
+            structure["name"] = spec.name
+        if spec.slab is not None:
+            structure["periodic"] = SLAB if spec.slab else BULK
+        if spec.fixed_atoms is not None:
+            structure["fixed_atoms"] = spec.fixed_atoms
+        return PeriodicStructure.model_validate(structure)
+    except ValidationError as exc:
+        raise InputError(f"{source}: the crystal {spec.name or spec.file or ''} cannot run: "
+                         f"{_message(exc)}") from exc
+    except InputError as exc:
+        raise InputError(f"{source}: {exc}") from exc
+
+
+def _without(structure: PeriodicStructure, keep: list[int], name: str) -> PeriodicStructure:
+    fixed = [k for k, i in enumerate(keep) if i in structure.fixed_atoms]
+    return PeriodicStructure.model_validate({
+        **structure.model_dump(), "name": name,
+        "elements": [structure.elements[i] for i in keep],
+        "coordinates_angstrom": [structure.coordinates_angstrom[i] for i in keep],
+        "fixed_atoms": fixed, "parent_hash": structure.content_hash})
+
+
+def adsorption_jobs(structure: PeriodicStructure, adsorbate: tuple[int, ...],
+                    request: PeriodicRequest, source: str) -> list[PeriodicJob]:
+    """The three jobs of an adsorption energy: the slab with its adsorbate, the slab alone and
+    the adsorbate alone in the same cell, all with the same settings."""
+    count = len(structure.elements)
+    chosen = sorted(set(adsorbate))
+    if chosen and not 0 <= chosen[0] <= chosen[-1] < count:
+        raise InputError(f"{source}: adsorbate_atoms names an atom outside 0 to {count - 1}")
+    rest = [i for i in range(count) if i not in chosen]
+    if not chosen or not rest:
+        raise InputError(f"{source}: adsorbate_atoms must name some of the atoms, and not all")
+    if not structure.is_slab:
+        raise InputError(f"{source}: an adsorption energy needs a slab (slab = true)")
+    name = structure.name or "slab"
+    try:
+        parts = (("combined", structure.model_copy(update={"name": f"{name} with adsorbate"})),
+                 ("slab", _without(structure, rest, f"{name} alone")),
+                 ("adsorbate", _without(structure, chosen, f"{name} adsorbate")))
+    except ValidationError as exc:
+        raise InputError(f"{source}: a part of the adsorption set cannot run: "
+                         f"{_message(exc)}") from exc
+    return [prepare_periodic_job(s, request).model_copy(update={"role": role})
+            for role, s in parts]
+
+
+def periodic_jobs(job: JobInput, device: str | None = None) -> list[PeriodicJob]:
+    """The jobs of a [periodic] job file, one for each [[crystal]] entry, or three for an entry
+    with adsorbate_atoms. `device` replaces the table's device."""
+    request, source = job.periodic, str(job.source_path)
+    if device is not None:
+        request = PeriodicRequest.model_validate({**request.model_dump(), "device": device})
+    jobs: list[PeriodicJob] = []
+    for spec in job.crystals:
+        data = crystal_file(job, spec) if spec.file is not None else None
+        structure = build_crystal(spec, data, source)
+        if spec.adsorbate_atoms is not None:
+            jobs += adsorption_jobs(structure, spec.adsorbate_atoms, request, source)
+            continue
+        try:
+            jobs.append(prepare_periodic_job(structure, request))
+        except InputError as exc:
+            raise InputError(f"{source}: {structure.name or 'the crystal'}: {exc}") from exc
+    return jobs
+
+
+def write_crystal(structure: PeriodicStructure, format: str) -> str:
+    """The structure as a P 1 CIF, a VASP 5 POSCAR or an extended XYZ file."""
+    return WRITERS[format](from_record(structure.to_record()))

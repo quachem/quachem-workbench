@@ -21,6 +21,8 @@ from ..api.models import (
     JobOut,
     JobScriptOut,
     OutputFileOut,
+    PeriodicResultOut,
+    PeriodicSummaryOut,
     ProjectOut,
     ScaleFactorOut,
     ScriptOut,
@@ -34,6 +36,7 @@ from ..api.molecules import FragmentOut
 from ..api.ts import ScanOut, TsOut
 from ..core.bundle import JobBundle
 from ..core.molecule import Molecule, StructureRecord
+from ..core.periodic_result import PeriodicResult
 from ..core.prepare_result import PreparationResult
 from ..core.protein import ProteinSystem
 from ..core.qmmm_result import QmmmResult
@@ -191,6 +194,16 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
     _document("qcw.preparation-result.v1", kind=(Literal["prepare-protein"], ...),
               job_id=(str, ...), unvalidated_notes=(list[str], ...),
               result=(PreparationResult, ...)),
+    # A periodic job's result (GET /jobs/{job_id}/result with kind "periodic").
+    _document("qcw.periodic-result.v1", **{
+        name: (field.annotation, ...) for name, field in PeriodicResultOut.model_fields.items()}),
+    # POST /periodic/check: the jobs a [periodic] job file gives, or why it is refused.
+    _document("qcw.periodic-check.v1", problem=(str | None, ...),
+              jobs=(list[PeriodicSummaryOut], ...)),
+    # The final structure of a periodic job, written to path or in text.
+    _document("qcw.crystal.v1", job_id=(str, ...),
+              format=(Literal["cif", "poscar", "extxyz"], ...), path=(str | None, ...),
+              bytes=(int, ...), text=(str | None, ...)),
     _document("qcw.system.v1", system=(ProteinSystem, ...)),
     # POST /qmmm/check: every problem of a QM/MM setup on its system.
     _document("qcw.qmmm-check.v1", problems=(list[str], ...), metal_note=(str | None, ...),
@@ -211,7 +224,8 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
     _document("qcw.uv-vis-annotations.v1", job_id=(str, ...),
               annotations=(UvVisAnnotations, ...)),
     # A job's spectrum file: written to path, or printed and given in text when path is null.
-    _document("qcw.spectrum.v1", job_id=(str, ...), kind=(Literal["uv-vis", "ir"], ...),
+    _document("qcw.spectrum.v1", job_id=(str, ...), 
+              kind=(Literal["uv-vis", "ir", "bands", "dos"], ...),
               format_=(Literal["csv", "jcamp"], Field(alias="format")),
               path=(str | None, ...), bytes=(int, ...), text=(str | None, ...)),
     # A ts job's saddle point (GET /jobs/{job_id}/ts) and a scan job's points
@@ -297,6 +311,7 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
 
 RECORDS: dict[str, type[BaseModel]] = {
     "result": Result, "script-result": ScriptResult, "qmmm-result": QmmmResult,
+    "periodic-result": PeriodicResult,
     "job-bundle": JobBundle,
     "job-spec": JobSpec, "job-event": JobEvent,
     "project": ProjectRecord, "job-set": JobSetRecord, "molecule": Molecule,

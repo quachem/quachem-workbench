@@ -176,6 +176,16 @@ _REGISTRY: tuple[Capability, ...] = (
         plan="Run the QM/MM tiers of the QM/MM plan (docs/superpowers/plans/2026-12-08-qmmm.md, "
              "Tasks 29 to 31)"),
     Capability(
+        key="job-type:periodic", kind="job type", subject="Periodic DFT", plural=False,
+        status="queued", tier="A0, A1, B and C for crystals",
+        reference="The all-electron PBE equations of state of Bosoni et al., Nat. Rev. Phys. "
+                  "2024, 6, 45; measured band gaps (Borlido et al., J. Chem. Theory Comput. "
+                  "2019, 15, 5069); measured lattice constants (Hao et al., Phys. Rev. B 2012, "
+                  "85, 014111); the revised X23 molecular crystals (Dolgonos, Hoja and Boese, "
+                  "Phys. Chem. Chem. Phys. 2019, 21, 24333)",
+        plan="Run the crystal tiers of docs/superpowers/plans/2026-12-08-periodic-dft.md, Tasks "
+             "19 to 22"),
+    Capability(
         key="job-type:transition-state", kind="job type", subject="Transition-state searches",
         plural=True, status="queued", tier="A1, B and the search tier",
         reference="GMTKN55 closed-shell barrier heights (BHPERI, BHDIV10, BHROT27, INV24, PX13, "
@@ -275,6 +285,20 @@ def qmmm_capabilities(calculation: ResolvedCalculation, qmmm) -> tuple[Unvalidat
     found.append(_flag("job-type:qmmm"))
     if qmmm.metal_note is not None:
         found.append(_flag("elements:metals"))
+    return tuple(f for f in found if not REGISTRY[f.key].validated)
+
+
+def periodic_capabilities(periodic) -> tuple[UnvalidatedCapability, ...]:
+    """The notes a periodic job carries: periodic DFT's own, the metal note when it holds a
+    metal or runs with smearing, and the note for other elements outside the validated set
+    (periodic is a PeriodicJob)."""
+    present = set(periodic.structure.elements)
+    found = [_flag("job-type:periodic")]
+    if present & METALS or periodic.resolved.value("smearing") is not None:
+        found.append(_flag("elements:metals"))
+    others = sorted(present - VALIDATED_ELEMENTS - METALS, key=ELEMENTS.index)
+    if others:
+        found.append(_flag("elements:other", f"Crystals with {', '.join(others)}"))
     return tuple(f for f in found if not REGISTRY[f.key].validated)
 
 

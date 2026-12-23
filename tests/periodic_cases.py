@@ -1,8 +1,23 @@
 """Crystals the unit and engine tests of periodic jobs share."""
 
+from datetime import UTC, datetime
+
 import numpy as np
 
+from qchem_workbench.core.bundle import EngineImage
 from qchem_workbench.core.crystal import PeriodicStructure
+from qchem_workbench.core.periodic import PeriodicRequest, resolve_periodic
+from qchem_workbench.core.periodic_result import (
+    BandEdges,
+    BandGapStep,
+    BandPath,
+    Dos,
+    PeriodicProvenance,
+    PeriodicResult,
+    RelaxationStep,
+    SpaceGroup,
+    phase_of,
+)
 
 # Silicon's primitive cell at the experimental a = 5.431 Å, as in the engine probe
 # (docs/evidence/2026-12-08-periodic-probe).
@@ -112,3 +127,49 @@ HYBRID_CASES = {f"{name}-{method}": (structure, method, {"kmesh": (2, 2, 2)})
                 for method in ("hse06", "pbe0")}
 BAND_KPOINTS = ((0.0, 0.0, 0.0), (0.5, 0.0, 0.5), (0.13, 0.21, 0.37))
 CASE_SETTINGS = {"method": "pbe-d3bj", "scf_conv_tol": 1e-9}
+
+
+# A made-up result with every part, for the tests of what reads a result. No engine computed it.
+EDGES = BandEdges(vbm_ev=6.4, vbm_kpoint=(0, 0, 0), cbm_ev=7.1, cbm_kpoint=(0.5, 0, 0.5),
+                  gap_ev=0.7, direct=False)
+DOS = Dos(energies_ev=(5.4, 6.4, 7.4), total=(1.0, 2.0, 0.5),
+          per_element={"Si": (1.0, 2.0, 0.5)}, broadening_ev=0.1)
+BANDS = BandPath(labels=("G", "X", "U", "K"), label_positions=(0.0, 1.0, 1.0, 1.5),
+                 distances=(0.0, 0.5, 1.0, 1.5),
+                 energies_ev=((6.4, 9.0), (6.0, 8.0), (5.0, 7.0), (5.2, 7.4)))
+
+
+def periodic_result(structure=SILICON, request=None, job_id="j1", **fields) -> PeriodicResult:
+    r = resolve_periodic(PeriodicRequest(**(request or {})), structure)
+    now = datetime(2026, 12, 23, tzinfo=UTC)
+    provenance = PeriodicProvenance(
+        workbench_version="0.8.0", engine_versions={"pyscf": "2.15.1"},
+        image=EngineImage(reference="qcw-engine:test", digest="sha256:" + "a" * 64),
+        task=r.task, settings=r.settings, settings_band_gap=r.band_gap, device="cpu",
+        pseudopotential="gth-pbe", basis=r.value("basis"), kmesh=r.value("kmesh"),
+        pw_mesh=(27, 27, 27), density_fitting="FFTDF", smearing=r.value("smearing"),
+        dropped_basis_functions=0, ase_version="3.30.0", spglib_version="2.8.0",
+        structure_hash=structure.content_hash, target="local", route="cli", actor=None,
+        started_at=now, finished_at=now)
+    lattice = structure.lattice_parameters()
+    values = {
+        "result_id": "r1", "job_id": job_id, "status": "completed",
+        "phase": phase_of(structure), "energy_hartree": -7.84, "energy_per_atom_ev": -106.668634,
+        "final_structure": structure, "lattice": lattice, "density_g_per_cm3": 2.329,
+        "space_group_final": None if structure.is_slab else SpaceGroup(symbol="Fd-3m",
+                                                                       number=227),
+        "band_edges": EDGES, "dos": DOS, "scf_converged": True, "provenance": provenance}
+    if r.task != "single-point":
+        values |= {"relaxation_converged": True, "relaxation_trajectory": (
+            RelaxationStep(step=1, energy_hartree=-7.83, max_force_ev_per_angstrom=0.4,
+                           max_stress_gpa=5.0, lattice=lattice),
+            RelaxationStep(step=2, energy_hartree=-7.84, max_force_ev_per_angstrom=0.01,
+                           max_stress_gpa=0.04, lattice=lattice))}
+    if r.bands:
+        values["bands"] = BANDS
+    if r.band_gap is not None:
+        values["band_gap_step"] = BandGapStep(
+            method=r.band_gap_method.name, settings=r.band_gap, energy_hartree=-7.77,
+            band_edges=EDGES.model_copy(update={"gap_ev": 1.2, "cbm_ev": 7.6}),
+            density_fitting="GDF", device="cpu", device_reason="the CPU was requested")
+    return PeriodicResult(**{**values, **fields})

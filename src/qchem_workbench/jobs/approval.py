@@ -26,6 +26,7 @@ from typing import Annotated, Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from ..core.crystal import PeriodicStructure
 from ..core.molecule import Molecule
 
 
@@ -47,7 +48,7 @@ class ApprovalLimits(BaseModel):
 Route = Literal["cli", "interface", "service"]
 
 
-def job_reasons(molecule: Molecule | None, target: str,
+def job_reasons(molecule: Molecule | PeriodicStructure | None, target: str,
                 limits: ApprovalLimits) -> tuple[str, ...]:
     """Why one job of a command-line submission waits: its molecule is above the atom limit, or
     its target always needs approval. A script job without a molecule (None) has no atom
@@ -56,7 +57,8 @@ def job_reasons(molecule: Molecule | None, target: str,
     atoms = len(molecule.elements) if molecule is not None else 0
     if atoms > limits.max_atoms:
         unit = "atom" if limits.max_atoms == 1 else "atoms"
-        reasons.append(f"a molecule with {atoms} atoms is above the limit of "
+        what = "crystal" if isinstance(molecule, PeriodicStructure) else "molecule"
+        reasons.append(f"a {what} with {atoms} atoms is above the limit of "
                        f"{limits.max_atoms} {unit}")
     if target in limits.targets_requiring_approval:
         reasons.append(f"jobs on target {target} always need approval")
@@ -83,7 +85,8 @@ def held_reasons(jobs: Iterable[_Held]) -> tuple[str, ...]:
                                                           *j.approval_reasons)))
 
 
-def approval_reasons(route: Route, molecules: Sequence[Molecule | None], target: str,
+def approval_reasons(route: Route,
+                     molecules: Sequence[Molecule | PeriodicStructure | None], target: str,
                      limits: ApprovalLimits) -> tuple[str, ...]:
     """Every reason a submission's jobs wait, each once, as the submission's answer lists them:
     the submission's own reason, then each job's reasons in submission order. Equal to

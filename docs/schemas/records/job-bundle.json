@@ -216,6 +216,23 @@
         "resolved": {
           "$ref": "#/$defs/ResolvedPeriodic"
         },
+        "role": {
+          "anyOf": [
+            {
+              "enum": [
+                "combined",
+                "slab",
+                "adsorbate"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Role"
+        },
         "structure": {
           "$ref": "#/$defs/PeriodicStructure"
         }

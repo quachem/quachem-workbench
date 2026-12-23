@@ -249,12 +249,13 @@
           "type": "string"
         },
         "kind": {
-          "description": "calculation: a calculation the workbench sets up (task, method and basis). script: the researcher's own PySCF script (script), whose task, method, basis and method_display are null. qmmm: a QM/MM calculation on a protein system, whose task, method and basis are its quantum region's and which has no molecule. prepare-protein: a protein preparation, whose task, method and basis are null.",
+          "description": "calculation: a calculation the workbench sets up (task, method and basis). script: the researcher's own PySCF script (script), whose task, method, basis and method_display are null. qmmm: a QM/MM calculation on a protein system, whose task, method and basis are its quantum region's and which has no molecule. prepare-protein: a protein preparation, whose task, method and basis are null. periodic: a calculation on a crystal or slab (periodic), whose task is null.",
           "enum": [
             "calculation",
             "script",
             "qmmm",
-            "prepare-protein"
+            "prepare-protein",
+            "periodic"
           ],
           "title": "Kind",
           "type": "string"
@@ -373,6 +374,18 @@
           "default": null,
           "description": "For a finished job whose outcome is \"failed\": the reason in the result's own failure, for example gpu_unavailable when CUDA refused the GPU before the calculation started, or script_exited_with_error for a script job. Null otherwise, and when the result cannot be read.",
           "title": "Outcome Reason"
+        },
+        "periodic": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PeriodicSummaryOut"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The crystal and settings of a periodic job; null for other jobs."
         },
         "position": {
           "title": "Position",
@@ -630,6 +643,50 @@
       "title": "LateStart",
       "type": "object"
     },
+    "LatticeParameters": {
+      "additionalProperties": false,
+      "properties": {
+        "a_angstrom": {
+          "title": "A Angstrom",
+          "type": "number"
+        },
+        "alpha_degrees": {
+          "title": "Alpha Degrees",
+          "type": "number"
+        },
+        "b_angstrom": {
+          "title": "B Angstrom",
+          "type": "number"
+        },
+        "beta_degrees": {
+          "title": "Beta Degrees",
+          "type": "number"
+        },
+        "c_angstrom": {
+          "title": "C Angstrom",
+          "type": "number"
+        },
+        "gamma_degrees": {
+          "title": "Gamma Degrees",
+          "type": "number"
+        },
+        "volume_angstrom3": {
+          "title": "Volume Angstrom3",
+          "type": "number"
+        }
+      },
+      "required": [
+        "a_angstrom",
+        "b_angstrom",
+        "c_angstrom",
+        "alpha_degrees",
+        "beta_degrees",
+        "gamma_degrees",
+        "volume_angstrom3"
+      ],
+      "title": "LatticeParameters",
+      "type": "object"
+    },
     "OptimisationThresholds": {
       "additionalProperties": false,
       "description": "The optimiser's convergence thresholds, from the job's resolved opt_convergence setting\n(geomeTRIC's convergence_energy, _grms, _gmax, _drms and _dmax).",
@@ -664,6 +721,158 @@
       ],
       "title": "OptimisationThresholds",
       "type": "object"
+    },
+    "PeriodicSummaryOut": {
+      "description": "What a periodic job computes: its crystal or slab and its resolved settings.",
+      "properties": {
+        "atoms": {
+          "title": "Atoms",
+          "type": "integer"
+        },
+        "band_gap_display": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The band-gap step's method and mesh, such as \"HSE06, 4 \u00d7 4 \u00d7 4 k-mesh\"; null without the step.",
+          "title": "Band Gap Display"
+        },
+        "bands": {
+          "title": "Bands",
+          "type": "boolean"
+        },
+        "fixed_atoms": {
+          "title": "Fixed Atoms",
+          "type": "integer"
+        },
+        "formula": {
+          "description": "The formula of the whole cell, in Hill order.",
+          "title": "Formula",
+          "type": "string"
+        },
+        "kmesh": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Kmesh",
+          "type": "array"
+        },
+        "kmesh_capped": {
+          "description": "True when the k-point density asked for more than 12 points along a direction and the mesh was limited to 12.",
+          "title": "Kmesh Capped",
+          "type": "boolean"
+        },
+        "lattice": {
+          "$ref": "#/$defs/LatticeParameters"
+        },
+        "method_display": {
+          "title": "Method Display",
+          "type": "string"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Name"
+        },
+        "reduced_formula": {
+          "title": "Reduced Formula",
+          "type": "string"
+        },
+        "role": {
+          "anyOf": [
+            {
+              "enum": [
+                "combined",
+                "slab",
+                "adsorbate"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The job's part in an adsorption energy; null outside one.",
+          "title": "Role"
+        },
+        "settings": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ResolvedSetting"
+          },
+          "title": "Settings",
+          "type": "object"
+        },
+        "settings_band_gap": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/ResolvedSetting"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Settings Band Gap"
+        },
+        "slab": {
+          "title": "Slab",
+          "type": "boolean"
+        },
+        "task": {
+          "$ref": "#/$defs/PeriodicTask"
+        }
+      },
+      "required": [
+        "task",
+        "name",
+        "formula",
+        "reduced_formula",
+        "atoms",
+        "slab",
+        "fixed_atoms",
+        "role",
+        "lattice",
+        "method_display",
+        "kmesh",
+        "kmesh_capped",
+        "bands",
+        "band_gap_display",
+        "settings",
+        "settings_band_gap"
+      ],
+      "title": "PeriodicSummaryOut",
+      "type": "object"
+    },
+    "PeriodicTask": {
+      "enum": [
+        "single-point",
+        "relax-atoms",
+        "relax-cell"
+      ],
+      "title": "PeriodicTask",
+      "type": "string"
     },
     "ProgressOut": {
       "description": "The latest progress a running job reported (core/progress.py): the stage it is in and,\nduring a geometry optimisation, the step it reached and how that step went.",
@@ -850,6 +1059,38 @@
       "title": "ProgressOut",
       "type": "object"
     },
+    "ResolvedSetting": {
+      "properties": {
+        "origin": {
+          "enum": [
+            "user",
+            "default",
+            "method"
+          ],
+          "title": "Origin",
+          "type": "string"
+        },
+        "provisional": {
+          "title": "Provisional",
+          "type": "boolean"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value"
+        }
+      },
+      "required": [
+        "value",
+        "origin",
+        "source",
+        "provisional"
+      ],
+      "title": "ResolvedSetting",
+      "type": "object"
+    },
     "ScriptSummaryOut": {
       "description": "The script of a script job: its name, hash, device, input files and time limit.",
       "properties": {
@@ -926,7 +1167,8 @@
             "calculation",
             "script",
             "qmmm",
-            "prepare-protein"
+            "prepare-protein",
+            "periodic"
           ],
           "title": "Kind",
           "type": "string"

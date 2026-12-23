@@ -272,6 +272,9 @@ class PeriodicJob(BaseModel):
 
     structure: PeriodicStructure
     resolved: ResolvedPeriodic
+    # The job's part in an adsorption energy (core/periodic_sets.py); left out when None.
+    role: Literal["combined", "slab", "adsorbate"] | None = Field(
+        default=None, exclude_if=lambda v: v is None)
 
 
 def prepare_periodic_job(structure: PeriodicStructure, request: PeriodicRequest) -> PeriodicJob:

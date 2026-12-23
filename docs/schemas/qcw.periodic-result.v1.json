@@ -1,0 +1,1863 @@
+{
+  "$defs": {
+    "BandEdges": {
+      "additionalProperties": false,
+      "description": "The band edges on the SCF's k-mesh, with their k-points in fractional coordinates of the\nreciprocal lattice.",
+      "properties": {
+        "cbm_ev": {
+          "title": "Cbm Ev",
+          "type": "number"
+        },
+        "cbm_kpoint": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Cbm Kpoint",
+          "type": "array"
+        },
+        "direct": {
+          "title": "Direct",
+          "type": "boolean"
+        },
+        "gap_ev": {
+          "title": "Gap Ev",
+          "type": "number"
+        },
+        "vbm_ev": {
+          "title": "Vbm Ev",
+          "type": "number"
+        },
+        "vbm_kpoint": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Vbm Kpoint",
+          "type": "array"
+        }
+      },
+      "required": [
+        "vbm_ev",
+        "vbm_kpoint",
+        "cbm_ev",
+        "cbm_kpoint",
+        "gap_ev",
+        "direct"
+      ],
+      "title": "BandEdges",
+      "type": "object"
+    },
+    "BandGapStep": {
+      "additionalProperties": false,
+      "description": "The hybrid single point at the final structure.",
+      "properties": {
+        "band_edges": {
+          "$ref": "#/$defs/BandEdges"
+        },
+        "density_fitting": {
+          "title": "Density Fitting",
+          "type": "string"
+        },
+        "device": {
+          "enum": [
+            "cpu",
+            "gpu"
+          ],
+          "title": "Device",
+          "type": "string"
+        },
+        "device_reason": {
+          "title": "Device Reason",
+          "type": "string"
+        },
+        "dos": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Dos"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "energy_hartree": {
+          "title": "Energy Hartree",
+          "type": "number"
+        },
+        "method": {
+          "title": "Method",
+          "type": "string"
+        },
+        "settings": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ResolvedSetting"
+          },
+          "title": "Settings",
+          "type": "object"
+        }
+      },
+      "required": [
+        "method",
+        "settings",
+        "energy_hartree",
+        "band_edges",
+        "density_fitting",
+        "device",
+        "device_reason"
+      ],
+      "title": "BandGapStep",
+      "type": "object"
+    },
+    "BandPath": {
+      "additionalProperties": false,
+      "description": "Band energies along the standard path of the lattice. energies_ev has one row per\nk-point; label_positions are distances along the path.",
+      "properties": {
+        "distances": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Distances",
+          "type": "array"
+        },
+        "energies_ev": {
+          "items": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "title": "Energies Ev",
+          "type": "array"
+        },
+        "label_positions": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Label Positions",
+          "type": "array"
+        },
+        "labels": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Labels",
+          "type": "array"
+        }
+      },
+      "required": [
+        "labels",
+        "label_positions",
+        "distances",
+        "energies_ev"
+      ],
+      "title": "BandPath",
+      "type": "object"
+    },
+    "Citation": {
+      "additionalProperties": false,
+      "properties": {
+        "full": {
+          "title": "Full",
+          "type": "string"
+        },
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "short": {
+          "title": "Short",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "short",
+        "full"
+      ],
+      "title": "Citation",
+      "type": "object"
+    },
+    "Dos": {
+      "additionalProperties": false,
+      "description": "The density of states in states per eV and cell, both spins, on the same energy scale as\nthe band edges.",
+      "properties": {
+        "broadening_ev": {
+          "title": "Broadening Ev",
+          "type": "number"
+        },
+        "energies_ev": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Energies Ev",
+          "type": "array"
+        },
+        "per_element": {
+          "additionalProperties": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "title": "Per Element",
+          "type": "object"
+        },
+        "total": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Total",
+          "type": "array"
+        }
+      },
+      "required": [
+        "energies_ev",
+        "total",
+        "per_element",
+        "broadening_ev"
+      ],
+      "title": "Dos",
+      "type": "object"
+    },
+    "EngineEnvironment": {
+      "additionalProperties": false,
+      "description": "The host's own Python environment, which runs a job on a target with runtime \"cluster\"\nin place of the engine image (docs/decisions.md, \"Cluster software on Slurm\"). The bundle\nnames the modules and the environment the job script loads; the runner adds the\ninterpreter, the Python version and every installed package with its version, which the\nresult records.",
+      "properties": {
+        "kind": {
+          "default": "venv",
+          "enum": [
+            "venv",
+            "conda"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "modules": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Modules",
+          "type": "array"
+        },
+        "packages": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Packages",
+          "type": "object"
+        },
+        "path": {
+          "description": "The venv or conda environment, an absolute path on the host.",
+          "minLength": 1,
+          "title": "Path",
+          "type": "string"
+        },
+        "python": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The interpreter that ran the job.",
+          "title": "Python"
+        },
+        "python_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Python Version"
+        },
+        "setup": {
+          "anyOf": [
+            {
+              "enum": [
+                "cluster",
+                "uv",
+                "own"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "How the environment was made: cluster (the workbench's setup from the cluster's python module and packages), uv (the workbench's setup with uv, its own Python and the engine image's locked packages) or own (an environment the researcher named). None for results from before the workbench recorded it.",
+          "title": "Setup"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "title": "EngineEnvironment",
+      "type": "object"
+    },
+    "EngineImage": {
+      "properties": {
+        "digest": {
+          "title": "Digest",
+          "type": "string"
+        },
+        "reference": {
+          "title": "Reference",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reference",
+        "digest"
+      ],
+      "title": "EngineImage",
+      "type": "object"
+    },
+    "EngineMemory": {
+      "description": "The memory PySCF planned for (its max_memory) and the job's memory it was taken from\n(runner/memory.py; docs/decisions.md, \"Job memory\").",
+      "properties": {
+        "limit_mb": {
+          "description": "The memory the job could use, in MB.",
+          "minimum": 0,
+          "title": "Limit Mb",
+          "type": "integer"
+        },
+        "max_memory_mb": {
+          "description": "PySCF's max_memory, in MB.",
+          "minimum": 1,
+          "title": "Max Memory Mb",
+          "type": "integer"
+        },
+        "source": {
+          "description": "Where limit_mb comes from: the job's cgroup limit, the memory Slurm gave the job, or the memory the computer had available.",
+          "enum": [
+            "cgroup",
+            "slurm",
+            "system"
+          ],
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "max_memory_mb",
+        "limit_mb",
+        "source"
+      ],
+      "title": "EngineMemory",
+      "type": "object"
+    },
+    "EnginePatch": {
+      "description": "A patch that the engine image applied to one of its dependencies, as the image's record\n(/opt/qcw/engine-patches.json) states it.",
+      "properties": {
+        "libxc_commit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The Libxc commit whose sources the patch applies to, for a patch to Libxc; null for a patch to another dependency. The field is always present.",
+          "title": "Libxc Commit"
+        },
+        "name": {
+          "description": "The patch's name, for example libxc-host-memory or pyscf-krylov-per-rhs-lindep.",
+          "title": "Name",
+          "type": "string"
+        },
+        "sha256": {
+          "description": "SHA-256 of the patch file.",
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "source_commit": {
+          "description": "The commit of the project whose sources the patch applies to: gpu4pyscf for libxc-host-memory, PySCF for pyscf-krylov-per-rhs-lindep.",
+          "title": "Source Commit",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "sha256",
+        "source_commit",
+        "libxc_commit"
+      ],
+      "title": "EnginePatch",
+      "type": "object"
+    },
+    "Failure": {
+      "properties": {
+        "last_energy_hartree": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Last Energy Hartree"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "reason": {
+          "enum": [
+            "scf_not_converged",
+            "optimisation_not_converged",
+            "gpu_out_of_memory",
+            "device_unavailable",
+            "gpu_unavailable",
+            "engine_error",
+            "engine_crashed",
+            "engine_patch_record_invalid",
+            "excited_states_not_converged",
+            "ground_state_unstable",
+            "engine_version_unsupported",
+            "qmmm_setup_invalid",
+            "ts_search_not_converged",
+            "scan_not_converged",
+            "nmr_not_converged",
+            "relaxation_not_converged",
+            "looks_metallic",
+            "linear_dependence",
+            "slab_dipole"
+          ],
+          "title": "Reason",
+          "type": "string"
+        },
+        "suggestions": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Suggestions",
+          "type": "array"
+        }
+      },
+      "required": [
+        "reason",
+        "message"
+      ],
+      "title": "Failure",
+      "type": "object"
+    },
+    "GpuInfo": {
+      "properties": {
+        "compute_capability": {
+          "title": "Compute Capability",
+          "type": "string"
+        },
+        "concurrent_managed_access": {
+          "title": "Concurrent Managed Access",
+          "type": "boolean"
+        },
+        "driver_version": {
+          "title": "Driver Version",
+          "type": "integer"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "runtime_version": {
+          "title": "Runtime Version",
+          "type": "integer"
+        },
+        "total_memory_bytes": {
+          "title": "Total Memory Bytes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "compute_capability",
+        "total_memory_bytes",
+        "concurrent_managed_access",
+        "driver_version",
+        "runtime_version"
+      ],
+      "title": "GpuInfo",
+      "type": "object"
+    },
+    "GpuMemoryUse": {
+      "description": "The job's share of its GPU's memory and how much of it CuPy's pool used\n(runner/gpu_memory.py; docs/decisions.md, \"GPU memory per job\").",
+      "properties": {
+        "budget_bytes": {
+          "description": "The job's share of the GPU's memory, CuPy's pool and the memory outside it together.",
+          "minimum": 0,
+          "title": "Budget Bytes",
+          "type": "integer"
+        },
+        "card_bytes": {
+          "description": "The GPU's memory.",
+          "minimum": 0,
+          "title": "Card Bytes",
+          "type": "integer"
+        },
+        "desktop": {
+          "description": "True when the default left room for a desktop on the same GPU (a local target).",
+          "title": "Desktop",
+          "type": "boolean"
+        },
+        "jobs_per_gpu": {
+          "description": "The jobs the target lets share one GPU.",
+          "minimum": 1,
+          "title": "Jobs Per Gpu",
+          "type": "integer"
+        },
+        "largest_pool_bytes": {
+          "description": "The largest size of CuPy's pool that the runner saw while the job ran.",
+          "minimum": 0,
+          "title": "Largest Pool Bytes",
+          "type": "integer"
+        },
+        "pool_limit_bytes": {
+          "description": "The limit set on CuPy's memory pool.",
+          "minimum": 0,
+          "title": "Pool Limit Bytes",
+          "type": "integer"
+        },
+        "source": {
+          "description": "Where the share comes from: the target's GPU memory setting, or the default.",
+          "enum": [
+            "target",
+            "automatic"
+          ],
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "card_bytes",
+        "budget_bytes",
+        "pool_limit_bytes",
+        "source",
+        "jobs_per_gpu",
+        "desktop",
+        "largest_pool_bytes"
+      ],
+      "title": "GpuMemoryUse",
+      "type": "object"
+    },
+    "LatticeParameters": {
+      "additionalProperties": false,
+      "properties": {
+        "a_angstrom": {
+          "title": "A Angstrom",
+          "type": "number"
+        },
+        "alpha_degrees": {
+          "title": "Alpha Degrees",
+          "type": "number"
+        },
+        "b_angstrom": {
+          "title": "B Angstrom",
+          "type": "number"
+        },
+        "beta_degrees": {
+          "title": "Beta Degrees",
+          "type": "number"
+        },
+        "c_angstrom": {
+          "title": "C Angstrom",
+          "type": "number"
+        },
+        "gamma_degrees": {
+          "title": "Gamma Degrees",
+          "type": "number"
+        },
+        "volume_angstrom3": {
+          "title": "Volume Angstrom3",
+          "type": "number"
+        }
+      },
+      "required": [
+        "a_angstrom",
+        "b_angstrom",
+        "c_angstrom",
+        "alpha_degrees",
+        "beta_degrees",
+        "gamma_degrees",
+        "volume_angstrom3"
+      ],
+      "title": "LatticeParameters",
+      "type": "object"
+    },
+    "PeriodicProvenance": {
+      "additionalProperties": false,
+      "properties": {
+        "actor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Actor"
+        },
+        "ase_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ase Version"
+        },
+        "auxiliary_basis": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Auxiliary Basis"
+        },
+        "basis": {
+          "title": "Basis",
+          "type": "string"
+        },
+        "density_fitting": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Density Fitting"
+        },
+        "device": {
+          "anyOf": [
+            {
+              "enum": [
+                "cpu",
+                "gpu"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Device"
+        },
+        "device_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Device Reason"
+        },
+        "device_warning": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Device Warning"
+        },
+        "dropped_basis_functions": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dropped Basis Functions"
+        },
+        "engine_patches": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/EnginePatch"
+          },
+          "title": "Engine Patches",
+          "type": "array"
+        },
+        "engine_variant": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Engine Variant"
+        },
+        "engine_versions": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Engine Versions",
+          "type": "object"
+        },
+        "environment": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EngineEnvironment"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "finished_at": {
+          "format": "date-time",
+          "title": "Finished At",
+          "type": "string"
+        },
+        "gpu": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GpuInfo"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "gpu_memory": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GpuMemoryUse"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "gpu_mode": {
+          "anyOf": [
+            {
+              "enum": [
+                "normal",
+                "synchronous"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Gpu Mode"
+        },
+        "image": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EngineImage"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "kmesh": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Kmesh",
+          "type": "array"
+        },
+        "memory": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EngineMemory"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "pseudopotential": {
+          "title": "Pseudopotential",
+          "type": "string"
+        },
+        "pw_mesh": {
+          "anyOf": [
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pw Mesh"
+        },
+        "route": {
+          "enum": [
+            "cli",
+            "interface"
+          ],
+          "title": "Route",
+          "type": "string"
+        },
+        "settings": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ResolvedSetting"
+          },
+          "title": "Settings",
+          "type": "object"
+        },
+        "settings_band_gap": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/ResolvedSetting"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Settings Band Gap"
+        },
+        "smearing": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Smearing"
+        },
+        "spglib_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Spglib Version"
+        },
+        "started_at": {
+          "format": "date-time",
+          "title": "Started At",
+          "type": "string"
+        },
+        "structure_hash": {
+          "title": "Structure Hash",
+          "type": "string"
+        },
+        "target": {
+          "title": "Target",
+          "type": "string"
+        },
+        "task": {
+          "$ref": "#/$defs/PeriodicTask"
+        },
+        "workbench_version": {
+          "title": "Workbench Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workbench_version",
+        "engine_versions",
+        "task",
+        "settings",
+        "device",
+        "pseudopotential",
+        "basis",
+        "kmesh",
+        "structure_hash",
+        "target",
+        "route",
+        "actor",
+        "started_at",
+        "finished_at"
+      ],
+      "title": "PeriodicProvenance",
+      "type": "object"
+    },
+    "PeriodicResult": {
+      "additionalProperties": false,
+      "properties": {
+        "band_edges": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BandEdges"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "band_gap_step": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BandGapStep"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "bands": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BandPath"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "density_g_per_cm3": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Density G Per Cm3"
+        },
+        "dispersion_hartree": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dispersion Hartree"
+        },
+        "dos": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Dos"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "energy_hartree": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The energy per cell with its dispersion term; with smearing, the free energy E - TS.",
+          "title": "Energy Hartree"
+        },
+        "energy_per_atom_ev": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Energy Per Atom Ev"
+        },
+        "energy_per_formula_unit_kj_mol": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Energy Per Formula Unit Kj Mol"
+        },
+        "energy_zero_width_hartree": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Energy Zero Width Hartree"
+        },
+        "failure": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Failure"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "fermi_level_ev": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fermi Level Ev"
+        },
+        "final_structure": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PeriodicStructure"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "forces_ev_per_angstrom": {
+          "anyOf": [
+            {
+              "items": {
+                "maxItems": 3,
+                "minItems": 3,
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Forces Ev Per Angstrom"
+        },
+        "job_id": {
+          "title": "Job Id",
+          "type": "string"
+        },
+        "kind": {
+          "const": "periodic",
+          "default": "periodic",
+          "title": "Kind",
+          "type": "string"
+        },
+        "kpoint_weights": {
+          "default": [],
+          "items": {
+            "type": "number"
+          },
+          "title": "Kpoint Weights",
+          "type": "array"
+        },
+        "kpoints": {
+          "default": [],
+          "items": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "title": "Kpoints",
+          "type": "array"
+        },
+        "lattice": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LatticeParameters"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "mulliken_charges": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mulliken Charges"
+        },
+        "phase": {
+          "enum": [
+            "periodic-solid",
+            "periodic-slab"
+          ],
+          "title": "Phase",
+          "type": "string"
+        },
+        "provenance": {
+          "$ref": "#/$defs/PeriodicProvenance"
+        },
+        "relaxation_converged": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Relaxation Converged"
+        },
+        "relaxation_trajectory": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/RelaxationStep"
+          },
+          "title": "Relaxation Trajectory",
+          "type": "array"
+        },
+        "result_id": {
+          "title": "Result Id",
+          "type": "string"
+        },
+        "scf_converged": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Scf Converged"
+        },
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "space_group_final": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SpaceGroup"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "space_group_initial": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SpaceGroup"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "status": {
+          "enum": [
+            "completed",
+            "failed"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "stress_gpa": {
+          "anyOf": [
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "type": "array"
+                },
+                {
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "type": "array"
+                },
+                {
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "type": "array"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Stress Gpa"
+        },
+        "warnings": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "result_id",
+        "job_id",
+        "status",
+        "phase",
+        "provenance"
+      ],
+      "title": "PeriodicResult",
+      "type": "object"
+    },
+    "PeriodicStructure": {
+      "additionalProperties": false,
+      "description": "An immutable crystal or slab that a periodic job can compute.",
+      "properties": {
+        "charge": {
+          "default": 0,
+          "title": "Charge",
+          "type": "integer"
+        },
+        "coordinates_angstrom": {
+          "items": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "title": "Coordinates Angstrom",
+          "type": "array"
+        },
+        "elements": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Elements",
+          "type": "array"
+        },
+        "fixed_atoms": {
+          "default": [],
+          "items": {
+            "type": "integer"
+          },
+          "title": "Fixed Atoms",
+          "type": "array"
+        },
+        "lattice_vectors_angstrom": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            }
+          ],
+          "title": "Lattice Vectors Angstrom",
+          "type": "array"
+        },
+        "multiplicity": {
+          "default": 1,
+          "title": "Multiplicity",
+          "type": "integer"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StructureOrigin"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "parent_hash": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parent Hash"
+        },
+        "periodic": {
+          "default": [
+            true,
+            true,
+            true
+          ],
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "boolean"
+            }
+          ],
+          "title": "Periodic",
+          "type": "array"
+        },
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "lattice_vectors_angstrom",
+        "elements",
+        "coordinates_angstrom"
+      ],
+      "title": "PeriodicStructure",
+      "type": "object"
+    },
+    "PeriodicTask": {
+      "enum": [
+        "single-point",
+        "relax-atoms",
+        "relax-cell"
+      ],
+      "title": "PeriodicTask",
+      "type": "string"
+    },
+    "RelaxationStep": {
+      "additionalProperties": false,
+      "properties": {
+        "energy_hartree": {
+          "title": "Energy Hartree",
+          "type": "number"
+        },
+        "lattice": {
+          "$ref": "#/$defs/LatticeParameters"
+        },
+        "max_force_ev_per_angstrom": {
+          "title": "Max Force Ev Per Angstrom",
+          "type": "number"
+        },
+        "max_stress_gpa": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Max Stress Gpa"
+        },
+        "step": {
+          "minimum": 1,
+          "title": "Step",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "step",
+        "energy_hartree",
+        "max_force_ev_per_angstrom",
+        "max_stress_gpa",
+        "lattice"
+      ],
+      "title": "RelaxationStep",
+      "type": "object"
+    },
+    "ResolvedSetting": {
+      "properties": {
+        "origin": {
+          "enum": [
+            "user",
+            "default",
+            "method"
+          ],
+          "title": "Origin",
+          "type": "string"
+        },
+        "provisional": {
+          "title": "Provisional",
+          "type": "boolean"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value"
+        }
+      },
+      "required": [
+        "value",
+        "origin",
+        "source",
+        "provisional"
+      ],
+      "title": "ResolvedSetting",
+      "type": "object"
+    },
+    "SlabOrigin": {
+      "additionalProperties": false,
+      "properties": {
+        "layers": {
+          "minimum": 1,
+          "title": "Layers",
+          "type": "integer"
+        },
+        "miller": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Miller",
+          "type": "array"
+        },
+        "vacuum_angstrom": {
+          "minimum": 0,
+          "title": "Vacuum Angstrom",
+          "type": "number"
+        }
+      },
+      "required": [
+        "miller",
+        "layers",
+        "vacuum_angstrom"
+      ],
+      "title": "SlabOrigin",
+      "type": "object"
+    },
+    "SpaceGroup": {
+      "additionalProperties": false,
+      "properties": {
+        "number": {
+          "maximum": 230,
+          "minimum": 1,
+          "title": "Number",
+          "type": "integer"
+        },
+        "symbol": {
+          "title": "Symbol",
+          "type": "string"
+        }
+      },
+      "required": [
+        "symbol",
+        "number"
+      ],
+      "title": "SpaceGroup",
+      "type": "object"
+    },
+    "StructureOrigin": {
+      "additionalProperties": false,
+      "description": "Where the structure came from. Informational; not part of the content hash.",
+      "properties": {
+        "slab": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SlabOrigin"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "source_format": {
+          "enum": [
+            "cif",
+            "poscar",
+            "extxyz",
+            "built"
+          ],
+          "title": "Source Format",
+          "type": "string"
+        },
+        "source_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Name"
+        },
+        "source_sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Sha256"
+        },
+        "source_space_group": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Space Group"
+        },
+        "supercell_matrix": {
+          "anyOf": [
+            {
+              "items": {
+                "maxItems": 3,
+                "minItems": 3,
+                "prefixItems": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ],
+                "type": "array"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Supercell Matrix"
+        }
+      },
+      "required": [
+        "source_format"
+      ],
+      "title": "StructureOrigin",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "citations": {
+      "items": {
+        "$ref": "#/$defs/Citation"
+      },
+      "title": "Citations",
+      "type": "array"
+    },
+    "job_id": {
+      "title": "Job Id",
+      "type": "string"
+    },
+    "kind": {
+      "const": "periodic",
+      "title": "Kind",
+      "type": "string"
+    },
+    "labels": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Labels",
+      "type": "array"
+    },
+    "methods_paragraph": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Methods Paragraph"
+    },
+    "result": {
+      "$ref": "#/$defs/PeriodicResult"
+    },
+    "schema": {
+      "const": "qcw.periodic-result.v1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "unvalidated_notes": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Unvalidated Notes",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema",
+    "kind",
+    "job_id",
+    "unvalidated_notes",
+    "labels",
+    "methods_paragraph",
+    "citations",
+    "result"
+  ],
+  "title": "PeriodicResultDocument",
+  "type": "object"
+}

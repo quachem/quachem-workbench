@@ -15,6 +15,8 @@ CLI_FOR = {
     "POST /api/v1/submissions": "qcw submit",
     "POST /api/v1/qmmm/check": "qcw qmmm check",
     "GET /api/v1/jobs/{job_id}/system": "qcw jobs system",
+    "POST /api/v1/periodic/check": "qcw periodic check",
+    "GET /api/v1/jobs/{job_id}/crystal": "qcw jobs crystal",
     "POST /api/v1/submissions/{submission_id}/cancel-waiting": "qcw run",
     "GET /api/v1/jobs": "qcw jobs list",
     "GET /api/v1/job-entries": "qcw jobs grouped",

@@ -63,6 +63,10 @@ from ..core.inputfile import (
 from ..core.methods import METHODS
 from ..core.molecule import Molecule
 from ..core.nmr_step import check_nmr_basis_covers
+from ..core.periodic import PeriodicJob
+from ..core.periodic_methods import periodic_citations, periodic_methods_paragraph
+from ..core.periodic_result import PeriodicResult
+from ..core.periodic_result import labels as periodic_labels
 from ..core.prepare import PrepareJob
 from ..core.prepare_result import PreparationResult
 from ..core.protein import ProteinSystem
@@ -135,6 +139,7 @@ from ..storage.annotations import RecordTooLarge, StaleRecord, UvVisAnnotationSt
 from ..storage.base import CorruptRecord, NotFound, ProjectExists, StorageFull
 from ..storage.paper import NothingToDownload, PaperTooLarge
 from ..storage.records import JobSetRecord
+from ..structio.crystals import periodic_jobs
 from .context import ApiContext
 from .events import stream
 from .models import (
@@ -170,6 +175,7 @@ from .models import (
     JobState,
     MoveIn,
     PasswordIn,
+    PeriodicResultOut,
     PreparationResultOut,
     PriorityIn,
     ProgressData,
@@ -408,6 +414,7 @@ def _set_out(ctx: ApiContext, record: JobSetRecord,
             for j in record.job_ids if j in views]
     kinds = {j.kind for j in jobs}
     kind = ("script" if "script" in kinds else "qmmm" if "qmmm" in kinds
+            else "periodic" if "periodic" in kinds
             else "prepare-protein" if "prepare-protein" in kinds else "calculation")
     return SetOut(set_id=record.set_id, project_id=record.project_id, name=record.name,
                   created_at=record.created_at, route=record.route, actor=record.actor,
@@ -660,6 +667,7 @@ def _submit(ctx: ApiContext, who: Caller, *, project_id: str,
             script_inputs: Mapping[str, bytes] | None = None,
             qmmm_jobs: Sequence[QmmmJob] = (),
             prepare_jobs: Sequence[PrepareJob] = (),
+            periodic: Sequence[PeriodicJob] = (),
             nmr_set: Any = None, reaction_set: Any = None,
             calculations: Sequence[ResolvedCalculation] = ()) -> SubmissionOut:
     """edits: each molecule's history in the 3D editor, in molecule order, or none. names: each
@@ -670,14 +678,18 @@ def _submit(ctx: ApiContext, who: Caller, *, project_id: str,
     NmrSetInfo). reaction_set: the roles of a reaction set's members, one per molecule, and
     calculations: each molecule's own calculation, in molecule order."""
     config = _target_config(ctx, target)
-    if (qmmm_jobs or prepare_jobs) and (config.kind == "stub" or config.engine == "stub"):
+    if (qmmm_jobs or prepare_jobs or periodic) and (config.kind == "stub"
+                                                    or config.engine == "stub"):
         raise InvalidOperation(f"the target {target} runs the stub engine, which writes no "
-                               "stand-in QM/MM or preparation results; choose another target")
+                               "stand-in QM/MM, preparation or periodic results; choose another "
+                               "target")
     for calc in ([calculation] if calculation is not None else []) + list(calculations):
         _refuse_unsupported(ctx, config, calc)
     histories = list(edits) + [None] * (len(molecules) - len(edits))
     limits = ctx.settings.load().approval
-    approval_reasons(who.route, molecules, target, limits)  # refuses an unknown route
+    # What the atom limit counts: each job's molecule, or its crystal.
+    sized = [p.structure for p in periodic] or molecules
+    approval_reasons(who.route, sized, target, limits)  # refuses an unknown route
     held = who.route != "interface"
 
     def name(i: int, molecule: Molecule | None) -> str:
@@ -691,10 +703,12 @@ def _submit(ctx: ApiContext, who: Caller, *, project_id: str,
         views = ctx.manager.submit(SubmissionRequest(
             project_id=project_id, calculation=calculation,
             molecules=tuple(NewJob(name=name(i, m), molecule=m,
-                                   approval_reasons=job_reasons(m, target, limits) if held else (),
+                                   approval_reasons=(job_reasons(sized[i], target, limits)
+                                                     if held else ()),
                                    edit=histories[i],
                                    qmmm=qmmm_jobs[i] if qmmm_jobs else None,
                                    prepare=prepare_jobs[i] if prepare_jobs else None,
+                                   periodic=periodic[i] if periodic else None,
                                    calculation=calculations[i] if calculations else None)
                             for i, m in enumerate(molecules)),
             route=who.route, target=target, actor=who.actor, set_name=set_name,
@@ -886,6 +900,13 @@ def submit(body: SubmissionIn, ctx: Ctx, who: Who) -> SubmissionOut:
         return _submit_script(ctx, who, body, project.record.project_id, job)
     if job.qmmm is not None:
         return _submit_qmmm(ctx, who, body, project.record.project_id, job)
+    if job.periodic is not None:
+        jobs = periodic_jobs(job, body.device)
+        return _submit(ctx, who, project_id=project.record.project_id, calculation=None,
+                       molecules=[None] * len(jobs), target=body.target,
+                       not_before=body.not_before, after=body.after, priority=body.priority,
+                       set_name=body.set_name, periodic=jobs,
+                       names=[p.structure.name or p.structure.reduced_formula for p in jobs])
     if job.prepare is not None:
         data = prepare_payload(job)
         record = PrepareJob(request=job.prepare,
@@ -897,8 +918,8 @@ def submit(body: SubmissionIn, ctx: Ctx, who: Who) -> SubmissionOut:
                        names=[f"prepare {name}"], script_inputs={job.prepare.structure: data},
                        prepare_jobs=[record])
     if body.script_files:
-        raise InputError("script_files are sent only with a job input that has a [script] "
-                         "or [qmmm] table, and this one has [calculation]")
+        raise InputError("script_files are sent only with a job input that has a [script], "
+                         "[qmmm], [prepare] or [periodic] table, and this one has [calculation]")
     refuse_roles(job)
     request = job.calculation
     if body.device is not None:
@@ -1033,12 +1054,14 @@ def show_job(job_id: str, ctx: Ctx, who: Who) -> JobOut:
 @router.get("/jobs/{job_id}/result", response_model=AnyResultOut,
             responses=errors(404, 409, validates=False))
 def job_result(job_id: str, ctx: Ctx, who: Who
-               ) -> ResultOut | ScriptResultOut | QmmmResultOut | PreparationResultOut:
+               ) -> (ResultOut | ScriptResultOut | QmmmResultOut | PreparationResultOut
+                     | PeriodicResultOut):
     """A finished job's result, by its kind. A calculation's result (kind calculation) comes
     with its summary, and its provenance carries the molecule's history in the 3D editor from
     the job's record (provenance.edit), which the result file does not hold. A script job's
     result (kind script) carries the trust label "Computed by your script". A QM/MM job's result
-    has kind qmmm. 409 before the job has finished."""
+    has kind qmmm, and a crystal's or slab's has kind periodic, with its labels. 409 before the
+    job has finished."""
     spec = ctx.storage.spec(_checked_id(job_id, "job"))
     notes = [u.note for u in spec.unvalidated_notes()]
     if spec.prepare is not None:
@@ -1046,6 +1069,14 @@ def job_result(job_id: str, ctx: Ctx, who: Who
         if not isinstance(prepared, PreparationResult):
             raise InvalidOperation(f"the result file of job {job_id} is not a preparation result")
         return PreparationResultOut(job_id=job_id, unvalidated_notes=notes, result=prepared)
+    if spec.periodic is not None:
+        periodic = finished_periodic_result(ctx, job_id)
+        done = periodic.status == "completed"
+        return PeriodicResultOut(
+            job_id=job_id, unvalidated_notes=notes, labels=periodic_labels(periodic),
+            methods_paragraph=periodic_methods_paragraph(periodic) if done else None,
+            citations=[dataclasses.asdict(c) for c in periodic_citations(periodic)]
+            if done else [], result=periodic)
     if spec.qmmm is not None:
         qmmm_result = _read_finished(ctx, job_id, read_job_result)
         if not isinstance(qmmm_result, QmmmResult):
@@ -1121,6 +1152,17 @@ def finished_result(ctx: ApiContext, job_id: str) -> Result:
         raise InvalidOperation(f"job {job_id} ran the script {spec.script.name}, and this route "
                                "serves only the result of a calculation")
     return with_job_record(ctx, job_id, _read_finished(ctx, job_id, read_result))
+
+
+def finished_periodic_result(ctx: ApiContext, job_id: str) -> PeriodicResult:
+    """The result of a finished periodic job; 404 for an unknown job, 409 for another kind of
+    job, a job that has not finished, or a result file that cannot be read."""
+    if ctx.storage.spec(_checked_id(job_id, "job")).periodic is None:
+        raise InvalidOperation(f"job {job_id} is not a periodic job, so it has no crystal")
+    result = _read_finished(ctx, job_id, read_job_result)
+    if not isinstance(result, PeriodicResult):
+        raise InvalidOperation(f"the result file of job {job_id} is not a periodic result")
+    return result
 
 
 def finished_script_result(ctx: ApiContext, job_id: str) -> ScriptResult:
@@ -1210,6 +1252,10 @@ def rerun_job(job_id: str, body: RerunIn, ctx: Ctx, who: Who) -> SubmissionOut:
                        rerun_of=job_id, script_inputs=inputs,
                        qmmm_jobs=[spec.qmmm] if spec.qmmm else (),
                        prepare_jobs=[spec.prepare] if spec.prepare else ())
+    if spec.periodic is not None:
+        return _submit(ctx, who, project_id=spec.project_id, calculation=None,
+                       molecules=[None], names=[spec.name], target=body.target or spec.target,
+                       rerun_of=job_id, periodic=[spec.periodic])
     molecule = spec.molecule.model_copy(update={"name": spec.name})
     return _submit(ctx, who, project_id=spec.project_id, calculation=spec.calculation,
                    molecules=[molecule], target=body.target or spec.target, rerun_of=job_id,
@@ -2222,6 +2268,7 @@ def create_app(ctx: ApiContext | None) -> FastAPI:
     from .molecules import add_handlers as add_molecule_handlers
     from .molecules import router as molecules_router
     from .nmr import router as nmr_router
+    from .periodic import router as periodic_router
     from .reactions import router as reactions_router
     from .results import router as results_router
     from .scripts import router as scripts_router
@@ -2236,6 +2283,7 @@ def create_app(ctx: ApiContext | None) -> FastAPI:
     app.include_router(ts_router)
     app.include_router(reactions_router)
     app.include_router(nmr_router)
+    app.include_router(periodic_router)
     app.include_router(scripts_router)
     app.include_router(admin_router)
     app.include_router(webapp_router)

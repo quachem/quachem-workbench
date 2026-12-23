@@ -35,6 +35,7 @@ from ..core.edit_history import EditHistory
 from ..core.gpu import job_wants_gpu
 from ..core.ids import new_id
 from ..core.molecule import Molecule
+from ..core.periodic import PeriodicJob
 from ..core.prepare import PrepareJob
 from ..core.progress import ProgressRecord, ProgressTrail
 from ..core.qmmm_job import QmmmJob
@@ -43,6 +44,7 @@ from ..core.script import ScriptJob
 from ..core.script_result import read_job_result
 from ..core.validation_status import (
     custom_script_capabilities,
+    periodic_capabilities,
     preparation_capabilities,
     qmmm_capabilities,
     unvalidated_capabilities,
@@ -116,6 +118,7 @@ class NewJob:
     edit: EditHistory | None = None  # the molecule's history in the 3D editor, if any
     qmmm: QmmmJob | None = None  # a QM/MM job's setup, settings and files
     prepare: PrepareJob | None = None  # a protein preparation's request and structure file
+    periodic: PeriodicJob | None = None  # a periodic job's crystal and settings
     # This job's own calculation, in place of the request's: a reaction set runs its reactants
     # and products as opt-freq and its transition-state guess as ts.
     calculation: ResolvedCalculation | None = None
@@ -671,14 +674,19 @@ class JobManager:
             if any(preparing) and (not all(preparing) or request.calculation is not None
                                    or request.script is not None):
                 raise InvalidOperation("a preparation submission holds only preparation jobs")
-            if not any(preparing) and (request.calculation is None) == (request.script is None):
+            periodic = [item.periodic is not None for item in request.molecules]
+            if any(periodic) and (not all(periodic) or request.calculation is not None
+                                  or request.script is not None):
+                raise InvalidOperation("a periodic submission holds only periodic jobs")
+            if not any(preparing) and not any(periodic) and (
+                    request.calculation is None) == (request.script is None):
                 raise InvalidOperation("a submission holds either a calculation or a script")
             qmmm = [item.qmmm is not None for item in request.molecules]
             if any(qmmm) and (not all(qmmm) or request.calculation is None):
                 raise InvalidOperation("a QM/MM submission holds only QM/MM jobs, each with "
                                        "the quantum region's calculation")
             if any(item.molecule is None and item.qmmm is None and item.prepare is None
-                   for item in request.molecules) \
+                   and item.periodic is None for item in request.molecules) \
                     and (request.script is None or len(request.molecules) > 1):
                 raise InvalidOperation("only a script submission of one job may have no "
                                        "molecule")
@@ -711,7 +719,7 @@ class JobManager:
                              name=item.name, created_at=now, molecule=item.molecule,
                              calculation=item.calculation or request.calculation,
                              script=request.script, qmmm=item.qmmm, prepare=item.prepare,
-                             target=request.target,
+                             periodic=item.periodic, target=request.target,
                              route=request.route, actor=request.actor, depends_on=depends_on,
                              not_before=request.not_before, priority=request.priority,
                              position=now.timestamp() + index / 1000,
@@ -729,6 +737,8 @@ class JobManager:
                                           if item.qmmm is not None
                                           else preparation_capabilities()
                                           if item.prepare is not None
+                                          else periodic_capabilities(item.periodic)
+                                          if item.periodic is not None
                                           else unvalidated_capabilities(
                                               item.calculation or request.calculation,
                                               item.molecule.elements,
@@ -1607,7 +1617,8 @@ class JobManager:
             orphans = [alloc for target, _, alloc in self._orphans.values() if target == name]
             # A job started with gpu_device "all" (the executor's default) holds every GPU, and
             # so does a GPU job whose device is not known (adopted from an unlabelled container).
-            used = [("all" if st.gpu_device is None and job_wants_gpu(s.calculation, s.script)
+            used = [("all" if st.gpu_device is None and job_wants_gpu(
+                        s.calculation, s.script, periodic=s.periodic)
                      else st.gpu_device) for s, st in active]
             used += [a.gpu_device for a in orphans]
             in_use = set(devices if "all" in used else (d for d in used if d))
@@ -1690,7 +1701,8 @@ class JobManager:
                                     position=st.position, created_at=s.created_at,
                                     not_before=st.not_before, depends_on=s.depends_on,
                                     approval=st.approval,
-                                    wants_gpu=job_wants_gpu(s.calculation, s.script),
+                                    wants_gpu=job_wants_gpu(s.calculation, s.script,
+                                                            periodic=s.periodic),
                                     disk_ok=disk_ok[(s.project_id, s.target)],
                                     target_hold=(target_holds[s.job_id] if s.job_id in
                                                  target_holds else self._start_hold(s)),
@@ -1815,7 +1827,7 @@ class JobManager:
             bundle = JobBundle(job_id=spec.job_id, created_at=self._clock(),
                                molecule=spec.molecule, calculation=spec.calculation,
                                script=spec.script, qmmm=spec.qmmm, prepare=spec.prepare,
-                               **runs_in(image),
+                               periodic=spec.periodic, **runs_in(image),
                                target=spec.target,
                                route=spec.route, actor=spec.actor)
             try:

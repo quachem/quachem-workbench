@@ -136,6 +136,16 @@
         "--no-input"
       ]
     },
+    "qcw jobs crystal": {
+      "options": [
+        "--actor",
+        "--force",
+        "--format",
+        "--json",
+        "--no-input",
+        "--out"
+      ]
+    },
     "qcw jobs export": {
       "options": [
         "--actor",
@@ -451,6 +461,19 @@
         "--no-input",
         "--page",
         "--print-url"
+      ]
+    },
+    "qcw periodic": {
+      "options": [
+        "--actor",
+        "--no-input"
+      ]
+    },
+    "qcw periodic check": {
+      "options": [
+        "--actor",
+        "--json",
+        "--no-input"
       ]
     },
     "qcw project": {

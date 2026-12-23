@@ -1,0 +1,265 @@
+{
+  "$defs": {
+    "LatticeParameters": {
+      "additionalProperties": false,
+      "properties": {
+        "a_angstrom": {
+          "title": "A Angstrom",
+          "type": "number"
+        },
+        "alpha_degrees": {
+          "title": "Alpha Degrees",
+          "type": "number"
+        },
+        "b_angstrom": {
+          "title": "B Angstrom",
+          "type": "number"
+        },
+        "beta_degrees": {
+          "title": "Beta Degrees",
+          "type": "number"
+        },
+        "c_angstrom": {
+          "title": "C Angstrom",
+          "type": "number"
+        },
+        "gamma_degrees": {
+          "title": "Gamma Degrees",
+          "type": "number"
+        },
+        "volume_angstrom3": {
+          "title": "Volume Angstrom3",
+          "type": "number"
+        }
+      },
+      "required": [
+        "a_angstrom",
+        "b_angstrom",
+        "c_angstrom",
+        "alpha_degrees",
+        "beta_degrees",
+        "gamma_degrees",
+        "volume_angstrom3"
+      ],
+      "title": "LatticeParameters",
+      "type": "object"
+    },
+    "PeriodicSummaryOut": {
+      "description": "What a periodic job computes: its crystal or slab and its resolved settings.",
+      "properties": {
+        "atoms": {
+          "title": "Atoms",
+          "type": "integer"
+        },
+        "band_gap_display": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The band-gap step's method and mesh, such as \"HSE06, 4 \u00d7 4 \u00d7 4 k-mesh\"; null without the step.",
+          "title": "Band Gap Display"
+        },
+        "bands": {
+          "title": "Bands",
+          "type": "boolean"
+        },
+        "fixed_atoms": {
+          "title": "Fixed Atoms",
+          "type": "integer"
+        },
+        "formula": {
+          "description": "The formula of the whole cell, in Hill order.",
+          "title": "Formula",
+          "type": "string"
+        },
+        "kmesh": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Kmesh",
+          "type": "array"
+        },
+        "kmesh_capped": {
+          "description": "True when the k-point density asked for more than 12 points along a direction and the mesh was limited to 12.",
+          "title": "Kmesh Capped",
+          "type": "boolean"
+        },
+        "lattice": {
+          "$ref": "#/$defs/LatticeParameters"
+        },
+        "method_display": {
+          "title": "Method Display",
+          "type": "string"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Name"
+        },
+        "reduced_formula": {
+          "title": "Reduced Formula",
+          "type": "string"
+        },
+        "role": {
+          "anyOf": [
+            {
+              "enum": [
+                "combined",
+                "slab",
+                "adsorbate"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The job's part in an adsorption energy; null outside one.",
+          "title": "Role"
+        },
+        "settings": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ResolvedSetting"
+          },
+          "title": "Settings",
+          "type": "object"
+        },
+        "settings_band_gap": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/ResolvedSetting"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Settings Band Gap"
+        },
+        "slab": {
+          "title": "Slab",
+          "type": "boolean"
+        },
+        "task": {
+          "$ref": "#/$defs/PeriodicTask"
+        }
+      },
+      "required": [
+        "task",
+        "name",
+        "formula",
+        "reduced_formula",
+        "atoms",
+        "slab",
+        "fixed_atoms",
+        "role",
+        "lattice",
+        "method_display",
+        "kmesh",
+        "kmesh_capped",
+        "bands",
+        "band_gap_display",
+        "settings",
+        "settings_band_gap"
+      ],
+      "title": "PeriodicSummaryOut",
+      "type": "object"
+    },
+    "PeriodicTask": {
+      "enum": [
+        "single-point",
+        "relax-atoms",
+        "relax-cell"
+      ],
+      "title": "PeriodicTask",
+      "type": "string"
+    },
+    "ResolvedSetting": {
+      "properties": {
+        "origin": {
+          "enum": [
+            "user",
+            "default",
+            "method"
+          ],
+          "title": "Origin",
+          "type": "string"
+        },
+        "provisional": {
+          "title": "Provisional",
+          "type": "boolean"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value"
+        }
+      },
+      "required": [
+        "value",
+        "origin",
+        "source",
+        "provisional"
+      ],
+      "title": "ResolvedSetting",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "jobs": {
+      "items": {
+        "$ref": "#/$defs/PeriodicSummaryOut"
+      },
+      "title": "Jobs",
+      "type": "array"
+    },
+    "problem": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Problem"
+    },
+    "schema": {
+      "const": "qcw.periodic-check.v1",
+      "title": "Schema",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "problem",
+    "jobs"
+  ],
+  "title": "PeriodicCheckDocument",
+  "type": "object"
+}

@@ -74,6 +74,7 @@ from . import (
     interaction,
     job_cmds,
     molecule_cmds,
+    periodic_cmds,
     project_cmds,
     qmmm_cmds,
     script_cmds,
@@ -200,6 +201,7 @@ admin_cmds.register(app)
 edit_cmds.register(app)
 script_cmds.register(app)
 qmmm_cmds.register(app)
+periodic_cmds.register(app)
 
 
 def make_executor(image: str):

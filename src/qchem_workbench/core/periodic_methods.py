@@ -1,0 +1,90 @@
+"""The methods paragraph and citations of a periodic result, built from its provenance."""
+
+from .citations import CITATIONS, Citation
+from .gth import BASIS_DISPLAY
+from .methods_text import _RUN, _TOKEN, _engine, _group, _sci
+from .periodic import PERIODIC_METHODS, PeriodicTask
+from .periodic_result import PeriodicResult
+
+_FUNCTIONAL = {"pbe": "the PBE functional {cite:pbe}", "pbesol": "the PBEsol functional "
+               "{cite:pbesol}", "hse06": "the HSE06 screened hybrid functional {cite:hse03} "
+               "{cite:hse-erratum} {cite:krukau}", "pbe0": "the PBE0 hybrid functional "
+               "{cite:pbe0}"}
+_BASIS_CITE = {"molopt": "{cite:molopt}", "cc": "{cite:gth-cc}"}
+_FITTING = {"FFTDF": "with plane-wave density fitting (FFTDF)",
+            "multigrid": "with the multigrid integrator", "GDF": "with Gaussian density fitting"}
+
+
+def _mesh(kmesh) -> str:
+    return " × ".join(str(n) for n in kmesh)
+
+
+def _basis(name: str) -> str:
+    cite = next((c for part, c in _BASIS_CITE.items() if part in name.split("-")), "")
+    return f"the {BASIS_DISPLAY[name]} basis set" + (f" {cite}" if cite else "")
+
+
+def _template(result: PeriodicResult) -> str:
+    p = result.provenance
+    method = PERIODIC_METHODS[p.settings["method"].value]
+
+    def value(key: str):
+        return p.settings[key].value
+
+    what = "slab, with vacuum along c," if result.phase == "periodic-slab" else "solid"
+    parts = [f"The periodic {what} was computed with {_engine(result)}, run through Quachem "
+             f"Workbench {p.workbench_version}."]
+    d3 = (" with the D3 dispersion correction {cite:d3} with Becke-Johnson damping {cite:bj}"
+          if method.dispersion else "")
+    fitting = f", {_FITTING[p.density_fitting]}" if p.density_fitting else ""
+    potentials = "GTH pseudopotentials made for PBE {cite:gth96} {cite:hgh98} {cite:krack}"
+    parts.append(f"The calculation used {_FUNCTIONAL[method.xc]}{d3}, {potentials} and "
+                 f"{_basis(p.basis)}, on a Γ-centred {_mesh(p.kmesh)} Monkhorst-Pack k-point "
+                 f"mesh {{cite:monkhorst-pack}}{fitting}.")
+    scf = f"The SCF converged to {_sci(value('scf_conv_tol'))} hartree per cell"
+    if p.smearing is not None:
+        scf += (f" with Fermi-Dirac smearing of {value('smearing_width_ev'):.3g} eV; the energy "
+                "is the free energy E − TS")
+    parts.append(scf + ".")
+    if p.task is not PeriodicTask.SINGLE_POINT:
+        cell = p.task is PeriodicTask.RELAX_CELL
+        text = ("The atoms and the cell were relaxed at zero pressure" if cell
+                else "The atoms were relaxed in the fixed cell")
+        text += f" with the BFGS optimiser of ASE {p.ase_version} {{cite:ase}}"
+        if cell:
+            text += " and its Fréchet cell filter"
+        text += (" until the largest force was below "
+                 f"{value('force_threshold_ev_per_angstrom'):g} eV/Å")
+        if cell:
+            text += (f" and the largest stress component below {value('stress_threshold_gpa'):g}"
+                     " GPa")
+        if value("keep_symmetry"):
+            text += ", keeping the space group"
+        fixed = len(result.final_structure.fixed_atoms) if result.final_structure else 0
+        if fixed:
+            text += f", with {fixed} atom{'' if fixed == 1 else 's'} fixed"
+        parts.append(text + ".")
+    if result.space_group_final is not None:
+        parts.append(f"Space groups were found with spglib {p.spglib_version} {{cite:spglib}}.")
+    if result.bands is not None:
+        parts.append("The band structure follows the standard path of the lattice "
+                     "{cite:setyawan-curtarolo}.")
+    step = result.band_gap_step
+    if step is not None:
+        hybrid = PERIODIC_METHODS[step.method]
+        parts.append(f"The band gap was computed at the same structure with "
+                     f"{_FUNCTIONAL[hybrid.xc]} on a {_mesh(step.settings['kmesh'].value)} mesh, "
+                     f"with the PBE pseudopotentials and {_FITTING[step.density_fitting][5:]} "
+                     "{cite:sun2017}.")
+    return " ".join(parts)
+
+
+def periodic_methods_paragraph(result: PeriodicResult) -> str:
+    """The programs and versions, the functional, the dispersion correction, the
+    pseudopotentials, the basis set, the k-mesh, the thresholds and the steps of a periodic
+    result."""
+    return _RUN.sub(_group, _template(result))
+
+
+def periodic_citations(result: PeriodicResult) -> list[Citation]:
+    return [CITATIONS[k] for k in dict.fromkeys(_TOKEN.findall(_template(result)))]

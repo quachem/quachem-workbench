@@ -15,6 +15,7 @@ from pydantic import ValidationError
 from ..core import scale_factors
 from ..core.bundle import OUTPUT_DIR, STRUCTURE_XYZ, engine_key, structure_files
 from ..core.errors import InputError
+from ..core.periodic_exports import bands_csv, dos_csv
 from ..core.result import Result
 from ..core.spectrum_files import (
     DEFAULT_IR_FWHM_CM1,
@@ -44,12 +45,14 @@ from ..storage.paper import (
     paper_zip,
     script_paper_zip,
 )
+from ..storage.periodic_paper import periodic_paper_zip
 from .app import (
     Ctx,
     Who,
     _checked_id,
     _validation_text,
     errors,
+    finished_periodic_result,
     finished_result,
     finished_script_result,
     uv_vis_display,
@@ -169,9 +172,21 @@ SPECTRUM_RESPONSE = {
                       "chemical/x-jcamp-dx": {"schema": {"type": "string"}}}}}
 
 
-def spectrum_text(ctx, job_id: str, kind: Literal["uv-vis", "ir"],
+SpectrumKind = Literal["uv-vis", "ir", "bands", "dos"]
+
+
+def spectrum_text(ctx, job_id: str, kind: SpectrumKind,
                   fmt: Literal["csv", "jcamp"]) -> str:
     """The job's spectrum file as GET /jobs/{job_id}/spectrum serves it."""
+    if kind in ("bands", "dos"):
+        if fmt != "csv":
+            raise InputError(f"{kind} is written as csv only")
+        found = finished_periodic_result(ctx, job_id)
+        try:
+            return (bands_csv if kind == "bands" else dos_csv)(ctx.storage.spec(job_id).name,
+                                                              found)
+        except NoSpectrum as exc:
+            raise NotFound(str(exc)) from exc
     result = finished_result(ctx, job_id)
     spec = ctx.storage.spec(job_id)
     try:
@@ -194,10 +209,12 @@ def spectrum_text(ctx, job_id: str, kind: Literal["uv-vis", "ir"],
 @router.get("/jobs/{job_id}/spectrum", response_class=Response,
             responses={**errors(404, 409), **SPECTRUM_RESPONSE})
 def job_spectrum(job_id: str, ctx: Ctx, who: Who,
-                 kind: Annotated[Literal["uv-vis", "ir"], Query(description=(
+                 kind: Annotated[SpectrumKind, Query(description=(
                      "uv-vis: the broadened UV-Vis spectrum, molar absorption coefficient in "
                      "L mol-1 cm-1 from 190 to 800 nm; ir: the broadened IR spectrum from 400 "
-                     "to 4000 cm-1."))],
+                     "to 4000 cm-1; bands: a periodic job's band structure, in eV relative to "
+                     "the valence-band maximum; dos: its density of states, total and per "
+                     "element. bands and dos are csv only."))],
                  format: Annotated[Literal["csv", "jcamp"], Query(description=(
                      "csv for text/csv, jcamp for JCAMP-DX (chemical/x-jcamp-dx)."))] = "csv",
                  ) -> Response:
@@ -206,7 +223,7 @@ def job_spectrum(job_id: str, ctx: Ctx, who: Who,
     otherwise the factor and width the IR tab starts with. Each file states its width, shift or
     factor in its header. 404 when the result has no finished excited states (for uv-vis), for
     example because its UV-Vis step failed, or no frequencies (for ir); 409 when the job has no
-    result."""
+    result, or for bands and dos when it is not a periodic job."""
     text = spectrum_text(ctx, _checked_id(job_id, "job"), kind, format)
     return Response(content=text.encode("utf-8"), media_type=SPECTRUM_TYPES[format])
 
@@ -288,6 +305,14 @@ def script_paper_download(ctx, job_id: str) -> ZipDownload:
 def job_paper_download(ctx, job_id: str) -> ZipDownload:
     if ctx.storage.spec(job_id).script is not None:
         return script_paper_download(ctx, job_id)
+    spec = ctx.storage.spec(job_id)
+    if spec.periodic is not None:
+        found = finished_periodic_result(ctx, job_id)
+        if found.status != "completed":
+            raise InvalidOperation(f"the calculation of job {job_id} failed, so there is "
+                                   "nothing to download for a paper")
+        return paper_download(spec.name, periodic_paper_zip(
+            job_id, spec.name, found, [u.note for u in spec.unvalidated_notes()]))
     result = finished_result(ctx, job_id)
     if result.status != "completed" and not result.keeps_ground_state:
         raise InvalidOperation(f"the calculation of job {job_id} failed, so there is nothing "

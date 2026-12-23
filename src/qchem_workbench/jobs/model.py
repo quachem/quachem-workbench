@@ -16,12 +16,14 @@ from ..core.bundle import check_job_contents
 from ..core.calculation import ResolvedCalculation
 from ..core.edit_history import EditHistory
 from ..core.molecule import Molecule
+from ..core.periodic import PeriodicJob
 from ..core.prepare import PrepareJob
 from ..core.qmmm_job import QmmmJob
 from ..core.script import ScriptJob
 from ..core.validation_status import (
     UnvalidatedCapability,
     custom_script_capabilities,
+    periodic_capabilities,
     preparation_capabilities,
     qmmm_capabilities,
     unvalidated_capabilities,
@@ -91,6 +93,9 @@ class JobSpec(BaseModel):
     # A protein preparation's request and structure file; such a job has no calculation,
     # script or molecule. Left out of job.json when None.
     prepare: PrepareJob | None = Field(default=None, exclude_if=lambda v: v is None)
+    # A periodic job's crystal or slab and its settings; such a job has no calculation, script
+    # or molecule. Left out of job.json when None.
+    periodic: PeriodicJob | None = Field(default=None, exclude_if=lambda v: v is None)
     target: str
     route: Route
     actor: str | None = None
@@ -128,6 +133,8 @@ class JobSpec(BaseModel):
             return qmmm_capabilities(self.calculation, self.qmmm)
         if self.prepare is not None:
             return preparation_capabilities()
+        if self.periodic is not None:
+            return periodic_capabilities(self.periodic)
         return unvalidated_capabilities(self.calculation, self.molecule.elements,
                                         (self.molecule.charge,), (len(self.molecule.elements),))
 
@@ -138,11 +145,13 @@ class JobSpec(BaseModel):
             if value is not None and value.utcoffset() is None:
                 raise ValueError(f"{name} must carry a time zone")
         check_job_contents(self.molecule, self.calculation, self.script, self.qmmm,
-                           self.prepare)
+                           self.prepare, self.periodic)
         return self
 
     @property
-    def kind(self) -> Literal["calculation", "script", "qmmm", "prepare-protein"]:
+    def kind(self) -> Literal["calculation", "script", "qmmm", "prepare-protein", "periodic"]:
+        if self.periodic is not None:
+            return "periodic"
         if self.prepare is not None:
             return "prepare-protein"
         if self.qmmm is not None:

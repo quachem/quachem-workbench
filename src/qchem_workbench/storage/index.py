@@ -42,6 +42,9 @@ def search_text(spec: JobSpec) -> str:
     script."""
     molecule = ((spec.molecule.name or "", spec.molecule.formula) if spec.molecule is not None
                 else ())
+    if spec.periodic is not None:
+        crystal = spec.periodic.structure
+        molecule = (crystal.name or "", crystal.formula, crystal.reduced_formula)
     script = (spec.script.name,) if spec.script is not None else ()
     fields = (spec.name, *molecule, *script, spec.job_id)
     return _FIELD_SEPARATOR.join(fields).casefold()

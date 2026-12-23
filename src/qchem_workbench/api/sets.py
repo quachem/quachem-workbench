@@ -14,6 +14,9 @@ from ..core.errors import InputError
 from ..core.isomers import IsomerInput, compare, result_isomer_input
 from ..core.methods import method_display
 from ..core.methods_text import set_citations, set_methods_paragraph
+from ..core.periodic_methods import periodic_citations, periodic_methods_paragraph
+from ..core.periodic_result import PeriodicResult
+from ..core.periodic_sets import compare_periodic
 from ..core.qmmm_compare import compare_qmmm
 from ..core.qmmm_methods import qmmm_citations, qmmm_methods_paragraph
 from ..core.qmmm_result import QmmmResult
@@ -149,6 +152,26 @@ def _qmmm_result(ctx, job_id: str) -> QmmmResult | None:
     return result if isinstance(result, QmmmResult) else None
 
 
+def _periodic_comparison(ctx, found) -> ComparisonOut:
+    """The comparison of a periodic set, with the methods text of its first completed result:
+    the compared jobs share a method, so the text differs only in the k-mesh."""
+    jobs = []
+    for j in found.jobs:
+        result = None
+        if j.state == JobState.FINISHED:
+            try:
+                result = read_job_result(ctx.storage.bundle_dir(j.job_id) / OUTPUT_DIR
+                                         / RESULT_FILE)
+            except (OSError, ValueError):
+                result = None
+        jobs.append((j.name, j.periodic.role if j.periodic else None, result))
+    done = [r for _, _, r in jobs if isinstance(r, PeriodicResult) and r.status == "completed"]
+    return ComparisonOut(
+        groups=[], gas_phase=None, periodic=compare_periodic(jobs), stand_in=False,
+        methods_paragraph=periodic_methods_paragraph(done[0]) if done else None,
+        citations=[dataclasses.asdict(c) for c in (periodic_citations(done[0]) if done else [])])
+
+
 def isomer_input(job, result: Result | None) -> IsomerInput:
     """One job of a set as the comparison reads it; a job without a completed result has no
     energies, and `pending` says whether one may still come."""
@@ -190,6 +213,8 @@ def set_comparison(set_id: str, ctx: Ctx, who: Who) -> ComparisonOut:
                              methods_paragraph=qmmm_methods_paragraph(done[0]) if done else None,
                              citations=[dataclasses.asdict(c) for c in
                                         (qmmm_citations(done[0]) if done else [])])
+    if found.kind == "periodic":
+        return _periodic_comparison(ctx, found)
     pairs = set_results(ctx, set_id, "energy comparison")
     done = [(j.name, r, uv_vis_display(ctx, j.job_id)) for j, r in pairs
             if r is not None and (r.status == "completed" or r.keeps_ground_state)]

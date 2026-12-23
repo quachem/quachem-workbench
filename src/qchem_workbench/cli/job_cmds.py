@@ -21,6 +21,7 @@ from ..core.calculation import resolve
 from ..core.errors import InputError, SettingError
 from ..core.inputfile import (
     JobInput,
+    crystal_file,
     load_job_input,
     prepare_payload,
     qmmm_payload,
@@ -38,6 +39,8 @@ from ..core.methods import METHODS
 from ..core.minimum import not_minimum_label
 from ..core.molecule import format_xyz
 from ..core.nmr_step import check_nmr_basis_covers
+from ..core.periodic_result import PeriodicResult
+from ..core.periodic_summary import periodic_summary_lines
 from ..core.qmmm import QmmmRequest
 from ..core.qmmm_job import prepare_qmmm_job
 from ..core.qmmm_methods import qmmm_methods_paragraph
@@ -45,6 +48,7 @@ from ..core.qmmm_result import QmmmResult
 from ..core.script import resolve_script
 from ..core.ts_settings import check_scan_atoms
 from ..core.units import HARTREE_TO_EV, HARTREE_TO_KJ_PER_MOL
+from ..structio.crystals import periodic_jobs
 from . import common
 from .client import ApiError, ServiceClient, ServiceUnavailable, parse_events
 from .common import (
@@ -155,6 +159,10 @@ def read_input(path: Path, as_json: bool,
                             {request.file: text.encode("utf-8"), **inputs}.items()}
         elif job.qmmm is not None:
             script_files = _qmmm_files(job, device)
+        elif job.periodic is not None:
+            periodic_jobs(job, device)
+            script_files = {c.file: base64.b64encode(crystal_file(job, c)).decode("ascii")
+                            for c in job.crystals if c.file is not None}
         elif job.prepare is not None:
             script_files = {job.prepare.structure: base64.b64encode(
                 prepare_payload(job)).decode("ascii")}
@@ -883,6 +891,15 @@ def result(job_id: Annotated[str, typer.Argument(help="Job ID")],
         emit(document("qcw.preparation-result.v1", **body), as_json,
              lambda: [typer.echo(line) for line in preparation_result_lines(body)])
         return
+    if body.get("kind") == "periodic":
+        found = PeriodicResult.model_validate(body["result"])
+        lines = [f"job {job_id}", *(f"  {line}" for line in dict.fromkeys(
+            [*body["unvalidated_notes"], *periodic_summary_lines(found)]))]
+        if body["methods_paragraph"]:
+            lines.append(body["methods_paragraph"])
+        emit(document("qcw.periodic-result.v1", **body), as_json,
+             lambda: [typer.echo(line) for line in lines])
+        return
     if body.get("kind") == "qmmm":
         result = QmmmResult.model_validate(body["result"])
         methods = qmmm_methods_paragraph(result)
@@ -1369,8 +1386,31 @@ def uv_vis_bands(job_id: Annotated[str, typer.Argument(help="Job ID")],
     emit(document("qcw.uv-vis-annotations.v1", job_id=job_id, annotations=saved), as_json, text)
 
 
-SpectrumKind = Literal["uv-vis", "ir"]
+SpectrumKind = Literal["uv-vis", "ir", "bands", "dos"]
 SpectrumFormat = Literal["csv", "jcamp"]
+
+
+@jobs_app.command("crystal", help="Write the final structure of a finished periodic job as a "
+                  "P 1 CIF, a VASP 5 POSCAR or extended XYZ. Without --out the file is printed. "
+                  "Example: qcw jobs crystal ID --format poscar --out POSCAR")
+def crystal(job_id: Annotated[str, typer.Argument(help="Job ID")],
+            fmt: Annotated[Literal["cif", "poscar", "extxyz"], typer.Option(
+                "--format", help="cif, poscar or extxyz")] = "cif",
+            out: Annotated[Path | None, typer.Option(
+                "--out", help="The file to write; without it the structure is printed")] = None,
+            force: ForceOption = False, as_json: JsonOption = False) -> None:
+    client = common.service(None, as_json)
+    route = f"{_url('jobs', job_id, 'crystal')}?format={fmt}"
+    if out is not None:
+        out = out.resolve()
+        size, _ = common.write_download(client, route, out, force, as_json)
+        emit(document("qcw.crystal.v1", job_id=job_id, format=fmt, path=str(out), bytes=size,
+                      text=None), as_json, lambda: typer.echo(f"wrote {out} ({size} bytes)"))
+        return
+    response = api(as_json, lambda: client.request("GET", route, raw=True))
+    emit(document("qcw.crystal.v1", job_id=job_id, format=fmt, path=None,
+                  bytes=len(response.content), text=response.text), as_json,
+         lambda: typer.echo(response.text, nl=False))
 
 
 @jobs_app.command("spectrum", help="Write a finished job's broadened spectrum as CSV or "
@@ -1381,7 +1421,7 @@ SpectrumFormat = Literal["csv", "jcamp"]
                   "uv-vis --format jcamp --out water.jdx")
 def spectrum(job_id: Annotated[str, typer.Argument(help="Job ID")],
              kind: Annotated[SpectrumKind, typer.Option(
-                 "--kind", help="uv-vis or ir")],
+                 "--kind", help="uv-vis or ir; bands or dos (CSV only) for a periodic job")],
              fmt: Annotated[SpectrumFormat, typer.Option(
                  "--format", help="csv or jcamp")] = "csv",
              out: Annotated[Path | None, typer.Option(
@@ -1657,9 +1697,31 @@ def print_methods(comparison: dict) -> None:
             typer.echo(f"{i}. {c['full']}")
 
 
+def periodic_comparison_lines(comparison: dict, unit: EnergyUnit = "kJ/mol") -> list[str]:
+    """A periodic set's comparison: the polymorph table, the adsorption energy or the reason
+    there is neither."""
+    lines = [comparison["reason"]] if comparison["reason"] else []
+    if table := comparison["polymorphs"]:
+        lines.append(f"{table['formula']}: energy per formula unit relative to the lowest")
+        for row in table["rows"]:
+            group = f" ({row['space_group']})" if row["space_group"] else ""
+            lines.append(f"  {row['name']}{group}: {_energy(row['relative_kj_per_mol'], unit)} "
+                         f"{unit}, {row['volume_per_formula_unit_angstrom3']:.2f} Å³")
+    if energy := comparison["adsorption"]:
+        lines.append(f"adsorption energy: {_energy(energy['kj_per_mol'], unit)} {unit} "
+                     f"({energy['ev']:.3f} eV); negative when the adsorbate binds")
+    lines += [f"  left out: {name} has no completed result" for name in comparison["left_out"]]
+    return lines
+
+
 def print_comparison(comparison: dict, unit: EnergyUnit = "kJ/mol") -> None:
     """The set's comparison as GET /sets/{set_id}/comparison gives it: each level of theory
     with its ranking sentence, warnings and a table in `unit`, then the set's methods text."""
+    if comparison.get("periodic"):
+        for line in periodic_comparison_lines(comparison["periodic"], unit):
+            typer.echo(line)
+        print_methods(comparison)
+        return
     typer.echo(comparison["gas_phase"])
     if comparison["stand_in"]:
         typer.echo("STAND-IN VALUES from the stub engine: no calculation was run, so they must "

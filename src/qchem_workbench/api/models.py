@@ -32,10 +32,15 @@ from pydantic import (
 from ..core.bundle import OUTPUT_DIR, RESULT_FILE
 from ..core.calculation import Device, Task
 from ..core.citations import Citation
+from ..core.crystal import LatticeParameters
 from ..core.gpu_memory import MAX_LIMIT_GB, MIN_LIMIT_GB
+from ..core.gth import BASIS_DISPLAY
 from ..core.ids import ID_PATTERN
 from ..core.isomers import IsomerGroup
 from ..core.methods import method_display
+from ..core.periodic import PeriodicJob, PeriodicTask
+from ..core.periodic_result import PeriodicResult
+from ..core.periodic_sets import PeriodicComparison
 from ..core.prepare_result import PreparationResult
 from ..core.progress import (
     TRAIL_ENERGIES,
@@ -43,6 +48,7 @@ from ..core.progress import (
     ProgressRecord,
     ProgressTrail,
     Stage,
+    periodic_stages,
     planned_stages,
     summary,
 )
@@ -53,6 +59,7 @@ from ..core.qmmm_result import QmmmResult
 from ..core.result import Failure, FailureReason, Result, Thermochemistry
 from ..core.script import FILE_NAME, INPUTS_MAX_BYTES, INPUTS_MAX_FILES, ScriptInput, ScriptJob
 from ..core.script_result import TRUST_LABEL, ScriptFailureReason, ScriptResult, read_job_result
+from ..core.setting import ResolvedSetting
 from ..core.spectrum import DEFAULT_FWHM_EV
 from ..core.spectrum_files import uv_vis_description
 from ..core.validation_status import UnvalidatedCapability
@@ -286,10 +293,14 @@ class ProgressOut(BaseModel):
 
 def progress_out(record: ProgressRecord, trail: ProgressTrail, task: str,
                  history: Sequence[StateEntry], measured_at: datetime,
-                 uv_vis: bool = False, nmr: bool = False) -> ProgressOut:
+                 uv_vis: bool = False, nmr: bool = False,
+                 periodic: PeriodicJob | None = None) -> ProgressOut:
     """The latest progress of a running job, with its place among the job's stages, from the
-    trail the job manager keeps; uv_vis and nmr: the job has a UV-Vis or an NMR step."""
-    stages = planned_stages(task, uv_vis, nmr)
+    trail the job manager keeps; uv_vis and nmr: the job has a UV-Vis or an NMR step; periodic:
+    a periodic job, whose stages follow from its own settings."""
+    stages = (planned_stages(task, uv_vis, nmr) if periodic is None else periodic_stages(
+        periodic.resolved.task, periodic.resolved.bands,
+        periodic.resolved.band_gap is not None))
     started = [h.at for h in history if h.state == JobState.RUNNING]
     return ProgressOut(**record.model_dump(exclude={"schema_version"}), summary=summary(record),
                        stage_index=(stages.index(record.stage) + 1 if record.stage in stages
@@ -304,6 +315,9 @@ def view_progress(view: JobView) -> ProgressOut | None:
     if view.progress is None or view.trail is None or view.viewed_at is None:
         return None
     calc = view.spec.calculation
+    if view.spec.periodic is not None:
+        return progress_out(view.progress, view.trail, "", view.status.history, view.viewed_at,
+                            periodic=view.spec.periodic)
     if calc is None:  # a script job
         return progress_out(view.progress, view.trail, "script", view.status.history,
                             view.viewed_at)
@@ -312,7 +326,47 @@ def view_progress(view: JobView) -> ProgressOut | None:
                         nmr=calc.nmr is not None)
 
 
-JobKind = Literal["calculation", "script", "qmmm", "prepare-protein"]
+JobKind = Literal["calculation", "script", "qmmm", "prepare-protein", "periodic"]
+
+
+class PeriodicSummaryOut(BaseModel):
+    """What a periodic job computes: its crystal or slab and its resolved settings."""
+
+    task: PeriodicTask
+    name: str | None
+    formula: str = Field(description="The formula of the whole cell, in Hill order.")
+    reduced_formula: str
+    atoms: int
+    slab: bool
+    fixed_atoms: int
+    role: Literal["combined", "slab", "adsorbate"] | None = Field(description=(
+        "The job's part in an adsorption energy; null outside one."))
+    lattice: LatticeParameters
+    method_display: str
+    kmesh: tuple[int, int, int]
+    kmesh_capped: bool = Field(description=(
+        "True when the k-point density asked for more than 12 points along a direction and the "
+        "mesh was limited to 12."))
+    bands: bool
+    band_gap_display: str | None = Field(description=(
+        "The band-gap step's method and mesh, such as \"HSE06, 4 × 4 × 4 k-mesh\"; null without "
+        "the step."))
+    settings: dict[str, ResolvedSetting]
+    settings_band_gap: dict[str, ResolvedSetting] | None
+
+
+def periodic_summary(job: PeriodicJob) -> PeriodicSummaryOut:
+    s, r = job.structure, job.resolved
+    step = r.band_gap_method
+    return PeriodicSummaryOut(
+        task=r.task, name=s.name, formula=s.formula, reduced_formula=s.reduced_formula,
+        atoms=len(s.elements), slab=s.is_slab, fixed_atoms=len(s.fixed_atoms), role=job.role,
+        lattice=s.lattice_parameters(),
+        method_display=f"{r.method.display}/{BASIS_DISPLAY[r.value('basis')]}",
+        kmesh=r.value("kmesh"), kmesh_capped=r.kmesh_capped, bands=r.bands,
+        band_gap_display=None if step is None else (
+            f"{step.display}, {' × '.join(str(n) for n in r.band_gap['kmesh'].value)} k-mesh"),
+        settings=r.settings, settings_band_gap=r.band_gap)
 
 
 class ScriptSummaryOut(BaseModel):
@@ -339,7 +393,10 @@ class JobOut(BaseModel):
         "the researcher's own PySCF script (script), whose task, method, basis and "
         "method_display are null. qmmm: a QM/MM calculation on a protein system, whose task, "
         "method and basis are its quantum region's and which has no molecule. prepare-protein: a "
-        "protein preparation, whose task, method and basis are null."))
+        "protein preparation, whose task, method and basis are null. periodic: a calculation on a "
+        "crystal or slab (periodic), whose task is null."))
+    periodic: PeriodicSummaryOut | None = Field(default=None, description=(
+        "The crystal and settings of a periodic job; null for other jobs."))
     script: ScriptSummaryOut | None = Field(description=(
         "The script of a script job; null for a calculation."))
     target: str
@@ -523,6 +580,12 @@ def job_out(view: JobView, storage: FolderStorage,
                                           if calc.uv_vis is not None else None)}
         provisional = (spec.qmmm.resolved(calc).provisional_defaults()
                        if spec.qmmm is not None else calc.provisional_defaults())
+    elif spec.periodic is not None:
+        r = spec.periodic.resolved
+        calculation = {"task": None, "method": r.value("method"), "basis": r.value("basis"),
+                       "method_display": periodic_summary(spec.periodic).method_display,
+                       "uv_vis_display": None}
+        provisional = r.provisional_defaults()
     else:
         calculation = {"task": None, "method": None, "basis": None, "method_display": None,
                        "uv_vis_display": None}
@@ -532,6 +595,7 @@ def job_out(view: JobView, storage: FolderStorage,
         job_id=spec.job_id, project_id=spec.project_id, project_name=project_name,
         set_id=spec.set_id, set_name=set_name, name=spec.name, kind=spec.kind,
         script=script_summary(script) if script is not None else None,
+        periodic=periodic_summary(spec.periodic) if spec.periodic is not None else None,
         target=spec.target, **calculation,
         route=spec.route, actor=spec.actor,
         created_at=spec.created_at, state=status.state, outcome=status.outcome,
@@ -858,7 +922,40 @@ class PreparationResultOut(BaseModel):
     result: PreparationResult
 
 
-AnyResultOut = Annotated[ResultOut | ScriptResultOut | QmmmResultOut | PreparationResultOut,
+class PeriodicResultOut(BaseModel):
+    """A periodic job's result: the energy, the structure, the band edges and densities of states
+    of a crystal or slab, with the labels and the methods paragraph that go with it."""
+
+    kind: Literal["periodic"] = "periodic"
+    job_id: str
+    unvalidated_notes: list[str] = Field(description=(
+        "The notes of the job's unvalidated capabilities, such as \"Periodic DFT is "
+        "unvalidated. Please check your work.\" (docs/validation-status.md)."))
+    labels: list[str] = Field(description=(
+        "The sentences that go with the result wherever it is shown, first \"Periodic solid\" or "
+        "\"Periodic slab\"."))
+    methods_paragraph: str | None = Field(description="Null for a failed result.")
+    citations: list[Citation]
+    result: PeriodicResult
+
+
+class PeriodicCheckIn(BaseModel):
+    """A job input with a [periodic] table and the crystal files it names."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    input_toml: str = Field(min_length=1, max_length=MAX_INPUT_CHARS)
+    script_files: ScriptFiles = Field(default_factory=dict, max_length=MAX_SCRIPT_FILES)
+
+
+class PeriodicCheckOut(BaseModel):
+    problem: str | None = Field(description="Why a submission would be refused, or null.")
+    jobs: list[PeriodicSummaryOut] = Field(description=(
+        "The jobs a submission would create, in order; empty when it would be refused."))
+
+
+AnyResultOut = Annotated[ResultOut | ScriptResultOut | QmmmResultOut | PreparationResultOut
+                         | PeriodicResultOut,
                          Field(discriminator="kind")]
 
 
@@ -1419,12 +1516,15 @@ class ComparisonOut(BaseModel):
 
     groups: list[IsomerGroup]
     gas_phase: Literal["All results are gas-phase values."] | None = Field(description=(
-        "The phase statement of a gas-phase set; null for a QM/MM set, whose comparison is in "
-        "qmmm."))
+        "The phase statement of a gas-phase set; null for a QM/MM or periodic set, whose "
+        "comparison is in qmmm or periodic."))
     qmmm: QmmmComparison | None = Field(default=None, description=(
         "A QM/MM set's comparison: one group per partition hash, each job's total energy "
         "relative to the lowest of its group in kJ/mol, labelled one structure each; null for "
         "other sets."))
+    periodic: PeriodicComparison | None = Field(default=None, description=(
+        "A periodic set's comparison: polymorph energies per formula unit, or an adsorption "
+        "energy, or the reason there is none; null for other sets."))
     stand_in: bool = Field(description="True when the stub engine wrote any of the results: "
                                        "their values are stand-ins and no calculation was run.")
     methods_paragraph: str | None = Field(description=(
