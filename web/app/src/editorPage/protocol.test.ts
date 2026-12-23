@@ -48,3 +48,13 @@ describe("isEditorExportMessage", () => {
     expect(isEditorExportMessage(data)).toBe(ok);
   });
 });
+
+describe("scene messages", () => {
+  it("accepts a scene count and a list of structures, and refuses a structure without its text", async () => {
+    const { isEditorMessage } = await import("./protocol");
+    expect(isEditorMessage({ type: "qcw:editor-scene", count: 3 })).toBe(true);
+    expect(isEditorMessage({ type: "qcw:editor-scene", count: -1 })).toBe(false);
+    expect(isEditorMessage({ type: "qcw:editor-use-all", structures: [{ xyz: "1\n\nO 0 0 0\n", name: null, charge: 0 }] })).toBe(true);
+    expect(isEditorMessage({ type: "qcw:editor-use-all", structures: [{ name: "x", charge: 0 }] })).toBe(false);
+  });
+});

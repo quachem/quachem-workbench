@@ -16,7 +16,7 @@ import { ErrorNote, Marking } from "../ui/Badges";
 import { ConfirmDialog } from "../ui/Dialog";
 import type { EditorSessionIn, StructureIn } from "@qcw/editor";
 import { editedOrigin, EditorDialog } from "../editor/EditorDialog";
-import { fromFragments, withArrivingName, withEditedStructure, type DraftMolecule } from "./draft";
+import { fromFragments, sceneMolecules, withArrivingName, withEditedStructure, type DraftMolecule } from "./draft";
 import { FragmentChoice } from "./FragmentChoice";
 import { compoundPage, NameMatches } from "./NameMatches";
 import { SketchDialog } from "./SketchDialog";
@@ -29,6 +29,19 @@ export const FILE_FORMATS: Record<string, PrepareIn["format"]> = {
 
 /** The service reads structure files of up to 1,000,000 characters. */
 export const MAX_FILE_BYTES = 1_000_000;
+/** The 3D editor opens files of up to 12,000,000 characters (api/editor_models.py). */
+export const MAX_EDITOR_FILE_BYTES = 12_000_000;
+
+/** True for a file the 3D editor opens instead of the preparation route: a crystal (CIF, POSCAR,
+ *  CONTCAR, extended XYZ), an mmCIF file, or a PDB file with ATOM records, which has residues. */
+export function opensInEditor(filename: string, text: string): boolean {
+  const name = filename.split(/[\\/]/).pop() ?? filename;
+  const ext = name.toLowerCase().split(".").pop() ?? "";
+  if (/^(POSCAR|CONTCAR)([._].*)?$/i.test(name)) return true;
+  if (["cif", "mmcif", "vasp", "poscar", "extxyz"].includes(ext)) return true;
+  if (ext === "pdb" || ext === "ent") return /^ATOM {2}/m.test(text);
+  return false;
+}
 
 export const LOOKUP_NOTICE = "Looking a name up sends the name you type to PubChem (NCBI, the US National " +
   "Library of Medicine) over HTTPS, to find its structure. SMILES strings, sketches and " +
@@ -172,9 +185,18 @@ export function MoleculeSources({ m, position = 1, onChange, onReplace, lookupRe
   const readFile = async (file: File) => {
     setFileProblem(null);
     prepare.reset();
+    if (file.size <= MAX_EDITOR_FILE_BYTES) {
+      const text = await file.text();
+      if (opensInEditor(file.name, text)) {
+        // Proteins and crystals keep their residues or lattice in the 3D editor, which writes
+        // the structure back to the form.
+        setEditing({ file: { name: file.name, text } });
+        return;
+      }
+    }
     const format = formatOf(file.name);
     if (format === null) {
-      setFileProblem(`${file.name}: the workbench reads XYZ, MOL, SDF and PDB files.`);
+      setFileProblem(`${file.name}: the workbench reads XYZ, MOL, SDF, PDB, mmCIF, CIF, POSCAR and extended XYZ files.`);
       return;
     }
     if (file.size > MAX_FILE_BYTES) {
@@ -256,8 +278,8 @@ export function MoleculeSources({ m, position = 1, onChange, onReplace, lookupRe
       <div className="mt-3 mb-1.5">
         <p className="mb-1.5 text-[13px] font-medium text-foreground">Or start from</p>
         {/* The native file input is hidden; the Upload a file button opens its dialog. */}
-        <input id={ids.file} ref={fileInput} type="file" accept=".xyz,.mol,.sdf,.sd,.pdb,.ent" className="hidden" tabIndex={-1}
-          aria-label="Read a structure file (XYZ, MOL, SDF or PDB)"
+        <input id={ids.file} ref={fileInput} type="file" accept=".xyz,.mol,.sdf,.sd,.pdb,.ent,.cif,.mmcif,.vasp,.poscar,.extxyz,POSCAR,CONTCAR" className="hidden" tabIndex={-1}
+          aria-label="Read a structure file (XYZ, MOL, SDF, PDB, mmCIF, CIF, POSCAR or extended XYZ)"
           onChange={(e) => { const f = e.target.files?.[0]; setFileName(f?.name ?? null); if (f) void readFile(f); }} />
         <div className="grid grid-cols-[repeat(auto-fit,minmax(10.5rem,1fr))] gap-2">
           <Button type="button" variant="source" aria-describedby={`${ids.file}-formats`} onClick={() => fileInput.current?.click()}>
@@ -269,7 +291,7 @@ export function MoleculeSources({ m, position = 1, onChange, onReplace, lookupRe
         </div>
       </div>
       {fileName && <Hint>Chosen file: <span className="font-mono">{fileName}</span></Hint>}
-      <Hint id={`${ids.file}-formats`}>Files: XYZ, MOL, SDF or PDB.</Hint>
+      <Hint id={`${ids.file}-formats`}>Files: XYZ, MOL, SDF or PDB; proteins (PDB, mmCIF) and crystals (CIF, POSCAR, extended XYZ) open in the 3D editor.</Hint>
       <Hint>Structure files and sketches are read on this computer with RDKit; nothing is sent elsewhere.</Hint>
       <div className="my-2 flex flex-wrap items-center gap-2">
         <label htmlFor={ids.name} className="font-medium">Look up a name</label>
@@ -307,7 +329,8 @@ export function MoleculeSources({ m, position = 1, onChange, onReplace, lookupRe
       )}
       {editing && (
         <EditorDialog open={editing} onClose={() => setEditing(null)}
-          onUse={(edited) => { setEditing(null); clearFile(); onChange(withEditedStructure(m, edited, editedOrigin(edited.log))); }} />
+          onUse={(edited) => { setEditing(null); clearFile(); onChange(withEditedStructure(m, edited, editedOrigin(edited.log))); }}
+          onUseAll={(structures) => { setEditing(null); clearFile(); onReplace(sceneMolecules(structures)); }} />
       )}
       {sketching && (
         <SketchDialog initial={sketchStart} onClose={() => setSketching(false)}

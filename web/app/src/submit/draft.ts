@@ -169,6 +169,15 @@ export function fromFragments(_base: DraftMolecule, fragments: readonly Fragment
   }));
 }
 
+/** Every structure of an editor scene as its own molecule, so the form submits them as one job
+ *  set: conformers, or the structures of a reaction. */
+export function sceneMolecules(structures: readonly { xyz: string; name: string | null; charge: number }[]): DraftMolecule[] {
+  return structures.map((s, i) => ({
+    ...emptyMolecule(), charge: String(s.charge), name: s.name ?? `structure ${i + 1}`, nameTyped: s.name !== null,
+    kind: "xyz" as const, text: s.xyz, origin: `Structure ${i + 1} of ${structures.length} from the 3D editor's scene.`,
+  }));
+}
+
 export function xyzAtomCount(text: string): number {
   return text.split(/\r?\n/).map((l) => l.trim().split(/\s+/))
     .filter((p) => p.length >= 4 && /^[A-Za-z]{1,3}$/.test(p[0]!) && p.slice(1, 4).every((v) => Number.isFinite(Number(v))))

@@ -29,6 +29,30 @@ function EditorPage() {
   const state = useRef<EditorStateOut | null>(null);
   const busy = useRef(false);
 
+  const useAll = useCallback(async () => {
+    const current = state.current;
+    if (!current || busy.current) return;
+    busy.current = true;
+    try {
+      const structures = [];
+      for (let i = 1; i <= current.structures.length; i++) {
+        const s = current.structures[i - 1]!;
+        if (s.v1_issues.length > 0) {
+          post({ type: "qcw:editor-error", message: `The workbench cannot use structure ${i} (${s.name ?? "unnamed"}) in a job: ${s.v1_issues.join("; ")}.` });
+          return;
+        }
+        const file = await client.writeFile(current.session_id, "xyz", i);
+        structures.push({ xyz: file.text, name: s.name ?? null, charge: s.charge });
+      }
+      post({ type: "qcw:editor-use-all", structures });
+    } catch (error) {
+      post({ type: "qcw:editor-error",
+        message: `The workbench service could not export the structures: ${error instanceof Error ? error.message : String(error)}` });
+    } finally {
+      busy.current = false;
+    }
+  }, [client]);
+
   const use = useCallback(async () => {
     const current = state.current;
     if (!current || busy.current) return;
@@ -42,7 +66,7 @@ function EditorPage() {
         return;
       }
       post({ type: "qcw:editor-use", molecule: exported.molecule, xyz: exported.xyz, log: exported.log, name: active?.name ?? null,
-        start: exported.start, start_charge: exported.start_charge });
+        start: exported.start, start_charge: exported.start_charge, has_metal: active?.has_metal ?? false });
     } catch (error) {
       post({ type: "qcw:editor-error",
         message: `The workbench service could not export the structure: ${error instanceof Error ? error.message : String(error)}` });
@@ -55,17 +79,18 @@ function EditorPage() {
     const listen = (event: MessageEvent) => {
       if (event.origin !== location.origin || event.source !== window.parent) return;
       if (isEditorOpenMessage(event.data)) setOpen({ session_id: event.data.session_id });
-      else if (isEditorExportMessage(event.data)) void use();
+      else if (isEditorExportMessage(event.data)) void (event.data.all ? useAll() : use());
     };
     window.addEventListener("message", listen);
     if (framed) post({ type: "qcw:editor-ready" });
     return () => window.removeEventListener("message", listen);
-  }, [use]);
+  }, [use, useAll]);
 
   // Each session the page shows is reported once, which also tells the dialog that Use this
   // structure can export it.
   const onChange = useCallback((next: EditorStateOut) => {
     if (state.current?.session_id !== next.session_id) post({ type: "qcw:editor-session", session_id: next.session_id });
+    if (state.current?.structures.length !== next.structures.length) post({ type: "qcw:editor-scene", count: next.structures.length });
     state.current = next;
   }, []);
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { draftProblems, emptyMolecule, fromFragments, moleculeProblem, toNmrSetSubmission, toSubmission, withArrivingName, withKind, withTypedName, withEditedStructure, withTypedText, xyzAtomCount, type Draft } from "./draft";
+import { draftProblems, emptyMolecule, fromFragments, moleculeProblem, sceneMolecules, toNmrSetSubmission, toSubmission, withArrivingName, withKind, withTypedName, withEditedStructure, withTypedText, xyzAtomCount, type Draft } from "./draft";
 
 const NITROGEN = { schema_version: 1 as const, elements: ["N"], coordinates_angstrom: [[0, 0, 0]] as [number, number, number][], charge: 0, multiplicity: 1, bonds: [] };
 const HISTORY = { log: "element O, 1  # typed\n", start: NITROGEN, startCharge: 0, endCharge: 0 };
@@ -229,5 +229,14 @@ describe("an NMR set from the New job form", () => {
 
   it("is an ordinary submission without the conformer search", () => {
     expect(toNmrSetSubmission(draft({ nmr: { enabled: true, method: null, conformerSearch: false } }))).toBeNull();
+  });
+});
+
+
+describe("sceneMolecules", () => {
+  it("makes one xyz molecule of each scene structure, named by the structure or its position", () => {
+    const out = sceneMolecules([{ xyz: "1\n\nO 0 0 0\n", name: "butane conformer 1", charge: 0 }, { xyz: "1\n\nO 0 0 1\n", name: null, charge: -1 }]);
+    expect(out.map((m) => [m.name, m.kind, m.charge, m.nameTyped])).toEqual([["butane conformer 1", "xyz", "0", true], ["structure 2", "xyz", "-1", false]]);
+    expect(out[1]!.origin).toBe("Structure 2 of 2 from the 3D editor's scene.");
   });
 });

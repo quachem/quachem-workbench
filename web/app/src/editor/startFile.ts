@@ -19,6 +19,12 @@ export function recordJson(r: StructureRecord): string {
     ["bonds", r.bonds == null ? "null" : rows(r.bonds)],
     ["parent_hash", JSON.stringify(r.parent_hash ?? null)],
   ];
+  // Record version 2 adds residues, names, groups and a lattice; each is written only when the
+  // record has it, so a version-1 record is written as before.
+  for (const key of ["atom_names", "residue_index", "residues", "b_factors", "groups", "lattice", "pbc", "bond_images"] as const) {
+    const value = (r as Record<string, unknown>)[key];
+    if (value !== undefined && value !== null) fields.push([key, JSON.stringify(value)]);
+  }
   return `{\n${fields.map(([k, v]) => `  "${k}": ${v}`).join(",\n")}\n}\n`;
 }
 

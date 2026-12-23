@@ -8,7 +8,7 @@ import { ApiError } from "../api/port";
 import type { NameLookupOut } from "../api/types";
 import { ApiProvider } from "../app/api-context";
 import { emptyMolecule, type DraftMolecule } from "./draft";
-import { compoundPage, LOOKUP_NOTICE, LOOKUP_OFF_NOTICE, lookupProblem, MoleculeSources } from "./MoleculeSources";
+import { compoundPage, LOOKUP_NOTICE, LOOKUP_OFF_NOTICE, lookupProblem, MoleculeSources, opensInEditor } from "./MoleculeSources";
 
 const ACETALDEHYDE_MATCH = { cid: 177, title: "Acetaldehyde", smiles: "CC=O", formula: "C2H4O", charge: 0,
   url: "https://pubchem.ncbi.nlm.nih.gov/compound/177",
@@ -171,11 +171,33 @@ describe("structure files", () => {
     const spy = vi.spyOn(api, "prepareMolecule");
     const user = userEvent.setup({ applyAccept: false });
     const input = await screen.findByLabelText(/Read a structure file/);
-    await user.upload(input, file("a.cif", "data_x"));
-    expect((await screen.findByRole("alert")).textContent).toBe("a.cif: the workbench reads XYZ, MOL, SDF and PDB files.");
+    await user.upload(input, file("a.mol2", "data_x"));
+    expect((await screen.findByRole("alert")).textContent).toBe("a.mol2: the workbench reads XYZ, MOL, SDF, PDB, mmCIF, CIF, POSCAR and extended XYZ files.");
     await user.upload(input, file("big.sdf", "x".repeat(1_000_001)));
     expect((await screen.findByRole("alert")).textContent).toBe("big.sdf is larger than 1 MB, more than a structure file needs.");
     expect(spy).not.toHaveBeenCalled();
+  });
+});
+
+describe("proteins and crystals", () => {
+  const file = (name: string, text: string) => new File([text], name, { type: "text/plain" });
+  it("opens a .cif file chosen in the form in the 3D editor dialog", async () => {
+    const { api } = setup();
+    const prepare = vi.spyOn(api, "prepareMolecule");
+    const open = vi.spyOn(api, "openEditorSession");
+    const user = userEvent.setup({ applyAccept: false });
+    await user.upload(await screen.findByLabelText(/Read a structure file/), file("nacl.cif", "data_NaCl\n_atom_site_fract_x\n"));
+    expect(await screen.findByTitle("3D editor")).toBeTruthy();
+    await waitFor(() => expect(open).toHaveBeenCalledWith({ file: { name: "nacl.cif", text: "data_NaCl\n_atom_site_fract_x\n" } }));
+    expect(prepare).not.toHaveBeenCalled();
+  });
+
+  it("sends a PDB file with ATOM records to the editor and one without to the preparation route", () => {
+    expect(opensInEditor("1l2y.pdb", "ATOM      1  N   ASN A   1")).toBe(true);
+    expect(opensInEditor("ligand.pdb", "HETATM    1  C1  LIG A   1")).toBe(false);
+    expect(opensInEditor("POSCAR", "")).toBe(true);
+    expect(opensInEditor("CONTCAR_relaxed", "")).toBe(true);
+    expect(opensInEditor("w.xyz", "")).toBe(false);
   });
 });
 

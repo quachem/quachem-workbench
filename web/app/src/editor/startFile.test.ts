@@ -26,3 +26,14 @@ describe("the starting structure's file", () => {
       name: "start.xyz", text: "1\n\nO 0 0 0\n", command: "qcw edit run start.xyz --charge 2 --replay edits.log", hasBondOrders: false });
   });
 });
+
+describe("record version 2", () => {
+  it("writes groups and a lattice when the record has them, and nothing more for version 1", async () => {
+    const { recordJson } = await import("./startFile");
+    const base = { schema_version: 1 as const, name: "x", elements: ["He"], coordinates_angstrom: [[0, 0, 0]] as [number, number, number][],
+      charge: 0, multiplicity: 1, bonds: null, parent_hash: null };
+    expect(recordJson(base)).not.toContain("lattice");
+    const v2 = JSON.parse(recordJson({ ...base, schema_version: 2, groups: { fixed: [0] }, lattice: [[3, 0, 0], [0, 3, 0], [0, 0, 3]] }));
+    expect([v2.groups, v2.lattice]).toEqual([{ fixed: [0] }, [[3, 0, 0], [0, 3, 0], [0, 0, 3]]]);
+  });
+});
