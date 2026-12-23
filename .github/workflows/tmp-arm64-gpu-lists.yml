@@ -6,7 +6,7 @@ name: arm64 gpu lists (temporary)
 on:
   push:
     branches: [arm64-gh200]
-    paths: [".github/workflows/tmp-arm64-gpu-lists.yml", "container/engine/apt-packages-build.txt"]
+    paths: [".github/workflows/tmp-arm64-gpu-lists.yml", "container/engine/apt-packages-build.txt", "scripts/apt-debs.sh"]
 
 permissions:
   contents: read

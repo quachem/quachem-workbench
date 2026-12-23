@@ -69,12 +69,19 @@ until apt-get update -qq >/dev/null 2>&1; do
   echo "apt-get update failed (attempt $attempt); retrying in 60 s" >&2
   attempt=$((attempt + 1)); sleep 60
 done
+# The Inst line of an upgrade can end with the packages it breaks until they are upgraded too
+# ("Inst gcc-14-base [old] (new ... [arm64]) [libgcc-s1:arm64 ]"), so the trailing list is
+# allowed.
 # Filename and SHA-256 of one package version from the indexes, or nothing.
 file() { apt-cache show "$1" 2>/dev/null | awk "/^Filename:/ {f=\$2} /^SHA256:/ {s=\$2} /^$/ {if (f) exit} END {if (f && s) print f, s}"; }
 if [ "$mode" = closure ]; then
   pins="$(printf "%s\n" "$input" | grep -v "^#" | grep .)"
-  plan="$(apt-get install -s -y --no-install-recommends $pins | sed -n "s/^Inst \([^ ]*\) \(\[[^]]*\] \)\?(\([^ ]*\) .*\[\([^]]*\)\])$/\1 \3 \4/p")"
+  plan="$(apt-get install -s -y --no-install-recommends $pins | sed -n "s/^Inst \([^ ]*\) \(\[[^]]*\] \)\?(\([^ ]*\) .*\[\([^]]*\)\])\( \[[^]]*\]\)\?$/\1 \3 \4/p")"
   [ -n "$plan" ] || { echo "apt plans no packages" >&2; exit 1; }
+  # Every Inst line must have been read, or the list would miss a package.
+  insts="$(apt-get install -s -y --no-install-recommends $pins | grep -c "^Inst ")"
+  [ "$insts" = "$(printf "%s\n" "$plan" | grep -c .)" ] \
+    || { echo "apt plans $insts packages, and only some Inst lines were read" >&2; exit 1; }
   printf "%s\n" "$plan" | while read -r name version arch; do
     found="$(file "$name:$arch=$version")"
     [ -n "$found" ] || found="$(file "$name=$version")"
