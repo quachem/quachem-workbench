@@ -23,6 +23,7 @@ Each release has one entry, newest first, written from its GitHub release notes.
 - Crystals in the editor: the unit cell and its images, bonds across cell faces, `cell`, `wrap`, `spacegroup` (spglib), `primitive`, `conventional`, `supercell`, `slab` and `kpoints`. Tests: `tests/unit/editor/test_crystal_commands.py`, `tests/unit/structio/test_crystal_files.py`.
 - `conformers` adds RDKit conformers to the scene, and Use all structures submits a scene as a job set. Proteins and crystals chosen in the New job form open in the 3D editor.
 - The viewer draws atoms and bonds as instanced meshes and sends only changed structures, for structures up to the editor's 20,000 atoms. The editor's scale on large structures has not been measured yet.
+- The app fits a phone-width screen. Below 768 px a Sections button opens the section list, the header shows the worst connection state with a count of the others, and the result and set tables scroll sideways inside their own box, so the page keeps the window's width. Tests: `web/app/src/app/Layout.test.tsx`, `web/app/e2e/narrow.spec.ts`.
 
 ### Behaviour changes
 

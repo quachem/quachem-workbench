@@ -23,6 +23,7 @@ import { ErrorNote, Marking } from "../ui/Badges";
 import { downloadText } from "../ui/download";
 import { setSpectraCsv } from "../chem/export";
 import { niceTicks, niceTop, RangeControls, tickLabel, useMeasuredWidth, ZoomSurface, type Range } from "../ui/chart";
+import { TableScroll } from "../ui/TableScroll";
 
 const PAD = { left: 64, right: 16, top: 12, bottom: 40 };
 const FULL: Range = { from: 400, to: 4000 };
@@ -257,19 +258,21 @@ export function SetSpectra({ setId, results }: { setId: string; results: readonl
       <ErrorNote error={match.error} />
       {match.data && match.variables && (
         <>
-          <table className="rows mt-3" aria-label="Match with the measured spectrum">
-            <caption className="py-1 text-left text-xs text-muted-foreground">Compared with {match.variables.label}, scale factor {match.variables.body.factor}, line width {match.variables.body.fwhm} cm⁻¹</caption>
-            <thead><tr><th className="num">Rank</th><th>Molecule</th><th className="num" title="Provisional until a chemist reviews how the workbench computes it.">Match score (0 to 1)</th></tr></thead>
-            <tbody>
-              {match.data.rows.map((r, i) => (
-                <tr key={r.job_id}>
-                  <td className="num">{r.score === null ? "" : i + 1}{r.job_id === match.data.best_job_id && <> <span className="ml-1 rounded-full bg-ok-bg px-2 py-0.5 font-sans text-xs text-ok">best match</span></>}</td>
-                  <td>{r.name}</td>
-                  <td className="num">{r.score === null ? r.reason : r.score.toFixed(2)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <TableScroll>
+            <table className="rows mt-3" aria-label="Match with the measured spectrum">
+              <caption className="py-1 text-left text-xs text-muted-foreground">Compared with {match.variables.label}, scale factor {match.variables.body.factor}, line width {match.variables.body.fwhm} cm⁻¹</caption>
+              <thead><tr><th className="num">Rank</th><th>Molecule</th><th className="num" title="Provisional until a chemist reviews how the workbench computes it.">Match score (0 to 1)</th></tr></thead>
+              <tbody>
+                {match.data.rows.map((r, i) => (
+                  <tr key={r.job_id}>
+                    <td className="num">{r.score === null ? "" : i + 1}{r.job_id === match.data.best_job_id && <> <span className="ml-1 rounded-full bg-ok-bg px-2 py-0.5 font-sans text-xs text-ok">best match</span></>}</td>
+                    <td>{r.name}</td>
+                    <td className="num">{r.score === null ? r.reason : r.score.toFixed(2)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableScroll>
           {match.data.best_note && <p className="my-2">{match.data.best_note}</p>}
           <Hint>{match.data.explanation}</Hint>
           <Hint>{match.data.note}</Hint>

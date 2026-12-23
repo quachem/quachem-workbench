@@ -22,6 +22,7 @@ import { ScriptReview, timeLimitText } from "../ui/ScriptReview";
 import { Tabs } from "../ui/Tabs";
 import { UnvalidatedNotes } from "../ui/UnvalidatedNotes";
 import { RunsIn } from "./ResultPanels";
+import { TableScroll } from "../ui/TableScroll";
 
 export const TRUST_LABEL: ScriptResultOut["trust_label"] = "Computed by your script";
 
@@ -94,20 +95,24 @@ function ReportedValues({ job, out }: { job: JobOut; out: ScriptResultOut }) {
   return (
     <>
       {energies.length > 0 && (
-        <table className="rows" aria-label="Reported energies">
-          <thead><tr><th>Label</th><th>Method</th><th className="num">Energy (hartree)</th><th className="num">Relative to the lowest (kJ/mol)</th></tr></thead>
-          <tbody>{energies.map((e, i) => (
-            <tr key={`${e.label}-${i}`}><td>{e.label}</td><td>{e.method ?? "not stated"}</td>
-              <td className="num">{formatHartree(e.energy_hartree).replace(" hartree", "")}</td>
-              <td className="num">{formatRelative((e.energy_hartree - lowest) * HARTREE_TO_KJ_PER_MOL, "kJ/mol").replace(" kJ/mol", "")}</td></tr>
-          ))}</tbody>
-        </table>
+        <TableScroll>
+          <table className="rows" aria-label="Reported energies">
+            <thead><tr><th>Label</th><th>Method</th><th className="num">Energy (hartree)</th><th className="num">Relative to the lowest (kJ/mol)</th></tr></thead>
+            <tbody>{energies.map((e, i) => (
+              <tr key={`${e.label}-${i}`}><td>{e.label}</td><td>{e.method ?? "not stated"}</td>
+                <td className="num">{formatHartree(e.energy_hartree).replace(" hartree", "")}</td>
+                <td className="num">{formatRelative((e.energy_hartree - lowest) * HARTREE_TO_KJ_PER_MOL, "kJ/mol").replace(" kJ/mol", "")}</td></tr>
+            ))}</tbody>
+          </table>
+        </TableScroll>
       )}
       {values.length > 0 && (
-        <table className="rows mt-4" aria-label="Reported values">
-          <thead><tr><th>Label</th><th>Value</th><th>Unit</th></tr></thead>
-          <tbody>{values.map((v, i) => <tr key={`${v.label}-${i}`}><td>{v.label}</td><td>{String(v.value)}</td><td>{v.unit ?? ""}</td></tr>)}</tbody>
-        </table>
+        <TableScroll>
+          <table className="rows mt-4" aria-label="Reported values">
+            <thead><tr><th>Label</th><th>Value</th><th>Unit</th></tr></thead>
+            <tbody>{values.map((v, i) => <tr key={`${v.label}-${i}`}><td>{v.label}</td><td>{String(v.value)}</td><td>{v.unit ?? ""}</td></tr>)}</tbody>
+          </table>
+        </TableScroll>
       )}
       {structures.length > 0 && (
         <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(340px,1fr))] gap-4">
@@ -128,15 +133,17 @@ function FilesView({ job }: { job: JobOut }) {
   if (!files.data) return <p role="status" className="text-muted-foreground">Reading the list of files...</p>;
   return (
     <>
-      <table className="rows" aria-label="Files the script wrote">
-        <thead><tr><th>File</th><th className="num">Size</th><th>SHA-256</th><th><span className="sr-only">Download</span></th></tr></thead>
-        <tbody>{files.data.files.map((f) => (
-          <tr key={f.path}><td className="mono">{f.path}</td><td className="num">{fileSize(f.bytes)}</td>
-            <td className="mono text-xs break-all">{f.sha256}</td>
-            <td><Button type="button" size="sm" variant="outline" aria-label={`Download ${f.path}`} onClick={() => void download(f.path)}>
-              <Download />Download</Button></td></tr>
-        ))}</tbody>
-      </table>
+      <TableScroll>
+        <table className="rows" aria-label="Files the script wrote">
+          <thead><tr><th>File</th><th className="num">Size</th><th>SHA-256</th><th><span className="sr-only">Download</span></th></tr></thead>
+          <tbody>{files.data.files.map((f) => (
+            <tr key={f.path}><td className="mono">{f.path}</td><td className="num">{fileSize(f.bytes)}</td>
+              <td className="mono text-xs break-all">{f.sha256}</td>
+              <td><Button type="button" size="sm" variant="outline" aria-label={`Download ${f.path}`} onClick={() => void download(f.path)}>
+                <Download />Download</Button></td></tr>
+          ))}</tbody>
+        </table>
+      </TableScroll>
       <ErrorNote error={failed} />
     </>
   );

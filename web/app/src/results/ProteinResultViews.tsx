@@ -17,6 +17,7 @@ import { handSystemToNewJob } from "../submit/proteinHandoff";
 import { ErrorNote, Marking } from "../ui/Badges";
 import { downloadText } from "../ui/download";
 import { Tabs } from "../ui/Tabs";
+import { TableScroll } from "../ui/TableScroll";
 
 /** The parts of a QM/MM energy, in the order the result lists them, with the plain name of each. */
 export const ENERGY_PARTS: { key: keyof QmmmEnergies; label: string; indent?: boolean }[] = [
@@ -59,16 +60,18 @@ export function QmmmResultView({ job, out }: { job: JobOut; out: QmmmResultOut |
           {r.failure && <Marking as="p" tone="error" role="alert">{r.failure.message}</Marking>}
           {shown === "energies" && (<>
             {r.energies ? (
-              <table className="mb-3">
-                <thead><tr><th scope="col">Part</th><th scope="col" className="text-right">Hartree</th><th scope="col" className="text-right">kJ/mol</th></tr></thead>
-                <tbody>{ENERGY_PARTS.map(({ key, label, indent }) => {
-                  const value = r.energies![key] as number;
-                  return (<tr key={key} data-testid={`energy-${key}`}>
-                    <th scope="row" className={indent ? "pl-6 font-normal" : "font-medium"}>{label}</th>
-                    <td className="mono text-right">{value.toFixed(8)}</td>
-                    <td className="mono text-right">{(value * HARTREE_TO_KJ_PER_MOL).toFixed(3)}</td></tr>);
-                })}</tbody>
-              </table>) : <p>The job ended before its energy was computed.</p>}
+              <TableScroll>
+                <table className="mb-3">
+                  <thead><tr><th scope="col">Part</th><th scope="col" className="text-right">Hartree</th><th scope="col" className="text-right">kJ/mol</th></tr></thead>
+                  <tbody>{ENERGY_PARTS.map(({ key, label, indent }) => {
+                    const value = r.energies![key] as number;
+                    return (<tr key={key} data-testid={`energy-${key}`}>
+                      <th scope="row" className={indent ? "pl-6 font-normal" : "font-medium"}>{label}</th>
+                      <td className="mono text-right">{value.toFixed(8)}</td>
+                      <td className="mono text-right">{(value * HARTREE_TO_KJ_PER_MOL).toFixed(3)}</td></tr>);
+                  })}</tbody>
+                </table>
+              </TableScroll>) : <p>The job ended before its energy was computed.</p>}
             <Hint>Compare energies only between jobs with the same partition hash: the same system, quantum atoms, boundary scheme and fixed atoms. Each structure is one snapshot of its environment.</Hint>
             <Facts>
               <dt>Quantum region</dt><dd>{p.quantum_atoms.length} atoms, charge {p.charge}, multiplicity {p.multiplicity}</dd>
@@ -80,12 +83,14 @@ export function QmmmResultView({ job, out }: { job: JobOut; out: QmmmResultOut |
             {r.status === "completed" && <DownloadSystem jobId={job.job_id} filename={`${job.name}.system.json`} />}
           </>)}
           {shown === "optimisation" && (
-            <table>
-              <thead><tr><th scope="col">Step</th><th scope="col" className="text-right">Energy (hartree)</th><th scope="col" className="text-right">Largest gradient (hartree/bohr)</th></tr></thead>
-              <tbody>{r.optimisation_trajectory.map((s) => (
-                <tr key={s.step}><td>{s.step}</td><td className="mono text-right">{s.energy_hartree.toFixed(8)}</td>
-                  <td className="mono text-right">{s.max_gradient_hartree_per_bohr.toExponential(2)}</td></tr>))}</tbody>
-            </table>
+            <TableScroll>
+              <table>
+                <thead><tr><th scope="col">Step</th><th scope="col" className="text-right">Energy (hartree)</th><th scope="col" className="text-right">Largest gradient (hartree/bohr)</th></tr></thead>
+                <tbody>{r.optimisation_trajectory.map((s) => (
+                  <tr key={s.step}><td>{s.step}</td><td className="mono text-right">{s.energy_hartree.toFixed(8)}</td>
+                    <td className="mono text-right">{s.max_gradient_hartree_per_bohr.toExponential(2)}</td></tr>))}</tbody>
+              </table>
+            </TableScroll>
           )}
           {shown === "provenance" && (
             <Facts>
@@ -116,14 +121,16 @@ export function PreparationResultView({ job, out }: { job: JobOut; out: Preparat
       {r.warnings.map((w) => <Marking key={w} as="p" tone="warning" role="note">{w}</Marking>)}
       {r.atom_count !== null && <p>The prepared system has {r.atom_count} atoms, with {r.water_count} waters within 8 Å of the protein.</p>}
       {r.protonation.length > 0 && (
-        <table className="mb-3">
-          <caption className="text-left font-medium">Protonation at pH {r.provenance.request.ph}</caption>
-          <thead><tr><th scope="col">Residue</th><th scope="col" className="text-right">pKa</th><th scope="col">State</th><th scope="col">Chosen by</th></tr></thead>
-          <tbody>{r.protonation.map((e) => (
-            <tr key={`${e.chain}${e.residue_number}`} data-testid="pka-row"><td>{e.residue} {e.chain}{e.residue_number}</td>
-              <td className="mono text-right">{e.pka === null ? "none" : e.pka.toFixed(2)}</td><td>{e.state}</td>
-              <td>{e.source === "propka" ? "PROPKA" : "you"}</td></tr>))}</tbody>
-        </table>)}
+        <TableScroll>
+          <table className="mb-3">
+            <caption className="text-left font-medium">Protonation at pH {r.provenance.request.ph}</caption>
+            <thead><tr><th scope="col">Residue</th><th scope="col" className="text-right">pKa</th><th scope="col">State</th><th scope="col">Chosen by</th></tr></thead>
+            <tbody>{r.protonation.map((e) => (
+              <tr key={`${e.chain}${e.residue_number}`} data-testid="pka-row"><td>{e.residue} {e.chain}{e.residue_number}</td>
+                <td className="mono text-right">{e.pka === null ? "none" : e.pka.toFixed(2)}</td><td>{e.state}</td>
+                <td>{e.source === "propka" ? "PROPKA" : "you"}</td></tr>))}</tbody>
+          </table>
+        </TableScroll>)}
       {r.status === "completed" && (
         <div className="flex flex-wrap gap-2">
           <DownloadSystem jobId={job.job_id} filename={`${job.name.replace(/^prepare /, "")}.system.json`} />

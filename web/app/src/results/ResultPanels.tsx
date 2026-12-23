@@ -22,6 +22,7 @@ import { editedOrigin, EditorDialog } from "../editor/EditorDialog";
 import { repeatFiles } from "../editor/startFile";
 import { emptyMolecule, withEditedStructure } from "../submit/draft";
 import { handToNewJob } from "../submit/handoff";
+import { TableScroll } from "../ui/TableScroll";
 
 /** `onShowMode` opens the IR tab with the given modes' rows highlighted. */
 export function ResultSummaryPanel({ out, onShowMode }: { out: ResultOut; onShowMode?: (modes: number[]) => void }) {
@@ -137,15 +138,17 @@ export function StructurePanel({ job, out }: { job: JobOut; out: ResultOut }) {
         </div>
         {editing && <EditorDialog open={{ structures: [{ ...m, name: m.name ?? job.name, name_chosen: false } as StructureIn] }} onClose={() => setEditing(false)} onUse={useEdited} />}
       </div>
-      <table className="rows self-start" aria-label="Coordinates in ångström">
-        <thead><tr><th className="num">Atom</th><th>Element</th><th className="num">x (Å)</th><th className="num">y (Å)</th><th className="num">z (Å)</th></tr></thead>
-        <tbody>
-          {m.elements.map((e, i) => (
-            <tr key={i}><td className="num">{i + 1}</td><td>{e}</td>
-              {m.coordinates_angstrom[i]!.map((c, k) => <td key={k} className="num mono">{c.toFixed(5)}</td>)}</tr>
-          ))}
-        </tbody>
-      </table>
+      <TableScroll className="self-start">
+        <table className="rows" aria-label="Coordinates in ångström">
+          <thead><tr><th className="num">Atom</th><th>Element</th><th className="num">x (Å)</th><th className="num">y (Å)</th><th className="num">z (Å)</th></tr></thead>
+          <tbody>
+            {m.elements.map((e, i) => (
+              <tr key={i}><td className="num">{i + 1}</td><td>{e}</td>
+                {m.coordinates_angstrom[i]!.map((c, k) => <td key={k} className="num mono">{c.toFixed(5)}</td>)}</tr>
+            ))}
+          </tbody>
+        </table>
+      </TableScroll>
     </div>
   );
 }
@@ -229,16 +232,18 @@ export function ProvenancePanel({ job, out, labels = {} }: { job: JobOut; out: R
       </Facts>
       {p.edit && <EditHistoryFacts edit={p.edit} jobCharge={out.result.final_molecule?.charge ?? null} />}
       <h2>Resolved settings</h2>
-      <table className="rows">
-        <thead><tr><th>Setting</th><th>Value</th><th>Origin</th><th>Source</th></tr></thead>
-        <tbody>
-          {Object.entries(p.settings).sort(([a], [b]) => a.localeCompare(b)).map(([key, s]) => (
-            <tr key={key}><td>{plainSetting(key, labels)}<span className="block font-mono text-xs text-muted-foreground">{key} in the input</span></td>
-              <td className="mono break-all">{JSON.stringify(s.value)}</td>
-              <td>{ORIGIN_TEXT[s.origin]}{s.provisional ? ", provisional" : ""}</td><td>{s.source}</td></tr>
-          ))}
-        </tbody>
-      </table>
+      <TableScroll>
+        <table className="rows">
+          <thead><tr><th>Setting</th><th>Value</th><th>Origin</th><th>Source</th></tr></thead>
+          <tbody>
+            {Object.entries(p.settings).sort(([a], [b]) => a.localeCompare(b)).map(([key, s]) => (
+              <tr key={key}><td>{plainSetting(key, labels)}<span className="block font-mono text-xs text-muted-foreground">{key} in the input</span></td>
+                <td className="mono break-all">{JSON.stringify(s.value)}</td>
+                <td>{ORIGIN_TEXT[s.origin]}{s.provisional ? ", provisional" : ""}</td><td>{s.source}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </TableScroll>
     </>
   );
 }
