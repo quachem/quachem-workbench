@@ -50,6 +50,7 @@ from .editor_models import (
     ElementOut,
     ExportOut,
     FeedbackOut,
+    FetchedFileOut,
     FileOut,
     InputIn,
     InputOut,
@@ -378,3 +379,19 @@ def write_editor_file(session_id: str, ctx: Ctx, who: Who, format: WriteFormat,
         stem = "".join(c if c.isalnum() or c in "-_" else "_" for c in (s.name or "structure"))
         return FileOut(format=format, file_name=(stem[:80] or "structure") + _SUFFIX[format],
                        text=write_file(s, format, system))
+
+
+@router.get("/fetch", response_model=FetchedFileOut, responses=errors(409))
+def fetch_pdb_entry(ctx: Ctx, who: Who, pdb_id: str) -> FetchedFileOut:
+    """Download an entry from the RCSB Protein Data Bank as mmCIF by its PDB ID, such as 1L2Y;
+    only the ID is sent. The editor opens the text like a file (POST /editor/sessions). 409
+    while lookups are turned off in the settings, 422 for an ID of the wrong form, an entry the
+    RCSB does not have, or a network that does not answer."""
+    from ..chem.pubchem import LookupTurnedOff
+    from ..structio.rcsb import fetch_mmcif
+
+    if not ctx.settings.load().name_lookup:
+        raise LookupTurnedOff("lookups are turned off in the settings, so nothing is sent to "
+                              "the RCSB; turn them on, or download the file and open it")
+    name, text = fetch_mmcif(pdb_id)
+    return FetchedFileOut(file_name=name, text=text)

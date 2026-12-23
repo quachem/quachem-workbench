@@ -470,3 +470,13 @@ def test_the_file_route_refuses_poscar_without_a_lattice(api_env):
                            params={"format": "poscar"}, headers=api_env.auth())
     assert (r.status_code, r.json()["detail"]) == (
         422, "a POSCAR file needs a lattice; set one with cell first")
+
+
+def test_fetch_is_refused_with_409_while_lookups_are_turned_off(api_env):
+    r = api_env.client.patch("/api/v1/settings", json={"name_lookup": False},
+                             headers=api_env.auth())
+    assert r.status_code == 200, r.text
+    r = api_env.client.get("/api/v1/editor/fetch", params={"pdb_id": "1L2Y"},
+                           headers=api_env.auth())
+    assert r.status_code == 409
+    assert r.json()["detail"].startswith("lookups are turned off in the settings")

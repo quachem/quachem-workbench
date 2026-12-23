@@ -309,3 +309,10 @@ class FileOut(BaseModel):
     format: WriteFormat
     file_name: str
     text: str
+
+
+class FetchedFileOut(BaseModel):
+    """An entry downloaded from the RCSB, which the editor opens like a file."""
+
+    file_name: str
+    text: str
