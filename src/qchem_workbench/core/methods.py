@@ -162,9 +162,10 @@ METHODS: dict[str, MethodSpec] = {
         density_fitting_source="The workbench chose exact Coulomb and exchange for non-composite "
         "methods; provisional",
         density_fitting_provisional=True,
-        gpu_enabled=False,
-        gpu_source="Runs on the CPU until an engine test shows the GPU energy matches the CPU "
-        "(spec section 4)",
+        gpu_enabled=True,
+        gpu_source="On water, the GPU total energy matches the CPU's to 1e-8 hartree and its "
+        "dispersion energy to 1e-10 hartree (engine test tests/engine/"
+        "test_engine_pbe0_d3zero.py, run on an RTX 3070 on 2026-12-23)",
         methods_template="The electronic structure method was PBE0 {cite:pbe0} {cite:libxc}, "
         "with the D3 dispersion correction with zero damping {cite:d3}, in the {basis} basis "
         "set {cite:def2}",
