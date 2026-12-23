@@ -30,9 +30,9 @@ def test_an_arm64_target_with_nvidia_gpus_gets_the_cpu_image_and_a_note():
                            "the CPU with the cpu image.")
 
 
-def test_without_a_record_only_amd64_gets_the_gpu_image():
+def test_without_a_record_both_architectures_get_the_gpu_image_the_dockerfile_builds():
     assert choose_variant("amd64", has_nvidia_gpu=True, setting="auto").variant == "gpu"
-    assert choose_variant("arm64", has_nvidia_gpu=True, setting="auto").variant == "cpu"
+    assert choose_variant("arm64", has_nvidia_gpu=True, setting="auto").variant == "gpu"
 
 
 def test_an_add_on_gives_the_full_image():

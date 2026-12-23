@@ -58,7 +58,7 @@ def test_every_pinned_ubuntu_package_has_a_dsc_link_at_the_pinned_snapshot_with_
                   if row[0] == "binary"}
     index = _index()
     lists = sorted(ENGINE.glob("apt-debs-*.txt"))
-    assert len(lists) == 3
+    assert len(lists) == 4
     for path in lists:
         for _, _, pin in _lines(path):
             assert pin in built_from, f"{path.name}: {pin} has no source package"
@@ -148,7 +148,7 @@ def test_the_offline_source_check_finds_no_problem():
 
 def test_every_base_image_has_its_ubuntu_packages_listed_for_each_architecture():
     binaries, _ = _script().read_base_debs(ROOT)
-    assert sorted(binaries) == ["cpu-amd64", "cpu-arm64", "gpu-amd64"]
+    assert sorted(binaries) == ["cpu-amd64", "cpu-arm64", "gpu-amd64", "gpu-arm64"]
     assert all(len(pins) > 50 for pins in binaries.values())
 
 

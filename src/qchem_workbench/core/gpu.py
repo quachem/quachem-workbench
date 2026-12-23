@@ -20,8 +20,12 @@ from .script import ScriptJob
 # (pyscf/gpu4pyscf .github/workflows/pypi_wheel.yml, read 2026-11-23).
 MIN_COMPUTE_CAPABILITY = (7, 0)
 
-# The start of the probe's reason when the engine image has no GPU4PySCF (the cpu image);
-# no_gpu_reason() passes such a reason through unchanged.
+# The arm64 gpu image builds GPU4PySCF and Libxc for the GH200 only (sm_90 machine code and PTX,
+# container/engine/Dockerfile), so its kernels run on compute capability 9.0 and later.
+ARM64_MIN_COMPUTE_CAPABILITY = (9, 0)
+
+# The start of the probe's reason when the engine image has no GPU4PySCF (the cpu image) or no
+# kernels for the GPU; no_gpu_reason() passes such a reason through unchanged.
 NO_GPU_SUPPORT = "this engine image has no GPU support"
 
 

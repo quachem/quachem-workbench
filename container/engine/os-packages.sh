@@ -4,6 +4,9 @@
 # bases run the same step, so the core venv, built on os-cpu, finds the same /usr/bin/python3.12
 # on either base.
 # Usage: sh os-packages.sh <cpu|gpu> <amd64|arm64> <folder holding the lists> <snapshot time>
+#        sh os-packages.sh build arm64 <folder> <snapshot time>
+# The second form installs only the build tools of the arm64 GPU build stage
+# (apt-build-debs-arm64.txt: CMake and gfortran), on a stage that already ran the first form.
 #
 # apt-packages.txt pins python3, python3-venv, ca-certificates and patch (pip comes from the
 # pinned python3-venv, and patch applies the PySCF patch). scripts/apt-debs.sh resolves those
@@ -30,10 +33,11 @@ lists="$3"
 snapshot="$4"
 case "$base-$arch" in
   cpu-amd64|gpu-amd64) archive="http://archive.ubuntu.com/ubuntu" ;;
-  cpu-arm64) archive="http://ports.ubuntu.com/ubuntu-ports" ;;
+  cpu-arm64|gpu-arm64|build-arm64) archive="http://ports.ubuntu.com/ubuntu-ports" ;;
   *) echo "unsupported base and architecture: $base $arch" >&2; exit 1 ;;
 esac
 list="$lists/apt-debs-$base-$arch.txt"
+if [ "$base" = build ]; then list="$lists/apt-build-debs-$arch.txt"; fi
 rm -f /etc/apt/sources.list.d/cuda*.list
 debs=/tmp/qcw-debs
 mkdir -p "$debs"
@@ -85,6 +89,7 @@ rm -rf /var/lib/apt/lists/*
 # shellcheck disable=SC2086
 apt-get install -y --no-install-recommends $files
 rm -rf "$debs"
+if [ "$base" = build ]; then exit 0; fi
 
 # The engine runs as an unprivileged user. HOME and the CuPy kernel cache are writable by any
 # UID, because on Linux the executor runs the container as the researcher's own UID so that the

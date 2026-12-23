@@ -12,9 +12,8 @@ from .release_images import VARIANTS, has_image
 SETTINGS = ("auto", *VARIANTS)
 _ARCH_NAMES = {"x86_64": "amd64", "amd64": "amd64", "x64": "amd64",
                "aarch64": "arm64", "arm64": "arm64"}
-# The architectures whose gpu image the Dockerfile builds; the gpu stages stop on arm64 until
-# GH200 support is added.
-GPU_ARCHITECTURES_FROM_SOURCE = ("amd64",)
+# The architectures whose gpu image the Dockerfile builds: x86-64, and arm64 for the GH200.
+GPU_ARCHITECTURES_FROM_SOURCE = ("amd64", "arm64")
 
 
 class VariantChoice(NamedTuple):

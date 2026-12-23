@@ -46,7 +46,7 @@ SOURCES_JSON = f"""{{"schema": "qcw.engine-sources.v2", "components": [
 INDEX_HEAD = "# Sources and licences of this engine image\n\nIntroduction.\n"
 DOCKERFILE = (
     "FROM ubuntu:24.04@sha256:" + "1" * 64 + " AS ubuntu\n"
-    "FROM nvidia/cuda:12.6.3-devel-ubuntu24.04@sha256:" + "2" * 64 + " AS cuda-amd64\n"
+    "FROM nvidia/cuda:12.6.3-devel-ubuntu24.04@sha256:" + "2" * 64 + " AS cuda\n"
     "ARG UBUNTU_SNAPSHOT=20261124T000000Z\n")
 NCCL_COMMIT = "68b542363f9a44cdaac480f51ebe0fc26de96139"
 BASE_DEBS = (
@@ -464,3 +464,23 @@ def test_the_online_check_reports_results_in_the_order_of_the_links_when_run_in_
     failures, warnings = _script().check_links(list(codes), codes.get, waits=(0,), workers=8)
     assert failures == [f"https://example.org/{i}: HTTP 404" for i in range(0, 20, 3)]
     assert warnings == []
+
+
+def test_an_nvidia_source_package_new_to_the_arm64_list_takes_the_statement_written_for_amd64(
+        tmp_path):
+    root = _engine(tmp_path)
+    script = _script()
+    rows = [("libnccl2", "2.23.4-1+cuda12.6", "nccl", "2.23.4-1+cuda12.6",
+             "cudatools <cudatools@nvidia.com>"),
+            ("cuda-libraries-12-6", "12.6.3-1", "cuda-libraries-12-6", "12.6.3-1",
+             "cudatools <cudatools@nvidia.com>")]
+    script.write_base(root, {"gpu-arm64": ("20241123T000000Z", rows)},
+                      status=lambda url: 404, waits=(0,))
+    other = (root / "container" / "engine" / "base-packages-nonubuntu.txt").read_text("utf-8")
+    sources = [line for line in other.splitlines() if line.startswith("source gpu-arm64 ")]
+    # nccl has a statement in the amd64 list; cuda-libraries-12-6 has none anywhere.
+    assert sources == [
+        "source gpu-arm64 cuda-libraries-12-6=12.6.3-1 |  | ",
+        "source gpu-arm64 nccl=2.23.4-1+cuda12.6 | BSD-3-Clause | "
+        f"https://github.com/NVIDIA/nccl/tree/{NCCL_COMMIT} (tag v2.23.4-1)",
+    ]

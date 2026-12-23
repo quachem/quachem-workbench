@@ -43,7 +43,9 @@ def release_notes(record: dict) -> str:
         "- Slurm cluster with Pyxis and enroot: the same command starts a Slurm job that "
         "downloads the image and packs it into a `.sqsh` file.",
         "- GH200 nodes: " + (
-            "the workbench chooses the arm64 `gpu` image for an arm64 target with NVIDIA GPUs."
+            "the workbench chooses the arm64 `gpu` image, built for the GH200 (compute "
+            "capability 9.0), for an arm64 target with NVIDIA GPUs. This image is unvalidated on "
+            "GH200 hardware. Please check your work."
             if gh200 else "not published yet; jobs on these nodes run on the CPU with the arm64 "
             "`cpu` image."),
         "",

@@ -66,6 +66,9 @@ def test_the_gh200_line_names_the_image_once_the_record_has_an_arm64_gpu_image()
     text = _script().release_notes(record)
     assert "not published yet" not in text
     assert "| `gpu` | arm64 | `ghcr.io/quachem/engine:0.6.0-gpu` |" in text
+    assert ("- GH200 nodes: the workbench chooses the arm64 `gpu` image, built for the GH200 "
+            "(compute capability 9.0), for an arm64 target with NVIDIA GPUs. This image is "
+            "unvalidated on GH200 hardware. Please check your work.") in text
 
 
 def test_writing_the_section_into_notes_that_have_one_replaces_it_and_keeps_the_rest(tmp_path):

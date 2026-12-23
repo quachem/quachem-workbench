@@ -366,10 +366,11 @@ def _wants_gpu(config, facts) -> bool:
     return facts is not None and bool(facts.gpus)
 
 
-def target_variant(config, facts) -> VariantChoice | None:
+def target_variant(config, facts, record: dict | None = None) -> VariantChoice | None:
     """The engine image variant for a remote target: its image_variant setting, or with auto
     the one choose_variant() gives for the architecture the probe reported and the target's
-    GPUs. None for auto before a probe has reported the architecture."""
+    GPUs, from the images in the release record when one is given and otherwise from the images
+    the Dockerfile builds. None for auto before a probe has reported the architecture."""
     setting = config.remote.image_variant
     if setting != "auto":
         return VariantChoice(setting)
@@ -379,7 +380,7 @@ def target_variant(config, facts) -> VariantChoice | None:
         arch = normalise_arch(facts.arch)
     except ValueError as exc:
         return VariantChoice("cpu", str(exc))
-    return choose_variant(arch, _wants_gpu(config, facts), setting)
+    return choose_variant(arch, _wants_gpu(config, facts), setting, record=record)
 
 
 def _target_device(hub, name: str) -> str:
@@ -1116,8 +1117,8 @@ class ImageProvisioner:
                                f"your interactive login to {host}, never the automation host; "
                                "connect from the workbench window.")
         facts = self.hub.facts(name)
-        arch, variant = self._wanted(config, facts, setting)
         record = _Once(self._record)
+        arch, variant = self._wanted(config, facts, setting, record)
         if arch is not None and variant is not None:
             reachable = facts.registry_reachable
             if remote.runtime == "docker" and reachable is True:
@@ -1144,9 +1145,11 @@ class ImageProvisioner:
             local_image = self._image_for(name, local_image, arch, variant, record, host)
         return self._upload(name, config, local_image)
 
-    def _wanted(self, config, facts, setting: str) -> tuple[str | None, str | None]:
+    def _wanted(self, config, facts, setting: str,
+                record: Callable[[], dict]) -> tuple[str | None, str | None]:
         """The target's architecture and the image variant it gets, (None, None) before a
-        probe has reported the architecture."""
+        probe has reported the architecture. An automatic variant follows the images the
+        release record lists, or the Dockerfile's when the record cannot be had."""
         if facts is None or facts.arch is None:
             return None, None
         try:
@@ -1155,7 +1158,11 @@ class ImageProvisioner:
             raise RuntimeError(str(exc)) from None
         if setting != "auto":
             return arch, setting
-        choice = target_variant(config, facts)
+        try:
+            published = record()
+        except ReleaseRecordError:
+            published = None
+        choice = target_variant(config, facts, published)
         return arch, None if choice is None else choice.variant
 
     def _image_for(self, name: str, local_image: str, arch: str, variant: str, record,

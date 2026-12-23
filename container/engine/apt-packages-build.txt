@@ -1,0 +1,9 @@
+# Ubuntu packages of the arm64 GPU build stage only (gpu-build-arm64 in the Dockerfile), from
+# snapshot 20261124T000000Z: CMake and the Fortran compiler that GPU4PySCF's solvent library
+# needs. The gfortran packages are pinned to the version of the gcc-13 that the CUDA base comes
+# with, so apt keeps the base's C and C++ compilers. scripts/apt-debs.sh writes the .deb files
+# they need on that stage (apt-build-debs-arm64.txt). No image holds them.
+cmake=3.28.3-1build7
+gfortran-13=13.2.0-23ubuntu4
+gfortran-13-aarch64-linux-gnu=13.2.0-23ubuntu4
+libgfortran-13-dev=13.2.0-23ubuntu4

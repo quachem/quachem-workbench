@@ -24,6 +24,7 @@ Each release has one entry, newest first, written from its GitHub release notes.
 - `conformers` adds RDKit conformers to the scene, and Use all structures submits a scene as a job set. Proteins and crystals chosen in the New job form open in the 3D editor.
 - The viewer draws atoms and bonds as instanced meshes and sends only changed structures, for structures up to the editor's 20,000 atoms. The editor's scale on large structures has not been measured yet.
 - The app fits a phone-width screen. Below 768 px a Sections button opens the section list, the header shows the worst connection state with a count of the others, and the result and set tables scroll sideways inside their own box, so the page keeps the window's width. Tests: `web/app/src/app/Layout.test.tsx`, `web/app/e2e/narrow.spec.ts`.
+- An arm64 gpu engine image for NVIDIA GH200 nodes. The image builds GPU4PySCF 1.9.2 and the patched Libxc from source for compute capability 9.0, with the same pinned sources and patches as amd64, and the workbench chooses it for an arm64 target with NVIDIA GPUs. CI builds it on GitHub's arm64 runner and checks it without a GPU, including that Libxc never calls `cudaMallocManaged`. Tests: `tests/engine/test_engine_image.py`, `tests/unit/test_elf_calls.py`, `tests/unit/test_gpuprobe.py`.
 
 ### Behaviour changes
 
@@ -31,6 +32,7 @@ Each release has one entry, newest first, written from its GitHub release notes.
 
 ### What is not in this release
 
+- The arm64 gpu image has not run a GPU job on a GH200 yet, so GH200 results are unvalidated. Please check your work. On arm64, a GPU below compute capability 9.0 runs jobs on the CPU.
 - NMR shifts are unvalidated. The NMR validation tiers beyond the GPU-against-CPU check are planned.
 - Protonation, quantum-region cuts, cluster models, space groups and slabs in the editor are unvalidated. Please check your work. Building a sketched ligand into an open protein scene is planned.
 - Transition-state searches, relaxed scans and barriers are unvalidated; the barrier validation tiers are planned. Interpolation between a reactant and a product is not offered, because geomeTRIC's nudged elastic band did not converge in our test (`docs/evidence/2026-11-28-ts-probe`). Open-shell transition states are not supported.

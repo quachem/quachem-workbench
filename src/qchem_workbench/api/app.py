@@ -86,6 +86,7 @@ from ..editor.errors import EditorError
 from ..editor.sessions import SessionNotFound, SessionsFull
 from ..executors.base import EngineUnavailable, SubmissionFailed
 from ..executors.local import LocalDockerExecutor
+from ..executors.release_images import cached_release_record
 from ..jobs.approval import (
     ApprovalLimits,
     approval_reasons,
@@ -465,7 +466,7 @@ def _image_out(ctx: ApiContext, config: TargetConfig) -> ImageStateOut | None:
                              message=STAND_IN_IMAGE_MESSAGE, updated_at=None, build_job=None)
     hub = ctx.remote.hub
     state = build_state(hub, config.name)
-    choice = target_variant(config, hub.facts(config.name))
+    choice = target_variant(config, hub.facts(config.name), cached_release_record())
     return ImageStateOut(state=state.state, reference=state.reference, digest=state.digest,
                          message=state.message, updated_at=state.updated_at,
                          build_job=state.build_job,
