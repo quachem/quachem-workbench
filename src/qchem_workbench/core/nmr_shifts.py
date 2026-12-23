@@ -176,14 +176,17 @@ def _regression_conversion(reg, *, published: bool) -> RegressionConversion:
 
 
 def choose_conversions(result: Result, *, policy: str, tms: TmsConversion | None,
-                       engine: str, regressions_path: Path = REGRESSIONS_FILE,
+                       regressions_path: Path = REGRESSIONS_FILE,
                        published_path: Path = PUBLISHED_REGRESSIONS_FILE,
                        ) -> tuple[dict[str, Conversion], list[str]]:
     """The conversion of each nucleus by the policy, and notes that say which and why. "auto"
     takes a fitted regression that applies and otherwise TMS; "tms" and "regression" take only
     that one; "published:<id>" takes that published regression for its nucleus and the automatic
     choice for the other. A nucleus without an available conversion gets none (no shifts).
-    engine: the engine key of the result (core/bundle.py, engine_key)."""
+    A regression applies across devices: tier A0 of the NMR validation and the GPU-against-CPU
+    engine test bound the difference of a shielding between the GPU and the CPU at 1e-3 ppm for
+    the methods enabled on the GPU (docs/evidence/2026-11-28-nmr-gpu-agreement), far below a
+    regression's error. Methods not enabled on the GPU run on the CPU only."""
     level = level_of_result(result)
     published_id = policy.split(":", 1)[1] if policy.startswith("published:") else None
     if policy not in POLICIES and published_id is None:
@@ -202,7 +205,7 @@ def choose_conversions(result: Result, *, policy: str, tms: TmsConversion | None
                 matched_published = True
                 notes.append(f"{name} shifts use the published regression of {found[0].citation}.")
                 continue
-        reg, why = (regression_for(level, nucleus, engine, regressions_path)
+        reg, why = (regression_for(level, nucleus, regressions_path)
                     if policy in ("auto", "regression") or published_id else (None, None))
         if reg is not None:
             conversions[nucleus] = _regression_conversion(reg, published=False)

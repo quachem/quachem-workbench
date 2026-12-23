@@ -11,7 +11,8 @@
 # smiles numbers every heavy atom with the atom number of the coordinate table. A 13C shift names its
 # carbons; a 1H shift names the carbons its hydrogens are bonded to with the suffix H ("3H"), and a
 # carbon whose two hydrogens are reported apart has "1Ha" and "1Hb" (the coordinate table's atoms are
-# in the note). Equivalent atoms share one row, as in the spreadsheet.
+# in the note). Equivalent atoms share one row, as in the spreadsheet. formula counts the atoms of the
+# compound's coordinate table.
 # The paper's probe set of 20 natural products and organic compounds is not transcribed yet.
 
 [[compound]]
@@ -19,6 +20,7 @@ id = "nitromethane"
 number = 1
 name = "Nitromethane"
 xlsx_name = "Nitromethane"
+formula = "CH3NO2"
 set = "benchmark"
 smiles = "[CH3:1][N+:2](=[O:3])[O-:4]"
 
@@ -37,6 +39,7 @@ id = "nitroethane"
 number = 2
 name = "Nitroethane"
 xlsx_name = "Nitroethane"
+formula = "C2H5NO2"
 set = "benchmark"
 smiles = "[CH3:1][CH2:2][N+:3](=[O:4])[O-:5]"
 
@@ -65,6 +68,7 @@ id = "acetaldehyde"
 number = 3
 name = "Acetaldehyde"
 xlsx_name = "Acetaldehyde"
+formula = "C2H4O"
 set = "benchmark"
 smiles = "[CH:1]([CH3:2])=[O:3]"
 
@@ -93,6 +97,7 @@ id = "oxirane"
 number = 4
 name = "Oxirane"
 xlsx_name = "Oxirane"
+formula = "C2H4O"
 set = "benchmark"
 smiles = "[O:1]1[CH2:2][CH2:3]1"
 
@@ -111,6 +116,7 @@ id = "acetonitrile"
 number = 5
 name = "Acetonitrile"
 xlsx_name = "Acetonitrile"
+formula = "C2H3N"
 set = "benchmark"
 smiles = "[C:1]([CH3:2])#[N:3]"
 
@@ -135,6 +141,7 @@ id = "cyclopropane"
 number = 6
 name = "Cyclopropane"
 xlsx_name = "Cyclopropane"
+formula = "C3H6"
 set = "benchmark"
 smiles = "[CH2:1]1[CH2:2][CH2:3]1"
 
@@ -153,6 +160,7 @@ id = "acetone"
 number = 7
 name = "Acetone"
 xlsx_name = "Acetone"
+formula = "C3H6O"
 set = "benchmark"
 smiles = "[CH3:1][C:2](=[O:3])[CH3:4]"
 
@@ -176,6 +184,7 @@ id = "oxetane"
 number = 8
 name = "Oxetane"
 xlsx_name = "Oxetane"
+formula = "C3H6O"
 set = "benchmark"
 smiles = "[O:1]1[CH2:2][CH2:3][CH2:4]1"
 
@@ -204,6 +213,7 @@ id = "methyl-acetate"
 number = 9
 name = "Methyl acetate"
 xlsx_name = "Methyl acetate"
+formula = "C3H6O2"
 set = "benchmark"
 smiles = "[C:1]([CH3:2])(=[O:3])[O:4][CH3:5]"
 
@@ -237,6 +247,7 @@ id = "n-n-dimethylformamide"
 number = 10
 name = "N,N-Dimethylformamide (DMF)"
 xlsx_name = "DMF"
+formula = "C3H7NO"
 set = "benchmark"
 smiles = "[CH:1](=[O:2])[N:3]([CH3:4])[CH3:5]"
 
@@ -275,6 +286,7 @@ id = "propionitrile"
 number = 11
 name = "Propionitrile"
 xlsx_name = "Propionitrile"
+formula = "C3H5N"
 set = "benchmark"
 smiles = "[N:1]#[C:2][CH2:3][CH3:4]"
 
@@ -308,6 +320,7 @@ id = "isoxazole"
 number = 12
 name = "Isoxazole"
 xlsx_name = "Isoxazole"
+formula = "C3H3NO"
 set = "benchmark"
 smiles = "[cH:1]1[cH:2][cH:3][n:4][o:5]1"
 
@@ -346,6 +359,7 @@ id = "isobutylene"
 number = 13
 name = "Isobutylene (2-Methylpropene)"
 xlsx_name = "Isobutylene"
+formula = "C4H8"
 set = "benchmark"
 smiles = "[C:1](=[CH2:2])([CH3:3])[CH3:4]"
 
@@ -379,6 +393,7 @@ id = "2-butyne"
 number = 14
 name = "2-Butyne"
 xlsx_name = "2-Butyne"
+formula = "C4H6"
 set = "benchmark"
 smiles = "[C:1](#[C:2][CH3:4])[CH3:3]"
 
@@ -402,6 +417,7 @@ id = "t-butyl-nitrate"
 number = 15
 name = "t-Butyl nitrate (2-Methyl-2-nitropropane)"
 xlsx_name = "t-Butyl nitrate"
+formula = "C4H9NO2"
 set = "benchmark"
 smiles = "[N+:1]([C:2]([CH3:3])([CH3:4])[CH3:5])(=[O:15])[O-:16]"
 
@@ -425,6 +441,7 @@ id = "tetrahydrofuran"
 number = 16
 name = "Tetrahydrofuran (THF)"
 xlsx_name = "THF"
+formula = "C4H8O"
 set = "benchmark"
 smiles = "[O:1]1[CH2:2][CH2:4][CH2:5][CH2:3]1"
 
@@ -453,6 +470,7 @@ id = "n-n-dimethylacetamide"
 number = 17
 name = "N,N-Dimethylacetamide (DMAc)"
 xlsx_name = "DMAc"
+formula = "C4H9NO"
 set = "benchmark"
 smiles = "[O:1]=[C:2]([N:3]([CH3:4])[CH3:5])[CH3:6]"
 
@@ -496,6 +514,7 @@ id = "cyclobutanone"
 number = 18
 name = "Cyclobutanone"
 xlsx_name = "Cyclobutanone"
+formula = "C4H6O"
 set = "benchmark"
 smiles = "[O:1]=[C:2]1[CH2:3][CH2:5][CH2:4]1"
 
@@ -529,6 +548,7 @@ id = "butyrolactone"
 number = 19
 name = "Butyrolactone"
 xlsx_name = "Butyrolactone"
+formula = "C4H6O2"
 set = "benchmark"
 smiles = "[C:1]1(=[O:6])[CH2:2][CH2:3][CH2:4][O:5]1"
 
@@ -572,6 +592,7 @@ id = "isobutyronitrile"
 number = 20
 name = "Isobutyronitrile (2-Cyanopropane)"
 xlsx_name = "2-Cyanopropane"
+formula = "C4H7N"
 set = "benchmark"
 smiles = "[N:1]#[C:2][CH:3]([CH3:4])[CH3:5]"
 
@@ -605,6 +626,7 @@ id = "furan"
 number = 21
 name = "Furan"
 xlsx_name = "Furan"
+formula = "C4H4O"
 set = "benchmark"
 smiles = "[o:1]1[cH:2][cH:4][cH:5][cH:3]1"
 
@@ -633,6 +655,7 @@ id = "3-butyn-2-one"
 number = 22
 name = "3-Butyn-2-one"
 xlsx_name = "3-Butyn-2-one"
+formula = "C4H4O"
 set = "benchmark"
 smiles = "[CH3:1][C:2](=[O:3])[C:4]#[CH:5]"
 
@@ -671,6 +694,7 @@ id = "pyrimidine"
 number = 23
 name = "Pyrimidine"
 xlsx_name = "Pyrimidine"
+formula = "C4H4N2"
 set = "benchmark"
 smiles = "[cH:2]1[n:3][cH:5][cH:7][cH:6][n:4]1"
 
@@ -709,6 +733,7 @@ id = "1-4-pyrazine"
 number = 24
 name = "1,4-Pyrazine"
 xlsx_name = "1,4-Pyrazine"
+formula = "C4H4N2"
 set = "benchmark"
 smiles = "[n:1]1[cH:3][cH:5][n:2][cH:6][cH:4]1"
 
@@ -727,6 +752,7 @@ id = "1-2-pyrazine"
 number = 25
 name = "1,2-Pyrazine (pyridazine)"
 xlsx_name = "1,2-Pyrazine"
+formula = "C4H4N2"
 set = "benchmark"
 smiles = "[cH:1]1[cH:2][cH:4][n:6][n:5][cH:3]1"
 
@@ -755,6 +781,7 @@ id = "cyclopentane"
 number = 26
 name = "Cyclopentane"
 xlsx_name = "Cyclopentane"
+formula = "C5H10"
 set = "benchmark"
 smiles = "[CH2:1]1[CH2:2][CH2:4][CH2:5][CH2:3]1"
 
@@ -773,6 +800,7 @@ id = "2-methyl-2-butene"
 number = 27
 name = "2-Methyl-2-butene"
 xlsx_name = "2-Methyl-2-butene"
+formula = "C5H10"
 set = "benchmark"
 smiles = "[CH3:1][C:2](=[CH:3][CH3:4])[CH3:5]"
 
@@ -826,6 +854,7 @@ id = "methyl-t-butyl-ether"
 number = 28
 name = "Methyl t-butyl ether (MTBE)"
 xlsx_name = "MTBE"
+formula = "C5H12O"
 set = "benchmark"
 smiles = "[CH3:1][O:2][C:3]([CH3:4])([CH3:5])[CH3:6]"
 
@@ -859,6 +888,7 @@ id = "tetrahydropyran"
 number = 29
 name = "Tetrahydropyran (THP)"
 xlsx_name = "THP"
+formula = "C5H10O"
 set = "benchmark"
 smiles = "[CH2:1]1[CH2:4][CH2:6][O:8][CH2:7][CH2:5]1"
 
@@ -897,6 +927,7 @@ id = "n-methylpyrrolidine"
 number = 30
 name = "N-Methylpyrrolidine"
 xlsx_name = "N-Methylpyrrolidine"
+formula = "C5H11N"
 set = "benchmark"
 smiles = "[CH3:1][N:2]1[CH2:3][CH2:5][CH2:6][CH2:4]1"
 
@@ -935,6 +966,7 @@ id = "cyclopentanone"
 number = 31
 name = "Cyclopentanone"
 xlsx_name = "Cyclopentanone"
+formula = "C5H8O"
 set = "benchmark"
 smiles = "[O:1]=[C:2]1[CH2:3][CH2:5][CH2:6][CH2:4]1"
 
@@ -968,6 +1000,7 @@ id = "pivalonitrile"
 number = 32
 name = "Pivalonitrile"
 xlsx_name = "Pivalonitrile"
+formula = "C5H9N"
 set = "benchmark"
 smiles = "[N:1]#[C:2][C:3]([CH3:4])([CH3:5])[CH3:6]"
 
@@ -996,6 +1029,7 @@ id = "cyclopent-2-en-1-one"
 number = 33
 name = "Cyclopent-2-en-1-one"
 xlsx_name = "Cyclopentenone"
+formula = "C5H6O"
 set = "benchmark"
 smiles = "[O:1]=[C:2]1[CH:3]=[CH:4][CH2:5][CH2:6]1"
 
@@ -1049,6 +1083,7 @@ id = "n-methylpyrrole"
 number = 34
 name = "N-Methylpyrrole"
 xlsx_name = "N-Methylpyrrole"
+formula = "C5H7N"
 set = "benchmark"
 smiles = "[CH3:2][n:3]1[cH:4][cH:6][cH:7][cH:5]1"
 
@@ -1087,6 +1122,7 @@ id = "pyridine"
 number = 35
 name = "Pyridine"
 xlsx_name = "Pyridine"
+formula = "C5H5N"
 set = "benchmark"
 smiles = "[n:1]1[cH:2][cH:4][cH:6][cH:5][cH:3]1"
 
@@ -1125,6 +1161,7 @@ id = "t-butylethylene"
 number = 36
 name = "t-Butylethylene (3,3-Dimethyl-1-butene)"
 xlsx_name = "t-Butylethylene"
+formula = "C6H12"
 set = "benchmark"
 smiles = "[CH2:1]=[CH:2][C:3]([CH3:4])([CH3:5])[CH3:6]"
 
@@ -1175,6 +1212,7 @@ id = "cyclohexane"
 number = 37
 name = "Cyclohexane"
 xlsx_name = "Cyclohexane"
+formula = "C6H12"
 set = "benchmark"
 smiles = "[CH2:1]1[CH2:2][CH2:5][CH2:4][CH2:3][CH2:6]1"
 
@@ -1193,6 +1231,7 @@ id = "t-butylacetylene"
 number = 38
 name = "t-Butylacetylene"
 xlsx_name = "t-Butylacetylene"
+formula = "C6H10"
 set = "benchmark"
 smiles = "[C:1]([C:2]#[CH:3])([CH3:4])([CH3:5])[CH3:6]"
 
@@ -1231,6 +1270,7 @@ id = "benzene"
 number = 39
 name = "Benzene"
 xlsx_name = "Benzene"
+formula = "C6H6"
 set = "benchmark"
 smiles = "[cH:1]1[cH:2][cH:4][cH:6][cH:5][cH:3]1"
 
@@ -1249,6 +1289,7 @@ id = "n-methylpiperidine"
 number = 40
 name = "N-Methylpiperidine"
 xlsx_name = "N-Methylpiperidine"
+formula = "C6H13N"
 set = "benchmark"
 smiles = "[CH3:2][N:3]1[CH2:4][CH2:6][CH2:8][CH2:7][CH2:5]1"
 
@@ -1297,6 +1338,7 @@ id = "cyclohexanone"
 number = 41
 name = "Cyclohexanone"
 xlsx_name = "Cyclohexanone"
+formula = "C6H10O"
 set = "benchmark"
 smiles = "[O:1]=[C:2]1[CH2:3][CH2:5][CH2:7][CH2:6][CH2:4]1"
 
@@ -1340,6 +1382,7 @@ id = "cyclohex-2-en-1-one"
 number = 42
 name = "Cyclohex-2-en-1-one (2-Cyclohexenone)"
 xlsx_name = "Cyclohex-2-en-1-one"
+formula = "C6H8O"
 set = "benchmark"
 smiles = "[O:1]=[C:2]1[CH:3]=[CH:4][CH2:5][CH2:6][CH2:7]1"
 
@@ -1403,6 +1446,7 @@ id = "fluorobenzene"
 number = 43
 name = "Fluorobenzene"
 xlsx_name = "Fluorobenzene"
+formula = "C6H5F"
 set = "benchmark"
 smiles = "[F:1][c:2]1[cH:3][cH:5][cH:7][cH:6][cH:4]1"
 
@@ -1446,6 +1490,7 @@ id = "nitrobenzene"
 number = 44
 name = "Nitrobenzene"
 xlsx_name = "Nitrobenzene"
+formula = "C6H5NO2"
 set = "benchmark"
 smiles = "[N+:1]([c:2]1[cH:3][cH:5][cH:7][cH:6][cH:4]1)(=[O:13])[O-:14]"
 
@@ -1489,6 +1534,7 @@ id = "1-4-benzoquinone"
 number = 45
 name = "1,4-Benzoquinone (p-Benzoquinone)"
 xlsx_name = "1,4-Benzoquinone"
+formula = "C6H4O2"
 set = "benchmark"
 smiles = "[C:1]1(=[O:7])[CH:3]=[CH:5][C:2](=[O:8])[CH:6]=[CH:4]1"
 
@@ -1512,6 +1558,7 @@ id = "toluene"
 number = 46
 name = "Toluene"
 xlsx_name = "Toluene"
+formula = "C7H8"
 set = "benchmark"
 smiles = "[CH3:2][c:3]1[cH:4][cH:6][cH:8][cH:7][cH:5]1"
 
@@ -1565,6 +1612,7 @@ id = "norbornadiene"
 number = 47
 name = "Norbornadiene (2,5-Norbornadiene)"
 xlsx_name = "Norbornadiene"
+formula = "C7H8"
 set = "benchmark"
 smiles = "[CH2:1]1[CH:2]2[CH:4]=[CH:5][CH:3]1[CH:7]=[CH:6]2"
 
@@ -1603,6 +1651,7 @@ id = "anisole"
 number = 48
 name = "Anisole"
 xlsx_name = "Anisole"
+formula = "C7H8O"
 set = "benchmark"
 smiles = "[c:1]1([O:7][CH3:8])[cH:2][cH:3][cH:4][cH:5][cH:6]1"
 
@@ -1661,6 +1710,7 @@ id = "maleic-anhydride"
 number = 49
 name = "Maleic anhydride"
 xlsx_name = "Maleic anhydride"
+formula = "C4H2O3"
 set = "benchmark"
 smiles = "[O:1]1[C:2](=[O:6])[CH:4]=[CH:5][C:3]1=[O:7]"
 
@@ -1684,6 +1734,7 @@ id = "2-5-dihydrofuran"
 number = 50
 name = "2,5-Dihydrofuran"
 xlsx_name = "2,5-Dihydrofuran"
+formula = "C4H6O"
 set = "benchmark"
 smiles = "[O:1]1[CH2:2][CH:4]=[CH:5][CH2:3]1"
 

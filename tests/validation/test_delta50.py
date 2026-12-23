@@ -26,7 +26,7 @@ from qchem_workbench.validation.jobs import JobOutcome, JobSpec
 
 
 def _compound(cid, smiles, shifts, set_="benchmark", number=1, xlsx_name="x"):
-    return Delta50Compound(cid, number, cid, xlsx_name, set_, smiles,
+    return Delta50Compound(cid, number, cid, xlsx_name, "", set_, smiles,
                            tuple(Delta50Shift(n, tuple(a), v) for n, a, v in shifts))
 
 
@@ -123,6 +123,27 @@ def test_delta50_has_50_benchmark_compounds_with_143_carbon_and_114_proton_shift
 def test_every_delta50_shift_names_atoms_of_its_nucleus_that_exist_in_its_smiles():
     for c in DATA:
         assert len(atom_groups(c)) == len(c.shifts), c.id
+
+
+def test_each_delta50_smiles_has_the_formula_of_its_supporting_information_coordinate_table():
+    from rdkit import Chem
+    from rdkit.Chem.rdMolDescriptors import CalcMolFormula
+
+    for c in DATA:
+        assert CalcMolFormula(Chem.MolFromSmiles(c.smiles)) == c.formula, c.id
+
+
+def test_each_delta50_starting_structure_is_neutral_closed_shell_with_the_formula():
+    from collections import Counter
+
+    from qchem_workbench.validation.delta50 import starting_structure
+
+    for c in DATA:
+        m = starting_structure(c.smiles, c.id)
+        counts = Counter(m.elements)
+        hill = "".join(f"{e}{counts[e] if counts[e] > 1 else ''}"
+                       for e in ["C", "H", *sorted(set(counts) - {"C", "H"})])
+        assert (hill, m.charge, m.multiplicity) == (c.formula, 0, 1), c.id
 
 
 def test_the_first_delta50_compound_is_nitromethane_with_its_carbon_at_62_49_ppm():

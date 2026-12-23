@@ -80,7 +80,6 @@ def test_auto_takes_tms_when_no_regression_is_fitted_and_says_so(tmp_path):
         acetone_result(),
         policy="auto",
         tms=tms(),
-        engine="sha256:aaa",
         regressions_path=tmp_path / "none.json",
         published_path=tmp_path / "none.toml",
     )
@@ -99,7 +98,6 @@ def test_a_published_id_that_does_not_match_the_level_is_refused(tmp_path):
             acetone_result(),
             policy="published:cheshire-1",
             tms=tms(),
-            engine="sha256:aaa",
-            regressions_path=tmp_path / "none.json",
+                regressions_path=tmp_path / "none.json",
             published_path=tmp_path / "none.toml",
         )

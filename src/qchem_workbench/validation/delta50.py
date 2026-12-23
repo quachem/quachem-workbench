@@ -54,6 +54,7 @@ class Delta50Compound:
     number: int
     name: str
     xlsx_name: str
+    formula: str  # Hill formula of the supporting information's coordinate table
     set: str  # "benchmark" or "probe"
     smiles: str
     shifts: tuple[Delta50Shift, ...]
@@ -76,7 +77,7 @@ WORKSTATION_LEVELS = (DEFAULT_LEVEL, NmrCLevel("b3lyp", "pcsseg-1"), NmrCLevel("
 def load_delta50(path: Path = DELTA50_FILE) -> list[Delta50Compound]:
     data = tomllib.loads(Path(path).read_text(encoding="utf-8"))
     return [Delta50Compound(
-        c["id"], c["number"], c["name"], c["xlsx_name"], c["set"], c["smiles"],
+        c["id"], c["number"], c["name"], c["xlsx_name"], c["formula"], c["set"], c["smiles"],
         tuple(Delta50Shift(s["nucleus"], tuple(str(a) for a in s["atoms"]), s["value_ppm"],
                            s.get("note")) for s in c["shift"]))
         for c in data["compound"]]

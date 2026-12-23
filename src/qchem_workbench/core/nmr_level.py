@@ -64,11 +64,13 @@ def level_of_result(result: Result) -> NmrLevel:
     return _level(calc, versions)
 
 
-def same_level(a: NmrLevel, b: NmrLevel) -> bool:
-    """Equal methods, basis sets and grid levels; engine versions count only when both levels
-    have them. The device never counts."""
+def same_level(a: NmrLevel, b: NmrLevel, *, versions: bool = True) -> bool:
+    """Equal methods, basis sets and grid levels; with ``versions``, engine versions count when
+    both levels have them. The device never counts."""
     fields = ("geometry_method", "geometry_basis", "geometry_grid_level", "nmr_method",
               "nmr_basis", "nmr_grid_level")
     if any(getattr(a, f) != getattr(b, f) for f in fields):
         return False
+    if not versions:
+        return True
     return not (a.engine_versions and b.engine_versions) or a.engine_versions == b.engine_versions

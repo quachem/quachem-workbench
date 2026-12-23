@@ -4,8 +4,9 @@
 ``python -m qchem_workbench.validation report --nmr-regressions`` from a workstation or full
 validation run (tier C against DELTA50's measured shifts), and names the report, engine image,
 workbench version and profile it came from. A fit σ = m·δ_exp + b converts a shielding to a shift
-as δ = (σ − b)/m. A regression applies to a result only when its levels match and the result ran
-on the engine the fit was made with (docs/decisions.md, "NMR shifts, groups and conformers").
+as δ = (σ − b)/m. A regression applies to a result only when its levels match, including the
+versions of PySCF, pyscf-properties and basis-set-exchange that each level records, whichever
+image or environment ran it (docs/decisions.md, "Regressions and engines").
 Every regression is provisional until the chemist collaborator reviews it.
 
 ``data/published_nmr_regressions.toml`` holds published regressions with their sources and the
@@ -80,20 +81,24 @@ def load_regressions(path: Path = REGRESSIONS_FILE) -> list[Regression]:
                                   f"({type(exc).__name__}: {exc})") from exc
 
 
-def regression_for(level: NmrLevel, nucleus: str, image_digest: str,
+def regression_for(level: NmrLevel, nucleus: str,
                    path: Path = REGRESSIONS_FILE) -> tuple[Regression | None, str | None]:
-    """(regression, None) when one matches the level and the engine; (None, plain reason)
-    otherwise."""
+    """(regression, None) when one matches the level and the engine versions the level records
+    (LEVEL_PACKAGES); (None, plain reason) otherwise. The image or environment does not count:
+    the shieldings depend on those packages, not on how they were installed. Both the regression
+    and the result must record the versions."""
     at_level = [r for r in load_regressions(path)
-                if r.nucleus == nucleus and same_level(r.level, level)]
+                if r.nucleus == nucleus and same_level(r.level, level, versions=False)]
     if not at_level:
         return None, (f"The workbench has not fitted a regression for {level.label()} "
                       "yet.")
     for r in at_level:
-        if r.image_digest == image_digest:
+        if r.level.engine_versions and r.level.engine_versions == level.engine_versions:
             return r, None
-    return None, (f"The workbench's regression for {level.label()} was fitted with another "
-                  "engine image, so it is not used for this result.")
+    fitted = ", ".join(f"{k} {v}" for k, v in at_level[0].level.engine_versions) or "not recorded"
+    return None, (f"The workbench's regression for {level.label()} was fitted with other "
+                  f"versions of PySCF, pyscf-properties or basis-set-exchange ({fitted}), so "
+                  "it is not used for this result.")
 
 
 @dataclass(frozen=True)
