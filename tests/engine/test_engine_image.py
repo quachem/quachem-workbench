@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 from packaging.markers import Marker
 
-from .elf_calls import x86_64_calls_to
+from .elf_calls import calls_to
 
 ENGINE = Path(__file__).parents[2] / "container" / "engine"
 if not Path("/opt/qcw/variant").is_file():
@@ -23,10 +23,13 @@ VARIANT = Path("/opt/qcw/variant").read_text(encoding="utf-8").strip()
 BASE, FULL = VARIANT.removesuffix("-full"), VARIANT.endswith("-full")
 ADD_ONS = ["qmmm", "materials"] if FULL else []
 # The pins and hashed locks of the layers this image holds; the engine-test image adds test.lock.
-PINS = [ENGINE / name for name in ("requirements.txt", *(["gpu.txt"] if BASE == "gpu" else []),
+# The GPU layer installs gpu.lock on x86-64, and gpu-aarch64.lock and its own GPU4PySCF and Libxc
+# builds on aarch64; the markers in each file keep it to its architecture.
+GPU_FILES = ("gpu.txt", "gpu-aarch64.txt") if BASE == "gpu" else ()
+PINS = [ENGINE / name for name in ("requirements.txt", *GPU_FILES,
                                    *(f"{add_on}.txt" for add_on in ADD_ONS))]
 LOCKS = [ENGINE / name for name in ("build.lock", "requirements.lock", "test.lock",
-                                    *(["gpu.lock"] if BASE == "gpu" else []),
+                                    *(name.replace(".txt", ".lock") for name in GPU_FILES),
                                     *(f"{add_on}.lock" for add_on in ADD_ONS))]
 # The packages of the add-on layers that a job imports.
 ADD_ON_MODULES = ("openmm", "pdbfixer", "propka", "openforcefields", "ase", "spglib", "matplotlib")
@@ -71,9 +74,11 @@ def test_installed_engine_packages_match_every_hashed_lock_of_the_image():
     pins = {}
     for lock in LOCKS:
         pins.update(_locked(lock))
-    # The build, core and test locks name 32 packages for Linux; the gpu lock adds 5, and the
-    # qmmm and materials locks add 4 and 11 for Python 3.12.
-    assert len(pins) == {"cpu": 32, "gpu": 37}[BASE] + (15 if FULL else 0)
+    # The build, core and test locks name 32 packages for Linux; the gpu lock adds 5 on x86-64
+    # and gpu-aarch64.lock 3 on aarch64 (CuPy, cuTENSOR, fastrlock; GPU4PySCF and its Libxc
+    # wheel are built in the image), and the qmmm and materials locks add 4 and 11 for Python 3.12.
+    gpu = {"amd64": 5, "arm64": 3}[ARCH] if BASE == "gpu" else 0
+    assert len(pins) == 32 + gpu + (15 if FULL else 0)
     for name, locked in pins.items():
         assert version(name) == locked, name
 
@@ -151,13 +156,14 @@ def test_pip_check_finds_every_dependency_of_the_installed_packages():
     assert found.returncode == 0, found.stdout + found.stderr
 
 
-@pytest.mark.parametrize("lock", ["build.lock", "requirements.lock", "gpu.lock", "qmmm.lock",
+@pytest.mark.parametrize("lock", ["build.lock", "requirements.lock", "gpu.lock",
+                                  "gpu-aarch64.lock", "gpu-build.lock", "qmmm.lock",
                                   "materials.lock", "test.lock"])
 def test_every_requirement_in_an_engine_lock_carries_a_sha256_hash(lock):
     joined = (ENGINE / lock).read_text(encoding="utf-8").replace("\\\n", " ")
     requirements = [line.strip() for line in joined.splitlines()
                     if line.strip() and not line.strip().startswith("#")]
-    assert len(requirements) >= 4
+    assert requirements
     for line in requirements:
         assert "--hash=sha256:" in line, line
 
@@ -262,15 +268,84 @@ def test_the_installed_libxc_library_is_the_one_the_patch_record_names(libxc_so)
 
 def test_the_installed_libxc_library_never_calls_cuda_malloc_managed(libxc_so):
     # cudaMalloc is called, so the scan does find calls; none of them is to cudaMallocManaged.
-    assert x86_64_calls_to(libxc_so, "cudaMalloc") > 0
-    assert x86_64_calls_to(libxc_so, "cudaMallocManaged") == 0
+    # The scanner decodes this machine's instructions: x86-64 or AArch64.
+    assert calls_to(libxc_so, "cudaMalloc", platform.machine()) > 0
+    assert calls_to(libxc_so, "cudaMallocManaged", platform.machine()) == 0
 
 
 @has_libxc
-def test_the_patch_record_names_the_installed_libxc_wheel_it_replaced():
+def test_the_patch_record_names_the_installed_libxc_wheel_it_replaced_or_was_built_into():
     entry = _libxc_entry()
-    assert entry["replaces_wheel"] == (
-        f"gpu4pyscf-libxc-cuda12x=={version('gpu4pyscf-libxc-cuda12x')}")
+    wheel = f"gpu4pyscf-libxc-cuda12x=={version('gpu4pyscf-libxc-cuda12x')}"
+    if ARCH == "amd64":
+        assert entry["replaces_wheel"] == wheel
+        assert entry["cuda_architectures"] == "70-real;80;90-real;100-real;120-real"
+    else:
+        assert (entry["built_from_source"], entry["wheel"]) == (True, wheel)
+        assert "replaces_wheel" not in entry
+        assert entry["cuda_architectures"] == "90"
+
+
+GH200 = pytest.mark.skipif(BASE != "gpu" or ARCH != "arm64",
+                           reason="the arm64 gpu images only, whose GPU layer is built from source")
+
+
+def _site() -> Path:
+    return Path(distribution("pyscf").locate_file(""))
+
+
+@GH200
+def test_the_arm64_gpu_layer_installs_its_own_gpu4pyscf_and_libxc_wheels_at_the_pinned_versions():
+    for name, pinned, folder in (("gpu4pyscf-cuda12x", "1.9.2", "/gpu4pyscf/wheels/"),
+                                 ("gpu4pyscf-libxc-cuda12x", "0.9.0", "/libxc/wheels/")):
+        assert version(name) == pinned, name
+        direct = json.loads(distribution(name).read_text("direct_url.json"))
+        assert direct["url"].startswith(f"file://{folder}"), name
+        assert direct["url"].endswith("-linux_aarch64.whl"), name
+
+
+@GH200
+def test_the_arm64_gpu4pyscf_libraries_are_built_for_aarch64_and_hold_sm_90_code():
+    libraries = sorted((_site() / "gpu4pyscf" / "lib").glob("lib*.so"))
+    names = {path.name for path in libraries}
+    assert {"libcupy_helper.so", "libgvhf_rys.so", "libsolvent.so", "libgdft.so"} <= names
+    for path in libraries:
+        header = path.read_bytes()[:20]
+        assert header[:4] == b"\x7fELF" and header[18:20] == b"\xb7\x00", path  # EM_AARCH64
+    # cuobjdump (CUDA's, in the gpu base) names the architecture of each kernel image and PTX file
+    # in a library's fat binary; the arm64 build holds sm_90 machine code and sm_90 PTX only.
+    cuobjdump = "/usr/local/cuda/bin/cuobjdump"
+    for path in (*libraries, _site() / "gpu4pyscf" / "lib" / "deps" / "lib" / "libxc.so"):
+        listed = ""
+        for kind in ("--list-elf", "--list-ptx"):
+            listed += subprocess.run([cuobjdump, kind, str(path)], capture_output=True,
+                                     text=True).stdout
+        found = set(re.findall(r"\.(sm_\d+a?)\.(?:cubin|ptx)", listed))
+        assert found <= {"sm_90"}, (path, found)
+    for name in ("libgvhf_rys.so", "libcupy_helper.so"):
+        listed = subprocess.run([cuobjdump, "--list-elf", str(_site() / "gpu4pyscf/lib" / name)],
+                                capture_output=True, text=True, check=True).stdout
+        assert ".sm_90.cubin" in listed, name
+
+
+@GH200
+def test_every_arm64_gpu4pyscf_library_finds_its_dependencies_apart_from_the_driver():
+    # libcuda.so.1 comes from the NVIDIA driver at run time; libsolvent.so finds the bundled
+    # libgfortran 5 through its RUNPATH ($ORIGIN).
+    for path in sorted((_site() / "gpu4pyscf" / "lib").rglob("*.so")):
+        found = subprocess.run(["ldd", str(path)], capture_output=True, text=True, check=True)
+        missing = [line.split()[0] for line in found.stdout.splitlines() if "not found" in line]
+        assert set(missing) <= {"libcuda.so.1"}, (path, missing)
+
+
+@GH200
+def test_the_arm64_image_records_the_ubuntu_libgfortran_it_bundles():
+    bundled = _site() / "gpu4pyscf" / "lib" / "libgfortran.so.5"
+    assert bundled.read_bytes()[:4] == b"\x7fELF"
+    package, source = (Path("/opt/qcw/sources") / "libgfortran5-ubuntu.txt").read_text(
+        "utf-8").split()
+    assert package.startswith("libgfortran5=14.2.0-")
+    assert source == "gcc-14=" + package.split("=", 1)[1]
 
 
 @has_libxc
@@ -291,10 +366,6 @@ def test_the_image_records_the_build_time_patches_of_the_layers_it_holds():
         "cpu": [],
         "gpu": ["libxc-host-memory", "gpu4pyscf-3c-gcp"],
     }[BASE]
-
-
-def test_the_gpu_image_is_built_for_x86_64_only():
-    assert BASE == "cpu" or platform.machine() == "x86_64"
 
 
 # The licence files of each layer, kept inside the layer in /opt/qcw/licenses/<layer>, so that a

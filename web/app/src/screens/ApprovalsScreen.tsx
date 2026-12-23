@@ -19,6 +19,7 @@ import { ScriptReview } from "../ui/ScriptReview";
 import { useJobScript } from "../ui/useJobScript";
 import { AgentOptOut, APPROVAL_KEYS, useAgentOptOut } from "../ui/ApprovalActions";
 import { UnvalidatedNotes } from "../ui/UnvalidatedNotes";
+import { TableScroll } from "../ui/TableScroll";
 
 // A refused decision (the job ended or was cancelled while it waited) removes the row, so the
 // refusal is reported by the page, which stays mounted, and the list is read again.
@@ -183,10 +184,12 @@ export function ApprovalsScreen() {
         <ErrorNote error={refusal} />
         {waiting.data && waiting.data.length === 0 && <p className="text-muted-foreground">No job is waiting for approval.</p>}
         {waiting.data && waiting.data.length > 0 && (
-          <table className="rows" aria-label="Jobs waiting for approval">
-            <thead><tr><th>Molecule</th><th>Calculation</th><th>Target</th><th>Submitted by</th><th>Submitted</th><th>Why it waits</th><th>Decision</th></tr></thead>
-            <tbody>{bySubmission(waiting.data).map((g) => <Submission key={g[0]!.job_id} jobs={g} onRefused={setRefusal} />)}</tbody>
-          </table>
+          <TableScroll>
+            <table className="rows" aria-label="Jobs waiting for approval">
+              <thead><tr><th>Molecule</th><th>Calculation</th><th>Target</th><th>Submitted by</th><th>Submitted</th><th>Why it waits</th><th>Decision</th></tr></thead>
+              <tbody>{bySubmission(waiting.data).map((g) => <Submission key={g[0]!.job_id} jobs={g} onRefused={setRefusal} />)}</tbody>
+            </table>
+          </TableScroll>
         )}
       </Panel>
       {settings.data && <Limits limits={settings.data.approval!} />}

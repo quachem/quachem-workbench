@@ -9,6 +9,7 @@ import type { JobOut, ResultOut } from "../api/types";
 import { useApi } from "../app/api-context";
 import { HARTREE_TO_KJ_PER_MOL } from "../chem/units";
 import { ErrorNote, Marking } from "../ui/Badges";
+import { TableScroll } from "../ui/TableScroll";
 
 type Scan = NonNullable<ResultOut["result"]["scan"]>;
 
@@ -64,26 +65,28 @@ export function ScanView({ job, out }: { job: JobOut; out: ResultOut }) {
       <p>{scan.coordinates.map((c) => `${coordinateName(c)} from ${c.values[0]} to ${c.values[c.values.length - 1]} ${UNIT[c.unit]} in ${c.values.length} points`).join("; ")}.</p>
       {scan.guess_warning && <Marking as="p" tone="warning" role="note">{scan.guess_warning}</Marking>}
       {scan.coordinates.length === 1 && <ScanChart scan={scan} energies={energies} />}
-      <table className="rows" aria-label="The points of the scan">
-        <thead><tr><th>Point</th>{scan.coordinates.map((c) => <th key={coordinateName(c)} className="num">{coordinateName(c)} ({UNIT[c.unit]})</th>)}
-          <th className="num">Energy (kJ/mol)</th><th>Converged</th><th>Guess</th></tr></thead>
-        <tbody>
-          {scan.points.map((p, i) => (
-            <tr key={p.grid_index.join(",")} aria-selected={chosen === i}>
-              <td>{i + 1}</td>
-              {p.targets.map((t, k) => <td key={k} className="num">{(p.achieved?.[k] ?? t).toFixed(3)}</td>)}
-              <td className="num">{energies[i] === null ? "—" : energies[i]!.toFixed(1)}</td>
-              <td>{p.converged ? "Yes" : "No"}</td>
-              <td>
-                <input type="radio" name="scan-guess" aria-label={`Use point ${i + 1} as the guess`} disabled={!p.converged}
-                  checked={chosen === i} onChange={() => setChosen(i)} />
-                {i === scan.guess_point ? " the scan's guess" : ""}
-                {scan.saddle_points.includes(i) && i !== scan.guess_point ? " a saddle point" : ""}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <TableScroll>
+        <table className="rows" aria-label="The points of the scan">
+          <thead><tr><th>Point</th>{scan.coordinates.map((c) => <th key={coordinateName(c)} className="num">{coordinateName(c)} ({UNIT[c.unit]})</th>)}
+            <th className="num">Energy (kJ/mol)</th><th>Converged</th><th>Guess</th></tr></thead>
+          <tbody>
+            {scan.points.map((p, i) => (
+              <tr key={p.grid_index.join(",")} aria-selected={chosen === i}>
+                <td>{i + 1}</td>
+                {p.targets.map((t, k) => <td key={k} className="num">{(p.achieved?.[k] ?? t).toFixed(3)}</td>)}
+                <td className="num">{energies[i] === null ? "—" : energies[i]!.toFixed(1)}</td>
+                <td>{p.converged ? "Yes" : "No"}</td>
+                <td>
+                  <input type="radio" name="scan-guess" aria-label={`Use point ${i + 1} as the guess`} disabled={!p.converged}
+                    checked={chosen === i} onChange={() => setChosen(i)} />
+                  {i === scan.guess_point ? " the scan's guess" : ""}
+                  {scan.saddle_points.includes(i) && i !== scan.guess_point ? " a saddle point" : ""}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </TableScroll>
       <div>
         <Button type="button" disabled={chosen === null || search.isPending} onClick={() => search.mutate()}>
           Search for a transition state from point {chosen === null ? "…" : chosen + 1}

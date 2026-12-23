@@ -24,6 +24,7 @@ import { startingFactorFor } from "../chem/startingFactor";
 import { SpectrumHover } from "./SpectrumHover";
 import { niceTicks, niceTop, RangeControls, tickLabel, useMeasuredWidth, ZoomSurface, type Range } from "../ui/chart";
 import { saveText, useSavedIr } from "./useSavedIr";
+import { TableScroll } from "../ui/TableScroll";
 
 const H = 320;
 const PAD = { left: 64, right: 16, top: 12, bottom: 40 };
@@ -230,20 +231,22 @@ export function SpectrumView({ job, out, highlightModes = [] }: { job: JobOut; o
           which a minimum would not have.</Marking>
       )}
       <h2>Modes</h2>
-      <table className="rows">
-        <thead><tr><th className="num">Mode</th><th className="num">Harmonic (cm⁻¹)</th><th className="num">Scaled (cm⁻¹)</th><th className="num">Intensity (km/mol)</th></tr></thead>
-        <tbody>
-          {modes.map((m) => {
-            const marked = highlightModes.includes(m.number);
-            return (
-            <tr key={m.number} ref={marked && m.number === highlightModes[0] ? highlighted : undefined}
-              data-highlighted={marked || undefined} className={marked ? "bg-error-bg font-semibold" : undefined}><td className="num">{m.number}</td>
-              <td className="num">{m.imaginary ? `${Math.abs(m.harmonic).toFixed(2)}i` : m.harmonic.toFixed(2)}</td>
-              <td className="num">{m.imaginary ? "" : m.scaled.toFixed(1)}</td><td className="num">{m.intensity.toFixed(1)}</td></tr>
-            );
-          })}
-        </tbody>
-      </table>
+      <TableScroll>
+        <table className="rows">
+          <thead><tr><th className="num">Mode</th><th className="num">Harmonic (cm⁻¹)</th><th className="num">Scaled (cm⁻¹)</th><th className="num">Intensity (km/mol)</th></tr></thead>
+          <tbody>
+            {modes.map((m) => {
+              const marked = highlightModes.includes(m.number);
+              return (
+              <tr key={m.number} ref={marked && m.number === highlightModes[0] ? highlighted : undefined}
+                data-highlighted={marked || undefined} className={marked ? "bg-error-bg font-semibold" : undefined}><td className="num">{m.number}</td>
+                <td className="num">{m.imaginary ? `${Math.abs(m.harmonic).toFixed(2)}i` : m.harmonic.toFixed(2)}</td>
+                <td className="num">{m.imaginary ? "" : m.scaled.toFixed(1)}</td><td className="num">{m.intensity.toFixed(1)}</td></tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </TableScroll>
       {matches.length > 0 && (
         <>
           <h2>Measured peaks and the predicted modes they pair with</h2>
@@ -252,16 +255,18 @@ export function SpectrumView({ job, out, highlightModes = [] }: { job: JobOut; o
             4000 cm⁻¹), within 60 cm⁻¹, as the job set&apos;s spectrum match does. A peak left unpaired names the nearest
             mode within 15 cm⁻¹, marked weak. The pairing helps you read the chart; you assign the bands yourself.
             These rules are provisional.</Hint>
-          <table className="rows">
-            <thead><tr><th className="num">Measured (cm⁻¹)</th><th>Intensity</th><th>Label</th><th className="num">Mode</th><th className="num">Predicted (cm⁻¹)</th><th className="num">Difference (cm⁻¹)</th></tr></thead>
-            <tbody>
-              {matches.map((m, i) => (
-                <tr key={i}><td className="num">{m.measured.wavenumber}</td><td>{m.measured.intensity ?? ""}</td><td>{m.measured.label}</td>
-                  <td className="num">{m.mode ? `${m.mode.number}${m.kind === "weak" ? " (weak)" : ""}` : NO_MODE_NEARBY}</td><td className="num">{m.mode ? m.mode.scaled.toFixed(1) : ""}</td>
-                  <td className="num">{m.difference === null ? "" : `${m.difference > 0 ? "+" : ""}${m.difference.toFixed(1)}`}</td></tr>
-              ))}
-            </tbody>
-          </table>
+          <TableScroll>
+            <table className="rows">
+              <thead><tr><th className="num">Measured (cm⁻¹)</th><th>Intensity</th><th>Label</th><th className="num">Mode</th><th className="num">Predicted (cm⁻¹)</th><th className="num">Difference (cm⁻¹)</th></tr></thead>
+              <tbody>
+                {matches.map((m, i) => (
+                  <tr key={i}><td className="num">{m.measured.wavenumber}</td><td>{m.measured.intensity ?? ""}</td><td>{m.measured.label}</td>
+                    <td className="num">{m.mode ? `${m.mode.number}${m.kind === "weak" ? " (weak)" : ""}` : NO_MODE_NEARBY}</td><td className="num">{m.mode ? m.mode.scaled.toFixed(1) : ""}</td>
+                    <td className="num">{m.difference === null ? "" : `${m.difference > 0 ? "+" : ""}${m.difference.toFixed(1)}`}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </TableScroll>
         </>
       )}
       <div className="mt-3 flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={!valid} onClick={() => downloadText(`${job.name}-frequencies.csv`,

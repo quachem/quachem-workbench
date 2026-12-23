@@ -3,11 +3,10 @@ name: engine image
 # Pull requests that can change the engine image (.github/scripts/ci-scope.sh, engine=) build it on
 # both architectures. Each test job builds on the runner's own Docker with its default builder, so
 # every image of a job comes from one build cache, and runs the engine tests that need no GPU (the
-# runners have none):
-#   amd64  the engine tests on the gpu image, the image tests on the full images, and the layer
-#          check (scripts/check_engine_layers.py) on cpu, gpu, cpu-full and gpu-full
-#   arm64  the engine tests on the cpu image, the image tests on cpu-full, and the layer check on
-#          cpu and cpu-full (arm64 has no gpu image until GH200 support is added)
+# runners have none). Both jobs run the engine tests on the gpu image, the image tests on the full
+# images, and the layer check (scripts/check_engine_layers.py) on cpu, gpu, cpu-full and gpu-full.
+# The arm64 gpu image compiles Libxc and GPU4PySCF for the GH200 (sm_90) on the arm64 runner,
+# unless the release build cache already holds those stages.
 # Each job also lists the installed packages of every image it builds with dpkg-query and fails
 # when one has neither a source link nor an entry in the list of non-Ubuntu packages
 # (scripts/engine_sources.py check-installed). The amd64 job also requests every source link that
@@ -30,7 +29,11 @@ name: engine image
 #            the release and writes the Engine images section of the release notes
 
 on:
+  # Pull requests into main only, and not while they are drafts: work in progress is pushed
+  # often, and CI runs once the pull request is marked ready and on each push after that.
   pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     tags: ["v*"]
   workflow_dispatch:
@@ -49,7 +52,7 @@ concurrency:
 
 jobs:
   scope:
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
     runs-on: ubuntu-26.04
     outputs:
       engine: ${{ steps.scope.outputs.engine }}
@@ -69,8 +72,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # disk: the gigabytes free that the job needs. The amd64 job holds the CUDA devel base,
-          # the Libxc build stage and the GPU layer as well as the CPU images.
+          # disk: the gigabytes free that the job needs. Each job holds the CUDA devel base, the
+          # GPU build stages and the GPU layer as well as the CPU images.
           - arch: amd64
             runner: ubuntu-26.04
             target: engine-gpu
@@ -79,10 +82,10 @@ jobs:
             disk: 40
           - arch: arm64
             runner: ubuntu-26.04-arm
-            target: engine-cpu
-            variants: cpu cpu-full
-            full: engine-cpu-full
-            disk: 25
+            target: engine-gpu
+            variants: cpu gpu cpu-full gpu-full
+            full: engine-cpu-full engine-gpu-full
+            disk: 40
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 300
     env:
@@ -98,10 +101,10 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/debs
-          key: engine-debs-${{ matrix.arch }}-${{ hashFiles('container/engine/apt-debs-*.txt') }}
+          key: engine-debs-${{ matrix.arch }}-${{ hashFiles('container/engine/apt-*debs-*.txt') }}
       - name: Fetch the pinned Ubuntu packages
         run: |
-          python3 scripts/fetch_debs.py "$RUNNER_TEMP/debs" container/engine/apt-debs-*-${{ matrix.arch }}.txt
+          python3 scripts/fetch_debs.py "$RUNNER_TEMP/debs" container/engine/apt-*debs-*${{ matrix.arch }}.txt
           echo "QCW_ENGINE_DEBS_DIR=$RUNNER_TEMP/debs" >> "$GITHUB_ENV"
       - name: CPU engine tests
         env:
@@ -221,9 +224,9 @@ jobs:
             disk: 50
           - arch: arm64
             runner: ubuntu-26.04-arm
-            test_target: engine-cpu
-            variants: cpu cpu-full
-            disk: 25
+            test_target: engine-gpu
+            variants: cpu cpu-full gpu gpu-full
+            disk: 50
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 360
     outputs:
@@ -247,10 +250,10 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/debs
-          key: engine-debs-${{ matrix.arch }}-${{ hashFiles('container/engine/apt-debs-*.txt') }}
+          key: engine-debs-${{ matrix.arch }}-${{ hashFiles('container/engine/apt-*debs-*.txt') }}
       - name: Fetch the pinned Ubuntu packages
         run: |
-          python3 scripts/fetch_debs.py "$RUNNER_TEMP/debs" container/engine/apt-debs-*-${{ matrix.arch }}.txt
+          python3 scripts/fetch_debs.py "$RUNNER_TEMP/debs" container/engine/apt-*debs-*${{ matrix.arch }}.txt
           echo "QCW_ENGINE_DEBS_DIR=$RUNNER_TEMP/debs" >> "$GITHUB_ENV"
       - name: Log in to ghcr.io and create the builder
         env:

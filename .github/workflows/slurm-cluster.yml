@@ -9,7 +9,11 @@ name: slurm cluster
 on:
   push:
     branches: [main]
+  # Pull requests into main only, and not while they are drafts: work in progress is pushed
+  # often, and CI runs once the pull request is marked ready and on each push after that.
   pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
   contents: read
@@ -21,6 +25,7 @@ concurrency:
 
 jobs:
   scope:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     # Skips the cluster when main is the merge of a pull request that already passed with the same
     # tree, or when the change touches nothing the cluster tests load (.github/scripts/ci-scope.sh).
     runs-on: ubuntu-26.04
@@ -86,7 +91,7 @@ jobs:
     # The one check that branch protection requires: it passes when the cluster tests passed or were
     # skipped because the change could not affect them, and fails otherwise.
     needs: [scope, slurm-cluster]
-    if: always()
+    if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
     runs-on: ubuntu-26.04
     steps:
       - run: |
