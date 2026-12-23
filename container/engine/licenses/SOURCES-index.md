@@ -256,6 +256,8 @@ Each layer's section below names its components by these names. A link to a repo
   - Libxc repository at tag 7.1.2: https://gitlab.com/libxc/libxc/-/tree/f1eb21e8d6743ed5ba519b8950c1ae02c3f5acd9
   - GPU4PySCF's prune patch: https://raw.githubusercontent.com/pyscf/gpu4pyscf/ec51bd32dcac670abf01a41001239c6b968d6381/gpu4pyscf/lib/libxc_prune.patch, SHA-256 e99235ecd9c6fb19d8de9d105de7dfc588135441d637e5eb9210fe15d838feda
   - the host-memory patch, in https://github.com/quachem/quachem-workbench at the image's revision: `container/engine/patches/libxc-host-memory-7.1.2.patch`, SHA-256 65d5a04d0f356d508fdbcbbcb60c1e927db15aec14e60229d1d61e81198ee225
+- `gcc-14-ubuntu`: GCC 14.2.0-4ubuntu2~24.04.1 of Ubuntu 24.04: libgfortran 5 (gpu4pyscf/lib/libgfortran.so.5) in the arm64 gpu images, beside GPU4PySCF's libsolvent.so. GPL-3.0-or-later WITH GCC-exception-3.1; gpu layer, in gpu, gpu-full.
+  - source package gcc-14 14.2.0-4ubuntu2~24.04.1: https://snapshot.ubuntu.com/ubuntu/20261124T000000Z/pool/main/g/gcc-14/gcc-14_14.2.0-4ubuntu2~24.04.1.dsc, SHA-256 50950080874a6ec6780dd60c243e21d9cda9d736bb32bca98d16095d27cc01b5
 - `openmm`: OpenMM 8.6.1, whose OpenCL platform plugins are under the LGPL. LGPL-3.0 (OpenCL platform), MIT (the rest); qmmm layer, in cpu-full, gpu-full.
   - repository at tag 8.6.1: https://github.com/openmm/openmm/tree/b399af4725573963b46d6c1083fdcf7a37615857
 - `propka`: PROPKA 3.5.1. LGPL-2.1; qmmm layer, in cpu-full, gpu-full.

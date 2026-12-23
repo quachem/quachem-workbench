@@ -782,8 +782,9 @@ def test_an_automatic_variant_follows_the_workstations_architecture_and_gpus(wor
     config = ssh_target(workstation)
     assert target_variant(config, _facts("x86_64", ("0",))).variant == "gpu"
     assert target_variant(config, _facts("x86_64")).variant == "cpu"
+    # Without a release record the Dockerfile's images count, and it builds the GH200 gpu image.
     arm = target_variant(config, _facts("aarch64", ("0",)))
-    assert arm.variant == "cpu" and "not published for arm64" in arm.note
+    assert arm.variant == "gpu" and arm.note is None
 
 
 def test_an_automatic_variant_on_a_cluster_follows_whether_its_jobs_ask_for_gpus(cluster):

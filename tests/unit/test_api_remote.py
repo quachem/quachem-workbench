@@ -874,7 +874,6 @@ def test_a_connected_target_reports_its_architecture_ghcr_access_and_image_varia
     facts = target["connection"]["facts"]
     assert (facts["arch"], facts["registry_reachable"]) == ("aarch64", True)
     assert target["config"]["remote"]["image_variant"] == "auto"
-    assert target["image"]["variant"] == "cpu"
-    assert target["image"]["variant_note"] == (
-        "The GPU engine image is not published for arm64 yet, so jobs run on the CPU with the "
-        "cpu image.")
+    # A source checkout has no release record, and its Dockerfile builds the arm64 gpu image.
+    assert target["image"]["variant"] == "gpu"
+    assert target["image"]["variant_note"] is None
