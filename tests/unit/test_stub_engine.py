@@ -292,3 +292,26 @@ def test_a_stub_script_result_is_served_and_printed_as_a_stand_in(api_env_factor
     download = env.client.get(f"/api/v1/jobs/{view.spec.job_id}/files/stand-in.txt",
                               headers=env.auth())
     assert download.status_code == 200
+
+
+def test_a_stub_job_with_an_nmr_step_writes_stand_in_shieldings_at_its_final_structure():
+    from qchem_workbench.chem.smiles import molecule_from_smiles
+
+    acetone = molecule_from_smiles("CC(C)=O", name="acetone")
+    calc = resolve(CalculationRequest(task="opt", nmr={}))
+    bundle = JobBundle(job_id="job-nmr", created_at=datetime.now(UTC), molecule=acetone,
+                       calculation=calc, image=StubExecutor().image_reference())
+    r = stub_result(bundle, datetime.now(UTC))
+    assert is_stub(r) and r.nmr.molecule_hash == r.final_molecule.content_hash
+    assert [a.isotropic_ppm for a in r.nmr.atoms][:2] == [180.0, 170.0]
+
+
+def test_a_stub_tms_reference_gives_31_6_ppm_for_hydrogen_and_188_ppm_for_carbon():
+    from qchem_workbench.chem.smiles import molecule_from_smiles
+
+    tms = molecule_from_smiles("C[Si](C)(C)C", name="TMS")
+    calc = resolve(CalculationRequest(task="opt", nmr={}))
+    bundle = JobBundle(job_id="job-tms", created_at=datetime.now(UTC), molecule=tms,
+                       calculation=calc, image=StubExecutor().image_reference())
+    isos = {(a.element, a.isotropic_ppm) for a in stub_result(bundle, datetime.now(UTC)).nmr.atoms}
+    assert isos == {("C", 188.0), ("H", 31.6), ("Si", 250.0)}

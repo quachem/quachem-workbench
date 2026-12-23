@@ -1,0 +1,25 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "job_id": {
+      "title": "Job Id",
+      "type": "string"
+    },
+    "reference_job_id": {
+      "title": "Reference Job Id",
+      "type": "string"
+    },
+    "schema": {
+      "const": "qcw.nmr-reference.v1",
+      "title": "Schema",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "job_id",
+    "reference_job_id"
+  ],
+  "title": "NmrReferenceDocument",
+  "type": "object"
+}

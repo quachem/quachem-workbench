@@ -61,6 +61,7 @@ from ..core.inputfile import (
 )
 from ..core.methods import METHODS
 from ..core.molecule import Molecule
+from ..core.nmr_step import check_nmr_basis_covers
 from ..core.prepare import PrepareJob
 from ..core.prepare_result import PreparationResult
 from ..core.protein import ProteinSystem
@@ -655,11 +656,14 @@ def _submit(ctx: ApiContext, who: Caller, *, project_id: str,
             script: ScriptJob | None = None,
             script_inputs: Mapping[str, bytes] | None = None,
             qmmm_jobs: Sequence[QmmmJob] = (),
-            prepare_jobs: Sequence[PrepareJob] = ()) -> SubmissionOut:
+            prepare_jobs: Sequence[PrepareJob] = (),
+            nmr_set: Any = None) -> SubmissionOut:
     """edits: each molecule's history in the 3D editor, in molecule order, or none. names: each
     job's name, in molecule order; by default the molecule's name. A script submission gives
     `script` and its input files in place of a calculation, and the job manager applies the
-    script rules (approval and the switch) to it, so a re-run gets them again."""
+    script rules (approval and the switch) to it, so a re-run gets them again. nmr_set: the
+    candidates and conformers of an NMR set, one member per molecule (storage/records.py,
+    NmrSetInfo)."""
     config = _target_config(ctx, target)
     if (qmmm_jobs or prepare_jobs) and (config.kind == "stub" or config.engine == "stub"):
         raise InvalidOperation(f"the target {target} runs the stub engine, which writes no "
@@ -690,7 +694,8 @@ def _submit(ctx: ApiContext, who: Caller, *, project_id: str,
             route=who.route, target=target, actor=who.actor, set_name=set_name,
             not_before=_aware(not_before), priority=priority, after=tuple(after),
             submission_reasons=submission_reasons(len(molecules), limits) if held else (),
-            rerun_of=rerun_of, script=script, script_inputs=dict(script_inputs or {})))
+            rerun_of=rerun_of, script=script, script_inputs=dict(script_inputs or {}),
+            nmr_set=nmr_set))
     except ValidationError as exc:  # a job record built from the request's values
         raise _invalid(exc) from exc
     waiting = [v for v in views if v.status.approval == "pending"]
@@ -901,6 +906,8 @@ def submit(body: SubmissionIn, ctx: Ctx, who: Who) -> SubmissionOut:
                 check_method_basis_covers(method, molecule.elements)
             else:
                 check_basis_covers(calculation.value("basis"), molecule.elements)
+            if calculation.nmr is not None:
+                check_nmr_basis_covers(calculation.nmr, molecule.elements)
         except SettingError as exc:
             problems.append(f"molecule {molecule.name!r}: {exc}")
     if problems:
@@ -1042,10 +1049,13 @@ def job_result(job_id: str, ctx: Ctx, who: Who
         return ScriptResultOut(job_id=job_id, unvalidated_notes=result_notes(notes,
                                                                               script_result),
                                stand_in=is_stub(script_result), result=script_result)
+    from .nmr import nmr_display  # api/nmr.py imports this module
+
     result = finished_result(ctx, job_id)
     notes = result_notes(notes, result)
     return ResultOut(job_id=job_id,
-                     summary=result_summary(result, uv_vis_display(ctx, job_id), notes),
+                     summary=result_summary(result, uv_vis_display(ctx, job_id), notes,
+                                            nmr_display=nmr_display(ctx, result)),
                      result=result)
 
 
@@ -2202,6 +2212,7 @@ def create_app(ctx: ApiContext | None) -> FastAPI:
     from .admin import router as admin_router
     from .molecules import add_handlers as add_molecule_handlers
     from .molecules import router as molecules_router
+    from .nmr import router as nmr_router
     from .results import router as results_router
     from .scripts import router as scripts_router
     from .sets import router as sets_router
@@ -2211,6 +2222,7 @@ def create_app(ctx: ApiContext | None) -> FastAPI:
     app.include_router(molecules_router)
     app.include_router(sets_router)
     app.include_router(results_router)
+    app.include_router(nmr_router)
     app.include_router(scripts_router)
     app.include_router(admin_router)
     app.include_router(webapp_router)

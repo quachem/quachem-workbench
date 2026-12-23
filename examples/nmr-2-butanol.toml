@@ -1,0 +1,10 @@
+# Search the conformers of (R)-2-butanol, optimise each with frequencies, and average their
+# 1H and 13C shifts. Submit with: qcw sets nmr-submit examples/nmr-2-butanol.toml --project PROJECT
+[calculation]
+task = "opt-freq"
+
+[calculation.nmr]
+
+[[molecule]]
+name = "(R)-2-butanol"
+smiles = "C[C@@H](O)CC"

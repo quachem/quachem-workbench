@@ -53,7 +53,7 @@ MAX_OUTPUT_LINES = 400
 # The distributions the environment check reports, by the names pip installs them under.
 PACKAGES = ("pyscf", "gpu4pyscf", "gpu4pyscf-cuda12x", "cupy", "cupy-cuda12x", "geometric",
             "pyscf-dispersion", "dftd4", "pydantic", "basis-set-exchange", "numpy", "scipy",
-            "h5py")
+            "h5py", "pyscf-properties")
 CORE_PACKAGES = ("pyscf", "geometric", "pyscf-dispersion", "pydantic", "basis-set-exchange")
 WHEELHOUSE_EXTRA = ("dftd4",)  # a site wheel; on PyPI dftd4 has no wheels
 GPU_WHEELHOUSE = ("gpu4pyscf", "cupy")
@@ -505,11 +505,10 @@ def status(config: TargetConfig, facts: EnvironmentFacts | None,
 
 def environment_limits(packages: dict[str, str], gpu: bool) -> tuple[str, ...]:
     """What a ready environment cannot run, in plain sentences."""
-    from ..core.engine_features import missing_features
+    from ..core.engine_features import missing_features, what_it_has
     from ..core.methods import METHODS, gpu_patch_missing
 
-    limits = [f"{f.message}; this environment has {f.package} "
-              f"{packages.get(f.package, 'missing')}." for f in missing_features(packages)]
+    limits = [f"{f.message}; {what_it_has(f, packages)}." for f in missing_features(packages)]
     if gpu:
         limits.append(gpu_patch_missing(METHODS["r2scan-3c"]) + ".")
     return tuple(limits)

@@ -57,3 +57,31 @@ describe("the first view", () => {
     expect(firstAtomX()).toBe(before);
   });
 });
+
+describe("atom numbers, highlights and atom clicks", () => {
+  it("numbers each atom with its element and 1-based index", () => {
+    render(<StructureSlot molecule={WATER} label="water" numbered />);
+    expect(screen.getAllByText(/^(O1|H2|H3)$/).map((e) => e.textContent).sort()).toEqual(["H2", "H3", "O1"]);
+  });
+
+  it("marks the highlighted atoms and names them in the caption", () => {
+    render(<StructureSlot molecule={WATER} label="water" highlight={new Set([1, 2])} />);
+    expect(document.querySelectorAll(".atom.highlighted")).toHaveLength(2);
+    expect(screen.getByText("Highlighted: H2, H3")).toBeTruthy();
+  });
+
+  it("reports the atom a researcher clicks", async () => {
+    const clicked: number[] = [];
+    render(<StructureSlot molecule={WATER} label="water" onAtomClick={(i) => clicked.push(i)} />);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Atom H3" }));
+    expect(clicked).toEqual([2]);
+  });
+
+  it("reports an atom chosen with the Enter key", async () => {
+    const clicked: number[] = [];
+    render(<StructureSlot molecule={WATER} label="water" onAtomClick={(i) => clicked.push(i)} />);
+    screen.getByRole("button", { name: "Atom O1" }).focus();
+    await userEvent.setup().keyboard("{Enter}");
+    expect(clicked).toEqual([0]);
+  });
+});

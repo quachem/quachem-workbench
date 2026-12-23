@@ -386,3 +386,9 @@ def test_a_script_that_is_not_utf8_is_refused_with_its_name(tmp_path):
                           script_files={"run.py": b"\xff\xfe"})
     with pytest.raises(InputError, match="run.py is not UTF-8"):
         script_payload(job)
+
+
+@pytest.mark.parametrize("name", ["nmr-2-butanol.toml", "nmr-candidates.toml"])
+def test_the_nmr_example_job_files_parse_with_their_nmr_step(name):
+    job = load_job_input(EXAMPLE.parent / name)
+    assert job.calculation.nmr is not None and job.molecules

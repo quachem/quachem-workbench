@@ -32,14 +32,100 @@ WATER = Molecule.from_xyz("O 0.0000 0.0000 0.1173\nH 0.0000 0.7572 -0.4692\n"
                           "H 0.0000 -0.7572 -0.4692", name="water")
 
 
-def stub(job_id: str, molecule: Molecule, task: Task, uv_vis: UvVisRequest | None = None) -> Result:
+NMR_OUT = OUT.parent / "nmr.json"
+
+
+def stub(job_id: str, molecule: Molecule, task: Task, uv_vis: UvVisRequest | None = None,
+         nmr: dict | None = None, **request) -> Result:
     bundle = JobBundle(job_id=job_id, created_at=STARTED, molecule=molecule,
-                       calculation=resolve(CalculationRequest(task=task, uv_vis=uv_vis)),
+                       calculation=resolve(CalculationRequest(task=task, uv_vis=uv_vis, nmr=nmr,
+                                                              **request)),
                        image=EngineImage(reference=STUB_IMAGE, digest=_DIGEST), target="stub",
                        route="interface")
     result = stub_result(bundle, STARTED)
     provenance = result.provenance.model_copy(update={"finished_at": FINISHED})
     return result.model_copy(update={"result_id": f"r-{job_id}", "provenance": provenance})
+
+
+MENTHOL_CONFORMERS = 3
+
+
+def nmr_results() -> dict[str, Result]:
+    """The NMR demo: a 2-butanone job with an NMR step, its TMS reference, and the conformers of
+    (-)-menthol from the workbench's conformer search, the last of which failed."""
+    from qchem_workbench.chem.conformers import ConformerSettings, search_conformers
+
+    out = {"job-butanone-nmr": stub("job-butanone-nmr",
+                                    molecule_from_smiles("CCC(C)=O", name="2-butanone"),
+                                    Task.OPT_FREQ, nmr={}),
+           # The reference the service submits for an opt-freq job: an optimisation on the
+           # job's grid (jobs/references.py, reference_request).
+           "job-tms-nmr": stub("job-tms-nmr", molecule_from_smiles("C[Si](C)(C)C", name="TMS"),
+                               Task.OPT, nmr={}, grid_level=5)}
+    menthol = molecule_from_smiles("CC(C)[C@@H]1CC[C@@H](C)C[C@H]1O", name="menthol")
+    found = search_conformers(menthol, ConformerSettings(max_conformers=MENTHOL_CONFORMERS + 1))
+    for c in found.conformers[:MENTHOL_CONFORMERS + 1]:
+        job_id = f"job-menthol-{c.index}"
+        out[job_id] = stub(job_id, c.molecule, Task.OPT_FREQ, nmr={})
+    last = f"job-menthol-{len(found.conformers[:MENTHOL_CONFORMERS + 1])}"
+    if len(found.conformers) > 1:
+        r = out[last]
+        out[last] = Result(result_id=r.result_id, job_id=last, status="failed",
+                           failure=Failure(reason="scf_not_converged",
+                                           message="the SCF did not converge in 100 cycles"),
+                           provenance=r.provenance)
+    return out
+
+
+def nmr_views(results: dict[str, Result]) -> dict:
+    """What the service's NMR routes answer for the demo, computed with the service's own code:
+    the 2-butanone job's shifts for each conversion, and the menthol set's average."""
+    from qchem_workbench.api.nmr import PAIRING_NOTE, nmr_set_sentences
+    from qchem_workbench.chem.nmr_equivalence import GROUPING_SOURCE, equivalence_groups
+    from qchem_workbench.core.nmr_level import level_of_result
+    from qchem_workbench.core.nmr_sets import average_candidate
+    from qchem_workbench.core.nmr_shifts import choose_conversions, shifts_for, tms_conversion
+    from qchem_workbench.storage.records import JobSetRecord, NmrMember, NmrSetInfo
+
+    job = results["job-butanone-nmr"]
+    tms = tms_conversion(results["job-tms-nmr"], "job-tms-nmr", level_of_result(job))
+    grouping = equivalence_groups(job.final_molecule)
+    jobs = {}
+    for policy in ("auto", "tms", "regression"):
+        conversions, notes = choose_conversions(job, policy=policy, tms=tms, engine="stub")
+        shifts = shifts_for(job, conversions, grouping.groups, job_id="job-butanone-nmr",
+                            rdkit_version=grouping.rdkit_version,
+                            grouping_source=GROUPING_SOURCE, warnings=grouping.warnings,
+                            notes=notes)
+        jobs[policy] = {**shifts.model_dump(mode="json"), "published": [],
+                        "reference_job_id": "job-tms-nmr", "reference_state": "finished",
+                        "match": {"H": None, "C": None}}
+    members = []
+    rows = []
+    count = sum(1 for k in results if k.startswith("job-menthol-"))
+    for i in range(1, count + 1):
+        job_id = f"job-menthol-{i}"
+        member = NmrMember(job_id=job_id, candidate="menthol", conformer=i,
+                           source="conformer-search")
+        members.append(member)
+        r = results[job_id]
+        rows.append((member, r, "finished" if r.status == "completed" else "failed"))
+    lowest = min((r for _, r, _ in rows if r.status == "completed"),
+                 key=lambda r: r.energy_hartree)
+    set_tms = tms_conversion(results["job-tms-nmr"], "job-tms-nmr", level_of_result(lowest))
+    conversions, _ = choose_conversions(lowest, policy="auto", tms=set_tms, engine="stub")
+    average = average_candidate("menthol", rows, conversions, job_id="set-menthol-nmr")
+    record = JobSetRecord(set_id="set-menthol-nmr", project_id="prj-thesis",
+                          name="menthol, conformers", created_at=STARTED, route="interface",
+                          job_ids=tuple(m.job_id for m in members), kind="nmr",
+                          nmr=NmrSetInfo(candidates=("menthol",), members=tuple(members)))
+    return {"jobs": {"job-butanone-nmr": jobs},
+            "sets": {"set-menthol-nmr": {
+                "set_id": "set-menthol-nmr", "candidates": [average.model_dump(mode="json")],
+                "ranking": [], "ranked_by": None, "notes": [],
+                "methods_sentences": nmr_set_sentences(record),
+                "members": [m.model_dump(mode="json") for m in members]}},
+            "pairing_note": PAIRING_NOTE}
 
 
 def build() -> dict[str, dict]:
@@ -95,13 +181,26 @@ def build() -> dict[str, dict]:
         "failure": Failure(reason="excited_states_not_converged",
                            message="3 of 5 excited states converged",
                            suggestions=("Ask for fewer states or loosen the convergence.",))})
+    results.update(nmr_results())
     # Validate every result as the service would read it.
     results = {k: Result.model_validate_json(v.model_dump_json()) for k, v in results.items()}
     return {
-        job_id: {"job_id": job_id, "summary": result_summary(r),
+        job_id: {"job_id": job_id,
+                 "summary": result_summary(r, nmr_display=_nmr_display(r, results)),
                  "result": r.model_dump(mode="json")}
         for job_id, r in results.items()
     }
+
+
+def _nmr_display(result: Result, results: dict[str, Result]):
+    """The conversions the demo's NMR view uses (TMS for every job with shieldings)."""
+    from qchem_workbench.core.nmr_level import level_of_result
+    from qchem_workbench.core.nmr_shifts import NmrDisplay, tms_conversion
+
+    if result.nmr is None or result.job_id == "job-tms-nmr":
+        return None
+    tms = tms_conversion(results["job-tms-nmr"], "job-tms-nmr", level_of_result(result))
+    return NmrDisplay(conversions={"H": tms, "C": tms})
 
 
 if __name__ == "__main__":
@@ -109,4 +208,7 @@ if __name__ == "__main__":
     data = build()
     OUT.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8",
                    newline="\n")
+    views = nmr_views({k: Result.model_validate(v["result"]) for k, v in data.items()})
+    NMR_OUT.write_text(json.dumps(views, indent=2, sort_keys=True) + "\n", encoding="utf-8",
+                       newline="\n")
     print(f"wrote {len(data)} stub-engine results to {OUT}", file=sys.stderr)

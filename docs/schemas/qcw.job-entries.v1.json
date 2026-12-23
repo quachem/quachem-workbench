@@ -383,7 +383,8 @@
                 "excited_states_not_converged",
                 "ground_state_unstable",
                 "engine_version_unsupported",
-                "qmmm_setup_invalid"
+                "qmmm_setup_invalid",
+                "nmr_not_converged"
               ],
               "type": "string"
             },
@@ -797,6 +798,7 @@
             "hessian",
             "ir_intensities",
             "excited_states",
+            "nmr",
             "script"
           ],
           "title": "Stage",

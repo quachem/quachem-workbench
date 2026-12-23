@@ -140,6 +140,42 @@ _ALL = [
              "K. A. Peterson, B. C. Shepler, D. Figgen, H. Stoll, On the spectroscopic and "
              "thermochemical properties of ClO, BrO, IO, and their anions, J. Phys. Chem. A "
              "110, 13877 (2006)."),
+    # NMR shieldings, shifts and conformers. Crossref confirmed on 2026-12-21
+    # (docs/decisions.md, "NMR references and their programs").
+    Citation("ditchfield", "Ditchfield, 1974",
+             "R. Ditchfield, Self-consistent perturbation theory of diamagnetism, Mol. Phys. 27, "
+             "789 (1974)."),
+    Citation("wolinski", "Wolinski et al., 1990",
+             "K. Wolinski, J. F. Hinton, P. Pulay, Efficient implementation of the "
+             "gauge-independent atomic orbital method for NMR chemical shift calculations, "
+             "J. Am. Chem. Soc. 112, 8251 (1990)."),
+    Citation("pcsseg", "Jensen, 2015",
+             "F. Jensen, Segmented contracted basis sets optimized for nuclear magnetic "
+             "shielding, J. Chem. Theory Comput. 11, 132 (2015)."),
+    Citation("delta50", "Cohen et al., 2023",
+             "R. D. Cohen, J. S. Wood, Y.-H. Lam, A. V. Buevich, E. C. Sherer, M. Reibarkh, "
+             "R. T. Williamson, G. E. Martin, DELTA50: A highly accurate database of "
+             "experimental 1H and 13C NMR chemical shifts applied to DFT benchmarking, "
+             "Molecules 28, 2449 (2023)."),
+    Citation("etkdg", "Riniker and Landrum, 2015",
+             "S. Riniker, G. A. Landrum, Better informed distance geometry: Using what we know "
+             "to improve conformation generation, J. Chem. Inf. Model. 55, 2562 (2015)."),
+    Citation("etkdgv3", "Wang et al., 2020",
+             "S. Wang, J. Witek, G. A. Landrum, S. Riniker, Improving conformer generation for "
+             "small rings and macrocycles based on distance geometry and experimental "
+             "torsional-angle preferences, J. Chem. Inf. Model. 60, 2044 (2020)."),
+    Citation("mmff94", "Halgren, 1996",
+             "T. A. Halgren, Merck molecular force field. I. Basis, form, scope, "
+             "parameterization, and performance of MMFF94, J. Comput. Chem. 17, 490 (1996)."),
+    Citation("crest", "Pracht et al., 2020",
+             "P. Pracht, F. Bohle, S. Grimme, Automated exploration of the low-energy chemical "
+             "space with fast quantum chemical methods, Phys. Chem. Chem. Phys. 22, 7169 "
+             "(2020)."),
+    Citation("rdkit", "RDKit",
+             "RDKit: Open-source cheminformatics, https://www.rdkit.org."),
+    Citation("pyscf-properties", "pyscf/properties",
+             "pyscf/properties, https://github.com/pyscf/properties, commit "
+             "4eee5a430fb47eca5962f36fdcaf75c2b87e7ede."),
     # Backs the caveat note on the omegaB97X-V method; no method lists it in `citations`.
     Citation("najibi-goerigk-2018", "Najibi and Goerigk, 2018",
              "A. Najibi, L. Goerigk, The nonlocal kernel in van der Waals density functionals "

@@ -446,6 +446,21 @@
     "ResolvedCalculation": {
       "description": "Every setting made explicit, with where its value came from.",
       "properties": {
+        "nmr": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/ResolvedSetting"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Nmr"
+        },
         "settings": {
           "additionalProperties": {
             "$ref": "#/$defs/ResolvedSetting"

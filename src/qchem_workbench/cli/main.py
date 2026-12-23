@@ -193,6 +193,8 @@ service_cmds.register(app)
 project_cmds.register(app)
 molecule_cmds.register(app)
 job_cmds.register(app)
+from . import nmr_cmds  # noqa: E402,F401  (adds the NMR commands to jobs and sets)
+
 admin_cmds.register(app)
 edit_cmds.register(app)
 script_cmds.register(app)
@@ -455,12 +457,13 @@ def _print_job(entry: dict) -> None:
         _print_ground_state(entry, "ground state")
 
 
-@app.command(help="List the offered methods, the UV-Vis methods and the ones the UV-Vis step "
+@app.command(help="List the offered methods, the UV-Vis and NMR methods and the ones each step "
              "refuses with the reason, the chemistry defaults with their sources, and the "
              "solvents a UV-Vis step can name.")
 def methods(as_json: Annotated[bool, typer.Option("--json", help="Print JSON (schema "
                                                   "qcw.methods.v1)")] = False) -> None:
-    from ..core.methods import UV_VIS_METHODS, UV_VIS_REFUSED
+    from ..core.methods import NMR_METHODS, NMR_REFUSED, UV_VIS_METHODS, UV_VIS_REFUSED
+    from ..core.nmr_step import NMR_DEFAULTS
     from ..core.solvents import all_solvents
     from ..core.uvvis import uv_vis_defaults
 
@@ -480,6 +483,14 @@ def methods(as_json: Annotated[bool, typer.Option("--json", help="Print JSON (sc
                            for k, reason in UV_VIS_REFUSED.items()],
         "uv_vis_defaults": {k: asdict(d) | {"label": uv_vis_setting_label(k)}
                             for k, d in uv_vis_defaults().items()},
+        "nmr_methods": [{"name": m.name, "display": m.display,
+                         "default_basis": m.default_basis,
+                         "gpu_enabled": m.gpu_supported and m.gpu_enabled, "notes": m.notes,
+                         "source": m.source, "gpu_source": m.gpu_source}
+                        for m in NMR_METHODS.values()],
+        "nmr_refused": [{"name": k, "display": METHODS[k].display, "reason": reason}
+                        for k, reason in NMR_REFUSED.items()],
+        "nmr_defaults": {k: asdict(d) for k, d in NMR_DEFAULTS.items()},
         "solvents": [asdict(s) for s in all_solvents()],
     }
     if as_json:
@@ -508,6 +519,16 @@ def methods(as_json: Annotated[bool, typer.Option("--json", help="Print JSON (sc
     typer.echo("")
     typer.echo("Methods the UV-Vis step refuses:")
     for r in data["uv_vis_refused"]:
+        typer.echo(f"{r['name']:<12} {r['display']:<14} {r['reason']}")
+    typer.echo("")
+    typer.echo("NMR methods ([calculation.nmr] method):")
+    for m in data["nmr_methods"]:
+        devices = "GPU and CPU" if m["gpu_enabled"] else "CPU only"
+        typer.echo(f"{m['name']:<12} {m['display']:<14} {devices}")
+        typer.echo(f"    {m['notes']}")
+    typer.echo("")
+    typer.echo("Methods the NMR step refuses:")
+    for r in data["nmr_refused"]:
         typer.echo(f"{r['name']:<12} {r['display']:<14} {r['reason']}")
     typer.echo("")
     typer.echo(f"{len(data['solvents'])} solvents can be named for a UV-Vis step; qcw methods "

@@ -195,7 +195,16 @@ def build_service(home: Home, *, executors=None, inhibitor=None, notifier=None,
         for config in targets.values():  # executors given by a test: the hub still knows them
             if config.remote is not None:
                 hub.set_config(config)
-    manager = JobManager(storage, executors, targets, tick_seconds=tick_seconds)
+    def reference_folder() -> Path:
+        """Where the "NMR references" project is created: the researcher's projects folder."""
+        from ..jobs.references import REFERENCE_FOLDER_NAME
+        from .home import default_projects_root
+
+        root = settings_store.load().projects_root
+        return (Path(root) if root else default_projects_root()) / REFERENCE_FOLDER_NAME
+
+    manager = JobManager(storage, executors, targets, tick_seconds=tick_seconds,
+                         reference_folder=reference_folder)
     port = settings.port
     if port == 0 or not _port_free(port):
         if port:

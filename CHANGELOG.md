@@ -2,6 +2,25 @@
 
 Each release has one entry, newest first, written from its GitHub release notes. The steps for a release are in [RELEASING.md](RELEASING.md).
 
+## Unreleased
+
+### What changed
+
+- NMR chemical shifts. A `[calculation.nmr]` step computes GIAO shielding tensors of every atom at the job's final structure, with B3LYP in pcSseg-2 by default (provisional); PBE0, CAM-B3LYP and Hartree-Fock are offered, and r2SCAN-3c, ωB97X-3c and ωB97X-V are refused with their reasons. B3LYP and PBE0 shieldings run on the GPU, where they agree with the CPU to 2.4e-4 ppm (`docs/evidence/2026-11-28-nmr-gpu-agreement`); CAM-B3LYP and Hartree-Fock run on the CPU. The step converges its own SCF to 1e-10 hartree and 1e-6 in the orbital gradient, because looser tolerances move shieldings by 1e-2 ppm (`docs/evidence/2026-11-28-nmr-probe`). Tests: `tests/unit/test_nmr_resolve.py`, `tests/unit/test_result_nmr.py`, `tests/engine/test_engine_nmr.py`.
+- 1H and 13C shifts are taken against TMS optimised and computed at the same levels. The service submits a TMS reference job in a project named "NMR references" the first time a level is used and reuses it after. Equivalent atoms are averaged, methyl hydrogens always and diastereotopic atoms kept apart, and you can merge or split groups. Tests: `tests/unit/test_nmr_shifts.py`, `tests/unit/test_nmr_references.py`, `tests/unit/test_nmr_equivalence.py`, `tests/unit/test_api_nmr.py`.
+- NMR sets: several candidate structures, each with conformers from an RDKit conformer search, Boltzmann-averaged and ranked against your measured shifts. Tests: `tests/unit/test_conformers.py`, `tests/unit/test_nmr_sets.py`, `tests/unit/test_api_nmr_sets.py`.
+- Measured shifts, group changes and the conversion are saved with each job and set, and shifts export as CSV and JCAMP-DX peak tables.
+- The interface: the New job form's NMR option, with a conformer search that submits an NMR set; the job page's NMR shifts tab, with a stick spectrum, the groups beside the structure with atom numbers, merges and splits, measured shifts typed or loaded from JCAMP-DX, TopSpin or CSV peak lists, the pairing and the exports; and the set page's NMR section with each conformer's weight and the candidates' ranking. Tests: `web/app/src/results/NmrView.test.tsx`, `web/app/src/sets/NmrSetView.test.tsx`, `web/app/src/submit/NmrStep.test.tsx`.
+- Commands: `qcw jobs nmr-shifts`, `nmr-measured`, `nmr-export` and `nmr-reference`, and `qcw sets nmr-submit` (with `--dry-run`), `nmr-shifts` and `nmr-measured`. Examples: `examples/nmr-2-butanol.toml` and `examples/nmr-candidates.toml`. Tests: `tests/unit/test_cli_nmr.py`.
+
+### Behaviour changes
+
+- Results are written at schema version 3 and job-set records at version 2; the readers accept the earlier versions.
+
+### What is not in this release
+
+- NMR shifts are unvalidated. The NMR validation tiers beyond the GPU-against-CPU check are planned.
+
 ## 0.8.0 (early preview)
 
 Quachem Workbench 0.8.0 runs jobs on a Slurm cluster with the cluster's own Python and PySCF, so clusters no longer need our engine image. It needs a new engine image on your own computer: run `qcw engine build`. [Release notes on GitHub](https://github.com/quachem/quachem-workbench/releases/tag/v0.8.0).

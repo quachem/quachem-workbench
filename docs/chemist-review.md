@@ -396,6 +396,55 @@ Researchers pick the most stable isomer from this table. It compares one method,
 
 The score answers "which isomer did I make?". For a measured trace, both spectra go on a 2 cm⁻¹ grid from 400 to 4000 cm⁻¹, scaled to 0..1 (transmittance as 1 − T), and the score is their cosine similarity. For a peak list it is the fraction of peaks paired times the fraction of strong bands paired times exp(−mean absolute difference / 30 cm⁻¹). The ranking says it proves no structure and that the two scores are not comparable. Are 60 cm⁻¹, 30 cm⁻¹ and the 0.10 margin sensible, and should intensities count in the peak-list score?
 
+### D9. NMR method, basis set and gauge
+- Priority: yes
+- Now: B3LYP/pcSseg-2 with GIAO on grid level 3, exact Coulomb and exchange, gas phase
+- Check: NMR shieldings default to B3LYP in the pcSseg-2 basis set with gauge-including atomic orbitals, in the gas phase. Is that a sound default for 1H and 13C shifts of organic molecules?
+- Source: Lodewyk, Siebert and Tantillo, Chem. Rev. 2012, 112, 1839; Jensen, J. Chem. Theory Comput. 2015, 11, 132
+- Set in: `core/nmr_step.py` (`NMR_DEFAULTS`); `core/methods.py` (`NMR_METHODS`)
+- Checked by: nobody yet
+
+PBE0, CAM-B3LYP and Hartree-Fock are offered too. r2SCAN-3c, ωB97X-3c and ωB97X-V are refused, each with its reason. A ground-state method with a dispersion correction resolves to its base functional for the shieldings. The structure comes from the job's ground-state method, r2SCAN-3c by default. Should the default structure level be different for NMR work?
+
+### D10. Conversion of shieldings to shifts
+- Priority: yes
+- Now: TMS computed at the same levels, or the workbench's regression fitted against DELTA50 once validation has fitted one
+- Check: Shifts are taken against TMS optimised and computed at the same levels, or from a linear regression fitted against DELTA50's measured shifts in CDCl₃. Is a gas-phase shielding with a CDCl₃-fitted regression acceptable, or should a continuum solvent come first?
+- Source: `docs/decisions.md`, "NMR shifts, groups and conformers" and "NMR references"
+- Set in: `core/nmr_shifts.py`; `core/nmr_regressions.py`; `jobs/references.py`
+- Checked by: nobody yet
+
+No published scaling factor is offered, because every gas-phase factor found was fitted at B3LYP geometries without a dispersion correction, which the workbench does not run. Only 1H and 13C get shifts; other nuclei show shieldings.
+
+### D11. Equivalent atoms
+- Now: Topological symmetry, methyl hydrogens averaged, diastereotopic atoms kept apart
+- Check: Equivalent atoms are averaged by topological symmetry, methyl hydrogens always, and diastereotopic atoms are kept separate. Is keeping diastereotopic atoms apart the right default?
+- Source: Workbench choice (`docs/decisions.md`, "NMR shifts, groups and conformers")
+- Set in: `chem/nmr_equivalence.py`
+- Checked by: nobody yet
+
+The researcher can merge or split any group, and the choice is saved with the job. Diastereotopic atoms are found by an isotope-substitution test with the 3D stereochemistry, so E/Z-distinct hydrogens of a =CH₂ group are kept apart too.
+
+### D12. Conformer search
+- Priority: yes
+- Now: RDKit ETKDGv3, 50/200/300 embeddings by rotatable bonds, MMFF94, a 25 kJ/mol window, at most 20 conformers
+- Check: An NMR set searches conformers with RDKit and keeps at most 20 within 25 kJ/mol of the lowest by MMFF94. Do these defaults suit typical natural-product and drug-like molecules?
+- Source: Ebejer, Morris and Deane 2012 (counts not yet checked against the full text); CREST's 6 kcal/mol window (Pracht, Bohle and Grimme 2020)
+- Set in: `chem/conformers.py` (`CONFORMER_DEFAULTS`)
+- Checked by: nobody yet
+
+After the quantum-chemistry optimisation, two conformers count as one when their heavy-atom RMSD is below 0.125 Å and their energies differ by less than 0.2092 kJ/mol (CREST's defaults). Are these duplicate thresholds sound after a DFT optimisation?
+
+### D13. Boltzmann weights of conformers
+- Priority: yes
+- Now: Gibbs energies when every conformer is a minimum with frequencies, else electronic energies, at 298.15 K
+- Check: Conformer shifts are Boltzmann-averaged with the ground-state level's Gibbs energies, or electronic energies when any conformer lacks frequencies. Should the weights use the ground-state level's energies or the shielding level's?
+- Source: `docs/decisions.md`, "NMR sets"
+- Set in: `core/nmr_sets.py` (`average_candidate`)
+- Checked by: nobody yet
+
+Candidates are ranked by the mean absolute difference from the measured shifts, by 13C when 13C shifts are given. DP4 is not applied, because its error distributions were fitted at other levels of theory. Is that ranking a useful aid?
+
 ## Reference data and validation settings
 
 ### E1. Shimanouchi reference fundamentals

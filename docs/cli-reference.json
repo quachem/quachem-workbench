@@ -192,6 +192,43 @@
         "--top"
       ]
     },
+    "qcw jobs nmr-export": {
+      "options": [
+        "--actor",
+        "--format",
+        "--json",
+        "--no-input",
+        "--nucleus",
+        "--out"
+      ]
+    },
+    "qcw jobs nmr-measured": {
+      "options": [
+        "--actor",
+        "--clear",
+        "--json",
+        "--no-input",
+        "--nucleus",
+        "--reference",
+        "--set"
+      ]
+    },
+    "qcw jobs nmr-reference": {
+      "options": [
+        "--actor",
+        "--json",
+        "--no-input"
+      ]
+    },
+    "qcw jobs nmr-shifts": {
+      "options": [
+        "--actor",
+        "--json",
+        "--no-input",
+        "--nucleus",
+        "--reference"
+      ]
+    },
     "qcw jobs peaks": {
       "options": [
         "--actor",
@@ -561,6 +598,39 @@
         "--no-input",
         "--peaks",
         "--spectrum"
+      ]
+    },
+    "qcw sets nmr-measured": {
+      "options": [
+        "--actor",
+        "--clear",
+        "--json",
+        "--no-input",
+        "--nucleus",
+        "--set"
+      ]
+    },
+    "qcw sets nmr-shifts": {
+      "options": [
+        "--actor",
+        "--json",
+        "--no-input",
+        "--reference"
+      ]
+    },
+    "qcw sets nmr-submit": {
+      "options": [
+        "--actor",
+        "--conformer-search",
+        "--dry-run",
+        "--energy-window-kj",
+        "--json",
+        "--max-conformers",
+        "--name",
+        "--no-conformer-search",
+        "--no-input",
+        "--project",
+        "--target"
       ]
     },
     "qcw sets reschedule": {

@@ -15,8 +15,10 @@ import { SelectBox, SelectBoxItem, SelectSeparator } from "@/components/ui/selec
 import { useApi } from "../app/api-context";
 import { TASK_LABEL } from "../format/labels";
 import { fromLocalInput } from "../format/time";
-import { draftProblems, emptyMolecule, emptyScript, moleculeProblem, toSubmission, type Draft, type DraftMolecule } from "../submit/draft";
-import { NO_UV_VIS, type Task } from "../submit/jobInput";
+import { draftProblems, emptyMolecule, emptyScript, moleculeProblem, toNmrSetSubmission, toSubmission, type Draft,
+  type DraftMolecule } from "../submit/draft";
+import { NO_NMR, NO_UV_VIS, type Task } from "../submit/jobInput";
+import { NmrStep } from "../submit/NmrStep";
 import { ErrorNote, Marking } from "../ui/Badges";
 import { AddTargetDialog } from "./AddTargetDialog";
 import { NewProjectDialog } from "../submit/NewProjectDialog";
@@ -115,7 +117,10 @@ export function SubmitScreen({ project }: { project?: string }) {
   // The stub target writes stand-in results within seconds, so a demonstration starts there.
   const target = d.target || (targets.data?.find((t) => t.config.kind === "stub") ?? targets.data?.[0])?.name || "local";
   const draft = { ...d, project: chosen, target, startAt: startText ? fromLocalInput(startText) : null };
-  const submit = useMutation({ mutationFn: () => api.submit(toSubmission(draft)),
+  const submit = useMutation({ mutationFn: () => {
+    const nmrSet = toNmrSetSubmission(draft);
+    return nmrSet ? api.submitNmrSet(nmrSet) : api.submit(toSubmission(draft));
+  },
     onSuccess: (out) => void navigate(out.set_id
       ? { to: "/sets/$setId", params: { setId: out.set_id } }
       : { to: "/jobs/$jobId", params: { jobId: out.jobs[0]!.job_id } }) });
@@ -229,6 +234,7 @@ export function SubmitScreen({ project }: { project?: string }) {
               {isFrequencyTask && <p className="mt-0 mb-3 text-muted-foreground">Frequency tasks include the IR spectrum.</p>}
               <UvVisStep value={d.uvVis ?? NO_UV_VIS} molecules={d.molecules} onChange={(uvVis) => setD({ ...d, uvVis })}
                 onBasisProblem={setUvBasisProblem} />
+              <NmrStep value={d.nmr ?? NO_NMR} onChange={(nmr) => setD({ ...d, nmr })} />
             </Section>
           )}
 

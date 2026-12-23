@@ -64,6 +64,18 @@ describe("the job input the interface sends", () => {
       '[[molecule]]\nname = "water"\nsmiles = "O"\n');
   });
 
+  it("writes the NMR step after the UV-Vis step and before the first molecule", () => {
+    const text = buildJobInput({ task: "opt", method: null, basis: null }, [water], { ...off, enabled: true },
+      { enabled: true, method: "pbe0", conformerSearch: false });
+    expect(text).toBe('[calculation]\ntask = "opt"\n\n[calculation.uv_vis]\n\n[calculation.nmr]\nmethod = "pbe0"\n\n' +
+      '[[molecule]]\nname = "water"\nsmiles = "O"\n');
+  });
+
+  it("writes no NMR step when its box is unticked", () => {
+    expect(buildJobInput({ task: "opt", method: null, basis: null }, [water], off,
+      { enabled: false, method: null, conformerSearch: false })).not.toContain("nmr");
+  });
+
   it("writes no UV-Vis step when the box is unticked or the form has none", () => {
     expect(buildJobInput({ task: "opt", method: null, basis: null }, [water], off)).not.toContain("uv_vis");
     expect(buildJobInput({ task: "opt", method: null, basis: null }, [water])).not.toContain("uv_vis");

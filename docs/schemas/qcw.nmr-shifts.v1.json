@@ -1,0 +1,26 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "job_id": {
+      "title": "Job Id",
+      "type": "string"
+    },
+    "schema": {
+      "const": "qcw.nmr-shifts.v1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "shifts": {
+      "additionalProperties": true,
+      "title": "Shifts",
+      "type": "object"
+    }
+  },
+  "required": [
+    "schema",
+    "job_id",
+    "shifts"
+  ],
+  "title": "NmrShiftsDocument",
+  "type": "object"
+}

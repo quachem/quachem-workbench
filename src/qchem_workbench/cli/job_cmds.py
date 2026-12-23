@@ -35,6 +35,7 @@ from ..core.isomers import (
 )
 from ..core.methods import METHODS
 from ..core.minimum import not_minimum_label
+from ..core.nmr_step import check_nmr_basis_covers
 from ..core.qmmm import QmmmRequest
 from ..core.qmmm_job import prepare_qmmm_job
 from ..core.qmmm_methods import qmmm_methods_paragraph
@@ -187,6 +188,8 @@ def _check_calculation(job: JobInput, device: str | None) -> None:
                 check_method_basis_covers(method, molecule.elements)
             else:
                 check_basis_covers(calc.value("basis"), molecule.elements)
+            if calc.nmr is not None:
+                check_nmr_basis_covers(calc.nmr, molecule.elements)
         except SettingError as exc:
             problems.append(f"molecule {molecule.name!r}: {exc}")
     if problems:

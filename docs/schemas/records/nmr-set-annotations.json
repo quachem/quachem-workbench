@@ -1,0 +1,109 @@
+{
+  "$defs": {
+    "MeasuredShiftIn": {
+      "additionalProperties": false,
+      "description": "A measured shift: its value in ppm, the atoms it belongs to (0-based; empty when it is\nnot assigned) and a label.",
+      "properties": {
+        "atoms": {
+          "items": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 300,
+          "title": "Atoms",
+          "type": "array"
+        },
+        "label": {
+          "default": "",
+          "maxLength": 100,
+          "title": "Label",
+          "type": "string"
+        },
+        "value_ppm": {
+          "title": "Value Ppm",
+          "type": "number"
+        }
+      },
+      "required": [
+        "value_ppm"
+      ],
+      "title": "MeasuredShiftIn",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "The researcher's NMR data for one NMR set: measured shifts without atom numbers, which\ndiffer between candidates, and the conversion chosen on the set's NMR view.",
+  "properties": {
+    "actor": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Actor"
+    },
+    "measured": {
+      "additionalProperties": {
+        "items": {
+          "$ref": "#/$defs/MeasuredShiftIn"
+        },
+        "type": "array"
+      },
+      "propertyNames": {
+        "enum": [
+          "H",
+          "C"
+        ]
+      },
+      "title": "Measured",
+      "type": "object"
+    },
+    "reference": {
+      "default": "auto",
+      "pattern": "^(auto|tms|regression|published:[\\w.-]+)$",
+      "title": "Reference",
+      "type": "string"
+    },
+    "route": {
+      "anyOf": [
+        {
+          "enum": [
+            "cli",
+            "interface"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Route"
+    },
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "updated_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Updated At"
+    }
+  },
+  "title": "NmrSetAnnotations",
+  "type": "object"
+}

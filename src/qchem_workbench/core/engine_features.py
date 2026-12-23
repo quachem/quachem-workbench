@@ -14,6 +14,8 @@ class FeatureFloor:
     package: str
     version: str
     message: str
+    # True when the package must be installed: a missing package then lacks the feature too.
+    required: bool = False
 
 
 # The UV-Vis step was built and checked on PySCF 2.15.1. On PySCF 2.14 its triplet TDA and TDHF
@@ -40,7 +42,19 @@ COMPOSITE_3C = FeatureFloor(
     "r2SCAN-3c and ωB97X-3c need PySCF 2.15 or later, which added the composite 3c methods; "
     "choose another method, such as B3LYP-D3(BJ), on this environment")
 
-FLOORS = (UV_VIS, UV_VIS_SOLVENT, COMPOSITE_3C)
+# The NMR step was built and checked on PySCF 2.15.1 with pyscf-properties at commit 4eee5a43,
+# whose shielding code the CPU path calls (runner/nmr.py). pyscf-properties has no releases on
+# PyPI, so any installed version passes.
+NMR = FeatureFloor(
+    "nmr", "pyscf", "2.15",
+    "NMR shieldings need PySCF 2.15 or later, on which the workbench's NMR step was built and "
+    "checked")
+NMR_PROPERTIES = FeatureFloor(
+    "nmr-properties", "pyscf-properties", "0",
+    "NMR shieldings need pyscf-properties (github.com/pyscf/properties), which holds the CPU "
+    "shielding code", required=True)
+
+FLOORS = (UV_VIS, UV_VIS_SOLVENT, COMPOSITE_3C, NMR, NMR_PROPERTIES)
 
 
 def _version(text: str | None) -> tuple[int, ...]:
@@ -51,9 +65,11 @@ def _version(text: str | None) -> tuple[int, ...]:
 
 def missing_features(versions: dict[str, str]) -> list[FeatureFloor]:
     """The features the installed versions lack. A package that is not installed lacks none
-    here; the environment check reports it (runner/envcheck.py)."""
-    return [f for f in FLOORS if versions.get(f.package)
-            and _version(versions[f.package]) < _version(f.version)]
+    here, because the environment check reports it (runner/envcheck.py), unless the feature
+    requires it."""
+    return [f for f in FLOORS
+            if (f.required and not versions.get(f.package))
+            or (versions.get(f.package) and _version(versions[f.package]) < _version(f.version))]
 
 
 def calculation_needs(calc: ResolvedCalculation) -> list[FeatureFloor]:
@@ -67,7 +83,16 @@ def calculation_needs(calc: ResolvedCalculation) -> list[FeatureFloor]:
         needs.append(UV_VIS)
         if calc.uv_vis["solvent"].value is not None:
             needs.append(UV_VIS_SOLVENT)
+    if calc.nmr is not None:
+        needs += [NMR, NMR_PROPERTIES]
     return needs
+
+
+def what_it_has(feature: FeatureFloor, versions: dict[str, str]) -> str:
+    """The end of a sentence that says what the environment has of the feature's package."""
+    if not versions.get(feature.package):
+        return f"this environment does not have {feature.package}"
+    return f"this environment has {feature.package} {versions[feature.package]}"
 
 
 def refusal(calc: ResolvedCalculation, versions: dict[str, str]) -> str | None:
@@ -75,6 +100,5 @@ def refusal(calc: ResolvedCalculation, versions: dict[str, str]) -> str | None:
     missing = {f.key for f in missing_features(versions)}
     for feature in calculation_needs(calc):
         if feature.key in missing:
-            return (f"{feature.message}, and this environment has {feature.package} "
-                    f"{versions.get(feature.package, 'missing')}.")
+            return f"{feature.message}, and {what_it_has(feature, versions)}."
     return None

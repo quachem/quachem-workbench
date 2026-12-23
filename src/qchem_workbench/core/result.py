@@ -36,6 +36,8 @@ FailureReason = Literal[
     "engine_version_unsupported",
     # A QM/MM job whose setup its own checks refuse (core/qmmm.py, check_setup).
     "qmmm_setup_invalid",
+    # The coupled-perturbed equations of the NMR shielding calculation did not converge.
+    "nmr_not_converged",
 ]
 
 
@@ -262,6 +264,8 @@ class Provenance(BaseModel):
     device_warning: str | None = None
     # The resolved settings of the UV-Vis step, with their sources; None for a job without one.
     settings_uv_vis: dict[str, ResolvedSetting] | None = None
+    # The resolved settings of the NMR step, with their sources; None for a job without one.
+    settings_nmr: dict[str, ResolvedSetting] | None = None
     # The patches the engine image applied to its dependencies, from the image's record.
     # (): no record, either because the image applied none or because the result predates it.
     engine_patches: tuple[EnginePatch, ...] = ()
@@ -368,16 +372,62 @@ class ExcitedStates(BaseModel):
     gpu_mode: Literal["normal", "synchronous"] | None
 
 
+_Tensor = tuple[tuple[float, float, float], tuple[float, float, float],
+                tuple[float, float, float]]
+
+
+class AtomShielding(BaseModel):
+    """The GIAO shielding of one atom, in ppm (core/nmr.py states the conventions)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    atom: int = Field(ge=0, description="0-based index in final_molecule.")
+    element: str
+    isotropic_ppm: float
+    tensor_ppm: _Tensor
+    anisotropy_ppm: float
+    span_ppm: float
+
+
+class NmrShieldings(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    method: str = Field(description="A key of NMR_METHODS.")
+    basis: str
+    gauge: Literal["giao"]
+    atoms: tuple[AtomShielding, ...] = Field(description="Every atom, in order.")
+    ground_state_energy_hartree: float = Field(description="The step's own SCF energy.")
+    cphf_converged: bool | None = Field(description="None: the engine does not report the "
+                                        "convergence of its coupled-perturbed equations.")
+    cphf_settings: dict[str, float | int | bool] = Field(description="The coupled-perturbed "
+                                                         "settings as the engine object held "
+                                                         "them.")
+    molecule_hash: str
+    device: Literal["cpu", "gpu"]
+    device_reason: str
+    gpu: GpuInfo | None
+    gpu_mode: Literal["normal", "synchronous"] | None
+
+
 UV_VIS_FAILED_LINE = ("The UV-Vis step of this job failed; the ground-state results are complete "
                       "and are included.")
+
+# The display name of each property step, as failure lines name it.
+STEP_NAMES = {"uv_vis": "UV-Vis", "nmr": "NMR"}
+
+
+def step_failed_line(result: "Result") -> str:
+    """The line that says which property step of a job failed after its ground-state task."""
+    return (f"The {result.failed_step_name} step of this job failed; the ground-state results "
+            "are complete and are included.")
 
 
 class Result(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     # 2 marks a result that 0.1.0 and 0.2.x readers refuse, because the model forbids unknown
-    # fields and excited_states is new; the reader accepts both.
-    schema_version: Literal[1, 2] = 2
+    # fields and excited_states is new; 3 adds the NMR block (nmr). The reader accepts all three.
+    schema_version: Literal[1, 2, 3] = 3
     result_id: str
     job_id: str
     status: Literal["completed", "failed"]
@@ -408,12 +458,17 @@ class Result(BaseModel):
     optimisation_steps: int | None = Field(default=None, ge=0)
     optimisation_trajectory: tuple[OptimisationStep, ...] | None = None
     excited_states: ExcitedStates | None = None
+    nmr: NmrShieldings | None = None
     failure: Failure | None = None
     # True when the ground-state task finished: always for a completed result, and for a failed
     # one whose only failure is the UV-Vis step after it (runner/run.py). A failed result may
     # carry a dipole, orbitals, vibrations or thermochemistry only when it is true. A result
     # written before the field existed reads as false, unless it completed.
     ground_state_complete: bool = False
+    # The property step that failed after the ground-state task finished: "uv_vis" or "nmr".
+    # None for a result without such a failure, and for a result written before the NMR step,
+    # whose only property step was the UV-Vis step.
+    failed_step: Literal["uv_vis", "nmr"] | None = None
     provenance: Provenance
 
     @model_validator(mode="before")
@@ -450,6 +505,37 @@ class Result(BaseModel):
             if energies != sorted(energies):
                 raise ValueError(f"the {spin} states must be in order of energy")
 
+    def _check_nmr(self) -> None:
+        block = self.nmr
+        if block is None:
+            return
+        if (self.final_molecule is None
+                or block.molecule_hash != self.final_molecule.content_hash):
+            raise ValueError("an NMR block records the structure it was computed at, and that "
+                             "structure must be the result's final structure")
+        resolved = self.provenance.settings_nmr
+        if resolved is None:
+            raise ValueError("nmr needs provenance.settings_nmr")
+        for key in ("method", "basis"):
+            setting = resolved.get(key)
+            if setting is None or setting.value != getattr(block, key):
+                raise ValueError(
+                    f"nmr.{key} ({getattr(block, key)!r}) must equal the resolved setting "
+                    f"({setting.value if setting is not None else None!r})")
+        elements = self.final_molecule.elements
+        if (len(block.atoms) != len(elements)
+                or any(a.atom != i or a.element != elements[i]
+                       for i, a in enumerate(block.atoms))):
+            raise ValueError("an NMR block lists every atom of the final structure once, in "
+                             "order, with its element")
+        for a in block.atoms:
+            trace = sum(a.tensor_ppm[i][i] for i in range(3)) / 3
+            if abs(trace - a.isotropic_ppm) > 1e-6:
+                raise ValueError(f"atom {a.atom + 1}'s isotropic shielding must equal a third "
+                                 "of its tensor's trace")
+        if self.status == "completed" and block.cphf_converged is False:
+            raise ValueError("a completed result carries only converged shieldings")
+
     @property
     def keeps_ground_state(self) -> bool:
         """True for a failed result whose ground-state task finished and whose UV-Vis step then
@@ -460,13 +546,28 @@ class Result(BaseModel):
         and its energy is never ranked."""
         return self.status == "failed" and self.ground_state_complete
 
+    @property
+    def failed_step_name(self) -> str:
+        """The display name of the property step that failed after the ground-state task."""
+        return STEP_NAMES[self.failed_step or "uv_vis"]
+
+    @property
+    def uv_vis_finished(self) -> bool:
+        """True when the UV-Vis step, if the job has one, finished: the job completed, or only
+        its NMR step failed after it."""
+        return self.status == "completed" or self.failed_step == "nmr"
+
     @model_validator(mode="after")
     def _consistent(self) -> "Result":
         self._check_excited_states()
+        self._check_nmr()
         if self.status == "failed" and self.failure is None:
             raise ValueError("a failed result needs a failure")
         if self.status == "completed" and self.failure is not None:
             raise ValueError("a completed result cannot carry a failure")
+        if self.failed_step is not None and not self.keeps_ground_state:
+            raise ValueError("failed_step names a property step that failed after the "
+                             "ground-state task finished")
         if self.status == "completed" and not self.ground_state_complete:
             raise ValueError("a completed result has a finished ground-state task")
         if self.status == "failed" and not self.ground_state_complete and any(

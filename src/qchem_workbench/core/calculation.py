@@ -8,6 +8,7 @@ from .basis import check_basis_name
 from .defaults import DEFAULTS
 from .errors import SettingError, UnknownMethodError
 from .methods import BASIS_DISPLAY, METHODS, canonical_method_name
+from .nmr_step import NmrRequest, resolve_nmr
 from .setting import ResolvedSetting
 from .uvvis import UvVisRequest, resolve_uv_vis
 
@@ -39,6 +40,7 @@ class CalculationRequest(BaseModel):
     pressure_pa: float | None = Field(default=None, gt=0)
     symmetry_tolerance_bohr: float | None = Field(default=None, gt=0)
     uv_vis: UvVisRequest | None = None
+    nmr: NmrRequest | None = None
 
 
 class ResolvedCalculation(BaseModel):
@@ -49,6 +51,7 @@ class ResolvedCalculation(BaseModel):
     task: Task
     settings: dict[str, ResolvedSetting]
     uv_vis: dict[str, ResolvedSetting] | None = None
+    nmr: dict[str, ResolvedSetting] | None = None
 
     def value(self, key: str) -> Any:
         return self.settings[key].value
@@ -56,6 +59,8 @@ class ResolvedCalculation(BaseModel):
     def provisional_defaults(self) -> list[str]:
         keys = [k for k, s in self.settings.items() if s.provisional and s.origin != "user"]
         keys += [f"uv_vis.{k}" for k, s in (self.uv_vis or {}).items()
+                 if s.provisional and s.origin != "user"]
+        keys += [f"nmr.{k}" for k, s in (self.nmr or {}).items()
                  if s.provisional and s.origin != "user"]
         return sorted(keys)
 
@@ -128,4 +133,5 @@ def resolve(request: CalculationRequest) -> ResolvedCalculation:
     take("optimizer", None)
     take("opt_convergence", None)
     uv_vis = resolve_uv_vis(request.uv_vis, settings) if request.uv_vis is not None else None
-    return ResolvedCalculation(task=request.task, settings=settings, uv_vis=uv_vis)
+    nmr = resolve_nmr(request.nmr, settings) if request.nmr is not None else None
+    return ResolvedCalculation(task=request.task, settings=settings, uv_vis=uv_vis, nmr=nmr)

@@ -1,5 +1,99 @@
 {
   "$defs": {
+    "AtomShielding": {
+      "additionalProperties": false,
+      "description": "The GIAO shielding of one atom, in ppm (core/nmr.py states the conventions).",
+      "properties": {
+        "anisotropy_ppm": {
+          "title": "Anisotropy Ppm",
+          "type": "number"
+        },
+        "atom": {
+          "description": "0-based index in final_molecule.",
+          "minimum": 0,
+          "title": "Atom",
+          "type": "integer"
+        },
+        "element": {
+          "title": "Element",
+          "type": "string"
+        },
+        "isotropic_ppm": {
+          "title": "Isotropic Ppm",
+          "type": "number"
+        },
+        "span_ppm": {
+          "title": "Span Ppm",
+          "type": "number"
+        },
+        "tensor_ppm": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            }
+          ],
+          "title": "Tensor Ppm",
+          "type": "array"
+        }
+      },
+      "required": [
+        "atom",
+        "element",
+        "isotropic_ppm",
+        "tensor_ppm",
+        "anisotropy_ppm",
+        "span_ppm"
+      ],
+      "title": "AtomShielding",
+      "type": "object"
+    },
     "EditHistory": {
       "additionalProperties": false,
       "properties": {
@@ -471,7 +565,8 @@
             "excited_states_not_converged",
             "ground_state_unstable",
             "engine_version_unsupported",
-            "qmmm_setup_invalid"
+            "qmmm_setup_invalid",
+            "nmr_not_converged"
           ],
           "title": "Reason",
           "type": "string"
@@ -695,6 +790,125 @@
         "coordinates_angstrom"
       ],
       "title": "Molecule",
+      "type": "object"
+    },
+    "NmrShieldings": {
+      "additionalProperties": false,
+      "properties": {
+        "atoms": {
+          "description": "Every atom, in order.",
+          "items": {
+            "$ref": "#/$defs/AtomShielding"
+          },
+          "title": "Atoms",
+          "type": "array"
+        },
+        "basis": {
+          "title": "Basis",
+          "type": "string"
+        },
+        "cphf_converged": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "None: the engine does not report the convergence of its coupled-perturbed equations.",
+          "title": "Cphf Converged"
+        },
+        "cphf_settings": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          },
+          "description": "The coupled-perturbed settings as the engine object held them.",
+          "title": "Cphf Settings",
+          "type": "object"
+        },
+        "device": {
+          "enum": [
+            "cpu",
+            "gpu"
+          ],
+          "title": "Device",
+          "type": "string"
+        },
+        "device_reason": {
+          "title": "Device Reason",
+          "type": "string"
+        },
+        "gauge": {
+          "const": "giao",
+          "title": "Gauge",
+          "type": "string"
+        },
+        "gpu": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GpuInfo"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "gpu_mode": {
+          "anyOf": [
+            {
+              "enum": [
+                "normal",
+                "synchronous"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Gpu Mode"
+        },
+        "ground_state_energy_hartree": {
+          "description": "The step's own SCF energy.",
+          "title": "Ground State Energy Hartree",
+          "type": "number"
+        },
+        "method": {
+          "description": "A key of NMR_METHODS.",
+          "title": "Method",
+          "type": "string"
+        },
+        "molecule_hash": {
+          "title": "Molecule Hash",
+          "type": "string"
+        }
+      },
+      "required": [
+        "method",
+        "basis",
+        "gauge",
+        "atoms",
+        "ground_state_energy_hartree",
+        "cphf_converged",
+        "cphf_settings",
+        "molecule_hash",
+        "device",
+        "device_reason",
+        "gpu",
+        "gpu_mode"
+      ],
+      "title": "NmrShieldings",
       "type": "object"
     },
     "OptimisationStep": {
@@ -985,6 +1199,21 @@
           },
           "title": "Settings",
           "type": "object"
+        },
+        "settings_nmr": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/ResolvedSetting"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Settings Nmr"
         },
         "settings_uv_vis": {
           "anyOf": [
@@ -1443,6 +1672,22 @@
       ],
       "default": null
     },
+    "failed_step": {
+      "anyOf": [
+        {
+          "enum": [
+            "uv_vis",
+            "nmr"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Failed Step"
+    },
     "failure": {
       "anyOf": [
         {
@@ -1473,6 +1718,17 @@
     "job_id": {
       "title": "Job Id",
       "type": "string"
+    },
+    "nmr": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/NmrShieldings"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "nuclear_repulsion_hartree": {
       "anyOf": [
@@ -1563,10 +1819,11 @@
       "title": "Scf Converged"
     },
     "schema_version": {
-      "default": 2,
+      "default": 3,
       "enum": [
         1,
-        2
+        2,
+        3
       ],
       "title": "Schema Version",
       "type": "integer"
