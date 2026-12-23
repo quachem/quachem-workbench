@@ -1,0 +1,185 @@
+{
+  "$defs": {
+    "ScanCoordinateOut": {
+      "properties": {
+        "atoms": {
+          "description": "1-based atom numbers.",
+          "items": {
+            "type": "integer"
+          },
+          "title": "Atoms",
+          "type": "array"
+        },
+        "kind": {
+          "enum": [
+            "distance",
+            "angle",
+            "dihedral"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "unit": {
+          "enum": [
+            "angstrom",
+            "degree"
+          ],
+          "title": "Unit",
+          "type": "string"
+        },
+        "values": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Values",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "atoms",
+        "values",
+        "unit"
+      ],
+      "title": "ScanCoordinateOut",
+      "type": "object"
+    },
+    "ScanOut": {
+      "properties": {
+        "coordinates": {
+          "items": {
+            "$ref": "#/$defs/ScanCoordinateOut"
+          },
+          "title": "Coordinates",
+          "type": "array"
+        },
+        "guess_point": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Index into points of the guess.",
+          "title": "Guess Point"
+        },
+        "guess_warning": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Guess Warning"
+        },
+        "points": {
+          "description": "In visiting order.",
+          "items": {
+            "$ref": "#/$defs/ScanPointOut"
+          },
+          "title": "Points",
+          "type": "array"
+        },
+        "saddle_points": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Saddle Points",
+          "type": "array"
+        }
+      },
+      "required": [
+        "coordinates",
+        "points",
+        "guess_point",
+        "guess_warning",
+        "saddle_points"
+      ],
+      "title": "ScanOut",
+      "type": "object"
+    },
+    "ScanPointOut": {
+      "properties": {
+        "achieved": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Achieved"
+        },
+        "converged": {
+          "title": "Converged",
+          "type": "boolean"
+        },
+        "grid_index": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Grid Index",
+          "type": "array"
+        },
+        "relative_kj_mol": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Energy relative to the lowest converged point; null for a point without an energy.",
+          "title": "Relative Kj Mol"
+        },
+        "targets": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Targets",
+          "type": "array"
+        }
+      },
+      "required": [
+        "grid_index",
+        "targets",
+        "achieved",
+        "relative_kj_mol",
+        "converged"
+      ],
+      "title": "ScanPointOut",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "job_id": {
+      "title": "Job Id",
+      "type": "string"
+    },
+    "scan": {
+      "$ref": "#/$defs/ScanOut"
+    },
+    "schema": {
+      "const": "qcw.scan.v1",
+      "title": "Schema",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "job_id",
+    "scan"
+  ],
+  "title": "ScanDocument",
+  "type": "object"
+}

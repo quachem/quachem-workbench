@@ -20,6 +20,8 @@ const STAGE_LABEL: Record<ProgressOut["stage"], string> = {
   scf: "SCF on the starting structure", optimisation: "Geometry optimisation",
   final_scf: "SCF on the optimised structure", hessian: "Frequencies (Hessian)", ir_intensities: "IR intensities",
   excited_states: "UV-Vis excited states", nmr: "NMR shieldings", script: "Running your script",
+  ts_hessian: "Hessian at the starting structure", ts_search: "Searching for the saddle point",
+  irc: "Following the reaction path", irc_ends: "Optimising the ends of the reaction path", scan: "Scanning",
 };
 
 /** Two significant figures: 3.4e-4. */

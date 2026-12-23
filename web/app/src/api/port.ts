@@ -8,6 +8,7 @@ import type {
   JobScriptOut, QmmmResultOut, PreparationResultOut, ProteinSystem, QmmmCheckIn, QmmmCheckOut,
   NmrShiftsMatchOut, NmrAnnotationsOut, NmrAnnotationsIn, NmrReferenceOut, NmrSetAverage,
   NmrSetAnnotationsOut, NmrSetAnnotationsIn, NmrSetIn, NmrSetSubmissionOut,
+  BarrierTable, ReactionAnnotationsIn, ReactionAnnotationsOut, TsFromScanIn,
 } from "./types";
 
 export interface JobQuery {
@@ -185,6 +186,13 @@ export interface WorkbenchApi {
   move(jobId: string, body: MoveIn): Promise<JobOut>;
   reschedule(jobId: string, notBefore: string | null): Promise<JobOut>;
   rerun(jobId: string, target?: string): Promise<SubmissionOut>;
+  /** Submit a transition-state search from a point of a finished scan (its guess when point is null), at the scan's level. */
+  tsFromScan(jobId: string, body: TsFromScanIn): Promise<SubmissionOut>;
+  /** A reaction set's barrier table; the choices saved with the set unless the query names others. */
+  reactionTable(setId: string, choices?: Partial<ReactionAnnotationsIn>): Promise<BarrierTable>;
+  /** The display choices saved with a reaction set, or the defaults. */
+  reactionAnnotations(setId: string): Promise<ReactionAnnotationsOut>;
+  saveReactionAnnotations(setId: string, body: ReactionAnnotationsIn): Promise<ReactionAnnotationsOut>;
   /** One page of a project's job sets, newest first. */
   sets(project: string, query?: SetQuery): Promise<SetPage>;
   set(setId: string): Promise<SetOut>;
@@ -330,6 +338,10 @@ export const OPERATIONS: Record<Operation, { method: Method; path: string; statu
   move: { method: "post", path: "/api/v1/jobs/{job_id}/move", status: 200 },
   reschedule: { method: "post", path: "/api/v1/jobs/{job_id}/reschedule", status: 200 },
   rerun: { method: "post", path: "/api/v1/jobs/{job_id}/rerun", status: 201 },
+  tsFromScan: { method: "post", path: "/api/v1/jobs/{job_id}/ts-from-scan", status: 201 },
+  reactionTable: { method: "get", path: "/api/v1/sets/{set_id}/reaction", status: 200 },
+  reactionAnnotations: { method: "get", path: "/api/v1/sets/{set_id}/reaction-annotations", status: 200 },
+  saveReactionAnnotations: { method: "put", path: "/api/v1/sets/{set_id}/reaction-annotations", status: 200 },
   sets: { method: "get", path: "/api/v1/sets", status: 200 },
   set: { method: "get", path: "/api/v1/sets/{set_id}", status: 200 },
   setComparison: { method: "get", path: "/api/v1/sets/{set_id}/comparison", status: 200 },
@@ -390,6 +402,12 @@ export const NOT_USED: Record<string, string> = {
   "get /api/v1/projects/{project}/archive": "the interface downloads through a single-use link (archive-link); this route streams the same archive to the command line, which sends its token",
   "get /api/v1/jobs/{job_id}/paper": "the interface downloads through a single-use link (paper-link); this route sends the same ZIP to the command line, which sends its token",
   "get /api/v1/sets/{set_id}/paper": "the interface downloads through a single-use link (paper-link); this route sends the same ZIP to the command line, which sends its token",
+  "get /api/v1/jobs/{job_id}/ts": "the Transition state tab reads the result itself (results/TsView.tsx); this route serves the command line (qcw jobs ts)",
+  "get /api/v1/jobs/{job_id}/mode": "the Transition state tab animates the mode in the browser (chem/reaction.ts, modeFrame); this route serves an XYZ animation to the command line (qcw jobs mode)",
+  "get /api/v1/jobs/{job_id}/irc": "the Transition state tab draws the IRC from the result; this route serves the IRC files to the command line (qcw jobs irc)",
+  "get /api/v1/jobs/{job_id}/scan": "the Scan tab reads the result itself (results/ScanView.tsx); this route serves the command line (qcw jobs scan)",
+  "get /api/v1/jobs/{job_id}/scan-csv": "the scan CSV serves the command line (qcw jobs scan --csv)",
+  "post /api/v1/sets/reaction": "reaction sets are submitted from a job file with roles (qcw sets reaction-submit); the New job form submits single jobs",
   "get /api/v1/jobs/{job_id}/spectrum": "the interface writes its spectrum files in the browser from the result and the saved settings (chem/export.ts for the IR spectrum, chem/uvvisExport.ts for the UV-Vis spectrum and states, which tests/fixtures/uvvis-export.json keeps identical to the service's files); this route serves the same spectra to the command line (qcw jobs spectrum)",
   "get /api/v1/downloads/archive": "a browser follows this link itself, with the single-use token the link carries, so no call of the interface reaches it",
   "get /api/v1/events": "subscribe() reads it as Server-Sent Events; its data is a JobOut or, for event: target, a TargetOut, for event: project, a ProjectOut",

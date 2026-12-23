@@ -10,6 +10,7 @@ from .errors import SettingError, UnknownMethodError
 from .methods import BASIS_DISPLAY, METHODS, canonical_method_name
 from .nmr_step import NmrRequest, resolve_nmr
 from .setting import ResolvedSetting
+from .ts_settings import ScanRequest, TsRequest, resolve_scan, resolve_ts
 from .uvvis import UvVisRequest, resolve_uv_vis
 
 Device = Literal["auto", "cpu", "gpu"]
@@ -21,6 +22,8 @@ class Task(StrEnum):
     OPT = "opt"
     FREQ = "freq"
     OPT_FREQ = "opt-freq"
+    TS = "ts"
+    SCAN = "scan"
 
 
 class CalculationRequest(BaseModel):
@@ -40,6 +43,8 @@ class CalculationRequest(BaseModel):
     pressure_pa: float | None = Field(default=None, gt=0)
     symmetry_tolerance_bohr: float | None = Field(default=None, gt=0)
     uv_vis: UvVisRequest | None = None
+    ts: TsRequest | None = None
+    scan: ScanRequest | None = None
     nmr: NmrRequest | None = None
 
 
@@ -51,6 +56,8 @@ class ResolvedCalculation(BaseModel):
     task: Task
     settings: dict[str, ResolvedSetting]
     uv_vis: dict[str, ResolvedSetting] | None = None
+    ts: dict[str, ResolvedSetting] | None = None
+    scan: dict[str, ResolvedSetting] | None = None
     nmr: dict[str, ResolvedSetting] | None = None
 
     def value(self, key: str) -> Any:
@@ -58,20 +65,37 @@ class ResolvedCalculation(BaseModel):
 
     def provisional_defaults(self) -> list[str]:
         keys = [k for k, s in self.settings.items() if s.provisional and s.origin != "user"]
-        keys += [f"uv_vis.{k}" for k, s in (self.uv_vis or {}).items()
-                 if s.provisional and s.origin != "user"]
-        keys += [f"nmr.{k}" for k, s in (self.nmr or {}).items()
-                 if s.provisional and s.origin != "user"]
+        for prefix, step in (("uv_vis", self.uv_vis), ("nmr", self.nmr), ("ts", self.ts),
+                             ("scan", self.scan)):
+            keys += [f"{prefix}.{k}" for k, s in (step or {}).items()
+                     if s.provisional and s.origin != "user"]
         return sorted(keys)
 
 
 _USER = "Set in the job input"
 _PLAIN_KEYS = ("device", "scf_conv_tol", "scf_max_cycle", "grid_level", "opt_max_steps",
                "temperature_k", "pressure_pa", "symmetry_tolerance_bohr")
-_HESSIAN_TASKS = (Task.FREQ, Task.OPT_FREQ)
+_HESSIAN_TASKS = (Task.FREQ, Task.OPT_FREQ, Task.TS)
+# Tasks whose result is a saddle point or a path, where a property step has no single minimum.
+_PATH_TASKS = (Task.TS, Task.SCAN)
+PROPERTY_STEP_REFUSAL = ("A property step runs at a minimum, so add it to the reactant or "
+                         "product job.")
+
+
+def _check_sub_tables(request: CalculationRequest) -> None:
+    if request.ts is not None and request.task is not Task.TS:
+        raise SettingError('[calculation.ts] belongs to a job with task = "ts".')
+    if request.scan is not None and request.task is not Task.SCAN:
+        raise SettingError('[calculation.scan] belongs to a job with task = "scan".')
+    if request.task is Task.SCAN and request.scan is None:
+        raise SettingError("A scan job needs a [calculation.scan] section that names the "
+                           "coordinate to scan.")
+    if request.task in _PATH_TASKS and (request.uv_vis is not None or request.nmr is not None):
+        raise SettingError(PROPERTY_STEP_REFUSAL)
 
 
 def resolve(request: CalculationRequest) -> ResolvedCalculation:
+    _check_sub_tables(request)
     settings: dict[str, ResolvedSetting] = {}
 
     def take(key: str, user_value: Any) -> None:
@@ -134,4 +158,7 @@ def resolve(request: CalculationRequest) -> ResolvedCalculation:
     take("opt_convergence", None)
     uv_vis = resolve_uv_vis(request.uv_vis, settings) if request.uv_vis is not None else None
     nmr = resolve_nmr(request.nmr, settings) if request.nmr is not None else None
-    return ResolvedCalculation(task=request.task, settings=settings, uv_vis=uv_vis, nmr=nmr)
+    ts = resolve_ts(request.ts) if request.task is Task.TS else None
+    scan = resolve_scan(request.scan) if request.scan is not None else None
+    return ResolvedCalculation(task=request.task, settings=settings, uv_vis=uv_vis, nmr=nmr,
+                               ts=ts, scan=scan)

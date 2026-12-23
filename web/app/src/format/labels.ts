@@ -138,6 +138,8 @@ export const TASK_LABEL: Record<NonNullable<JobOut["task"]>, string> = {
   opt: "Optimisation",
   freq: "Frequencies",
   "opt-freq": "Optimisation then frequencies",
+  ts: "Transition state",
+  scan: "Relaxed scan",
 };
 
 /** What a job calculates, as one line: the ground-state task and method, then the UV-Vis step when the

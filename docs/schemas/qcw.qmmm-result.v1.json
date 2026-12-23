@@ -209,6 +209,8 @@
             "ground_state_unstable",
             "engine_version_unsupported",
             "qmmm_setup_invalid",
+            "ts_search_not_converged",
+            "scan_not_converged",
             "nmr_not_converged"
           ],
           "title": "Reason",

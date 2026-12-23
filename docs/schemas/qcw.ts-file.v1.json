@@ -1,0 +1,69 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "bytes": {
+      "title": "Bytes",
+      "type": "integer"
+    },
+    "format": {
+      "enum": [
+        "csv",
+        "xyz"
+      ],
+      "title": "Format",
+      "type": "string"
+    },
+    "job_id": {
+      "title": "Job Id",
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "irc",
+        "mode",
+        "scan",
+        "scan-point"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "path": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Path"
+    },
+    "schema": {
+      "const": "qcw.ts-file.v1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "text": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Text"
+    }
+  },
+  "required": [
+    "schema",
+    "job_id",
+    "kind",
+    "format",
+    "path",
+    "bytes",
+    "text"
+  ],
+  "title": "TsFileDocument",
+  "type": "object"
+}

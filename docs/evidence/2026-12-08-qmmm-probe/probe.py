@@ -55,11 +55,15 @@ def check1():
           f"scf_summary keeps {summary}; ok={abs(e1 - e0) < 1e-10 and 'dispersion' in summary}")
 
 
-def wb97x3c_pair(mol_atoms, coords, charges, spin=0, charge=0):
+def wb97x3c_pair(mol_atoms, coords, charges, spin=0, charge=0, gpu=True):
+    """The CPU object and, when gpu is true, the GPU object (None otherwise); GPU4PySCF is
+    imported only for the GPU one, so the CPU checks run where it is not installed."""
     mol = gto.M(atom=mol_atoms, unit="Angstrom", verbose=0, spin=spin, charge=charge)
     kind = dft.RKS if spin == 0 else dft.UKS
     cpu = qmmm.mm_charge(kind(mol).dft3c("wb97x-3c"), coords, charges, unit="Angstrom")
     cpu.verbose = 0
+    if not gpu:
+        return cpu, None
     from gpu4pyscf import qmmm as gqmmm
     from gpu4pyscf.dft import rks, uks
 
@@ -187,7 +191,7 @@ def check6_7(wanted=("cpu", "gpu")):
         if not devices:
             continue
         coords, charges = random_charges(atoms, count, rng)
-        cpu, gpu = wb97x3c_pair(atoms, coords, charges)
+        cpu, gpu = wb97x3c_pair(atoms, coords, charges, gpu="gpu" in devices)
         for device in devices:
             mf = cpu if device == "cpu" else gpu
             if device == "gpu":

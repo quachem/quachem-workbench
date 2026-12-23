@@ -66,9 +66,9 @@ DEFAULTS: dict[str, Default] = {
 # The settings the New job form lists as left at their defaults, in the order a researcher meets
 # them, with the tasks each applies to. The method is left out because the form shows it as its
 # own field. Every key of DEFAULTS is either here or in FORM_EXCLUDED (tests/unit/test_defaults.py).
-_ALL_TASKS = ("single-point", "opt", "freq", "opt-freq")
-_OPT_TASKS = ("opt", "opt-freq")
-_THERMO_TASKS = ("freq", "opt-freq")
+_ALL_TASKS = ("single-point", "opt", "freq", "opt-freq", "ts", "scan")
+_OPT_TASKS = ("opt", "opt-freq", "ts", "scan")
+_THERMO_TASKS = ("freq", "opt-freq", "ts")
 FORM_SETTINGS: dict[str, tuple[str, ...]] = {
     "basis": _ALL_TASKS, "grid_level": _ALL_TASKS, "scf_conv_tol": _ALL_TASKS,
     "scf_max_cycle": _ALL_TASKS, "optimizer": _OPT_TASKS, "opt_max_steps": _OPT_TASKS,

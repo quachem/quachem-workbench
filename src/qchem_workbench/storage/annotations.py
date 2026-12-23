@@ -406,3 +406,34 @@ class NmrSetAnnotationStore(_RecordStore):
 
     def load(self) -> NmrSetAnnotations | None:
         return self._load()
+
+
+class ReactionSetAnnotations(BaseModel):
+    """The researcher's display choices for one reaction set: the thermochemistry, the standard
+    state, the Wigner correction and the energy unit (core/reaction_sets.py, Choices)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    schema_version: Literal[1] = 1
+    thermo: Literal["rrho", "qrrho"] = "rrho"
+    standard_state: Literal["1atm", "1M"] = "1atm"
+    wigner: bool = False
+    unit: Literal["kj", "kcal"] = "kj"
+    updated_at: datetime | None = None
+    route: Route | None = None
+    actor: str | None = None
+
+
+class ReactionSetAnnotationStore(_RecordStore):
+    """The reaction record of a job set, saved as <project>/sets/researcher/<set id>-reaction.json,
+    beside the NMR set records."""
+
+    model = ReactionSetAnnotations
+    file = "reaction.json"
+    what = "reaction set"
+
+    def __init__(self, project_folder: Path, set_id: str):
+        self.path = Path(project_folder) / "sets" / RESEARCHER_DIR / f"{set_id}-reaction.json"
+
+    def load(self) -> ReactionSetAnnotations | None:
+        return self._load()

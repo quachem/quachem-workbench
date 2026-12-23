@@ -366,3 +366,18 @@ def test_a_sets_methods_document_states_the_shift_saved_with_each_job(uv_result_
     assert "Calculations on the molecule water used" in methods
     assert "Calculations on the molecule heavy water used" in methods
     assert methods.count("+0.2 eV was applied") == 1
+
+
+def test_a_ts_jobs_paper_bundle_adds_the_irc_path_and_the_imaginary_mode():
+    from helpers import ts_result
+
+    r = ts_result(irc=True)
+    names = sorted(_zip(paper_zip([entry(r, name="ts")], set_name=None)).namelist())
+    assert {"ts-irc.csv", "ts-irc.xyz", "ts-imaginary-mode.xyz"} <= set(names)
+
+
+def test_a_scan_jobs_paper_bundle_adds_the_scan():
+    from helpers import scan_result
+
+    names = _zip(paper_zip([entry(scan_result(), name="scan")], set_name=None)).namelist()
+    assert "scan-scan.csv" in names

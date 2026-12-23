@@ -384,6 +384,8 @@
                 "ground_state_unstable",
                 "engine_version_unsupported",
                 "qmmm_setup_invalid",
+                "ts_search_not_converged",
+                "scan_not_converged",
                 "nmr_not_converged"
               ],
               "type": "string"
@@ -790,7 +792,7 @@
           "title": "Rms Gradient Hartree Per Bohr"
         },
         "stage": {
-          "description": "scf: the SCF on the starting structure. optimisation: the geometry optimisation; without a step, its first SCF and gradient are under way. final_scf: the SCF on the optimised structure. hessian: the Hessian of a frequency calculation. ir_intensities: the dipole derivatives that give the IR intensities. excited_states: the UV-Vis step's SCF and excited states. script: a script job's script is running.",
+          "description": "scf: the SCF on the starting structure. optimisation: the geometry optimisation; without a step, its first SCF and gradient are under way. final_scf: the SCF on the optimised structure. hessian: the Hessian of a frequency calculation. ir_intensities: the dipole derivatives that give the IR intensities. excited_states: the UV-Vis step's SCF and excited states. script: a script job's script is running. ts_hessian: the Hessian at a transition-state guess. ts_search: the transition-state search, with steps like an optimisation. irc: the reaction path from the saddle point in both directions. irc_ends: the optimisations of the path's two ends. scan: a relaxed scan.",
           "enum": [
             "scf",
             "optimisation",
@@ -799,7 +801,12 @@
             "ir_intensities",
             "excited_states",
             "nmr",
-            "script"
+            "script",
+            "ts_hessian",
+            "ts_search",
+            "irc",
+            "irc_ends",
+            "scan"
           ],
           "title": "Stage",
           "type": "string"
@@ -1135,7 +1142,9 @@
         "single-point",
         "opt",
         "freq",
-        "opt-freq"
+        "opt-freq",
+        "ts",
+        "scan"
       ],
       "title": "Task",
       "type": "string"

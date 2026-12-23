@@ -169,6 +169,15 @@ def _execute(bundle: JobBundle, devices: JobDevices, fields: dict,
     device = devices.ground.device
     fields["optimisation_converged"] = None
     fields["ecp"] = ecp_names(molecule, calc)
+    if calc.task is Task.SCAN:
+        _execute_scan(bundle, device, fields, progress)
+        return
+    if calc.task is Task.TS:
+        from .ts import search_ts
+
+        molecule = search_ts(molecule, calc, device, progress, fields)
+        fields["optimisation_converged"] = True
+        fields["final_molecule"] = molecule
     optimising = calc.task in (Task.OPT, Task.OPT_FREQ)
     if optimising:
         # The list is in fields before the optimisation starts, so a failure keeps its steps.
@@ -178,7 +187,7 @@ def _execute(bundle: JobBundle, devices: JobDevices, fields: dict,
         molecule = optimise(molecule, calc, device, progress, steps)
         fields["optimisation_converged"] = True
         fields["final_molecule"] = molecule
-    progress.stage("final_scf" if optimising else "scf")
+    progress.stage("final_scf" if optimising or calc.task is Task.TS else "scf")
     mf = build_scf(molecule, calc, device)
     fields["energy_hartree"] = run_scf(mf)
     fields["scf_converged"] = True
@@ -190,6 +199,31 @@ def _execute(bundle: JobBundle, devices: JobDevices, fields: dict,
         (fields["vibrations"], fields["thermochemistry"],
          fields["thermochemistry_warning"]) = harmonic_analysis_with_ir(mf, calc, device,
                                                                          progress)
+    if calc.task is Task.TS:
+        (fields["vibrations"], fields["thermochemistry"], fields["thermochemistry_warning"],
+         hessian) = harmonic_analysis_with_ir(mf, calc, device, progress, saddle_allowed=True,
+                                              return_hessian=True)
+        # The IRC starts only at a first-order saddle point; at any other structure the result
+        # summary explains why it was skipped (api/summary.py).
+        if (calc.ts["irc"].value
+                and fields["vibrations"].stationary_point == "first-order saddle"):
+            from .irc import run_irc
+
+            fields["irc"] = run_irc(molecule, calc, device, hessian, progress)
+
+
+def _execute_scan(bundle: JobBundle, device: str, fields: dict,
+                  progress: ProgressWriter) -> None:
+    """Run a relaxed scan. The result's structure and energy are the guess point's, or the last
+    point's with a structure; each point's energy comes from its own converged SCF, so there is
+    no final SCF."""
+    from .scan import run_scan
+
+    scan, structure, energy = run_scan(bundle.molecule, bundle.calculation, device, progress)
+    fields["scan"] = scan
+    fields["final_molecule"] = structure
+    fields["energy_hartree"] = energy
+    fields["scf_converged"] = True
 
 
 def _execute_step(bundle: JobBundle, devices: JobDevices, fields: dict,
@@ -393,7 +427,8 @@ def _run(bundle: JobBundle, image: EngineImage | EngineEnvironment, out: Path) -
         else:
             kept = ("energy_hartree", "nuclear_repulsion_hartree", "dispersion_hartree",
                     "final_molecule", "optimisation_converged", "scf_converged", "ecp",
-                    "optimisation_trajectory") + (("excited_states",) if keep_states else ())
+                    "optimisation_trajectory", "ts_search", "scan") + (
+                        ("excited_states",) if keep_states else ())
             fields = {k: v for k, v in fields.items() if k in kept}
     if fields.get("optimisation_trajectory") is not None:
         fields["optimisation_trajectory"] = tuple(fields["optimisation_trajectory"])
@@ -406,6 +441,7 @@ def _run(bundle: JobBundle, image: EngineImage | EngineEnvironment, out: Path) -
             task=bundle.calculation.task,
             settings=bundle.calculation.settings,
             settings_uv_vis=bundle.calculation.uv_vis,
+            settings_ts=bundle.calculation.ts, settings_scan=bundle.calculation.scan,
             settings_nmr=bundle.calculation.nmr,
             device=devices.ground.device if devices else None,
             gpu=devices.ground.gpu if devices else None,

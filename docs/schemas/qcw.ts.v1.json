@@ -1,0 +1,323 @@
+{
+  "$defs": {
+    "IrcEndOut": {
+      "properties": {
+        "bonds": {
+          "description": "0-based bonds of the end's structure.",
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array"
+          },
+          "title": "Bonds",
+          "type": "array"
+        },
+        "direction": {
+          "enum": [
+            "forward",
+            "backward"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "fragments": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Fragments",
+          "type": "array"
+        },
+        "optimisation_converged": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Optimisation Converged"
+        },
+        "problem": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Problem"
+        },
+        "relative_kj_mol": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The optimised end's energy relative to the saddle point; null when the end was not optimised.",
+          "title": "Relative Kj Mol"
+        }
+      },
+      "required": [
+        "direction",
+        "fragments",
+        "bonds",
+        "relative_kj_mol",
+        "optimisation_converged",
+        "problem"
+      ],
+      "title": "IrcEndOut",
+      "type": "object"
+    },
+    "IrcOut": {
+      "properties": {
+        "ends": {
+          "items": {
+            "$ref": "#/$defs/IrcEndOut"
+          },
+          "title": "Ends",
+          "type": "array"
+        },
+        "evaluations": {
+          "title": "Evaluations",
+          "type": "integer"
+        },
+        "points": {
+          "items": {
+            "$ref": "#/$defs/IrcPointOut"
+          },
+          "title": "Points",
+          "type": "array"
+        },
+        "problem": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Problem"
+        }
+      },
+      "required": [
+        "points",
+        "ends",
+        "evaluations",
+        "problem"
+      ],
+      "title": "IrcOut",
+      "type": "object"
+    },
+    "IrcPointOut": {
+      "properties": {
+        "direction": {
+          "enum": [
+            "forward",
+            "backward"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "index": {
+          "description": "The point's index in the result's irc.points.",
+          "title": "Index",
+          "type": "integer"
+        },
+        "relative_kj_mol": {
+          "description": "Energy relative to the saddle point.",
+          "title": "Relative Kj Mol",
+          "type": "number"
+        },
+        "signed_path_bohr_amu": {
+          "description": "Mass-weighted distance from the saddle point, negative along the backward direction.",
+          "title": "Signed Path Bohr Amu",
+          "type": "number"
+        }
+      },
+      "required": [
+        "direction",
+        "signed_path_bohr_amu",
+        "relative_kj_mol",
+        "index"
+      ],
+      "title": "IrcPointOut",
+      "type": "object"
+    },
+    "OptimisationStep": {
+      "additionalProperties": false,
+      "description": "One step of a geometry optimisation: PySCF's optimisation cycle, which counts each energy\nand gradient evaluation geomeTRIC asks for from 1 for the starting structure, with that\nstructure's SCF energy and the largest and RMS per-atom gradient norms as geomeTRIC's\nconvergence test takes them (geomeTRIC 1.1.1, geometric/optimize.py,\nOptObject.calcGradNorm). A step whose SCF did not converge is not listed.",
+      "properties": {
+        "energy_hartree": {
+          "title": "Energy Hartree",
+          "type": "number"
+        },
+        "max_gradient_hartree_per_bohr": {
+          "title": "Max Gradient Hartree Per Bohr",
+          "type": "number"
+        },
+        "rms_gradient_hartree_per_bohr": {
+          "title": "Rms Gradient Hartree Per Bohr",
+          "type": "number"
+        },
+        "step": {
+          "minimum": 1,
+          "title": "Step",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "step",
+        "energy_hartree",
+        "max_gradient_hartree_per_bohr",
+        "rms_gradient_hartree_per_bohr"
+      ],
+      "title": "OptimisationStep",
+      "type": "object"
+    },
+    "TsOut": {
+      "description": "A ts job's saddle point, its search and its IRC.",
+      "properties": {
+        "converged": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Converged"
+        },
+        "guess_imaginary_count": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Guess Imaginary Count"
+        },
+        "imaginary_cm1": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The largest imaginary frequency, as a negative number; null without one.",
+          "title": "Imaginary Cm1"
+        },
+        "irc": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/IrcOut"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "message": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the structure is not a transition state.",
+          "title": "Message"
+        },
+        "standalone_note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Standalone Note"
+        },
+        "stationary_point": {
+          "anyOf": [
+            {
+              "enum": [
+                "minimum",
+                "first-order saddle",
+                "higher-order saddle",
+                "not stationary"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null when the job has no frequencies, for example after a failed search.",
+          "title": "Stationary Point"
+        },
+        "trajectory": {
+          "items": {
+            "$ref": "#/$defs/OptimisationStep"
+          },
+          "title": "Trajectory",
+          "type": "array"
+        }
+      },
+      "required": [
+        "stationary_point",
+        "imaginary_cm1",
+        "message",
+        "guess_imaginary_count",
+        "trajectory",
+        "converged",
+        "irc",
+        "standalone_note"
+      ],
+      "title": "TsOut",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "job_id": {
+      "title": "Job Id",
+      "type": "string"
+    },
+    "schema": {
+      "const": "qcw.ts.v1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "ts": {
+      "$ref": "#/$defs/TsOut"
+    }
+  },
+  "required": [
+    "schema",
+    "job_id",
+    "ts"
+  ],
+  "title": "TsDocument",
+  "type": "object"
+}

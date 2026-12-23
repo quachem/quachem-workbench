@@ -1,7 +1,7 @@
 import tomllib
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from pydantic import (
     BaseModel,
@@ -55,6 +55,10 @@ class MoleculeSpec(BaseModel):
     smiles: str | None = None
     charge: int | None = None
     multiplicity: int | None = None
+    # A reaction set's member: its role and stoichiometric count (core/reaction_sets.py). Only a
+    # reaction-set submission accepts them (refuse_roles).
+    role: Literal["reactant", "product", "ts", "reactant-complex", "product-complex"] | None = None
+    count: int = Field(default=1, ge=1, le=4)
     # The structure's history in the 3D editor, when it was edited there (core/edit_history.py):
     # the command log, the structure the editor started from, and the charge at each end. The
     # four come together; the service checks the log's start and end against them and the
@@ -160,6 +164,16 @@ class JobInput(BaseModel):
         if self.calculation is not None and not self.molecules:
             raise ValueError("a calculation needs at least one [[molecule]] entry")
         return self
+
+
+ROLE_REFUSAL = ("A molecule with a role belongs to a reaction set. Submit this file with qcw "
+                "sets reaction-submit, or remove the role.")
+
+
+def refuse_roles(job: JobInput) -> None:
+    """Refuse a job input whose molecules carry reaction-set roles, outside a reaction set."""
+    if any(m.role is not None or m.count != 1 for m in job.molecules):
+        raise InputError(ROLE_REFUSAL)
 
 
 def load_job_input(path: Path) -> JobInput:

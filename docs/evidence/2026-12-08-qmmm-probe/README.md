@@ -4,7 +4,9 @@
 
 ## CPU checks (`probe-output-cpu.txt`)
 
-- **1.** `pyscf.qmmm.mm_charge` wraps PySCF's `dft3c` object for r2SCAN-3c: a single distant charge of 0 changes the energy by 1.85e-13 hartree, and `scf_summary` keeps the dispersion and gCP terms.
+The file holds the run on a Slurm cluster's CPU node on 2026-12-23; an earlier local run gave the same values. The CPU timing of items 6 and 7 is still to run.
+
+- **1.** `pyscf.qmmm.mm_charge` wraps PySCF's `dft3c` object for r2SCAN-3c: a single distant charge of 0 changes the energy by 1e-13 hartree, and `scf_summary` keeps the dispersion and gCP terms.
 - **4.** `dft.RKS(mol, xc="pbe0-d3zero")` is accepted, and its dispersion energy for water (-4.65e-6 hartree in def2-SVP) differs from PBE0-D3(BJ)'s (-2.77e-4 hartree).
 - **5.** HF/6-31G* water with Psi4 `tests/extern1`'s three TIP3P charges (commit `f2492db1`) gives -76.0194110539 hartree, 1.75e-7 hartree from Psi4's -76.0194112285529968, when it uses Psi4's settings: 6-31G* with Cartesian d functions (the basis file's `cartesian` header) and density fitting with cc-pVDZ-JKFIT, which `psi4/driver/qcdb/basislistother.py` at that commit names as the fitting basis of 6-31G* (`basis_631gs.add_jkfit('cc-pvdz-jkfit')`). Without density fitting the energy is 2.56e-5 hartree away, so validation tier Q0 must use the fitting basis.
 

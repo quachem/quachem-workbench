@@ -1,0 +1,1710 @@
+name, driver_version, memory.total [MiB]
+NVIDIA GeForce RTX 3070, 610.88, 8192 MiB
+
+=== (a) PySCF _make_hessian and kernel sources ===
+def _make_hessian(g_scanner, hessian_option, tmpdir):
+    '''calculate hessian and saved to a file.
+    Returns the filename in the geomeTRIC supported format, e.g.
+    file:/path/to/hessian_file
+    '''
+    if not isinstance(hessian_option, str):
+        if not hessian_option:
+            # "None" disables vibrational analysis in geomeTRIC
+            return None
+        hessian_file = os.path.join(tmpdir, str(uuid.uuid4()))
+        hessian_option = f'file:{hessian_file}'
+    elif ':' in hessian_option:
+        hessian_file = hessian_option.split(':', 1)[1]
+    else:
+        logger.info(g_scanner, 'hessian={hessian_option} is configured for vibrational analysis')
+        return hessian_option
+
+    method = g_scanner.base
+    natm = method.mol.natm
+    try:
+        h = method.Hessian().kernel()
+    except (TypeError, NotImplementedError):
+        logger.warn(g_scanner, 'Analytical hessian for %s is not available', method)
+        hessian_option = None
+    else:
+        h = h.transpose(0,2,1,3).reshape(3*natm, 3*natm)
+        numpy.savetxt(hessian_file, h)
+    return hessian_option
+
+    Other geomeTRIC parameters, such as hessian and transition settings, can be
+    engine = PySCFEngine(g_scanner)
+    engine.callback = callback
+    engine.mol = g_scanner.mol.copy()
+    if engine.mol.symmetry:
+        engine.mol.symmetry = engine.mol.topgroup
+    engine.assert_convergence = assert_convergence
+        if 'hessian' in kwargs:
+            kwargs['hessian'] = _make_hessian(g_scanner, kwargs['hessian'], tmpdir)
+            logger.debug(g_scanner, 'Analytical hessian saved in %s', kwargs['hessian'])
+            geometric.optimize.run_optimizer(customengine=engine, input=tmpf,
+    return conv, engine.mol
+
+=== (a) TS search from a Hessian file written by the probe ===
+geometric-optimize called with the following command line:
+docs/evidence/2026-11-28-ts-probe/probe_ts2.py --gpu
+
+                                        [91m())))))))))))))))/[0m                     
+                                    [91m())))))))))))))))))))))))),[0m                
+                                [91m*)))))))))))))))))))))))))))))))))[0m             
+                        [94m#,[0m    [91m()))))))))/[0m                [91m.)))))))))),[0m          
+                      [94m#%%%%,[0m  [91m())))))[0m                        [91m.))))))))*[0m        
+                      [94m*%%%%%%,[0m  [91m))[0m              [93m..[0m              [91m,))))))).[0m      
+                        [94m*%%%%%%,[0m         [93m***************/.[0m        [91m.)))))))[0m     
+                [94m#%%/[0m      [94m(%%%%%%,[0m    [93m/*********************.[0m       [91m)))))))[0m    
+              [94m.%%%%%%#[0m      [94m*%%%%%%,[0m  [93m*******/,[0m     [93m**********,[0m      [91m.))))))[0m   
+                [94m.%%%%%%/[0m      [94m*%%%%%%,[0m  [93m**[0m              [93m********[0m      [91m.))))))[0m  
+          [94m##[0m      [94m.%%%%%%/[0m      [94m(%%%%%%,[0m                  [93m,******[0m      [91m/)))))[0m  
+        [94m%%%%%%[0m      [94m.%%%%%%#[0m      [94m*%%%%%%,[0m    [92m,/////.[0m       [93m******[0m      [91m))))))[0m 
+      [94m#%[0m      [94m%%[0m      [94m.%%%%%%/[0m      [94m*%%%%%%,[0m  [92m////////,[0m      [93m*****/[0m     [91m,)))))[0m 
+    [94m#%%[0m  [94m%%%[0m  [94m%%%#[0m      [94m.%%%%%%/[0m      [94m(%%%%%%,[0m  [92m///////.[0m     [93m/*****[0m      [91m))))).[0m
+  [94m#%%%%.[0m      [94m%%%%%#[0m      [94m/%%%%%%*[0m      [94m#%%%%%%[0m   [92m/////)[0m     [93m******[0m      [91m))))),[0m
+    [94m#%%%%##%[0m  [94m%%%#[0m      [94m.%%%%%%/[0m      [94m(%%%%%%,[0m  [92m///////.[0m     [93m/*****[0m      [91m))))).[0m
+      [94m##[0m     [94m%%%[0m      [94m.%%%%%%/[0m      [94m*%%%%%%,[0m  [92m////////.[0m      [93m*****/[0m     [91m,)))))[0m 
+        [94m#%%%%#[0m      [94m/%%%%%%/[0m      [94m(%%%%%%[0m      [92m/)/)//[0m       [93m******[0m      [91m))))))[0m 
+          [94m##[0m      [94m.%%%%%%/[0m      [94m(%%%%%%,[0m                  [93m*******[0m      [91m))))))[0m  
+                [94m.%%%%%%/[0m      [94m*%%%%%%,[0m  [93m**.[0m             [93m/*******[0m      [91m.))))))[0m  
+              [94m*%%%%%%/[0m      [94m(%%%%%%[0m   [93m********/*..,*/*********[0m       [91m*))))))[0m   
+                [94m#%%/[0m      [94m(%%%%%%,[0m    [93m*********************/[0m        [91m)))))))[0m    
+                        [94m*%%%%%%,[0m         [93m,**************/[0m         [91m,))))))/[0m     
+                      [94m(%%%%%%[0m   [91m()[0m                              [91m))))))))[0m       
+                      [94m#%%%%,[0m  [91m())))))[0m                        [91m,)))))))),[0m        
+                        [94m#,[0m    [91m())))))))))[0m                [91m,)))))))))).[0m          
+                                 [91m()))))))))))))))))))))))))))))))/[0m             
+                                    [91m())))))))))))))))))))))))).[0m                
+                                         [91m())))))))))))))),[0m                     
+
+-=# [1;94m geomeTRIC started. Version: 1.1.1 [0m #=-
+Current date and time: 2026-12-23 07:13:20
+#========================================================#
+#| [92m    Arguments passed to driver run_optimizer():     [0m |#
+#========================================================#
+customengine              <pyscf.geomopt.geometric_solver.PySCFEngine object at 0x761520e46630> 
+hessian                   file:/tmp/tmp15pttm6l/guess.hess 
+input                     /tmp/tmpntjyjb11/6e7d1211-7a27-47b5-aa19-e65acdb12c66 
+logIni                    /opt/venv/lib/python3.12/site-packages/pyscf/geomopt/log.ini 
+maxiter                   100 
+transition                True 
+----------------------------------------------------------
+ Transition state optimization requested.
+ Hessian data will be read from file: /tmp/tmp15pttm6l/guess.hess
+Custom engine selected.
+Requested bond order-based connectivity but it is not available in the current engine
+Bonds will be generated from interatomic distances less than 1.20 times sum of covalent radii
+9 internal coordinates being used (instead of 9 Cartesians)
+Internal coordinate system (atoms numbered from 1):
+Distance 1-2
+Distance 1-3
+Angle 2-1-3
+Translation-X 1-3
+Translation-Y 1-3
+Translation-Z 1-3
+Rotation-A 1-3
+Rotation-B 1-3
+Rotation-C 1-3
+<class 'geometric.internal.Distance'> : 2
+<class 'geometric.internal.Angle'> : 1
+<class 'geometric.internal.TranslationX'> : 1
+<class 'geometric.internal.TranslationY'> : 1
+<class 'geometric.internal.TranslationZ'> : 1
+<class 'geometric.internal.RotationA'> : 1
+<class 'geometric.internal.RotationB'> : 1
+<class 'geometric.internal.RotationC'> : 1
+> ===== Optimization Info: ====
+> Job type: Transition state optimization
+> Maximum number of optimization cycles: 100
+> Initial / maximum trust radius (Angstrom): 0.010 / 0.030
+> Convergence Criteria:
+> Will converge when all 5 criteria are reached:
+>  |Delta-E| < 1.00e-06
+>  RMS-Grad  < 3.00e-04
+>  Max-Grad  < 4.50e-04
+>  RMS-Disp  < 1.20e-03
+>  Max-Disp  < 1.80e-03
+> === End Optimization Info ===
+>> Using Hessian data provided via params...
+>> Initial Cartesian Hessian Eigenvalues
+Hessian Eigenvalues: -1.11204e-01 -3.08483e-05 -2.38693e-10 ... 2.38418e-02 4.31201e-01 2.34650e+00
+
+== Summary of harmonic free energy analysis ==
+Note: Rotational symmetry is set to 1 regardless of true symmetry
+1 Imaginary Frequencies (cm^-1): 1077.644i
+Note: Free energy does not include contribution from imaginary mode(s)
+
+Free energy contributions calculated at @ 300.00 K:
+Zero-point vibrational energy:                                    6.9978 kcal/mol 
+H   (Trans + Rot + Vib = Tot):   1.4904 +   0.8942 +   0.0002 =   2.3848 kcal/mol 
+S   (Trans + Rot + Vib = Tot):  35.8748 +  16.3289 +   0.0007 =  52.2044 cal/mol/K
+TS  (Trans + Rot + Vib = Tot):  10.7624 +   4.8987 +   0.0002 =  15.6613 kcal/mol 
+
+Ground State Electronic Energy    : E0                        =   -92.72331237 au (    -58184.7570 kcal/mol)
+Free Energy Correction (Harmonic) : ZPVE + [H-TS]_T,R,V       =    -0.01000567 au (        -6.2787 kcal/mol)
+Gibbs Free Energy (Harmonic)      : E0 + ZPVE + [H-TS]_T,R,V  =   -92.73331804 au (    -58191.0356 kcal/mol)
+
+Vibrational analysis written to /tmp/tmpntjyjb11/6e7d1211-7a27-47b5-aa19-e65acdb12c66.vdata_first
+Step    0 : Gradient = 2.378e-02/3.357e-02 (rms/max) Energy = -92.7233123744
+Hessian Eigenvalues: -1.82511e-01 -4.32254e-07 -2.21529e-07 ... 3.13498e-07 3.05920e-01 1.19019e+00
+Step    1 : Displace = [0m1.007e-02[0m/[0m1.251e-02[0m (rms/max) Trust = 1.000e-02 (=) Grad = [0m1.203e-02[0m/[0m1.455e-02[0m (rms/max) E (change) = -92.7228897058 ([0m+4.227e-04[0m) Quality = [0m0.989[0m
+Hessian Eigenvalues: -1.87472e-01 -4.32254e-07 -1.78355e-07 ... 3.13498e-07 3.11049e-01 1.20459e+00
+Step    2 : Displace = [0m1.452e-02[0m/[0m1.569e-02[0m (rms/max) Trust = 1.414e-02 ([92m+[0m) Grad = [0m9.635e-03[0m/[0m1.248e-02[0m (rms/max) E (change) = -92.7220450269 ([0m+8.447e-04[0m) Quality = [0m0.985[0m
+Hessian Eigenvalues: -1.90386e-01 -4.32254e-07 -7.54623e-08 ... 3.13498e-07 3.33929e-01 1.20411e+00
+Step    3 : Displace = [0m2.007e-02[0m/[0m2.291e-02[0m (rms/max) Trust = 2.000e-02 ([92m+[0m) Grad = [0m3.842e-03[0m/[0m5.106e-03[0m (rms/max) E (change) = -92.7214643494 ([0m+5.807e-04[0m) Quality = [0m0.979[0m
+Hessian Eigenvalues: -2.00913e-01 -4.32254e-07 -3.85683e-10 ... 2.47888e-05 3.27077e-01 1.20305e+00
+Step    4 : Displace = [0m1.086e-02[0m/[0m1.240e-02[0m (rms/max) Trust = 2.828e-02 ([92m+[0m) Grad = [92m8.231e-05[0m/[92m9.815e-05[0m (rms/max) E (change) = -92.7214007211 ([0m+6.363e-05[0m) Quality = [0m0.973[0m
+Hessian Eigenvalues: -2.01142e-01 -4.32254e-07 -3.85520e-10 ... 1.20701e-04 3.27067e-01 1.20304e+00
+Step    5 : Displace = [92m2.795e-04[0m/[92m3.075e-04[0m (rms/max) Trust = 3.000e-02 ([92m+[0m) Grad = [92m4.767e-06[0m/[92m6.224e-06[0m (rms/max) E (change) = -92.7214006592 ([92m+6.188e-08[0m) Quality = [0m0.991[0m
+Hessian Eigenvalues: -2.01142e-01 -4.32254e-07 -3.85520e-10 ... 1.20701e-04 3.27067e-01 1.20304e+00
+Converged! =D
+
+    #==========================================================================#
+    #| If this code has benefited your research, please support us by citing: |#
+    #|                                                                        |#
+    #| Wang, L.-P.; Song, C.C. (2016) "Geometry optimization made simple with |#
+    #| translation and rotation coordinates", J. Chem, Phys. 144, 214108.     |#
+    #| http://dx.doi.org/10.1063/1.4952956                                    |#
+    #==========================================================================#
+    Time elapsed since start of run_optimizer: 7.727 seconds
+converged=True evaluations=6 E=-92.72140066
+callback keys: ['coords', 'dirname', 'energy', 'g_scanner', 'gradients', 'mol', 'self']
+
+=== (b) IRC through run_optimizer with the topology built: what it returns ===
+geometric-optimize called with the following command line:
+docs/evidence/2026-11-28-ts-probe/probe_ts2.py --gpu
+
+                                        [91m())))))))))))))))/[0m                     
+                                    [91m())))))))))))))))))))))))),[0m                
+                                [91m*)))))))))))))))))))))))))))))))))[0m             
+                        [94m#,[0m    [91m()))))))))/[0m                [91m.)))))))))),[0m          
+                      [94m#%%%%,[0m  [91m())))))[0m                        [91m.))))))))*[0m        
+                      [94m*%%%%%%,[0m  [91m))[0m              [93m..[0m              [91m,))))))).[0m      
+                        [94m*%%%%%%,[0m         [93m***************/.[0m        [91m.)))))))[0m     
+                [94m#%%/[0m      [94m(%%%%%%,[0m    [93m/*********************.[0m       [91m)))))))[0m    
+              [94m.%%%%%%#[0m      [94m*%%%%%%,[0m  [93m*******/,[0m     [93m**********,[0m      [91m.))))))[0m   
+                [94m.%%%%%%/[0m      [94m*%%%%%%,[0m  [93m**[0m              [93m********[0m      [91m.))))))[0m  
+          [94m##[0m      [94m.%%%%%%/[0m      [94m(%%%%%%,[0m                  [93m,******[0m      [91m/)))))[0m  
+        [94m%%%%%%[0m      [94m.%%%%%%#[0m      [94m*%%%%%%,[0m    [92m,/////.[0m       [93m******[0m      [91m))))))[0m 
+      [94m#%[0m      [94m%%[0m      [94m.%%%%%%/[0m      [94m*%%%%%%,[0m  [92m////////,[0m      [93m*****/[0m     [91m,)))))[0m 
+    [94m#%%[0m  [94m%%%[0m  [94m%%%#[0m      [94m.%%%%%%/[0m      [94m(%%%%%%,[0m  [92m///////.[0m     [93m/*****[0m      [91m))))).[0m
+  [94m#%%%%.[0m      [94m%%%%%#[0m      [94m/%%%%%%*[0m      [94m#%%%%%%[0m   [92m/////)[0m     [93m******[0m      [91m))))),[0m
+    [94m#%%%%##%[0m  [94m%%%#[0m      [94m.%%%%%%/[0m      [94m(%%%%%%,[0m  [92m///////.[0m     [93m/*****[0m      [91m))))).[0m
+      [94m##[0m     [94m%%%[0m      [94m.%%%%%%/[0m      [94m*%%%%%%,[0m  [92m////////.[0m      [93m*****/[0m     [91m,)))))[0m 
+        [94m#%%%%#[0m      [94m/%%%%%%/[0m      [94m(%%%%%%[0m      [92m/)/)//[0m       [93m******[0m      [91m))))))[0m 
+          [94m##[0m      [94m.%%%%%%/[0m      [94m(%%%%%%,[0m                  [93m*******[0m      [91m))))))[0m  
+                [94m.%%%%%%/[0m      [94m*%%%%%%,[0m  [93m**.[0m             [93m/*******[0m      [91m.))))))[0m  
+              [94m*%%%%%%/[0m      [94m(%%%%%%[0m   [93m********/*..,*/*********[0m       [91m*))))))[0m   
+                [94m#%%/[0m      [94m(%%%%%%,[0m    [93m*********************/[0m        [91m)))))))[0m    
+                        [94m*%%%%%%,[0m         [93m,**************/[0m         [91m,))))))/[0m     
+                      [94m(%%%%%%[0m   [91m()[0m                              [91m))))))))[0m       
+                      [94m#%%%%,[0m  [91m())))))[0m                        [91m,)))))))),[0m        
+                        [94m#,[0m    [91m())))))))))[0m                [91m,)))))))))).[0m          
+                                 [91m()))))))))))))))))))))))))))))))/[0m             
+                                    [91m())))))))))))))))))))))))).[0m                
+                                         [91m())))))))))))))),[0m                     
+
+-=# [1;94m geomeTRIC started. Version: 1.1.1 [0m #=-
+Current date and time: 2026-12-23 07:13:32
+#========================================================#
+#| [92m    Arguments passed to driver run_optimizer():     [0m |#
+#========================================================#
+customengine              <pyscf.geomopt.geometric_solver.PySCFEngine object at 0x761520ea2630> 
+hessian                   file:/tmp/tmp912uh8b7/ts.hess 
+input                     /tmp/tmpaogumykt/irc 
+irc                       True 
+logIni                    /opt/venv/lib/python3.12/site-packages/pyscf/geomopt/log.ini 
+maxiter                   300 
+----------------------------------------------------------
+ The IRC method requested.
+ Hessian data will be read from file: /tmp/tmp912uh8b7/ts.hess
+Custom engine selected.
+Bonds will be generated from interatomic distances less than 1.20 times sum of covalent radii
+3 internal coordinates being used (instead of 9 Cartesians)
+Internal coordinate system (atoms numbered from 1):
+Distance 1-2
+Distance 1-3
+Angle 2-1-3
+<class 'geometric.internal.Distance'> : 2
+<class 'geometric.internal.Angle'> : 1
+> ===== Optimization Info: ====
+> Job type: Intrinsic Reaction Coordinate method
+> Maximum number of optimization cycles: 300
+> Initial / maximum trust radius (Angstrom): 0.100 / 0.100
+> Convergence Criteria:
+> Will converge when all 5 criteria are reached:
+>  |Delta-E| < 1.00e-06
+>  RMS-Grad  < 3.00e-04
+>  Max-Grad  < 4.50e-04
+>  RMS-Disp  < 1.20e-03
+>  Max-Disp  < 1.80e-03
+> === End Optimization Info ===
+>> Using Hessian data provided via params...
+>> Initial Cartesian Hessian Eigenvalues
+Hessian Eigenvalues: -1.46788e-01 -2.75998e-05 -1.53630e-10 ... 2.99524e-05 5.16098e-01 2.51379e+00
+
+== Summary of harmonic free energy analysis ==
+Note: Rotational symmetry is set to 1 regardless of true symmetry
+1 Imaginary Frequencies (cm^-1): 1199.638i
+Note: Free energy does not include contribution from imaginary mode(s)
+
+Free energy contributions calculated at @ 300.00 K:
+Zero-point vibrational energy:                                    7.3903 kcal/mol 
+H   (Trans + Rot + Vib = Tot):   1.4904 +   0.8942 +   0.0001 =   2.3848 kcal/mol 
+S   (Trans + Rot + Vib = Tot):  35.8748 +  16.3022 +   0.0005 =  52.1775 cal/mol/K
+TS  (Trans + Rot + Vib = Tot):  10.7624 +   4.8907 +   0.0001 =  15.6533 kcal/mol 
+
+Ground State Electronic Energy    : E0                        =   -92.72140066 au (    -58183.5574 kcal/mol)
+Free Energy Correction (Harmonic) : ZPVE + [H-TS]_T,R,V       =    -0.00936753 au (        -5.8782 kcal/mol)
+Gibbs Free Energy (Harmonic)      : E0 + ZPVE + [H-TS]_T,R,V  =   -92.73076819 au (    -58189.4356 kcal/mol)
+
+Vibrational analysis written to /tmp/tmpaogumykt/irc_irc.vdata_first
+Step    0 : Gradient = 3.976e-05/4.618e-05 (rms/max) Energy = -92.7214006565
+First, following the imaginary mode vector
+Initial step-size: 0.20474 
+      newCartesian Iter: 3 Cartesian coordinates obtained (rmsd = 2.433e-04 |dQ| = 1.339e-07)
+=> Total step dy    = 0.10034 
+=> Total step mw-dx = 0.19756 Bohr*sqrt(amu)
+
+Step    1 : Displace = [0m3.738e-02[0m/[0m4.218e-02[0m (rms/max) Trust = 1.000e-01 (=) Grad = [0m1.090e-02[0m/[0m1.132e-02[0m (rms/max) E (change) = -92.7224045840 ([0m-1.004e-03[0m) Quality = [0m0.992[0m
+=> Total step dy    = 0.10922 
+=> Total step mw-dx = 0.20126 Bohr*sqrt(amu)
+
+Step    2 : Displace = [0m3.678e-02[0m/[0m4.132e-02[0m (rms/max) Trust = 1.000e-01 (=) Grad = [0m1.844e-02[0m/[0m1.879e-02[0m (rms/max) E (change) = -92.7253945011 ([0m-2.990e-03[0m) Quality = [0m0.994[0m
+=> Total step dy    = 0.10740 
+=> Total step mw-dx = 0.20735 Bohr*sqrt(amu)
+
+Step    3 : Displace = [0m3.860e-02[0m/[0m4.453e-02[0m (rms/max) Trust = 1.000e-01 (=) Grad = [0m2.390e-02[0m/[0m2.472e-02[0m (rms/max) E (change) = -92.7299418499 ([0m-4.547e-03[0m) Quality = [0m0.950[0m
+=> Total step dy    = 0.11650 
+=> Total step mw-dx = 0.20729 Bohr*sqrt(amu)
+
+Step    4 : Displace = [0m3.788e-02[0m/[0m4.256e-02[0m (rms/max) Trust = 1.000e-01 (=) Grad = [0m2.474e-02[0m/[0m2.688e-02[0m (rms/max) E (change) = -92.7351246452 ([0m-5.183e-03[0m) Quality = [0m0.937[0m
+=> Total step dy    = 0.13458 
+=> Total step mw-dx = 0.20748 Bohr*sqrt(amu)
+
+Step    5 : Displace = [0m3.767e-02[0m/[0m3.822e-02[0m (rms/max) Trust = 1.000e-01 (=) Grad = [0m2.218e-02[0m/[0m2.479e-02[0m (rms/max) E (change) = -92.7401384795 ([0m-5.014e-03[0m) Quality = [0m0.952[0m
+=> Total step dy    = 0.14556 
+=> Total step mw-dx = 0.20580 Bohr*sqrt(amu)
+
+Step    6 : Displace = [0m3.785e-02[0m/[0m4.043e-02[0m (rms/max) Trust = 1.000e-01 (=) Grad = [0m1.927e-02[0m/[0m2.214e-02[0m (rms/max) E (change) = -92.7445498199 ([0m-4.411e-03[0m) Quality = [0m0.995[0m
+=> Total step dy    = 0.16417 
+=> Total step mw-dx = 0.20283 Bohr*sqrt(amu)
+
+Step    7 : Displace = [0m3.919e-02[0m/[0m4.371e-02[0m (rms/max) Trust = 1.000e-01 (=) Grad = [0m1.791e-02[0m/[0m1.867e-02[0m (rms/max) E (change) = -92.7485538530 ([0m-4.004e-03[0m) Quality = [0m1.035[0m
+=> Total step dy    = 0.15591 
+=> Total step mw-dx = 0.20722 Bohr*sqrt(amu)
+
+Step    8 : Displace = [0m3.891e-02[0m/[0m4.205e-02[0m (rms/max) Trust = 1.000e-01 (=) Grad = [0m1.675e-02[0m/[0m1.703e-02[0m (rms/max) E (change) = -92.7523100701 ([0m-3.756e-03[0m) Quality = [0m1.017[0m
+=> Total step dy    = 0.16250 
+=> Total step mw-dx = 0.20587 Bohr*sqrt(amu)
+
+Step    9 : Displace = [0m3.977e-02[0m/[0m4.467e-02[0m (rms/max) Trust = 1.000e-01 (=) Grad = [0m1.770e-02[0m/[0m2.122e-02[0m (rms/max) E (change) = -92.7558865285 ([0m-3.576e-03[0m) Quality = [0m1.003[0m
+=> Total step dy    = 0.14477 
+=> Total step mw-dx = 0.20528 Bohr*sqrt(amu)
+
+Step   10 : Displace = [0m3.781e-02[0m/[0m3.993e-02[0m (rms/max) Trust = 1.000e-01 (=) Grad = [0m1.704e-02[0m/[0m2.088e-02[0m (rms/max) E (change) = -92.7593661644 ([0m-3.480e-03[0m) Quality = [0m1.009[0m
+=> Total step dy    = 0.14355 
+=> Total step mw-dx = 0.20681 Bohr*sqrt(amu)
+
+Step   11 : Displace = [0m3.807e-02[0m/[0m4.071e-02[0m (rms/max) Trust = 1.000e-01 (=) Grad = [0m1.720e-02[0m/[0m2.202e-02[0m (rms/max) E (change) = -92.7627868480 ([0m-3.421e-03[0m) Quality = [0m1.001[0m
+=> Total step dy    = 0.13469 
+=> Total step mw-dx = 0.20649 Bohr*sqrt(amu)
+
+Step   12 : Displace = [0m3.724e-02[0m/[0m3.907e-02[0m (rms/max) Trust = 1.000e-01 (=) Grad = [0m1.725e-02[0m/[0m2.258e-02[0m (rms/max) E (change) = -92.7661135495 ([0m-3.327e-03[0m) Quality = [0m0.998[0m
+=> Total step dy    = 0.12330 
+=> Total step mw-dx = 0.20499 Bohr*sqrt(amu)
+
+Step   13 : Displace = [0m3.598e-02[0m/[0m3.796e-02[0m (rms/max) Trust = 1.000e-01 (=) Grad = [0m1.690e-02[0m/[0m2.242e-02[0m (rms/max) E (change) = -92.7693201246 ([0m-3.207e-03[0m) Quality = [0m1.000[0m
+=> Total step dy    = 0.11268 
+=> Total step mw-dx = 0.20518 Bohr*sqrt(amu)
+
+Step   14 : Displace = [0m3.505e-02[0m/[0m3.939e-02[0m (rms/max) Trust = 1.000e-01 (=) Grad = [0m1.605e-02[0m/[0m2.150e-02[0m (rms/max) E (change) = -92.7724085141 ([0m-3.088e-03[0m) Quality = [0m1.000[0m
+=> Total step dy    = 0.10947 
+=> Total step mw-dx = 0.20627 Bohr*sqrt(amu)
+
+Step   15 : Displace = [0m3.496e-02[0m/[0m4.005e-02[0m (rms/max) Trust = 1.000e-01 (=) Grad = [0m1.595e-02[0m/[0m2.212e-02[0m (rms/max) E (change) = -92.7753231091 ([0m-2.915e-03[0m) Quality = [0m0.990[0m
+=> Total step dy    = 0.08522 
+=> Total step mw-dx = 0.20277 Bohr*sqrt(amu)
+
+Step   16 : Displace = [0m3.261e-02[0m/[0m4.175e-02[0m (rms/max) Trust = 1.000e-01 (=) Grad = [0m1.378e-02[0m/[0m1.821e-02[0m (rms/max) E (change) = -92.7779912215 ([0m-2.668e-03[0m) Quality = [0m0.984[0m
+=> Total step dy    = 0.10671 
+=> Total step mw-dx = 0.20428 Bohr*sqrt(amu)
+
+Step   17 : Displace = [0m3.469e-02[0m/[0m4.004e-02[0m (rms/max) Trust = 1.000e-01 (=) Grad = [0m1.741e-02[0m/[0m2.414e-02[0m (rms/max) E (change) = -92.7802106652 ([0m-2.219e-03[0m) Quality = [0m0.885[0m
+=> Total step dy    = 0.04789 
+=> Total step mw-dx = 0.15397 Bohr*sqrt(amu)
+
+Step   18 : Displace = [0m2.381e-02[0m/[0m3.308e-02[0m (rms/max) Trust = 1.000e-01 (=) Grad = [0m1.129e-02[0m/[0m1.594e-02[0m (rms/max) E (change) = -92.7819422184 ([0m-1.732e-03[0m) Quality = [0m1.080[0m
+=> Total step dy    = 0.07570 
+=> Total step mw-dx = 0.20411 Bohr*sqrt(amu)
+
+Step   19 : Displace = [0m3.216e-02[0m/[0m4.274e-02[0m (rms/max) Trust = 1.000e-01 (=) Grad = [0m1.259e-02[0m/[0m1.768e-02[0m (rms/max) E (change) = -92.7836137705 ([0m-1.672e-03[0m) Quality = [0m0.935[0m
+=> Total step dy    = 0.04384 
+=> Total step mw-dx = 0.14930 Bohr*sqrt(amu)
+
+Step   20 : Displace = [0m2.286e-02[0m/[0m3.209e-02[0m (rms/max) Trust = 1.000e-01 (=) Grad = [0m6.826e-03[0m/[0m9.632e-03[0m (rms/max) E (change) = -92.7846542695 ([0m-1.040e-03[0m) Quality = [0m1.043[0m
+=> Total step dy    = 0.06441 
+=> Total step mw-dx = 0.20409 Bohr*sqrt(amu)
+
+Step   21 : Displace = [0m3.149e-02[0m/[0m4.354e-02[0m (rms/max) Trust = 1.000e-01 (=) Grad = [0m1.128e-02[0m/[0m1.583e-02[0m (rms/max) E (change) = -92.7854354550 ([0m-7.812e-04[0m) Quality = [0m0.854[0m
+=> Total step dy    = 0.02708 
+=> Total step mw-dx = 0.09177 Bohr*sqrt(amu)
+
+Step   22 : Displace = [0m1.416e-02[0m/[0m1.985e-02[0m (rms/max) Trust = 1.000e-01 (=) Grad = [0m2.298e-03[0m/[0m3.201e-03[0m (rms/max) E (change) = -92.7857276753 ([0m-2.922e-04[0m) Quality = [0m1.133[0m
+=> Total step dy    = 0.05345 
+=> Total step mw-dx = 0.18213 Bohr*sqrt(amu)
+
+Step   23 : Displace = [0m1.740e-02[0m/[0m2.409e-02[0m (rms/max) Trust = 1.000e-01 (=) Grad = [0m5.231e-03[0m/[0m7.071e-03[0m (rms/max) E (change) = -92.7857726221 ([0m-4.495e-05[0m) Quality = [0m0.494[0m
+[93mRejecting step - low quality IRC step[0m
+Checking coordinate system
+[1;94mInternal coordinate system may have changed[0m
+-- Added: --
+Distance 2-3
+LinearAngleX 1-2-3
+LinearAngleY 1-2-3
+-- Deleted: --
+Distance 1-3
+Angle 2-1-3
+Refreshing coordinate system and resetting rotations
+=> Total step dy    = 0.01033 
+=> Total step mw-dx = 0.01685 Bohr*sqrt(amu)
+
+Step   23 : Displace = [0m2.573e-03[0m/[0m3.633e-03[0m (rms/max) Trust = 8.699e-03 ([1;91mx[0m) Grad = [0m1.611e-03[0m/[0m2.231e-03[0m (rms/max) E (change) = -92.7857533450 ([0m-2.567e-05[0m) Quality = [0m1.007[0m
+=> Total step dy    = 0.01480 
+=> Total step mw-dx = 0.02428 Bohr*sqrt(amu)
+
+Step   24 : Displace = [0m3.720e-03[0m/[0m5.234e-03[0m (rms/max) Trust = 1.230e-02 ([92m+[0m) Grad = [0m1.216e-03[0m/[0m1.714e-03[0m (rms/max) E (change) = -92.7857826108 ([0m-2.927e-05[0m) Quality = [0m0.999[0m
+=> Total step dy    = 0.02146 
+=> Total step mw-dx = 0.03522 Bohr*sqrt(amu)
+
+Step   25 : Displace = [0m5.383e-03[0m/[0m7.602e-03[0m (rms/max) Trust = 1.740e-02 ([92m+[0m) Grad = [0m6.210e-04[0m/[0m8.678e-04[0m (rms/max) E (change) = -92.7858096841 ([0m-2.707e-05[0m) Quality = [0m1.001[0m
+=> Total step dy    = 0.03024 
+=> Total step mw-dx = 0.04962 Bohr*sqrt(amu)
+
+Step   26 : Displace = [0m3.163e-03[0m/[0m4.469e-03[0m (rms/max) Trust = 2.460e-02 ([92m+[0m) Grad = [92m2.719e-04[0m/[92m3.581e-04[0m (rms/max) E (change) = -92.7858171686 ([0m-7.484e-06[0m) Quality = [0m1.002[0m
+=> Total step dy    = 0.00000 
+=> Total step mw-dx = 0.00000 Bohr*sqrt(amu)
+
+Step   27 : Displace = [92m4.120e-08[0m/[92m5.818e-08[0m (rms/max) Trust = 3.479e-02 ([92m+[0m) Grad = [92m2.719e-04[0m/[92m3.581e-04[0m (rms/max) E (change) = -92.7858171685 ([92m+5.409e-11[0m) Quality = [0m0.967[0m
+
+IRC forward direction converged
+IRC backward direction starts here
+
+Step    0 : Gradient = 3.976e-05/4.618e-05 (rms/max) Energy = -92.7214006565
+First, following the imaginary mode vector
+Initial step-size: 0.20474 
+      newCartesian Iter: 3 Cartesian coordinates obtained (rmsd = 6.671e-04 |dQ| = 8.122e-07)
+=> Total step dy    = 0.08555 
+=> Total step mw-dx = 0.14517 Bohr*sqrt(amu)
+
+Step    1 : Displace = [0m2.642e-02[0m/[0m2.763e-02[0m (rms/max) Trust = 1.000e-01 (=) Grad = [0m8.221e-03[0m/[0m1.039e-02[0m (rms/max) E (change) = -92.7219014535 ([0m-5.008e-04[0m) Quality = [0m0.943[0m
+=> Total step dy    = 0.09113 
+=> Total step mw-dx = 0.17987 Bohr*sqrt(amu)
+
+Step    2 : Displace = [0m3.637e-02[0m/[0m4.311e-02[0m (rms/max) Trust = 1.000e-01 (=) Grad = [0m1.851e-02[0m/[0m2.355e-02[0m (rms/max) E (change) = -92.7240860870 ([0m-2.185e-03[0m) Quality = [0m0.953[0m
+=> Total step dy    = 0.12364 
+=> Total step mw-dx = 0.19906 Bohr*sqrt(amu)
+
+Step    3 : Displace = [0m3.505e-02[0m/[0m3.887e-02[0m (rms/max) Trust = 1.000e-01 (=) Grad = [0m2.462e-02[0m/[0m2.580e-02[0m (rms/max) E (change) = -92.7282112766 ([0m-4.125e-03[0m) Quality = [0m0.870[0m
+=> Total step dy    = 0.12457 
+=> Total step mw-dx = 0.20514 Bohr*sqrt(amu)
+
+Step    4 : Displace = [0m4.514e-02[0m/[0m5.912e-02[0m (rms/max) Trust = 1.000e-01 (=) Grad = [0m4.092e-02[0m/[0m5.540e-02[0m (rms/max) E (change) = -92.7324348349 ([0m-4.224e-03[0m) Quality = [0m0.485[0m
+[93mRejecting step - low quality IRC step[0m
+Checking coordinate system
+=> Total step dy    = 0.02694 
+=> Total step mw-dx = 0.04623 Bohr*sqrt(amu)
+
+Step    4 : Displace = [0m1.003e-02[0m/[0m1.286e-02[0m (rms/max) Trust = 2.257e-02 ([1;91mx[0m) Grad = [0m2.671e-02[0m/[0m2.971e-02[0m (rms/max) E (change) = -92.7294341007 ([0m-1.223e-03[0m) Quality = [0m0.862[0m
+=> Total step dy    = 0.03426 
+=> Total step mw-dx = 0.06518 Bohr*sqrt(amu)
+
+Step    5 : Displace = [0m1.266e-02[0m/[0m1.447e-02[0m (rms/max) Trust = 3.192e-02 ([92m+[0m) Grad = [0m2.980e-02[0m/[0m3.517e-02[0m (rms/max) E (change) = -92.7312522543 ([0m-1.818e-03[0m) Quality = [0m1.036[0m
+=> Total step dy    = 0.05142 
+=> Total step mw-dx = 0.09187 Bohr*sqrt(amu)
+
+Step    6 : Displace = [0m1.631e-02[0m/[0m1.666e-02[0m (rms/max) Trust = 4.514e-02 ([92m+[0m) Grad = [0m3.242e-02[0m/[0m3.793e-02[0m (rms/max) E (change) = -92.7340723774 ([0m-2.820e-03[0m) Quality = [0m0.973[0m
+=> Total step dy    = 0.06968 
+=> Total step mw-dx = 0.13029 Bohr*sqrt(amu)
+
+Step    7 : Displace = [0m2.433e-02[0m/[0m2.649e-02[0m (rms/max) Trust = 6.383e-02 ([92m+[0m) Grad = [0m3.686e-02[0m/[0m4.526e-02[0m (rms/max) E (change) = -92.7384584414 ([0m-4.386e-03[0m) Quality = [0m0.973[0m
+=> Total step dy    = 0.10531 
+=> Total step mw-dx = 0.18270 Bohr*sqrt(amu)
+
+Step    8 : Displace = [0m3.162e-02[0m/[0m3.439e-02[0m (rms/max) Trust = 9.027e-02 ([92m+[0m) Grad = [0m3.932e-02[0m/[0m4.698e-02[0m (rms/max) E (change) = -92.7451992109 ([0m-6.741e-03[0m) Quality = [0m0.950[0m
+=> Total step dy    = 0.12499 
+=> Total step mw-dx = 0.19727 Bohr*sqrt(amu)
+
+Step    9 : Displace = [0m4.187e-02[0m/[0m5.393e-02[0m (rms/max) Trust = 1.000e-01 ([92m+[0m) Grad = [0m5.212e-02[0m/[0m7.055e-02[0m (rms/max) E (change) = -92.7508382341 ([0m-5.639e-03[0m) Quality = [0m0.548[0m
+=> Total step dy    = 0.12471 
+=> Total step mw-dx = 0.19209 Bohr*sqrt(amu)
+
+Step   10 : Displace = [0m3.105e-02[0m/[0m4.127e-02[0m (rms/max) Trust = 1.000e-01 (=) Grad = [0m4.332e-02[0m/[0m5.654e-02[0m (rms/max) E (change) = -92.7591128964 ([0m-8.275e-03[0m) Quality = [0m1.027[0m
+=> Total step dy    = 0.11530 
+=> Total step mw-dx = 0.20280 Bohr*sqrt(amu)
+
+Step   11 : Displace = [0m3.389e-02[0m/[0m3.925e-02[0m (rms/max) Trust = 1.000e-01 (=) Grad = [0m4.125e-02[0m/[0m5.365e-02[0m (rms/max) E (change) = -92.7670374486 ([0m-7.925e-03[0m) Quality = [0m0.979[0m
+=> Total step dy    = 0.11474 
+=> Total step mw-dx = 0.20406 Bohr*sqrt(amu)
+
+Step   12 : Displace = [0m3.456e-02[0m/[0m3.863e-02[0m (rms/max) Trust = 1.000e-01 (=) Grad = [0m3.945e-02[0m/[0m5.255e-02[0m (rms/max) E (change) = -92.7745052697 ([0m-7.468e-03[0m) Quality = [0m0.979[0m
+=> Total step dy    = 0.11730 
+=> Total step mw-dx = 0.20319 Bohr*sqrt(amu)
+
+Step   13 : Displace = [0m3.258e-02[0m/[0m4.106e-02[0m (rms/max) Trust = 1.000e-01 (=) Grad = [0m3.510e-02[0m/[0m4.704e-02[0m (rms/max) E (change) = -92.7812973100 ([0m-6.792e-03[0m) Quality = [0m0.976[0m
+=> Total step dy    = 0.11767 
+=> Total step mw-dx = 0.20486 Bohr*sqrt(amu)
+
+Step   14 : Displace = [0m3.405e-02[0m/[0m3.990e-02[0m (rms/max) Trust = 1.000e-01 (=) Grad = [0m3.242e-02[0m/[0m4.452e-02[0m (rms/max) E (change) = -92.7872151109 ([0m-5.918e-03[0m) Quality = [0m0.959[0m
+=> Total step dy    = 0.11876 
+=> Total step mw-dx = 0.20170 Bohr*sqrt(amu)
+
+Step   15 : Displace = [0m3.109e-02[0m/[0m4.240e-02[0m (rms/max) Trust = 1.000e-01 (=) Grad = [0m2.588e-02[0m/[0m3.566e-02[0m (rms/max) E (change) = -92.7921992635 ([0m-4.984e-03[0m) Quality = [0m0.961[0m
+=> Total step dy    = 0.11702 
+=> Total step mw-dx = 0.20200 Bohr*sqrt(amu)
+
+Step   16 : Displace = [0m3.189e-02[0m/[0m4.130e-02[0m (rms/max) Trust = 1.000e-01 (=) Grad = [0m2.041e-02[0m/[0m2.847e-02[0m (rms/max) E (change) = -92.7961690461 ([0m-3.970e-03[0m) Quality = [0m0.981[0m
+=> Total step dy    = 0.11724 
+=> Total step mw-dx = 0.20176 Bohr*sqrt(amu)
+
+Step   17 : Displace = [0m3.063e-02[0m/[0m4.263e-02[0m (rms/max) Trust = 1.000e-01 (=) Grad = [0m1.347e-02[0m/[0m1.889e-02[0m (rms/max) E (change) = -92.7990586717 ([0m-2.890e-03[0m) Quality = [0m0.990[0m
+=> Total step dy    = 0.11735 
+=> Total step mw-dx = 0.20255 Bohr*sqrt(amu)
+
+Step   18 : Displace = [0m3.066e-02[0m/[0m4.274e-02[0m (rms/max) Trust = 1.000e-01 (=) Grad = [0m7.001e-03[0m/[0m9.830e-03[0m (rms/max) E (change) = -92.8008084255 ([0m-1.750e-03[0m) Quality = [0m0.992[0m
+=> Total step dy    = 0.11688 
+=> Total step mw-dx = 0.20154 Bohr*sqrt(amu)
+
+Step   19 : Displace = [0m3.016e-02[0m/[0m4.262e-02[0m (rms/max) Trust = 1.000e-01 (=) Grad = [0m3.822e-04[0m/[0m5.156e-04[0m (rms/max) E (change) = -92.8013886470 ([0m-5.802e-04[0m) Quality = [0m0.990[0m
+=> Total step dy    = 0.00000 
+=> Total step mw-dx = 0.00000 Bohr*sqrt(amu)
+
+Step   20 : Displace = [92m1.394e-08[0m/[92m1.972e-08[0m (rms/max) Trust = 1.000e-01 (=) Grad = [0m3.822e-04[0m/[0m5.157e-04[0m (rms/max) E (change) = -92.8013886471 ([92m-5.845e-11[0m) Quality = [0m4447.942[0m
+=> Total step dy    = 0.00018 
+=> Total step mw-dx = 0.00020 Bohr*sqrt(amu)
+
+Step   21 : Displace = [92m4.917e-05[0m/[92m6.910e-05[0m (rms/max) Trust = 1.000e-04 (=) Grad = [0m3.436e-04[0m/[0m4.768e-04[0m (rms/max) E (change) = -92.8013887252 ([92m-7.811e-08[0m) Quality = [0m0.989[0m
+=> Total step dy    = 0.00025 
+=> Total step mw-dx = 0.00029 Bohr*sqrt(amu)
+
+Step   22 : Displace = [92m6.714e-05[0m/[92m9.389e-05[0m (rms/max) Trust = 1.414e-04 ([92m+[0m) Grad = [92m2.877e-04[0m/[92m4.068e-04[0m (rms/max) E (change) = -92.8013888098 ([92m-8.463e-08[0m) Quality = [0m0.990[0m
+Hessian Eigenvalues: 8.54224e-02 4.24539e-01 1.34114e+00
+Converged! =D
+
+    #==========================================================================#
+    #| If this code has benefited your research, please support us by citing: |#
+    #|                                                                        |#
+    #| Wang, L.-P.; Song, C.C. (2016) "Geometry optimization made simple with |#
+    #| translation and rotation coordinates", J. Chem, Phys. 144, 214108.     |#
+    #| http://dx.doi.org/10.1063/1.4952956                                    |#
+    #==========================================================================#
+    Time elapsed since start of run_optimizer: 125.931 seconds
+PySCFEngine signature: (self, scanner)
+returned type: Molecule frames: 50
+energies: [np.float64(-92.7858172), np.float64(-92.7858172), np.float64(-92.7858097), np.float64(-92.7857826), np.float64(-92.7857533), np.float64(-92.7857277), np.float64(-92.7854355), np.float64(-92.7846543), np.float64(-92.7836138), np.float64(-92.7819422), np.float64(-92.7802107), np.float64(-92.7779912), np.float64(-92.7753231), np.float64(-92.7724085), np.float64(-92.7693201), np.float64(-92.7661135), np.float64(-92.7627868), np.float64(-92.7593662), np.float64(-92.7558865), np.float64(-92.7523101), np.float64(-92.7485539), np.float64(-92.7445498), np.float64(-92.7401385), np.float64(-92.7351246), np.float64(-92.7299418), np.float64(-92.7253945), np.float64(-92.7224046), np.float64(-92.7214007), np.float64(-92.7219015), np.float64(-92.7240861), np.float64(-92.7282113), np.float64(-92.7294341), np.float64(-92.7312523), np.float64(-92.7340724), np.float64(-92.7384584), np.float64(-92.7451992), np.float64(-92.7508382), np.float64(-92.7591129), np.float64(-92.7670374), np.float64(-92.7745053), np.float64(-92.7812973), np.float64(-92.7872151), np.float64(-92.7921993), np.float64(-92.796169), np.float64(-92.7990587), np.float64(-92.8008084), np.float64(-92.8013886), np.float64(-92.8013886), np.float64(-92.8013887), np.float64(-92.8013888)]
+files written: ['irc.tmp', 'irc_irc.vdata_first', 'irc_irc.xyz']
+irc_irc.xyz first lines: 3    
+Iteration 27 Energy -92.78581717
+C       -0.1631412155   -0.4773898041    0.0000000000
+N        0.5580511939    0.4205298228   -0.0000000000
+H        1.1849900216    1.1871599813    0.0000000000
+3    
+Iteration 26 Energy -92.78581717
+C       -0.1631412377   -0.4773897888    0.0000000000
+N        0.5580512397    0.4205297870   -0.0000000000
+H        1.1849899980    1.1871600019    0.000000000
+
+=== (c) thermo.thermo with an imaginary mode, and norm_mode ===
+freq_wavenumber: [-1199.62  2267.4   2902.11]
+ZPE all modes: (np.float64(0.011777002421448926), 'Eh') ZPE real only: (np.float64(0.011777002421448926), 'Eh')
+norm_mode shape: (3, 3, 3) norms: [0.922971 0.285851 0.969071]
+
+=== (d) $set constraints ===
+geometric-optimize called with the following command line:
+docs/evidence/2026-11-28-ts-probe/probe_ts2.py --gpu
+
+                                        [91m())))))))))))))))/[0m                     
+                                    [91m())))))))))))))))))))))))),[0m                
+                                [91m*)))))))))))))))))))))))))))))))))[0m             
+                        [94m#,[0m    [91m()))))))))/[0m                [91m.)))))))))),[0m          
+                      [94m#%%%%,[0m  [91m())))))[0m                        [91m.))))))))*[0m        
+                      [94m*%%%%%%,[0m  [91m))[0m              [93m..[0m              [91m,))))))).[0m      
+                        [94m*%%%%%%,[0m         [93m***************/.[0m        [91m.)))))))[0m     
+                [94m#%%/[0m      [94m(%%%%%%,[0m    [93m/*********************.[0m       [91m)))))))[0m    
+              [94m.%%%%%%#[0m      [94m*%%%%%%,[0m  [93m*******/,[0m     [93m**********,[0m      [91m.))))))[0m   
+                [94m.%%%%%%/[0m      [94m*%%%%%%,[0m  [93m**[0m              [93m********[0m      [91m.))))))[0m  
+          [94m##[0m      [94m.%%%%%%/[0m      [94m(%%%%%%,[0m                  [93m,******[0m      [91m/)))))[0m  
+        [94m%%%%%%[0m      [94m.%%%%%%#[0m      [94m*%%%%%%,[0m    [92m,/////.[0m       [93m******[0m      [91m))))))[0m 
+      [94m#%[0m      [94m%%[0m      [94m.%%%%%%/[0m      [94m*%%%%%%,[0m  [92m////////,[0m      [93m*****/[0m     [91m,)))))[0m 
+    [94m#%%[0m  [94m%%%[0m  [94m%%%#[0m      [94m.%%%%%%/[0m      [94m(%%%%%%,[0m  [92m///////.[0m     [93m/*****[0m      [91m))))).[0m
+  [94m#%%%%.[0m      [94m%%%%%#[0m      [94m/%%%%%%*[0m      [94m#%%%%%%[0m   [92m/////)[0m     [93m******[0m      [91m))))),[0m
+    [94m#%%%%##%[0m  [94m%%%#[0m      [94m.%%%%%%/[0m      [94m(%%%%%%,[0m  [92m///////.[0m     [93m/*****[0m      [91m))))).[0m
+      [94m##[0m     [94m%%%[0m      [94m.%%%%%%/[0m      [94m*%%%%%%,[0m  [92m////////.[0m      [93m*****/[0m     [91m,)))))[0m 
+        [94m#%%%%#[0m      [94m/%%%%%%/[0m      [94m(%%%%%%[0m      [92m/)/)//[0m       [93m******[0m      [91m))))))[0m 
+          [94m##[0m      [94m.%%%%%%/[0m      [94m(%%%%%%,[0m                  [93m*******[0m      [91m))))))[0m  
+                [94m.%%%%%%/[0m      [94m*%%%%%%,[0m  [93m**.[0m             [93m/*******[0m      [91m.))))))[0m  
+              [94m*%%%%%%/[0m      [94m(%%%%%%[0m   [93m********/*..,*/*********[0m       [91m*))))))[0m   
+                [94m#%%/[0m      [94m(%%%%%%,[0m    [93m*********************/[0m        [91m)))))))[0m    
+                        [94m*%%%%%%,[0m         [93m,**************/[0m         [91m,))))))/[0m     
+                      [94m(%%%%%%[0m   [91m()[0m                              [91m))))))))[0m       
+                      [94m#%%%%,[0m  [91m())))))[0m                        [91m,)))))))),[0m        
+                        [94m#,[0m    [91m())))))))))[0m                [91m,)))))))))).[0m          
+                                 [91m()))))))))))))))))))))))))))))))/[0m             
+                                    [91m())))))))))))))))))))))))).[0m                
+                                         [91m())))))))))))))),[0m                     
+
+-=# [1;94m geomeTRIC started. Version: 1.1.1 [0m #=-
+Current date and time: 2026-12-23 07:15:46
+#========================================================#
+#| [92m    Arguments passed to driver run_optimizer():     [0m |#
+#========================================================#
+constraints               /tmp/tmpjf5p_b7x/constraints.txt 
+customengine              <pyscf.geomopt.geometric_solver.PySCFEngine object at 0x761526861550> 
+input                     /tmp/tmpfl49dmj5/a4b2cf53-5254-4fc4-af01-f3834f25a6b1 
+logIni                    /opt/venv/lib/python3.12/site-packages/pyscf/geomopt/log.ini 
+maxiter                   100 
+----------------------------------------------------------
+Custom engine selected.
+$set
+distance 1 2 1.05
+Bonds will be generated from interatomic distances less than 1.20 times sum of covalent radii
+9 internal coordinates being used (instead of 9 Cartesians)
+Internal coordinate system (atoms numbered from 1):
+Distance 1-2
+Distance 1-3
+Angle 2-1-3
+Translation-X 1-3
+Translation-Y 1-3
+Translation-Z 1-3
+Rotation-A 1-3
+Rotation-B 1-3
+Rotation-C 1-3
+<class 'geometric.internal.Distance'> : 2
+<class 'geometric.internal.Angle'> : 1
+<class 'geometric.internal.TranslationX'> : 1
+<class 'geometric.internal.TranslationY'> : 1
+<class 'geometric.internal.TranslationZ'> : 1
+<class 'geometric.internal.RotationA'> : 1
+<class 'geometric.internal.RotationB'> : 1
+<class 'geometric.internal.RotationC'> : 1
+Constraint                         Current      Target       Diff.
+Distance 1-2                       0.95778     1.05000    -0.09222
+> ===== Optimization Info: ====
+> Job type: Energy minimization
+> Maximum number of optimization cycles: 100
+> Initial / maximum trust radius (Angstrom): 0.100 / 0.300
+> Convergence Criteria:
+> Will converge when all 5 criteria are reached:
+>  |Delta-E| < 1.00e-06
+>  RMS-Ortho-Grad < 3.00e-04
+>  Max-Ortho-Grad < 4.50e-04
+>  RMS-Disp  < 1.20e-03
+>  Max-Disp  < 1.80e-03
+> 
+> Constraints are requested. The following criterion is added:
+>  Max Constraint Violation (in Angstroms/degrees) < 1.00e-02 
+> === End Optimization Info ===
+Step    0 : Gradient = 1.180e-02/1.463e-02 (rms/max) Energy = -75.9609839871
+Hessian Eigenvalues: 5.00000e-02 5.00000e-02 5.00000e-02 ... 1.60000e-01 5.59546e-01 5.59546e-01
+Step    1 : Displace = [0m4.060e-02[0m/[0m5.574e-02[0m (rms/max) Trust = 1.000e-01 (=) Grad_T = [0m3.456e-03[0m/[0m4.773e-03[0m (rms/max) E (change) = -75.9514459221 ([0m+9.538e-03[0m) Quality = [0m0.883[0m
+Hessian Eigenvalues: 5.00000e-02 5.00000e-02 5.00000e-02 ... 1.59647e-01 4.27619e-01 5.67708e-01
+Step    2 : Displace = [0m7.739e-03[0m/[0m8.189e-03[0m (rms/max) Trust = 1.414e-01 ([92m+[0m) Grad_T = [0m3.785e-04[0m/[0m4.921e-04[0m (rms/max) E (change) = -75.9515010565 ([0m-5.513e-05[0m) Quality = [0m0.984[0m
+Hessian Eigenvalues: 5.00000e-02 5.00000e-02 5.00000e-02 ... 1.66021e-01 4.29594e-01 5.54036e-01
+Step    3 : Displace = [92m3.667e-04[0m/[92m4.969e-04[0m (rms/max) Trust = 2.000e-01 ([92m+[0m) Grad_T = [92m5.704e-05[0m/[92m7.226e-05[0m (rms/max) E (change) = -75.9515012789 ([92m-2.223e-07[0m) Quality = [0m0.864[0m
+Hessian Eigenvalues: 5.00000e-02 5.00000e-02 5.00000e-02 ... 1.66021e-01 4.29594e-01 5.54036e-01
+Converged! =D
+
+    #==========================================================================#
+    #| If this code has benefited your research, please support us by citing: |#
+    #|                                                                        |#
+    #| Wang, L.-P.; Song, C.C. (2016) "Geometry optimization made simple with |#
+    #| translation and rotation coordinates", J. Chem, Phys. 144, 214108.     |#
+    #| http://dx.doi.org/10.1063/1.4952956                                    |#
+    #==========================================================================#
+    Time elapsed since start of run_optimizer: 7.733 seconds
+geometric-optimize called with the following command line:
+docs/evidence/2026-11-28-ts-probe/probe_ts2.py --gpu
+
+                                        [91m())))))))))))))))/[0m                     
+                                    [91m())))))))))))))))))))))))),[0m                
+                                [91m*)))))))))))))))))))))))))))))))))[0m             
+                        [94m#,[0m    [91m()))))))))/[0m                [91m.)))))))))),[0m          
+                      [94m#%%%%,[0m  [91m())))))[0m                        [91m.))))))))*[0m        
+                      [94m*%%%%%%,[0m  [91m))[0m              [93m..[0m              [91m,))))))).[0m      
+                        [94m*%%%%%%,[0m         [93m***************/.[0m        [91m.)))))))[0m     
+                [94m#%%/[0m      [94m(%%%%%%,[0m    [93m/*********************.[0m       [91m)))))))[0m    
+              [94m.%%%%%%#[0m      [94m*%%%%%%,[0m  [93m*******/,[0m     [93m**********,[0m      [91m.))))))[0m   
+                [94m.%%%%%%/[0m      [94m*%%%%%%,[0m  [93m**[0m              [93m********[0m      [91m.))))))[0m  
+          [94m##[0m      [94m.%%%%%%/[0m      [94m(%%%%%%,[0m                  [93m,******[0m      [91m/)))))[0m  
+        [94m%%%%%%[0m      [94m.%%%%%%#[0m      [94m*%%%%%%,[0m    [92m,/////.[0m       [93m******[0m      [91m))))))[0m 
+      [94m#%[0m      [94m%%[0m      [94m.%%%%%%/[0m      [94m*%%%%%%,[0m  [92m////////,[0m      [93m*****/[0m     [91m,)))))[0m 
+    [94m#%%[0m  [94m%%%[0m  [94m%%%#[0m      [94m.%%%%%%/[0m      [94m(%%%%%%,[0m  [92m///////.[0m     [93m/*****[0m      [91m))))).[0m
+  [94m#%%%%.[0m      [94m%%%%%#[0m      [94m/%%%%%%*[0m      [94m#%%%%%%[0m   [92m/////)[0m     [93m******[0m      [91m))))),[0m
+    [94m#%%%%##%[0m  [94m%%%#[0m      [94m.%%%%%%/[0m      [94m(%%%%%%,[0m  [92m///////.[0m     [93m/*****[0m      [91m))))).[0m
+      [94m##[0m     [94m%%%[0m      [94m.%%%%%%/[0m      [94m*%%%%%%,[0m  [92m////////.[0m      [93m*****/[0m     [91m,)))))[0m 
+        [94m#%%%%#[0m      [94m/%%%%%%/[0m      [94m(%%%%%%[0m      [92m/)/)//[0m       [93m******[0m      [91m))))))[0m 
+          [94m##[0m      [94m.%%%%%%/[0m      [94m(%%%%%%,[0m                  [93m*******[0m      [91m))))))[0m  
+                [94m.%%%%%%/[0m      [94m*%%%%%%,[0m  [93m**.[0m             [93m/*******[0m      [91m.))))))[0m  
+              [94m*%%%%%%/[0m      [94m(%%%%%%[0m   [93m********/*..,*/*********[0m       [91m*))))))[0m   
+                [94m#%%/[0m      [94m(%%%%%%,[0m    [93m*********************/[0m        [91m)))))))[0m    
+                        [94m*%%%%%%,[0m         [93m,**************/[0m         [91m,))))))/[0m     
+                      [94m(%%%%%%[0m   [91m()[0m                              [91m))))))))[0m       
+                      [94m#%%%%,[0m  [91m())))))[0m                        [91m,)))))))),[0m        
+                        [94m#,[0m    [91m())))))))))[0m                [91m,)))))))))).[0m          
+                                 [91m()))))))))))))))))))))))))))))))/[0m             
+                                    [91m())))))))))))))))))))))))).[0m                
+                                         [91m())))))))))))))),[0m                     
+
+-=# [1;94m geomeTRIC started. Version: 1.1.1 [0m #=-
+Current date and time: 2026-12-23 07:15:53
+#========================================================#
+#| [92m    Arguments passed to driver run_optimizer():     [0m |#
+#========================================================#
+constraints               /tmp/tmp2_4eajze/constraints.txt 
+customengine              <pyscf.geomopt.geometric_solver.PySCFEngine object at 0x76152e1832f0> 
+input                     /tmp/tmp3vrs4kxz/53c89032-7f6c-4493-a103-4952d2e8d7c1 
+logIni                    /opt/venv/lib/python3.12/site-packages/pyscf/geomopt/log.ini 
+maxiter                   100 
+----------------------------------------------------------
+Custom engine selected.
+$set
+angle 2 1 3 95.0
+Bonds will be generated from interatomic distances less than 1.20 times sum of covalent radii
+9 internal coordinates being used (instead of 9 Cartesians)
+Internal coordinate system (atoms numbered from 1):
+Angle 2-1-3
+Distance 1-2
+Distance 1-3
+Translation-X 1-3
+Translation-Y 1-3
+Translation-Z 1-3
+Rotation-A 1-3
+Rotation-B 1-3
+Rotation-C 1-3
+<class 'geometric.internal.Angle'> : 1
+<class 'geometric.internal.Distance'> : 2
+<class 'geometric.internal.TranslationX'> : 1
+<class 'geometric.internal.TranslationY'> : 1
+<class 'geometric.internal.TranslationZ'> : 1
+<class 'geometric.internal.RotationA'> : 1
+<class 'geometric.internal.RotationB'> : 1
+<class 'geometric.internal.RotationC'> : 1
+Constraint                         Current      Target       Diff.
+Angle 2-1-3                      104.47984    95.00000     9.47984
+> ===== Optimization Info: ====
+> Job type: Energy minimization
+> Maximum number of optimization cycles: 100
+> Initial / maximum trust radius (Angstrom): 0.100 / 0.300
+> Convergence Criteria:
+> Will converge when all 5 criteria are reached:
+>  |Delta-E| < 1.00e-06
+>  RMS-Ortho-Grad < 3.00e-04
+>  Max-Ortho-Grad < 4.50e-04
+>  RMS-Disp  < 1.20e-03
+>  Max-Disp  < 1.80e-03
+> 
+> Constraints are requested. The following criterion is added:
+>  Max Constraint Violation (in Angstroms/degrees) < 1.00e-02 
+> === End Optimization Info ===
+Step    0 : Gradient = 1.542e-02/1.748e-02 (rms/max) Energy = -75.9609839871
+Hessian Eigenvalues: 5.00000e-02 5.00000e-02 5.00000e-02 ... 1.60000e-01 5.59546e-01 5.59546e-01
+Step    1 : Displace = [0m5.540e-02[0m/[0m6.337e-02[0m (rms/max) Trust = 1.000e-01 (=) Grad_T = [0m7.378e-03[0m/[0m8.828e-03[0m (rms/max) E (change) = -75.9584075626 ([0m+2.576e-03[0m) Quality = [0m1.334[0m
+Hessian Eigenvalues: 5.00000e-02 5.00000e-02 5.00000e-02 ... 1.87317e-01 5.59546e-01 6.15980e-01
+Step    2 : Displace = [0m3.852e-03[0m/[0m4.360e-03[0m (rms/max) Trust = 1.414e-01 ([92m+[0m) Grad_T = [92m1.996e-04[0m/[92m2.388e-04[0m (rms/max) E (change) = -75.9584750408 ([0m-6.748e-05[0m) Quality = [0m0.966[0m
+Hessian Eigenvalues: 5.00000e-02 5.00000e-02 5.00000e-02 ... 1.86957e-01 5.59546e-01 6.33862e-01
+Step    3 : Displace = [92m1.015e-04[0m/[92m1.149e-04[0m (rms/max) Trust = 2.000e-01 ([92m+[0m) Grad_T = [92m2.636e-06[0m/[92m3.154e-06[0m (rms/max) E (change) = -75.9584750915 ([92m-5.067e-08[0m) Quality = [0m1.018[0m
+Hessian Eigenvalues: 5.00000e-02 5.00000e-02 5.00000e-02 ... 1.86957e-01 5.59546e-01 6.33862e-01
+Converged! =D
+
+    #==========================================================================#
+    #| If this code has benefited your research, please support us by citing: |#
+    #|                                                                        |#
+    #| Wang, L.-P.; Song, C.C. (2016) "Geometry optimization made simple with |#
+    #| translation and rotation coordinates", J. Chem, Phys. 144, 214108.     |#
+    #| http://dx.doi.org/10.1063/1.4952956                                    |#
+    #==========================================================================#
+    Time elapsed since start of run_optimizer: 7.716 seconds
+geometric-optimize called with the following command line:
+docs/evidence/2026-11-28-ts-probe/probe_ts2.py --gpu
+
+                                        [91m())))))))))))))))/[0m                     
+                                    [91m())))))))))))))))))))))))),[0m                
+                                [91m*)))))))))))))))))))))))))))))))))[0m             
+                        [94m#,[0m    [91m()))))))))/[0m                [91m.)))))))))),[0m          
+                      [94m#%%%%,[0m  [91m())))))[0m                        [91m.))))))))*[0m        
+                      [94m*%%%%%%,[0m  [91m))[0m              [93m..[0m              [91m,))))))).[0m      
+                        [94m*%%%%%%,[0m         [93m***************/.[0m        [91m.)))))))[0m     
+                [94m#%%/[0m      [94m(%%%%%%,[0m    [93m/*********************.[0m       [91m)))))))[0m    
+              [94m.%%%%%%#[0m      [94m*%%%%%%,[0m  [93m*******/,[0m     [93m**********,[0m      [91m.))))))[0m   
+                [94m.%%%%%%/[0m      [94m*%%%%%%,[0m  [93m**[0m              [93m********[0m      [91m.))))))[0m  
+          [94m##[0m      [94m.%%%%%%/[0m      [94m(%%%%%%,[0m                  [93m,******[0m      [91m/)))))[0m  
+        [94m%%%%%%[0m      [94m.%%%%%%#[0m      [94m*%%%%%%,[0m    [92m,/////.[0m       [93m******[0m      [91m))))))[0m 
+      [94m#%[0m      [94m%%[0m      [94m.%%%%%%/[0m      [94m*%%%%%%,[0m  [92m////////,[0m      [93m*****/[0m     [91m,)))))[0m 
+    [94m#%%[0m  [94m%%%[0m  [94m%%%#[0m      [94m.%%%%%%/[0m      [94m(%%%%%%,[0m  [92m///////.[0m     [93m/*****[0m      [91m))))).[0m
+  [94m#%%%%.[0m      [94m%%%%%#[0m      [94m/%%%%%%*[0m      [94m#%%%%%%[0m   [92m/////)[0m     [93m******[0m      [91m))))),[0m
+    [94m#%%%%##%[0m  [94m%%%#[0m      [94m.%%%%%%/[0m      [94m(%%%%%%,[0m  [92m///////.[0m     [93m/*****[0m      [91m))))).[0m
+      [94m##[0m     [94m%%%[0m      [94m.%%%%%%/[0m      [94m*%%%%%%,[0m  [92m////////.[0m      [93m*****/[0m     [91m,)))))[0m 
+        [94m#%%%%#[0m      [94m/%%%%%%/[0m      [94m(%%%%%%[0m      [92m/)/)//[0m       [93m******[0m      [91m))))))[0m 
+          [94m##[0m      [94m.%%%%%%/[0m      [94m(%%%%%%,[0m                  [93m*******[0m      [91m))))))[0m  
+                [94m.%%%%%%/[0m      [94m*%%%%%%,[0m  [93m**.[0m             [93m/*******[0m      [91m.))))))[0m  
+              [94m*%%%%%%/[0m      [94m(%%%%%%[0m   [93m********/*..,*/*********[0m       [91m*))))))[0m   
+                [94m#%%/[0m      [94m(%%%%%%,[0m    [93m*********************/[0m        [91m)))))))[0m    
+                        [94m*%%%%%%,[0m         [93m,**************/[0m         [91m,))))))/[0m     
+                      [94m(%%%%%%[0m   [91m()[0m                              [91m))))))))[0m       
+                      [94m#%%%%,[0m  [91m())))))[0m                        [91m,)))))))),[0m        
+                        [94m#,[0m    [91m())))))))))[0m                [91m,)))))))))).[0m          
+                                 [91m()))))))))))))))))))))))))))))))/[0m             
+                                    [91m())))))))))))))))))))))))).[0m                
+                                         [91m())))))))))))))),[0m                     
+
+-=# [1;94m geomeTRIC started. Version: 1.1.1 [0m #=-
+Current date and time: 2026-12-23 07:16:01
+#========================================================#
+#| [92m    Arguments passed to driver run_optimizer():     [0m |#
+#========================================================#
+constraints               /tmp/tmppnfa5974/constraints.txt 
+customengine              <pyscf.geomopt.geometric_solver.PySCFEngine object at 0x761520caee10> 
+input                     /tmp/tmplfdrewts/934c5540-6dd4-4a15-b6fb-3f6bc7c1739c 
+logIni                    /opt/venv/lib/python3.12/site-packages/pyscf/geomopt/log.ini 
+maxiter                   100 
+----------------------------------------------------------
+Custom engine selected.
+$set
+dihedral 3 1 2 4 150.0
+Bonds will be generated from interatomic distances less than 1.20 times sum of covalent radii
+12 internal coordinates being used (instead of 12 Cartesians)
+Internal coordinate system (atoms numbered from 1):
+Dihedral 3-1-2-4
+Distance 1-2
+Distance 1-3
+Distance 2-4
+Angle 2-1-3
+Angle 1-2-4
+Translation-X 1-4
+Translation-Y 1-4
+Translation-Z 1-4
+Rotation-A 1-4
+Rotation-B 1-4
+Rotation-C 1-4
+<class 'geometric.internal.Dihedral'> : 1
+<class 'geometric.internal.Distance'> : 3
+<class 'geometric.internal.Angle'> : 2
+<class 'geometric.internal.TranslationX'> : 1
+<class 'geometric.internal.TranslationY'> : 1
+<class 'geometric.internal.TranslationZ'> : 1
+<class 'geometric.internal.RotationA'> : 1
+<class 'geometric.internal.RotationB'> : 1
+<class 'geometric.internal.RotationC'> : 1
+Constraint                         Current      Target       Diff.
+Dihedral 3-1-2-4                 119.79557   150.00000   -30.20443
+> ===== Optimization Info: ====
+> Job type: Energy minimization
+> Maximum number of optimization cycles: 100
+> Initial / maximum trust radius (Angstrom): 0.100 / 0.300
+> Convergence Criteria:
+> Will converge when all 5 criteria are reached:
+>  |Delta-E| < 1.00e-06
+>  RMS-Ortho-Grad < 3.00e-04
+>  Max-Ortho-Grad < 4.50e-04
+>  RMS-Disp  < 1.20e-03
+>  Max-Disp  < 1.80e-03
+> 
+> Constraints are requested. The following criterion is added:
+>  Max Constraint Violation (in Angstroms/degrees) < 1.00e-02 
+> === End Optimization Info ===
+Step    0 : Gradient = 4.196e-02/5.750e-02 (rms/max) Energy = -150.6453582311
+Hessian Eigenvalues: 2.30000e-02 5.00000e-02 5.00000e-02 ... 3.51484e-01 5.76792e-01 5.76792e-01
+Step    1 : Displace = [0m1.273e-01[0m/[0m1.355e-01[0m (rms/max) Trust = 1.000e-01 (=) Grad_T = [0m4.078e-02[0m/[0m5.605e-02[0m (rms/max) E (change) = -150.6457312234 ([91m-3.730e-04[0m) Quality = [91m-0.179[0m
+Hessian Eigenvalues: 4.08941e-03 5.00000e-02 5.00000e-02 ... 3.51931e-01 5.76792e-01 5.76816e-01
+Step    2 : Displace = [0m5.410e-02[0m/[0m5.903e-02[0m (rms/max) Trust = 5.000e-02 ([91m-[0m) Grad_T = [0m1.468e-02[0m/[0m2.013e-02[0m (rms/max) E (change) = -150.6514691712 ([0m-5.738e-03[0m) Quality = [0m1.038[0m
+Hessian Eigenvalues: 4.08975e-03 5.00000e-02 5.00000e-02 ... 3.01749e-01 5.76492e-01 5.76792e-01
+Step    3 : Displace = [0m3.001e-02[0m/[0m3.090e-02[0m (rms/max) Trust = 7.071e-02 ([92m+[0m) Grad_T = [0m1.356e-02[0m/[0m1.899e-02[0m (rms/max) E (change) = -150.6518115574 ([0m-3.424e-04[0m) Quality = [0m0.256[0m
+Hessian Eigenvalues: 4.08982e-03 5.00000e-02 5.00000e-02 ... 4.95604e-01 5.76777e-01 5.76792e-01
+Step    4 : Displace = [0m1.220e-02[0m/[0m1.342e-02[0m (rms/max) Trust = 7.071e-02 (=) Grad_T = [0m1.236e-03[0m/[0m1.748e-03[0m (rms/max) E (change) = -150.6522731882 ([0m-4.616e-04[0m) Quality = [0m0.891[0m
+Hessian Eigenvalues: 4.08978e-03 5.00000e-02 5.00000e-02 ... 5.26112e-01 5.76792e-01 5.77229e-01
+Step    5 : Displace = [92m7.942e-04[0m/[92m1.095e-03[0m (rms/max) Trust = 1.000e-01 ([92m+[0m) Grad_T = [92m7.090e-05[0m/[92m9.580e-05[0m (rms/max) E (change) = -150.6522770066 ([0m-3.818e-06[0m) Quality = [0m1.055[0m
+Hessian Eigenvalues: 4.08931e-03 4.99999e-02 5.00000e-02 ... 4.83544e-01 5.76792e-01 5.77236e-01
+Step    6 : Displace = [92m1.048e-04[0m/[92m1.216e-04[0m (rms/max) Trust = 1.414e-01 ([92m+[0m) Grad_T = [92m5.027e-06[0m/[92m5.996e-06[0m (rms/max) E (change) = -150.6522770257 ([92m-1.906e-08[0m) Quality = [0m0.934[0m
+Hessian Eigenvalues: 4.08931e-03 4.99999e-02 5.00000e-02 ... 4.83544e-01 5.76792e-01 5.77236e-01
+Converged! =D
+
+    #==========================================================================#
+    #| If this code has benefited your research, please support us by citing: |#
+    #|                                                                        |#
+    #| Wang, L.-P.; Song, C.C. (2016) "Geometry optimization made simple with |#
+    #| translation and rotation coordinates", J. Chem, Phys. 144, 214108.     |#
+    #| http://dx.doi.org/10.1063/1.4952956                                    |#
+    #==========================================================================#
+    Time elapsed since start of run_optimizer: 17.755 seconds
+distance: converged=True target 1.05 achieved 1.05000
+angle: converged=True target 95.0 achieved 95.00000
+dihedral: converged=True target 150.0 achieved 150.00000
+
+=== (e) geomeTRIC NEB with PySCF's engine ===
+Optimizing the input chain 
+
+-=# Chain optimization cycle 0 #=- 
+Spring Force: 1.00 kcal/mol/Ang^2 
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   (max)   <----   <----   (min)   (max) [94m  (min)[0m
+Energies  (kcal/mol)  :  0.000 106.433  62.375  44.347  36.739 111.190   9.233
+Spacing   (Ang)       :     0.362   0.316   0.263   0.263   0.316   0.362 
+Gradients (eV/Ang)    :  3.001  28.118   6.688   1.453   4.122  32.102   1.834
+Straightness          :  1.000   0.988   0.931   0.861   0.931   0.988   1.000
+
+-= Chain Properties =- 
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang) TrustRad(Ang)  Step Quality 
+@   [91m14.4968[0m        [91m32.1023[0m        1.8829   
+
+-=# Chain optimization cycle 1 #=- 
+Time since last ComputeChain: 0.011 s 
+Hessian Eigenvalues (Working) : 5.0000e-01  5.0000e-01  5.0000e-01  5.0000e-01  5.0000e-01... 5.0000e-01  5.0000e-01  5.0000e-01  5.0000e-01  5.0000e-01
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   ---->   (max)   <----   <----   <---- [94m  (min)[0m
+Energies  (kcal/mol)  :  0.000  35.673  54.510  43.980  33.750  30.717   9.233
+Spacing   (Ang)       :     0.377   0.334   0.268   0.264   0.338   0.382 
+Gradients (eV/Ang)    :  3.001  10.439   4.522   1.059   2.816  10.146   1.834
+Straightness          :  1.000   0.885   0.948   0.894   0.958   0.846   1.000
+
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang)  TrustRad(Ang)  Step Quality 
+@   [91m5.7963[0m        [91m10.4386[0m        1.9627      -23.1958       0.1000      0.1000 (=)    1.53 (Good) 
+
+-=# Chain optimization cycle 2 #=- 
+Time since last ComputeChain: 0.034 s 
+Hessian Eigenvalues (Working) : 4.3926e-01  5.0000e-01  5.0000e-01  5.0000e-01  5.0000e-01... 5.0000e-01  5.0000e-01  5.0000e-01  5.0000e-01  3.8662e+00
+Hessian Eigenvalues (Plain)   : 4.3861e-01  5.0000e-01  5.0000e-01  5.0000e-01  5.0000e-01... 5.0000e-01  5.0000e-01  5.0000e-01  5.0000e-01  3.8553e+00
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   (max)   <----   <----   (min)   (max) [94m  (min)[0m
+Energies  (kcal/mol)  :  0.000  58.571  47.498  42.958  31.107  55.413   9.233
+Spacing   (Ang)       :     0.407   0.381   0.291   0.266   0.380   0.412 
+Gradients (eV/Ang)    :  3.001  12.037   1.434   1.406   1.738  10.128   1.834
+Straightness          :  1.000   0.725   0.876   0.952   0.935   0.675   1.000
+
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang)  TrustRad(Ang)  Step Quality 
+@   [91m5.3485[0m        [91m12.0366[0m        2.1374        5.3009       0.1417      0.1414 ([92m+[0m)    0.15 (Okay) 
+
+-=# Chain optimization cycle 3 #=- 
+Time since last ComputeChain: 0.006 s 
+Hessian Eigenvalues (Working) : 4.5298e-01  5.0000e-01  5.0000e-01  5.0000e-01  5.0000e-01... 5.0000e-01  5.0000e-01  5.0000e-01  1.2341e+00  4.1760e+00
+Hessian Eigenvalues (Plain)   : 4.5654e-01  4.9750e-01  5.0000e-01  5.0000e-01  5.0000e-01... 5.0000e-01  5.0000e-01  5.0000e-01  1.2408e+00  4.1711e+00
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   ---->   (max)   <----   <----   <---- [94m  (min)[0m
+Energies  (kcal/mol)  :  0.000  15.701  47.462  42.028  31.029  26.508   9.233
+Spacing   (Ang)       :     0.377   0.392   0.297   0.266   0.367   0.376 
+Gradients (eV/Ang)    :  3.001   3.310   1.959   1.987   2.622   7.201   1.834
+Straightness          :  1.000   0.808   0.855   0.947   0.900   0.836   1.000
+
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang)  TrustRad(Ang)  Step Quality 
+@   [91m3.4157[0m        [91m7.2006[0m        2.0754      -10.4135       0.0756      0.1414 (=)    1.41 (Good) 
+
+-=# Chain optimization cycle 4 #=- 
+Time since last ComputeChain: 0.034 s 
+Hessian Eigenvalues (Working) : 3.2696e-01  4.9571e-01  5.0000e-01  5.0000e-01  5.0000e-01... 5.0000e-01  5.0000e-01  5.0000e-01  1.3386e+00  3.7265e+00
+Hessian Eigenvalues (Plain)   : 3.0888e-01  4.7050e-01  4.9941e-01  5.0000e-01  5.0000e-01... 5.0000e-01  5.0000e-01  5.4794e-01  1.3931e+00  3.6767e+00
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   ---->   ---->   (max)   (min)   (max) [94m  (min)[0m
+Energies  (kcal/mol)  :  0.000  16.833  49.110  49.371  45.398 233.840   9.233
+Spacing   (Ang)       :     0.342   0.396   0.329   0.268   0.403   0.366 
+Gradients (eV/Ang)    :  3.001   5.465   7.362   7.145   7.594  74.741   1.834
+Straightness          :  1.000   0.859   0.794   0.883   0.798   0.714   1.000
+
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang)  TrustRad(Ang)  Step Quality 
+@   [91m20.4615[0m        [91m74.7409[0m        2.1045       33.1227       0.1601      0.2000 ([92m+[0m)   -3.93 (Reject) 
+Reducing trust radius to 8.0e-02 and rejecting step 
+
+-=# Chain optimization cycle 5 #=- 
+Time since last ComputeChain: 0.017 s 
+Hessian Eigenvalues (Working) : 3.2696e-01  4.9571e-01  5.0000e-01  5.0000e-01  5.0000e-01... 5.0000e-01  5.0000e-01  5.0000e-01  1.3386e+00  3.7265e+00
+Hessian Eigenvalues (Plain)   : 3.0888e-01  4.7050e-01  4.9941e-01  5.0000e-01  5.0000e-01... 5.0000e-01  5.0000e-01  5.4794e-01  1.3931e+00  3.6767e+00
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   ---->   (max)   <----   (min)   (max) [94m  (min)[0m
+Energies  (kcal/mol)  :  0.000  11.481  46.199  42.452  32.741  36.653   9.233
+Spacing   (Ang)       :     0.357   0.389   0.307   0.267   0.371   0.365 
+Gradients (eV/Ang)    :  3.001   1.953   3.041   3.718   4.360  15.119   1.834
+Straightness          :  1.000   0.851   0.840   0.928   0.884   0.836   1.000
+
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang)  TrustRad(Ang)  Step Quality 
+@   [91m5.6382[0m        [91m15.1189[0m        2.0558        0.9681       0.0813      0.0801 ([91m-[0m)   -0.15 (Poor) 
+
+-=# Chain optimization cycle 6 #=- 
+Time since last ComputeChain: 0.005 s 
+Hessian Eigenvalues (Working) : 3.7753e-01  4.7277e-01  5.0000e-01  5.0000e-01  5.0000e-01... 5.0000e-01  5.0000e-01  1.2561e+00  2.0990e+00  4.1673e+00
+Hessian Eigenvalues (Plain)   : 3.7745e-01  4.7052e-01  4.8389e-01  4.9973e-01  5.0000e-01... 5.0000e-01  5.0151e-01  1.3219e+00  2.0803e+00  4.1791e+00
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   ---->   (max)   <----   <----   <---- [94m  (min)[0m
+Energies  (kcal/mol)  :  0.000  10.900  44.765  40.306  30.009  16.161   9.233
+Spacing   (Ang)       :     0.362   0.388   0.311   0.266   0.373   0.359 
+Gradients (eV/Ang)    :  3.001   3.191   1.051   1.825   2.498   0.817   1.834
+Straightness          :  1.000   0.825   0.858   0.921   0.906   0.843   1.000
+
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang)  TrustRad(Ang)  Step Quality 
+@   [0m1.8764        [0m3.1908        2.0593       -3.9115       0.0433      0.0400 ([91m-[0m)    1.33 (Good) 
+
+-=# Chain optimization cycle 7 #=- 
+Time since last ComputeChain: 0.004 s 
+Hessian Eigenvalues (Working) : 3.7547e-01  4.6658e-01  4.7953e-01  5.0000e-01  5.0000e-01... 5.0000e-01  5.0000e-01  1.2554e+00  2.8179e+00  4.1242e+00
+Hessian Eigenvalues (Plain)   : 3.6916e-01  4.5399e-01  4.7523e-01  4.8950e-01  4.9977e-01... 5.0150e-01  5.0756e-01  1.3144e+00  2.7954e+00  4.2270e+00
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   ---->   ---->   ---->   (max)   <---- [94m  (min)[0m
+Energies  (kcal/mol)  :  0.000  17.740  44.490  48.232  49.664  16.017   9.233
+Spacing   (Ang)       :     0.373   0.397   0.329   0.270   0.379   0.364 
+Gradients (eV/Ang)    :  3.001   8.805   3.088   9.821  15.342   2.191   1.834
+Straightness          :  1.000   0.751   0.866   0.878   0.901   0.807   1.000
+
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang)  TrustRad(Ang)  Step Quality 
+@   [91m7.8494[0m        [91m15.3419[0m        2.1125        4.8660       0.0601      0.0566 ([92m+[0m)   -2.11 (Reject) 
+Reducing trust radius to 2.8e-02 and rejecting step 
+
+-=# Chain optimization cycle 8 #=- 
+Time since last ComputeChain: 0.014 s 
+Hessian Eigenvalues (Working) : 3.7547e-01  4.6658e-01  4.7953e-01  5.0000e-01  5.0000e-01... 5.0000e-01  5.0000e-01  1.2554e+00  2.8179e+00  4.1242e+00
+Hessian Eigenvalues (Plain)   : 3.6916e-01  4.5399e-01  4.7523e-01  4.8950e-01  4.9977e-01... 5.0150e-01  5.0756e-01  1.3144e+00  2.7954e+00  4.2270e+00
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   ---->   (max)   <----   <----   <---- [94m  (min)[0m
+Energies  (kcal/mol)  :  0.000  10.396  44.242  40.415  30.775  15.836   9.233
+Spacing   (Ang)       :     0.366   0.392   0.317   0.268   0.374   0.362 
+Gradients (eV/Ang)    :  3.001   4.339   1.434   3.114   4.182   1.112   1.834
+Straightness          :  1.000   0.796   0.863   0.905   0.907   0.829   1.000
+
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang)  TrustRad(Ang)  Step Quality 
+@   [91m2.8361[0m        [0m4.3393        2.0791       -0.0650       0.0281      0.0283 ([91m-[0m)    0.04 (Okay) 
+
+-=# Chain optimization cycle 9 #=- 
+Time since last ComputeChain: 0.010 s 
+Hessian Eigenvalues (Working) : 2.9513e-01  4.7056e-01  4.8502e-01  5.0000e-01  5.0000e-01... 5.0000e-01  1.2360e+00  2.2191e+00  3.3257e+00  4.1556e+00
+Hessian Eigenvalues (Plain)   : 2.9064e-01  4.6630e-01  4.8173e-01  4.8660e-01  4.9589e-01... 5.0130e-01  1.2867e+00  2.2019e+00  3.3343e+00  4.2403e+00
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   ---->   (max)   <----   <----   <---- [94m  (min)[0m
+Energies  (kcal/mol)  :  0.000   6.172  42.784  38.100  27.852  15.127   9.233
+Spacing   (Ang)       :     0.373   0.398   0.331   0.272   0.374   0.358 
+Gradients (eV/Ang)    :  3.001   1.662   0.908   0.721   0.848   0.854   1.834
+Straightness          :  1.000   0.755   0.856   0.863   0.896   0.838   1.000
+
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang)  TrustRad(Ang)  Step Quality 
+@   [0m0.9986        [0m1.6625        2.1061       -1.6565       0.0278      0.0283 (=)    1.30 (Good) 
+
+-=# Chain optimization cycle 10 #=- 
+Time since last ComputeChain: 0.025 s 
+Hessian Eigenvalues (Working) : 1.5966e-01  4.7175e-01  4.8486e-01  5.0000e-01  5.0000e-01... 5.1931e-01  1.2409e+00  2.4994e+00  3.5807e+00  4.1095e+00
+Hessian Eigenvalues (Plain)   : 1.4883e-01  4.6553e-01  4.8056e-01  4.8768e-01  4.9668e-01... 5.1903e-01  1.2913e+00  2.4813e+00  3.6255e+00  4.2230e+00
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   ---->   (max)   <----   <----   <---- [94m  (min)[0m
+Energies  (kcal/mol)  :  0.000   3.280  40.551  36.639  26.928  14.077   9.233
+Spacing   (Ang)       :     0.381   0.408   0.354   0.281   0.378   0.356 
+Gradients (eV/Ang)    :  3.001   1.806   1.102   0.849   1.735   0.864   1.834
+Straightness          :  1.000   0.723   0.808   0.788   0.880   0.832   1.000
+
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang)  TrustRad(Ang)  Step Quality 
+@   [0m1.2711        [0m1.8064        2.1586       -1.2134       0.0399      0.0400 ([92m+[0m)    1.12 (Good) 
+
+-=# Chain optimization cycle 11 #=- 
+Time since last ComputeChain: 0.016 s 
+Hessian Eigenvalues (Working) : 4.5275e-02  4.7039e-01  4.8420e-01  4.9458e-01  5.0000e-01... 9.0751e-01  1.4847e+00  2.5249e+00  4.0616e+00  4.7778e+00
+Hessian Eigenvalues (Plain)   : 3.3953e-02  4.6595e-01  4.7185e-01  4.8374e-01  4.8904e-01... 9.2686e-01  1.5417e+00  2.5124e+00  4.1372e+00  5.1771e+00
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   ---->   (max)   <----   <----   <---- [94m  (min)[0m
+Energies  (kcal/mol)  :  0.000   0.220  37.255  36.127  24.665  12.903   9.233
+Spacing   (Ang)       :     0.401   0.426   0.391   0.297   0.384   0.356 
+Gradients (eV/Ang)    :  3.001   1.395   1.581   2.908   0.732   1.413   1.834
+Straightness          :  1.000   0.659   0.741   0.665   0.862   0.824   1.000
+
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang)  TrustRad(Ang)  Step Quality 
+@   [0m1.6059        [0m2.9081        2.2542       -1.4538       0.0558      0.0566 ([92m+[0m)    0.88 (Good) 
+
+-=# Chain optimization cycle 12 #=- 
+Time since last ComputeChain: 0.038 s 
+Hessian Eigenvalues (Working) : 4.6174e-02  4.6814e-01  4.8375e-01  4.9181e-01  5.0000e-01... 1.1438e+00  2.0992e+00  3.0215e+00  3.9223e+00  4.2291e+00
+Hessian Eigenvalues (Plain)   : 3.0880e-02  4.5961e-01  4.7060e-01  4.7945e-01  4.8880e-01... 1.1816e+00  2.0997e+00  3.0756e+00  3.9236e+00  4.2384e+00
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   ---->   ---->   (max)   <----   <---- [94m  (min)[0m
+Energies  (kcal/mol)  :  0.000   1.829  32.078  33.180  23.158  11.445   9.233
+Spacing   (Ang)       :     0.444   0.454   0.451   0.312   0.393   0.354 
+Gradients (eV/Ang)    :  3.001   4.190   1.523   2.366   2.822   1.710   1.834
+Straightness          :  1.000   0.544   0.670   0.531   0.841   0.813   1.000
+
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang)  TrustRad(Ang)  Step Quality 
+@   [91m2.5221[0m        [0m4.1902        2.4081       -1.3214       0.0799      0.0801 ([92m+[0m)    0.70 (Good) 
+
+-=# Chain optimization cycle 13 #=- 
+Time since last ComputeChain: 0.019 s 
+Hessian Eigenvalues (Working) : 5.4585e-02  4.6648e-01  4.8370e-01  4.8950e-01  5.0000e-01... 1.6539e+00  2.3184e+00  2.6556e+00  3.7287e+00  4.6014e+00
+Hessian Eigenvalues (Plain)   : 4.8501e-02  3.9750e-01  4.6555e-01  4.7191e-01  4.8445e-01... 1.7062e+00  2.1906e+00  2.6186e+00  3.5643e+00  4.5339e+00
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   ---->   ---->   (max)   <----   <---- [94m  (min)[0m
+Energies  (kcal/mol)  :  0.000   1.283  29.076  30.940  20.372  10.118   9.233
+Spacing   (Ang)       :     0.462   0.465   0.499   0.319   0.401   0.351 
+Gradients (eV/Ang)    :  3.001   2.294   3.719   2.191   2.080   1.277   1.834
+Straightness          :  1.000   0.535   0.599   0.472   0.818   0.818   1.000
+
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang)  TrustRad(Ang)  Step Quality 
+@   [0m2.3123        [0m3.7192        2.4956       -1.3927       0.0491      0.1132 ([92m+[0m)    0.93 (Good) 
+
+-=# Chain optimization cycle 14 #=- 
+Time since last ComputeChain: 0.017 s 
+Hessian Eigenvalues (Working) : 5.8001e-02  4.0617e-01  4.7052e-01  4.8640e-01  4.9462e-01... 1.7870e+00  2.3067e+00  2.4547e+00  3.7309e+00  4.3667e+00
+Hessian Eigenvalues (Plain)   : 2.8079e-02  3.6090e-01  4.5528e-01  4.7186e-01  4.8484e-01... 1.9322e+00  2.2765e+00  2.7350e+00  3.6128e+00  4.4241e+00
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   ---->   ---->   (max)   <----   <---- [94m  (min)[0m
+Energies  (kcal/mol)  :  0.000   5.487  29.076  29.340  20.067   9.760   9.233
+Spacing   (Ang)       :     0.445   0.474   0.524   0.329   0.403   0.344 
+Gradients (eV/Ang)    :  3.001   8.167   4.957   0.490   4.135   2.154   1.834
+Straightness          :  1.000   0.597   0.488   0.429   0.816   0.833   1.000
+
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang)  TrustRad(Ang)  Step Quality 
+@   [91m3.9806[0m        [91m8.1668[0m        2.5183        0.2841       0.0379      0.1601 ([92m+[0m)   -0.15 (Poor) 
+
+-=# Chain optimization cycle 15 #=- 
+Time since last ComputeChain: 0.015 s 
+Hessian Eigenvalues (Working) : 5.3795e-02  4.1669e-01  4.6989e-01  4.8582e-01  4.9352e-01... 2.1191e+00  2.2952e+00  2.8375e+00  3.7639e+00  5.2859e+00
+Hessian Eigenvalues (Plain)   : 2.8518e-02  3.7507e-01  4.3644e-01  4.7114e-01  4.7798e-01... 2.0305e+00  2.4777e+00  2.7756e+00  3.7141e+00  5.1846e+00
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   ---->   ---->   (max)   <----   <---- [94m  (min)[0m
+Energies  (kcal/mol)  :  0.000   0.415  25.848  29.351  17.857   9.413   9.233
+Spacing   (Ang)       :     0.450   0.476   0.524   0.332   0.401   0.346 
+Gradients (eV/Ang)    :  3.001   1.783   2.275   0.610   0.703   0.841   1.834
+Straightness          :  1.000   0.582   0.511   0.459   0.825   0.830   1.000
+
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang)  TrustRad(Ang)  Step Quality 
+@   [0m1.2424        [0m2.2751        2.5293       -1.5479       0.0193      0.0189 ([91m-[0m)    1.38 (Good) 
+
+-=# Chain optimization cycle 16 #=- 
+Time since last ComputeChain: 0.110 s 
+Hessian Eigenvalues (Working) : 5.3914e-02  4.1529e-01  4.6994e-01  4.8530e-01  4.9187e-01... 1.9795e+00  2.2745e+00  2.9646e+00  3.7546e+00  4.4930e+00
+Hessian Eigenvalues (Plain)   : 2.8574e-02  3.7779e-01  4.3669e-01  4.7071e-01  4.7212e-01... 2.1141e+00  2.3771e+00  2.8482e+00  3.7012e+00  4.5977e+00
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   ---->   ---->   (max)   <----   (min) [94m  (min)[0m
+Energies  (kcal/mol)  :  0.000   0.269  23.846  28.784  16.866   9.162   9.233
+Spacing   (Ang)       :     0.451   0.477   0.538   0.342   0.403   0.347 
+Gradients (eV/Ang)    :  3.001   1.129   0.262   0.320   0.918   0.493   1.834
+Straightness          :  1.000   0.600   0.480   0.465   0.802   0.836   1.000
+
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang)  TrustRad(Ang)  Step Quality 
+@   [0m0.6243        [0m1.1293        2.5577       -0.5594       0.0203      0.0268 ([92m+[0m)    1.21 (Good) 
+
+-=# Chain optimization cycle 17 #=- 
+Time since last ComputeChain: 0.021 s 
+Hessian Eigenvalues (Working) : 4.5232e-02  2.9770e-01  4.5450e-01  4.7598e-01  4.8781e-01... 2.1901e+00  2.2464e+00  3.4426e+00  3.7528e+00  4.1283e+00
+Hessian Eigenvalues (Plain)   : 2.2576e-02  2.4603e-01  4.0746e-01  4.3810e-01  4.7699e-01... 2.0864e+00  2.4125e+00  3.6573e+00  4.1461e+00  4.3133e+00
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   ---->   ---->   (max)   <----   (min) [94m  (min)[0m
+Energies  (kcal/mol)  :  0.000   0.539  21.357  27.745  15.093   8.891   9.233
+Spacing   (Ang)       :     0.454   0.482   0.567   0.360   0.405   0.348 
+Gradients (eV/Ang)    :  3.001   0.720   0.240   0.579   1.621   0.452   1.834
+Straightness          :  1.000   0.615   0.427   0.466   0.770   0.849   1.000
+
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang)  TrustRad(Ang)  Step Quality 
+@   [0m0.7224        [0m1.6206        2.6163       -0.7442       0.0401      0.0379 ([92m+[0m)    1.17 (Good) 
+
+-=# Chain optimization cycle 18 #=- 
+Time since last ComputeChain: 0.009 s 
+Hessian Eigenvalues (Working) : 2.4076e-02  1.4596e-01  4.5635e-01  4.7658e-01  4.9137e-01... 2.1770e+00  2.3346e+00  3.3930e+00  3.7659e+00  4.7517e+00
+Hessian Eigenvalues (Plain)   : 2.5259e-02  7.8135e-02  4.0939e-01  4.3771e-01  4.7299e-01... 2.0183e+00  2.6394e+00  3.3645e+00  3.7855e+00  5.0336e+00
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   ---->   ---->   (max)   <----   (min) [94m  (min)[0m
+Energies  (kcal/mol)  :  0.000   0.171  19.696  26.659  12.739   8.734   9.233
+Spacing   (Ang)       :     0.444   0.485   0.594   0.389   0.407   0.345 
+Gradients (eV/Ang)    :  3.001   0.930   2.180   0.398   1.815   0.325   1.834
+Straightness          :  1.000   0.670   0.362   0.501   0.699   0.881   1.000
+
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang)  TrustRad(Ang)  Step Quality 
+@   [0m1.1297        [0m2.1804        2.6639       -0.7946       0.0530      0.0536 ([92m+[0m)    0.98 (Good) 
+
+-=# Chain optimization cycle 19 #=- 
+Time since last ComputeChain: 0.075 s 
+Hessian Eigenvalues (Working) : 4.1925e-02  1.2785e-01  4.5600e-01  4.7676e-01  4.9169e-01... 2.0984e+00  2.3544e+00  3.5893e+00  3.8234e+00  4.8104e+00
+Hessian Eigenvalues (Plain)   : 1.9359e-02  1.0330e-01  3.8312e-01  4.2217e-01  4.7082e-01... 2.0257e+00  2.3179e+00  3.5393e+00  4.0289e+00  5.5933e+00
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   (min)   ---->   (max)   <----   (min) [94m  (min)[0m
+Energies  (kcal/mol)  :  0.151   0.000  19.007  26.462  11.856   8.964   9.385
+Spacing   (Ang)       :     0.437   0.491   0.601   0.401   0.405   0.345 
+Gradients (eV/Ang)    :  3.001   0.765   1.045   0.268   0.716   0.664   1.834
+Straightness          :  1.000   0.687   0.337   0.500   0.680   0.884   1.000
+
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang)  TrustRad(Ang)  Step Quality 
+@   [0m0.6916        [0m1.0446        2.6808       -0.3498       0.0165      0.0758 ([92m+[0m)    1.31 (Good) 
+
+-=# Chain optimization cycle 20 #=- 
+Time since last ComputeChain: 0.007 s 
+Hessian Eigenvalues (Working) : 2.8449e-02  7.3394e-02  4.5658e-01  4.7713e-01  4.7901e-01... 2.2370e+00  2.3644e+00  2.9929e+00  4.2314e+00  4.4754e+00
+Hessian Eigenvalues (Plain)   : 1.7526e-02  6.1773e-02  3.7990e-01  4.0946e-01  4.4323e-01... 2.1410e+00  2.3358e+00  3.3688e+00  4.0034e+00  4.5852e+00
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   (min)   ---->   (max)   <----   <---- [94m  (min)[0m
+Energies  (kcal/mol)  :  0.863   0.000  17.250  25.476  10.300  10.167  10.096
+Spacing   (Ang)       :     0.406   0.522   0.644   0.461   0.413   0.346 
+Gradients (eV/Ang)    :  3.001   0.719   1.626   1.000   1.774   0.583   1.834
+Straightness          :  1.000   0.772   0.196   0.515   0.568   0.897   1.000
+
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang)  TrustRad(Ang)  Step Quality 
+@   [0m1.1403        [0m1.7739        2.7914       -0.9263       0.0944      0.1071 ([92m+[0m)    0.91 (Good) 
+
+-=# Chain optimization cycle 21 #=- 
+Time since last ComputeChain: 0.055 s 
+Hessian Eigenvalues (Working) : 2.7835e-02  5.9464e-02  4.6380e-01  4.7336e-01  4.8161e-01... 2.2524e+00  2.7262e+00  3.3360e+00  4.2565e+00  4.4930e+00
+Hessian Eigenvalues (Plain)   : 3.0841e-02  3.8772e-02  3.8036e-01  4.0451e-01  4.3135e-01... 2.1204e+00  2.5569e+00  3.6207e+00  3.9186e+00  4.7291e+00
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   (min)   ---->   (max)   (min)   (max) [94m  (min)[0m
+Energies  (kcal/mol)  :  0.545   0.000  17.456  25.168   9.478  10.017   9.778
+Spacing   (Ang)       :     0.391   0.521   0.636   0.476   0.407   0.339 
+Gradients (eV/Ang)    :  3.001   1.616   0.462   0.355   0.971   0.878   1.834
+Straightness          :  1.000   0.800   0.178   0.516   0.547   0.902   1.000
+
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang)  TrustRad(Ang)  Step Quality 
+@   [0m0.8565        [0m1.6159        2.7694        0.0680       0.0338      0.1515 ([92m+[0m)    0.50 (Okay) 
+
+-=# Chain optimization cycle 22 #=- 
+Time since last ComputeChain: 0.020 s 
+Hessian Eigenvalues (Working) : 2.9156e-02  9.4013e-02  4.3717e-01  4.6852e-01  4.8146e-01... 2.2324e+00  3.0408e+00  3.3364e+00  4.3181e+00  4.5525e+00
+Hessian Eigenvalues (Plain)   : 2.8325e-02  6.1408e-02  3.5196e-01  3.8885e-01  4.3040e-01... 2.0849e+00  2.7823e+00  3.3453e+00  3.9798e+00  4.4375e+00
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   (min)   ---->   (max)   (min)   (max) [94m  (min)[0m
+Energies  (kcal/mol)  :  1.040   0.000  16.661  25.320   9.913  10.350  10.273
+Spacing   (Ang)       :     0.403   0.520   0.649   0.469   0.410   0.344 
+Gradients (eV/Ang)    :  3.001   0.173   0.941   0.608   0.305   0.401   1.834
+Straightness          :  1.000   0.776   0.184   0.500   0.568   0.891   1.000
+
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang)  TrustRad(Ang)  Step Quality 
+@   [0m0.4857        [0m0.9413        2.7961       -0.3284       0.0256      0.1515 (=)    0.97 (Good) 
+
+-=# Chain optimization cycle 23 #=- 
+Time since last ComputeChain: 0.112 s 
+Hessian Eigenvalues (Working) : 3.0976e-02  9.2093e-02  4.2853e-01  4.6740e-01  4.8086e-01... 2.2021e+00  2.7968e+00  3.4865e+00  4.2234e+00  5.3518e+00
+Hessian Eigenvalues (Plain)   : 2.8085e-02  6.6179e-02  3.4747e-01  3.8927e-01  4.1588e-01... 2.1407e+00  2.8247e+00  3.1792e+00  4.1439e+00  4.4220e+00
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   (min)   ---->   (max)   (min)   (max) [94m  (min)[0m
+Energies  (kcal/mol)  :  1.039   0.000  15.257  24.738   9.928  10.530  10.272
+Spacing   (Ang)       :     0.403   0.525   0.668   0.482   0.414   0.345 
+Gradients (eV/Ang)    :  3.001   0.379   1.388   0.899   0.802   0.523   1.834
+Straightness          :  1.000   0.782   0.158   0.497   0.543   0.893   1.000
+
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang)  TrustRad(Ang)  Step Quality 
+@   [0m0.7983        [0m1.3884        2.8371       -0.2444       0.0211      0.2143 ([92m+[0m)    0.99 (Good) 
+
+-=# Chain optimization cycle 24 #=- 
+Time since last ComputeChain: 0.023 s 
+Hessian Eigenvalues (Working) : 2.3527e-02  9.4739e-02  2.9382e-01  4.6310e-01  4.7505e-01... 1.8595e+00  2.5972e+00  4.0670e+00  4.4405e+00  6.2963e+00
+Hessian Eigenvalues (Plain)   : 3.4637e-02  6.8309e-02  2.9462e-01  3.6341e-01  4.1564e-01... 2.0560e+00  2.8562e+00  3.7157e+00  3.9573e+00  4.4295e+00
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   (min)   ---->   (max)   <----   <---- [94m  (min)[0m
+Energies  (kcal/mol)  :  0.765   0.000  10.930  22.878  11.519  10.515   9.999
+Spacing   (Ang)       :     0.401   0.533   0.718   0.518   0.417   0.346 
+Gradients (eV/Ang)    :  3.001   1.477   1.639   1.239   2.983   0.508   1.834
+Straightness          :  1.000   0.802   0.096   0.490   0.498   0.905   1.000
+
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang)  TrustRad(Ang)  Step Quality 
+@   [0m1.5692        [0m2.9827        2.9330       -0.4358       0.0549      0.3000 ([92m+[0m)    1.10 (Good) 
+
+-=# Chain optimization cycle 25 #=- 
+Time since last ComputeChain: 0.007 s 
+Hessian Eigenvalues (Working) : 3.7562e-02  9.6814e-02  2.0804e-01  4.6447e-01  4.7575e-01... 1.7696e+00  2.5822e+00  4.1152e+00  4.4772e+00  6.7030e+00
+Hessian Eigenvalues (Plain)   : 4.0073e-02  6.4977e-02  2.3520e-01  3.5206e-01  4.1319e-01... 1.9517e+00  2.7530e+00  3.9465e+00  4.2853e+00  4.5567e+00
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   (min)   ---->   (max)   <----   <---- [94m  (min)[0m
+Energies  (kcal/mol)  :  0.717   0.000  10.126  22.701  10.704  10.097   9.951
+Spacing   (Ang)       :     0.401   0.522   0.718   0.523   0.409   0.342 
+Gradients (eV/Ang)    :  3.001   1.502   0.659   0.538   2.510   0.361   1.834
+Straightness          :  1.000   0.807   0.104   0.488   0.517   0.912   1.000
+
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang)  TrustRad(Ang)  Step Quality 
+@   [0m1.1140        [0m2.5100        2.9150       -0.2852       0.0147      0.3000 (=)    2.12 (Good) 
+
+-=# Chain optimization cycle 26 #=- 
+Time since last ComputeChain: 0.012 s 
+Hessian Eigenvalues (Working) : 3.7017e-02  9.2393e-02  1.8396e-01  4.6574e-01  4.8027e-01... 2.0520e+00  2.7824e+00  3.6151e+00  4.4123e+00  4.6031e+00
+Hessian Eigenvalues (Plain)   : 3.9084e-02  6.0995e-02  1.5383e-01  3.1709e-01  4.1308e-01... 1.9724e+00  2.9905e+00  3.2807e+00  3.9601e+00  5.0589e+00
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   (min)   ---->   (max)   <----   (min) [94m  (min)[0m
+Energies  (kcal/mol)  :  0.941   0.000  16.802  24.774  11.080   9.717  10.174
+Spacing   (Ang)       :     0.398   0.487   0.673   0.511   0.386   0.338 
+Gradients (eV/Ang)    :  3.001   0.898   4.634   1.423   2.744   0.570   1.834
+Straightness          :  1.000   0.806   0.172   0.443   0.605   0.909   1.000
+
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang)  TrustRad(Ang)  Step Quality 
+@   [0m2.0538        [0m4.6335        2.7932        1.0576       0.0611      0.3000 (=)    0.97 (Good) 
+
+-=# Chain optimization cycle 27 #=- 
+Time since last ComputeChain: 0.017 s 
+Hessian Eigenvalues (Working) : 2.7311e-02  9.0050e-02  2.5274e-01  4.5859e-01  4.8062e-01... 2.0370e+00  2.6779e+00  4.0471e+00  4.4752e+00  6.7383e+00
+Hessian Eigenvalues (Plain)   : 3.2229e-02  5.7547e-02  1.3009e-01  3.4341e-01  4.0753e-01... 1.9394e+00  3.1202e+00  3.8058e+00  4.0770e+00  5.2731e+00
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   (min)   ---->   (max)   <----   (min) [94m  (min)[0m
+Energies  (kcal/mol)  :  0.717   0.000  20.628  26.761  11.684   9.620   9.950
+Spacing   (Ang)       :     0.397   0.484   0.622   0.481   0.384   0.337 
+Gradients (eV/Ang)    :  3.001   1.557   4.164   2.215   2.856   1.067   1.834
+Straightness          :  1.000   0.788   0.235   0.460   0.640   0.914   1.000
+
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang)  TrustRad(Ang)  Step Quality 
+@   [0m2.3720        [0m4.1641        2.7058        1.0390       0.0467      0.3000 (=)    0.86 (Good) 
+
+-=# Chain optimization cycle 28 #=- 
+Time since last ComputeChain: 0.018 s 
+Hessian Eigenvalues (Working) : 5.0453e-04  1.1352e-01  1.7615e-01  4.7073e-01  4.7774e-01... 1.8897e+00  3.2795e+00  4.0913e+00  4.1211e+00  1.0118e+01
+Hessian Eigenvalues (Plain)   :-4.7636e+01  1.9261e-05  5.2953e-02  1.3124e-01  3.5320e-01... 1.2651e+00  2.7390e+00  3.4493e+00  3.9482e+00  4.9026e+00
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   ---->   (max)   (min)   (max)   <---- [94m  (min)[0m
+Energies  (kcal/mol)  :  0.000   5.151  69.380  48.925  54.857  12.210   9.233
+Spacing   (Ang)       :     0.401   0.560   0.330   0.342   0.460   0.342 
+Gradients (eV/Ang)    :  3.001   5.219   9.177   7.827   8.816   3.041   1.834
+Straightness          :  1.000   0.601   0.553   0.471   0.429   0.882   1.000
+
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang)  TrustRad(Ang)  Step Quality 
+@   [91m6.8161[0m        [91m9.1768[0m        2.4347       17.8558       0.2891      0.3000 (=)   -3.75 (Reject) 
+Reducing trust radius to 1.4e-01 and rejecting step 
+
+-=# Chain optimization cycle 29 #=- 
+Time since last ComputeChain: 0.037 s 
+Hessian Eigenvalues (Working) : 5.0453e-04  1.1352e-01  1.7615e-01  4.7073e-01  4.7774e-01... 1.8897e+00  3.2795e+00  4.0913e+00  4.1211e+00  1.0118e+01
+Hessian Eigenvalues (Plain)   :-4.7636e+01  1.9261e-05  5.2953e-02  1.3124e-01  3.5320e-01... 1.2651e+00  2.7390e+00  3.4493e+00  3.9482e+00  4.9026e+00
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   ---->   (max)   <----   <----   <---- [94m  (min)[0m
+Energies  (kcal/mol)  :  0.000   0.724  38.816  30.652  17.098  10.303   9.233
+Spacing   (Ang)       :     0.397   0.527   0.481   0.406   0.416   0.337 
+Gradients (eV/Ang)    :  3.001   2.752   5.732   2.726   2.808   2.317   1.834
+Straightness          :  1.000   0.700   0.363   0.480   0.583   0.912   1.000
+
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang)  TrustRad(Ang)  Step Quality 
+@   [91m3.2670[0m        [91m5.7318[0m        2.5643        4.6026       0.1332      0.1445 ([91m-[0m)   -0.75 (Poor) 
+
+-=# Chain optimization cycle 30 #=- 
+Time since last ComputeChain: 0.007 s 
+Hessian Eigenvalues (Working) : 2.9955e-03  1.1463e-01  2.1900e-01  4.6602e-01  4.7389e-01... 1.7550e+00  2.8809e+00  4.0611e+00  4.1453e+00  9.9944e+00
+Hessian Eigenvalues (Plain)   :-1.2524e+02  5.9784e-05  5.2976e-02  1.4005e-01  3.4607e-01... 1.2676e+00  2.3645e+00  3.0297e+00  3.9069e+00  4.3454e+00
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   (min)   ---->   (max)   <----   (min) [94m  (min)[0m
+Energies  (kcal/mol)  :  0.767   0.000  27.873  28.626  12.370   9.768  10.000
+Spacing   (Ang)       :     0.401   0.508   0.535   0.431   0.392   0.342 
+Gradients (eV/Ang)    :  3.001   0.803   0.654   1.213   0.535   0.763   1.834
+Straightness          :  1.000   0.722   0.325   0.486   0.656   0.911   1.000
+
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang)  TrustRad(Ang)  Step Quality 
+@   [0m0.7936        [0m1.2128        2.6095       -3.2444       0.0633      0.0666 ([91m-[0m)    1.51 (Good) 
+
+-=# Chain optimization cycle 31 #=- 
+Time since last ComputeChain: 0.025 s 
+Hessian Eigenvalues (Working) : 3.3299e-03  1.1511e-01  2.4075e-01  4.6552e-01  4.7390e-01... 1.8185e+00  2.8909e+00  4.0513e+00  4.1619e+00  9.8813e+00
+Hessian Eigenvalues (Plain)   :-1.7734e+02  7.4278e-05  5.3121e-02  1.5074e-01  3.4648e-01... 1.2635e+00  1.9272e+00  3.0914e+00  3.9053e+00  4.3478e+00
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   (min)   (max)   <----   <----   <---- [94m  (min)[0m
+Energies  (kcal/mol)  :  0.952   0.000  27.673  27.179  10.937  10.200  10.186
+Spacing   (Ang)       :     0.399   0.550   0.616   0.484   0.415   0.347 
+Gradients (eV/Ang)    :  3.001   0.886   5.422   2.638   1.508   0.380   1.834
+Straightness          :  1.000   0.741   0.174   0.450   0.529   0.899   1.000
+
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang)  TrustRad(Ang)  Step Quality 
+@   [0m2.1667        [91m5.4224[0m        2.8107       -0.4627       0.0959      0.0942 ([92m+[0m)    0.18 (Okay) 
+
+-=# Chain optimization cycle 32 #=- 
+Time since last ComputeChain: 0.030 s 
+Hessian Eigenvalues (Working) : 1.1521e-02  1.1260e-01  2.6106e-01  3.7269e-01  4.7301e-01... 2.6035e+00  3.9409e+00  4.1232e+00  4.8867e+00  9.4203e+00
+Hessian Eigenvalues (Plain)   : 5.0524e-04  5.2013e-02  1.2624e-01  3.3495e-01  3.8066e-01... 2.4605e+00  3.0609e+00  3.7817e+00  4.3408e+00  1.2329e+02
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   (min)   ---->   (max)   <----   <---- [94m  (min)[0m
+Energies  (kcal/mol)  :  0.787   0.000  25.077  29.878  15.362  12.541  10.020
+Spacing   (Ang)       :     0.407   0.567   0.706   0.536   0.442   0.351 
+Gradients (eV/Ang)    :  3.001   0.945   6.642   5.191   3.530   2.436   1.834
+Straightness          :  1.000   0.760   0.095   0.441   0.455   0.889   1.000
+
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang)  TrustRad(Ang)  Step Quality 
+@   [91m3.7489[0m        [91m6.6420[0m        3.0094        1.1532       0.0941      0.0942 (=)   -0.14 (Poor) 
+
+-=# Chain optimization cycle 33 #=- 
+Time since last ComputeChain: 0.016 s 
+Hessian Eigenvalues (Working) : 5.5205e-02  1.0114e-01  1.3968e-01  3.7472e-01  4.7322e-01... 2.4617e+00  2.8199e+00  4.0332e+00  4.6983e+00  9.2992e+00
+Hessian Eigenvalues (Plain)   : 1.4537e-03  5.1958e-02  1.4982e-01  2.5241e-01  3.8141e-01... 2.1320e+00  2.9077e+00  3.8273e+00  4.3627e+00  1.0943e+02
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   (min)   ---->   (max)   (min)   (max) [94m  (min)[0m
+Energies  (kcal/mol)  :  0.616   0.000  13.409  25.827  11.482  14.020   9.850
+Spacing   (Ang)       :     0.418   0.535   0.710   0.531   0.437   0.347 
+Gradients (eV/Ang)    :  3.001   0.867   1.646   3.755   1.506   4.282   1.834
+Straightness          :  1.000   0.768   0.148   0.476   0.499   0.889   1.000
+
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang)  TrustRad(Ang)  Step Quality 
+@   [0m2.4114        [0m4.2819        2.9784       -2.4735       0.0484      0.0471 ([91m-[0m)    1.63 (Good) 
+
+-=# Chain optimization cycle 34 #=- 
+Time since last ComputeChain: 0.062 s 
+Hessian Eigenvalues (Working) : 5.4091e-02  1.1351e-01  2.4784e-01  3.9008e-01  4.6011e-01... 1.7112e+00  2.8288e+00  4.0358e+00  4.3145e+00  9.1785e+00
+Hessian Eigenvalues (Plain)   : 1.6459e-03  5.2325e-02  1.5642e-01  2.3645e-01  3.6948e-01... 2.2993e+00  2.6987e+00  3.8266e+00  4.3652e+00  8.3076e+01
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   (min)   ---->   (max)   (min)   (max) [94m  (min)[0m
+Energies  (kcal/mol)  :  0.408   0.000  27.608  28.106   9.802  10.969   9.641
+Spacing   (Ang)       :     0.407   0.509   0.640   0.490   0.388   0.365 
+Gradients (eV/Ang)    :  3.001   0.893  10.252   3.921   1.617   3.548   1.834
+Straightness          :  1.000   0.761   0.206   0.556   0.539   0.891   1.000
+
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang)  TrustRad(Ang)  Step Quality 
+@   [91m4.0461[0m        [91m10.2516[0m        2.7991        1.7786       0.0638      0.0666 ([92m+[0m)    0.63 (Good) 
+
+-=# Chain optimization cycle 35 #=- 
+Time since last ComputeChain: 0.078 s 
+Hessian Eigenvalues (Working) : 5.1187e-02  1.1866e-01  2.2940e-01  3.7711e-01  4.7337e-01... 2.7146e+00  3.5861e+00  4.1273e+00  4.4110e+00  9.1864e+00
+Hessian Eigenvalues (Plain)   : 1.3644e-03  5.2216e-02  1.4947e-01  2.7458e-01  3.9103e-01... 2.5346e+00  3.4946e+00  3.8094e+00  4.3822e+00  4.7927e+01
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   (min)   ---->   (max)   <----   <---- [94m  (min)[0m
+Energies  (kcal/mol)  :  0.873   0.000  24.674  30.120  11.913  10.115  10.107
+Spacing   (Ang)       :     0.402   0.507   0.589   0.459   0.379   0.354 
+Gradients (eV/Ang)    :  3.001   0.467   5.044   4.209   2.191   2.087   1.834
+Straightness          :  1.000   0.745   0.251   0.540   0.607   0.903   1.000
+
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang)  TrustRad(Ang)  Step Quality 
+@   [91m2.7996[0m        [91m5.0436[0m        2.6890       -0.3111       0.0653      0.0941 ([92m+[0m)    1.69 (Good) 
+
+-=# Chain optimization cycle 36 #=- 
+Time since last ComputeChain: 0.009 s 
+Hessian Eigenvalues (Working) : 5.7185e-02  1.1891e-01  2.3976e-01  3.6510e-01  4.7462e-01... 1.9165e+00  2.7674e+00  4.0486e+00  4.2914e+00  9.3712e+00
+Hessian Eigenvalues (Plain)   : 1.3529e-03  4.8720e-02  1.3964e-01  1.7467e-01  3.9284e-01... 2.5612e+00  3.7766e+00  4.3639e+00  5.5017e+00  4.1914e+01
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   (min)   ---->   (max)   <----   <---- [94m  (min)[0m
+Energies  (kcal/mol)  :  0.278   0.000  24.792  27.470  10.586  10.039   9.511
+Spacing   (Ang)       :     0.396   0.519   0.586   0.469   0.404   0.338 
+Gradients (eV/Ang)    :  3.001   1.587   3.824   2.155   0.889   2.881   1.834
+Straightness          :  1.000   0.758   0.223   0.443   0.578   0.926   1.000
+
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang)  TrustRad(Ang)  Step Quality 
+@   [0m2.2672        [0m3.8239        2.7120       -0.1313       0.0467      0.1331 ([92m+[0m)    0.38 (Okay) 
+
+-=# Chain optimization cycle 37 #=- 
+Time since last ComputeChain: 0.033 s 
+Hessian Eigenvalues (Working) : 5.9278e-02  1.1825e-01  2.4174e-01  3.7623e-01  4.7662e-01... 2.3638e+00  2.8128e+00  4.1158e+00  4.2894e+00  9.3911e+00
+Hessian Eigenvalues (Plain)   : 1.5125e-03  4.8796e-02  1.3800e-01  1.7672e-01  3.9411e-01... 2.5760e+00  3.2008e+00  3.9937e+00  4.3963e+00  4.0233e+01
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   (min)   ---->   (max)   <----   (min) [94m  (min)[0m
+Energies  (kcal/mol)  :  1.043   0.000  20.735  26.420  10.068   9.889  10.277
+Spacing   (Ang)       :     0.400   0.524   0.622   0.484   0.398   0.348 
+Gradients (eV/Ang)    :  3.001   0.209   2.961   0.987   0.458   0.393   1.834
+Straightness          :  1.000   0.759   0.184   0.473   0.550   0.918   1.000
+
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang)  TrustRad(Ang)  Step Quality 
+@   [0m1.0015        [0m2.9606        2.7770       -1.3551       0.0482      0.1331 (=)    1.32 (Good) 
+
+-=# Chain optimization cycle 38 #=- 
+Time since last ComputeChain: 0.005 s 
+Hessian Eigenvalues (Working) : 5.7099e-02  1.1872e-01  2.1241e-01  3.5356e-01  4.7357e-01... 1.7017e+00  2.9746e+00  4.1604e+00  4.4730e+00  9.5041e+00
+Hessian Eigenvalues (Plain)   : 3.1013e-03  4.3376e-02  8.4971e-02  1.7782e-01  3.8518e-01... 2.7310e+00  2.7534e+00  3.9938e+00  4.5448e+00  2.2991e+01
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   (min)   ---->   (max)   (min)   (max) [94m  (min)[0m
+Energies  (kcal/mol)  :  0.978   0.000  16.805  26.546  10.076  10.453  10.211
+Spacing   (Ang)       :     0.406   0.507   0.646   0.504   0.407   0.350 
+Gradients (eV/Ang)    :  3.001   0.412   2.954   1.652   0.832   1.545   1.834
+Straightness          :  1.000   0.776   0.189   0.537   0.540   0.896   1.000
+
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang)  TrustRad(Ang)  Step Quality 
+@   [0m1.4790        [0m2.9540        2.8208       -0.4038       0.0569      0.1883 ([92m+[0m)    1.27 (Good) 
+
+-=# Chain optimization cycle 39 #=- 
+Time since last ComputeChain: 0.009 s 
+Hessian Eigenvalues (Working) : 5.7920e-02  1.1820e-01  2.5082e-01  4.2311e-01  4.7140e-01... 1.9901e+00  2.9758e+00  4.1647e+00  4.5773e+00  9.5046e+00
+Hessian Eigenvalues (Plain)   : 2.0311e-03  4.5779e-02  1.0439e-01  2.2298e-01  3.7832e-01... 2.7105e+00  2.8954e+00  3.9514e+00  4.8752e+00  1.8289e+01
+--== Images set to Climbing Mode: 3 ==-- 
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   (min)   ---->   (^_^)   (min)   ----> [94m  (min)[0m
+Energies  (kcal/mol)  :  1.036   0.000  16.971  25.908   9.762   9.825  10.270
+Spacing   (Ang)       :     0.400   0.514   0.640   0.504   0.400   0.351 
+Gradients (eV/Ang)    :  3.001   0.165   0.294   1.073   0.235   0.278   1.834
+Straightness          :  1.000   0.774   0.167   0.492   0.519   0.916   1.000
+
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang)  TrustRad(Ang)  Step Quality 
+@   [0m0.4090        [0m1.0733        2.8094       -0.2468       0.0260      0.2663 ([92m+[0m)    1.45 (Good) 
+
+-=# Chain optimization cycle 40 #=- 
+Time since last ComputeChain: 0.064 s 
+Hessian Eigenvalues (Working) : 5.5349e-02  1.1367e-01  2.7071e-01  3.7578e-01  4.6805e-01... 2.0376e+00  3.0061e+00  4.1706e+00  4.6437e+00  9.5114e+00
+Hessian Eigenvalues (Plain)   : 1.9605e-03  4.5763e-02  1.0102e-01  2.4195e-01  3.6592e-01... 2.7442e+00  2.8989e+00  3.9260e+00  4.8276e+00  1.8095e+01
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   (min)   ---->   (^_^)   <----   (min) [94m  (min)[0m
+Energies  (kcal/mol)  :  0.977   0.000  18.909  28.991   9.824   9.730  10.210
+Spacing   (Ang)       :     0.395   0.504   0.603   0.518   0.395   0.349 
+Gradients (eV/Ang)    :  3.001   0.422   1.081   3.313   0.459   0.309   1.834
+Straightness          :  1.000   0.781   0.179   0.501   0.525   0.920   1.000
+
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang)  TrustRad(Ang)  Step Quality 
+@   [0m1.1168        [0m3.3126        2.7641        0.7424       0.0281      0.3000 ([92m+[0m)    0.91 (Good) 
+Eigenvalues below 1.0000e-05 (-9.0325e-01) - will reset the Hessian 
+--== Images set to Climbing Mode: 3 ==-- 
+
+-=# Chain optimization cycle 41 #=- 
+Time since last ComputeChain: 17.475 s 
+Hessian Eigenvalues (Working) : 5.0000e-01  5.0000e-01  5.0000e-01  5.0000e-01  5.0000e-01... 5.0000e-01  5.0000e-01  5.0000e-01  5.0000e-01  5.0000e-01
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   (min)   ---->   (^_^)   (min)   ----> [94m  (min)[0m
+Energies  (kcal/mol)  :  1.053   0.000  17.043  29.147   9.917  10.033  10.286
+Spacing   (Ang)       :     0.399   0.510   0.620   0.521   0.398   0.351 
+Gradients (eV/Ang)    :  3.001   0.173   0.864   4.070   1.143   1.414   1.834
+Straightness          :  1.000   0.781   0.164   0.514   0.517   0.918   1.000
+
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang)  TrustRad(Ang)  Step Quality 
+@   [0m1.5328        [0m4.0700        2.7996        0.5102       0.0219      0.3000 (=)    0.29 (Okay) 
+Eigenvalues below 1.0000e-05 (-1.7139e+01) - will reset the Hessian 
+--== Images set to Climbing Mode: 3 ==-- 
+
+-=# Chain optimization cycle 42 #=- 
+Time since last ComputeChain: 0.348 s 
+Hessian Eigenvalues (Working) : 5.0000e-01  5.0000e-01  5.0000e-01  5.0000e-01  5.0000e-01... 5.0000e-01  5.0000e-01  5.0000e-01  5.0000e-01  5.0000e-01
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   (min)   ---->   (^_^)   (min)   ----> [94m  (min)[0m
+Energies  (kcal/mol)  :  1.053   0.000  17.043  29.147   9.917  10.033  10.286
+Spacing   (Ang)       :     0.399   0.510   0.620   0.521   0.398   0.351 
+Gradients (eV/Ang)    :  3.001   0.173   0.864   4.070   1.143   1.414   1.834
+Straightness          :  1.000   0.781   0.164   0.514   0.517   0.918   1.000
+
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang)  TrustRad(Ang)  Step Quality 
+@   [0m1.5328        [0m4.0700        2.7996        0.5102       0.0219      0.3000 (=)    0.29 (Okay) 
+Eigenvalues below 1.0000e-05 (-1.7139e+01) - will reset the Hessian 
+--== Images set to Climbing Mode: 3 ==-- 
+
+-=# Chain optimization cycle 43 #=- 
+Time since last ComputeChain: 0.547 s 
+Hessian Eigenvalues (Working) : 5.0000e-01  5.0000e-01  5.0000e-01  5.0000e-01  5.0000e-01... 5.0000e-01  5.0000e-01  5.0000e-01  5.0000e-01  5.0000e-01
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   (min)   ---->   (^_^)   (min)   ----> [94m  (min)[0m
+Energies  (kcal/mol)  :  1.053   0.000  17.043  29.147   9.917  10.033  10.286
+Spacing   (Ang)       :     0.399   0.510   0.620   0.521   0.398   0.351 
+Gradients (eV/Ang)    :  3.001   0.173   0.864   4.070   1.143   1.414   1.834
+Straightness          :  1.000   0.781   0.164   0.514   0.517   0.918   1.000
+
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang)  TrustRad(Ang)  Step Quality 
+@   [0m1.5328        [0m4.0700        2.7996        0.5102       0.0219      0.3000 (=)    0.29 (Okay) 
+Eigenvalues below 1.0000e-05 (-1.7139e+01) - will reset the Hessian 
+--== Images set to Climbing Mode: 3 ==-- 
+
+-=# Chain optimization cycle 44 #=- 
+Time since last ComputeChain: 0.444 s 
+Hessian Eigenvalues (Working) : 5.0000e-01  5.0000e-01  5.0000e-01  5.0000e-01  5.0000e-01... 5.0000e-01  5.0000e-01  5.0000e-01  5.0000e-01  5.0000e-01
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   (min)   ---->   (^_^)   (min)   ----> [94m  (min)[0m
+Energies  (kcal/mol)  :  1.053   0.000  17.043  29.147   9.917  10.033  10.286
+Spacing   (Ang)       :     0.399   0.510   0.620   0.521   0.398   0.351 
+Gradients (eV/Ang)    :  3.001   0.173   0.864   4.070   1.143   1.414   1.834
+Straightness          :  1.000   0.781   0.164   0.514   0.517   0.918   1.000
+
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang)  TrustRad(Ang)  Step Quality 
+@   [0m1.5328        [0m4.0700        2.7996        0.5102       0.0219      0.3000 (=)    0.29 (Okay) 
+Eigenvalues below 1.0000e-05 (-1.7139e+01) - will reset the Hessian 
+--== Images set to Climbing Mode: 3 ==-- 
+
+-=# Chain optimization cycle 45 #=- 
+Time since last ComputeChain: 0.360 s 
+Hessian Eigenvalues (Working) : 5.0000e-01  5.0000e-01  5.0000e-01  5.0000e-01  5.0000e-01... 5.0000e-01  5.0000e-01  5.0000e-01  5.0000e-01  5.0000e-01
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   (min)   ---->   (^_^)   (min)   ----> [94m  (min)[0m
+Energies  (kcal/mol)  :  1.053   0.000  17.043  29.147   9.917  10.033  10.286
+Spacing   (Ang)       :     0.399   0.510   0.620   0.521   0.398   0.351 
+Gradients (eV/Ang)    :  3.001   0.173   0.864   4.070   1.143   1.414   1.834
+Straightness          :  1.000   0.781   0.164   0.514   0.517   0.918   1.000
+
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang)  TrustRad(Ang)  Step Quality 
+@   [0m1.5328        [0m4.0700        2.7996        0.5102       0.0219      0.3000 (=)    0.29 (Okay) 
+Eigenvalues below 1.0000e-05 (-1.7139e+01) - will reset the Hessian 
+--== Images set to Climbing Mode: 3 ==-- 
+
+-=# Chain optimization cycle 46 #=- 
+Time since last ComputeChain: 0.445 s 
+Hessian Eigenvalues (Working) : 5.0000e-01  5.0000e-01  5.0000e-01  5.0000e-01  5.0000e-01... 5.0000e-01  5.0000e-01  5.0000e-01  5.0000e-01  5.0000e-01
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   (min)   ---->   (^_^)   (min)   ----> [94m  (min)[0m
+Energies  (kcal/mol)  :  1.053   0.000  17.043  29.147   9.917  10.033  10.286
+Spacing   (Ang)       :     0.399   0.510   0.620   0.521   0.398   0.351 
+Gradients (eV/Ang)    :  3.001   0.173   0.864   4.070   1.143   1.414   1.834
+Straightness          :  1.000   0.781   0.164   0.514   0.517   0.918   1.000
+
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang)  TrustRad(Ang)  Step Quality 
+@   [0m1.5328        [0m4.0700        2.7996        0.5102       0.0219      0.3000 (=)    0.29 (Okay) 
+Eigenvalues below 1.0000e-05 (-1.7139e+01) - will reset the Hessian 
+--== Images set to Climbing Mode: 3 ==-- 
+
+-=# Chain optimization cycle 47 #=- 
+Time since last ComputeChain: 0.288 s 
+Hessian Eigenvalues (Working) : 5.0000e-01  5.0000e-01  5.0000e-01  5.0000e-01  5.0000e-01... 5.0000e-01  5.0000e-01  5.0000e-01  5.0000e-01  5.0000e-01
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   (min)   ---->   (^_^)   (min)   ----> [94m  (min)[0m
+Energies  (kcal/mol)  :  1.053   0.000  17.043  29.147   9.917  10.033  10.286
+Spacing   (Ang)       :     0.399   0.510   0.620   0.521   0.398   0.351 
+Gradients (eV/Ang)    :  3.001   0.173   0.864   4.070   1.143   1.414   1.834
+Straightness          :  1.000   0.781   0.164   0.514   0.517   0.918   1.000
+
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang)  TrustRad(Ang)  Step Quality 
+@   [0m1.5328        [0m4.0700        2.7996        0.5102       0.0219      0.3000 (=)    0.29 (Okay) 
+Eigenvalues below 1.0000e-05 (-1.7139e+01) - will reset the Hessian 
+--== Images set to Climbing Mode: 3 ==-- 
+
+-=# Chain optimization cycle 48 #=- 
+Time since last ComputeChain: 0.183 s 
+Hessian Eigenvalues (Working) : 5.0000e-01  5.0000e-01  5.0000e-01  5.0000e-01  5.0000e-01... 5.0000e-01  5.0000e-01  5.0000e-01  5.0000e-01  5.0000e-01
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   (min)   ---->   (^_^)   (min)   ----> [94m  (min)[0m
+Energies  (kcal/mol)  :  1.053   0.000  17.043  29.147   9.917  10.033  10.286
+Spacing   (Ang)       :     0.399   0.510   0.620   0.521   0.398   0.351 
+Gradients (eV/Ang)    :  3.001   0.173   0.864   4.070   1.143   1.414   1.834
+Straightness          :  1.000   0.781   0.164   0.514   0.517   0.918   1.000
+
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang)  TrustRad(Ang)  Step Quality 
+@   [0m1.5328        [0m4.0700        2.7996        0.5102       0.0219      0.3000 (=)    0.29 (Okay) 
+Eigenvalues below 1.0000e-05 (-1.7139e+01) - will reset the Hessian 
+--== Images set to Climbing Mode: 3 ==-- 
+
+-=# Chain optimization cycle 49 #=- 
+Time since last ComputeChain: 0.282 s 
+Hessian Eigenvalues (Working) : 5.0000e-01  5.0000e-01  5.0000e-01  5.0000e-01  5.0000e-01... 5.0000e-01  5.0000e-01  5.0000e-01  5.0000e-01  5.0000e-01
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   (min)   ---->   (^_^)   (min)   ----> [94m  (min)[0m
+Energies  (kcal/mol)  :  1.053   0.000  17.043  29.147   9.917  10.033  10.286
+Spacing   (Ang)       :     0.399   0.510   0.620   0.521   0.398   0.351 
+Gradients (eV/Ang)    :  3.001   0.173   0.864   4.070   1.143   1.414   1.834
+Straightness          :  1.000   0.781   0.164   0.514   0.517   0.918   1.000
+
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang)  TrustRad(Ang)  Step Quality 
+@   [0m1.5328        [0m4.0700        2.7996        0.5102       0.0219      0.3000 (=)    0.29 (Okay) 
+Eigenvalues below 1.0000e-05 (-1.7139e+01) - will reset the Hessian 
+--== Images set to Climbing Mode: 3 ==-- 
+
+-=# Chain optimization cycle 50 #=- 
+Time since last ComputeChain: 0.621 s 
+Hessian Eigenvalues (Working) : 5.0000e-01  5.0000e-01  5.0000e-01  5.0000e-01  5.0000e-01... 5.0000e-01  5.0000e-01  5.0000e-01  5.0000e-01  5.0000e-01
+Image Number          :    0       1       2       3       4       5       6  
+                       [94m  (min)[0m   (min)   ---->   (^_^)   (min)   ----> [94m  (min)[0m
+Energies  (kcal/mol)  :  1.053   0.000  17.043  29.147   9.917  10.033  10.286
+Spacing   (Ang)       :     0.399   0.510   0.620   0.521   0.398   0.351 
+Gradients (eV/Ang)    :  3.001   0.173   0.864   4.070   1.143   1.414   1.834
+Straightness          :  1.000   0.781   0.164   0.514   0.517   0.918   1.000
+
+ GAvg(eV/Ang)  GMax(eV/Ang)   Length(Ang)  DeltaE(kcal)   RMSD(Ang)  TrustRad(Ang)  Step Quality 
+@   [0m1.5328        [0m4.0700        2.7996        0.5102       0.0219      0.3000 (=)    0.29 (Okay) 
+--== Maximum optimization cycles reached. ==-- 
+geometric.neb names: ['BFGSUpdate', 'Blank', 'Callable', 'CartesianCoordinates', 'Chain', 'ChainCoordinates', 'ChainRMSD', 'CoordinateSystem', 'DelocalizedInternalCoordinates', 'ElasticBand', 'EqualSpacing', 'Froot', 'NEBBandGradientError', 'NEBBandTangentError', 'NEBChainShapeError', 'NEBParams', 'NEBStructureError', 'OptParams', 'Optimize', 'OptimizeChain', 'Optional', 'OrderedDict', 'PrimitiveInternalCoordinates', 'Structure', 'ang2bohr', 'au2evang', 'au2kcal', 'bohr2ang', 'brent_wiki', 'calc_drms_dmax', 'col', 'compare', 'config_dir', 'converged', 'createWorkQueue', 'datetime', 'deepcopy', 'division', 'flat', 'getWorkQueue', 'get_delta_prime_trm', 'get_molecule_engine', 'kcal2au', 'logger', 'main', 'np', 'os', 'parse_neb_args', 'print_citation', 'print_forces', 'print_function', 'print_logo', 'qualitycheck', 'recover', 'rms_gradient', 'row', 'sys', 'takestep', 'time', 'trust_step', 'updatehessian', 'wq_wait']
+"""
+neb.py: NEB method
+
+This code is part of geomeTRIC.
+
+Copyright 2016-2024 Regents of the University of California and the Authors
+
+Redistribution and use in source and binary forms, with or without
+NEB ran in 853.0s; highest image 5 energy -92.62250958
+image energies: [-92.7997015, -92.6300897, -92.7003011, -92.7290295, -92.7411547, -92.6225096, -92.7849875]
+
+=== (f) TS search on the GPU ===
+geometric-optimize called with the following command line:
+docs/evidence/2026-11-28-ts-probe/probe_ts2.py --gpu
+
+                                        [91m())))))))))))))))/[0m                     
+                                    [91m())))))))))))))))))))))))),[0m                
+                                [91m*)))))))))))))))))))))))))))))))))[0m             
+                        [94m#,[0m    [91m()))))))))/[0m                [91m.)))))))))),[0m          
+                      [94m#%%%%,[0m  [91m())))))[0m                        [91m.))))))))*[0m        
+                      [94m*%%%%%%,[0m  [91m))[0m              [93m..[0m              [91m,))))))).[0m      
+                        [94m*%%%%%%,[0m         [93m***************/.[0m        [91m.)))))))[0m     
+                [94m#%%/[0m      [94m(%%%%%%,[0m    [93m/*********************.[0m       [91m)))))))[0m    
+              [94m.%%%%%%#[0m      [94m*%%%%%%,[0m  [93m*******/,[0m     [93m**********,[0m      [91m.))))))[0m   
+                [94m.%%%%%%/[0m      [94m*%%%%%%,[0m  [93m**[0m              [93m********[0m      [91m.))))))[0m  
+          [94m##[0m      [94m.%%%%%%/[0m      [94m(%%%%%%,[0m                  [93m,******[0m      [91m/)))))[0m  
+        [94m%%%%%%[0m      [94m.%%%%%%#[0m      [94m*%%%%%%,[0m    [92m,/////.[0m       [93m******[0m      [91m))))))[0m 
+      [94m#%[0m      [94m%%[0m      [94m.%%%%%%/[0m      [94m*%%%%%%,[0m  [92m////////,[0m      [93m*****/[0m     [91m,)))))[0m 
+    [94m#%%[0m  [94m%%%[0m  [94m%%%#[0m      [94m.%%%%%%/[0m      [94m(%%%%%%,[0m  [92m///////.[0m     [93m/*****[0m      [91m))))).[0m
+  [94m#%%%%.[0m      [94m%%%%%#[0m      [94m/%%%%%%*[0m      [94m#%%%%%%[0m   [92m/////)[0m     [93m******[0m      [91m))))),[0m
+    [94m#%%%%##%[0m  [94m%%%#[0m      [94m.%%%%%%/[0m      [94m(%%%%%%,[0m  [92m///////.[0m     [93m/*****[0m      [91m))))).[0m
+      [94m##[0m     [94m%%%[0m      [94m.%%%%%%/[0m      [94m*%%%%%%,[0m  [92m////////.[0m      [93m*****/[0m     [91m,)))))[0m 
+        [94m#%%%%#[0m      [94m/%%%%%%/[0m      [94m(%%%%%%[0m      [92m/)/)//[0m       [93m******[0m      [91m))))))[0m 
+          [94m##[0m      [94m.%%%%%%/[0m      [94m(%%%%%%,[0m                  [93m*******[0m      [91m))))))[0m  
+                [94m.%%%%%%/[0m      [94m*%%%%%%,[0m  [93m**.[0m             [93m/*******[0m      [91m.))))))[0m  
+              [94m*%%%%%%/[0m      [94m(%%%%%%[0m   [93m********/*..,*/*********[0m       [91m*))))))[0m   
+                [94m#%%/[0m      [94m(%%%%%%,[0m    [93m*********************/[0m        [91m)))))))[0m    
+                        [94m*%%%%%%,[0m         [93m,**************/[0m         [91m,))))))/[0m     
+                      [94m(%%%%%%[0m   [91m()[0m                              [91m))))))))[0m       
+                      [94m#%%%%,[0m  [91m())))))[0m                        [91m,)))))))),[0m        
+                        [94m#,[0m    [91m())))))))))[0m                [91m,)))))))))).[0m          
+                                 [91m()))))))))))))))))))))))))))))))/[0m             
+                                    [91m())))))))))))))))))))))))).[0m                
+                                         [91m())))))))))))))),[0m                     
+
+-=# [1;94m geomeTRIC started. Version: 1.1.1 [0m #=-
+Current date and time: 2026-12-23 07:32:07
+#========================================================#
+#| [92m    Arguments passed to driver run_optimizer():     [0m |#
+#========================================================#
+customengine              <pyscf.geomopt.geometric_solver.PySCFEngine object at 0x761520930bc0> 
+hessian                   file:/tmp/tmpmydflu1g/05ab3a66-19de-4c5e-a9a4-ffab7520e9b5 
+input                     /tmp/tmpmydflu1g/d818e51f-7dc7-4a28-bf7b-e032ebc42852 
+logIni                    /opt/venv/lib/python3.12/site-packages/pyscf/geomopt/log.ini 
+maxiter                   100 
+transition                True 
+----------------------------------------------------------
+ Transition state optimization requested.
+ Hessian data will be read from file: /tmp/tmpmydflu1g/05ab3a66-19de-4c5e-a9a4-ffab7520e9b5
+Custom engine selected.
+Requested bond order-based connectivity but it is not available in the current engine
+Bonds will be generated from interatomic distances less than 1.20 times sum of covalent radii
+9 internal coordinates being used (instead of 9 Cartesians)
+Internal coordinate system (atoms numbered from 1):
+Distance 1-2
+Distance 1-3
+Angle 2-1-3
+Translation-X 1-3
+Translation-Y 1-3
+Translation-Z 1-3
+Rotation-A 1-3
+Rotation-B 1-3
+Rotation-C 1-3
+<class 'geometric.internal.Distance'> : 2
+<class 'geometric.internal.Angle'> : 1
+<class 'geometric.internal.TranslationX'> : 1
+<class 'geometric.internal.TranslationY'> : 1
+<class 'geometric.internal.TranslationZ'> : 1
+<class 'geometric.internal.RotationA'> : 1
+<class 'geometric.internal.RotationB'> : 1
+<class 'geometric.internal.RotationC'> : 1
+> ===== Optimization Info: ====
+> Job type: Transition state optimization
+> Maximum number of optimization cycles: 100
+> Initial / maximum trust radius (Angstrom): 0.010 / 0.030
+> Convergence Criteria:
+> Will converge when all 5 criteria are reached:
+>  |Delta-E| < 1.00e-06
+>  RMS-Grad  < 3.00e-04
+>  Max-Grad  < 4.50e-04
+>  RMS-Disp  < 1.20e-03
+>  Max-Disp  < 1.80e-03
+> === End Optimization Info ===
+>> Using Hessian data provided via params...
+>> Initial Cartesian Hessian Eigenvalues
+Hessian Eigenvalues: -1.11205e-01 -2.97865e-05 8.96675e-14 ... 2.38417e-02 4.31201e-01 2.34650e+00
+
+== Summary of harmonic free energy analysis ==
+Note: Rotational symmetry is set to 1 regardless of true symmetry
+1 Imaginary Frequencies (cm^-1): 1077.647i
+Note: Free energy does not include contribution from imaginary mode(s)
+
+Free energy contributions calculated at @ 300.00 K:
+Zero-point vibrational energy:                                    6.9978 kcal/mol 
+H   (Trans + Rot + Vib = Tot):   1.4904 +   0.8942 +   0.0002 =   2.3848 kcal/mol 
+S   (Trans + Rot + Vib = Tot):  35.8748 +  16.3289 +   0.0007 =  52.2044 cal/mol/K
+TS  (Trans + Rot + Vib = Tot):  10.7624 +   4.8987 +   0.0002 =  15.6613 kcal/mol 
+
+Ground State Electronic Energy    : E0                        =   -92.72331237 au (    -58184.7570 kcal/mol)
+Free Energy Correction (Harmonic) : ZPVE + [H-TS]_T,R,V       =    -0.01000567 au (        -6.2787 kcal/mol)
+Gibbs Free Energy (Harmonic)      : E0 + ZPVE + [H-TS]_T,R,V  =   -92.73331804 au (    -58191.0356 kcal/mol)
+
+Vibrational analysis written to /tmp/tmpmydflu1g/d818e51f-7dc7-4a28-bf7b-e032ebc42852.vdata_first
+Step    0 : Gradient = 2.378e-02/3.357e-02 (rms/max) Energy = -92.7233123744
+Hessian Eigenvalues: -1.82511e-01 -1.17911e-06 2.68960e-13 ... 1.65545e-06 3.05921e-01 1.19019e+00
+Step    1 : Displace = [0m1.007e-02[0m/[0m1.251e-02[0m (rms/max) Trust = 1.000e-02 (=) Grad = [0m1.203e-02[0m/[0m1.455e-02[0m (rms/max) E (change) = -92.7228897039 ([0m+4.227e-04[0m) Quality = [0m0.989[0m
+Hessian Eigenvalues: -1.87456e-01 -1.17911e-06 2.69003e-13 ... 1.65545e-06 3.11046e-01 1.20462e+00
+Step    2 : Displace = [0m1.448e-02[0m/[0m1.566e-02[0m (rms/max) Trust = 1.414e-02 ([92m+[0m) Grad = [0m9.643e-03[0m/[0m1.249e-02[0m (rms/max) E (change) = -92.7220467495 ([0m+8.430e-04[0m) Quality = [0m0.985[0m
+Hessian Eigenvalues: -1.90356e-01 -1.17911e-06 2.68920e-13 ... 1.65545e-06 3.33892e-01 1.20414e+00
+Step    3 : Displace = [0m1.938e-02[0m/[0m2.213e-02[0m (rms/max) Trust = 2.000e-02 ([92m+[0m) Grad = [0m4.047e-03[0m/[0m5.380e-03[0m (rms/max) E (change) = -92.7214753123 ([0m+5.714e-04[0m) Quality = [0m0.980[0m
+Hessian Eigenvalues: -2.00630e-01 -1.17911e-06 2.68854e-13 ... 4.74789e-04 3.27602e-01 1.20315e+00
+Step    4 : Displace = [0m1.164e-02[0m/[0m1.326e-02[0m (rms/max) Trust = 2.828e-02 ([92m+[0m) Grad = [92m1.286e-04[0m/[92m1.479e-04[0m (rms/max) E (change) = -92.7214007223 ([0m+7.459e-05[0m) Quality = [0m0.974[0m
+Hessian Eigenvalues: -2.02358e-01 -1.17911e-06 2.69024e-13 ... 1.06013e-03 3.27630e-01 1.20302e+00
+Step    5 : Displace = [92m3.362e-04[0m/[92m3.827e-04[0m (rms/max) Trust = 3.000e-02 ([92m+[0m) Grad = [92m5.718e-06[0m/[92m7.003e-06[0m (rms/max) E (change) = -92.7214006592 ([92m+6.306e-08[0m) Quality = [0m0.981[0m
+Hessian Eigenvalues: -2.02358e-01 -1.17911e-06 2.69024e-13 ... 1.06013e-03 3.27630e-01 1.20302e+00
+Converged! =D
+
+    #==========================================================================#
+    #| If this code has benefited your research, please support us by citing: |#
+    #|                                                                        |#
+    #| Wang, L.-P.; Song, C.C. (2016) "Geometry optimization made simple with |#
+    #| translation and rotation coordinates", J. Chem, Phys. 144, 214108.     |#
+    #| http://dx.doi.org/10.1063/1.4952956                                    |#
+    #==========================================================================#
+    Time elapsed since start of run_optimizer: 28.386 seconds
+gpu converged=True 124.4s
+sha256:72d669417f0ec2d997a9a2a7c8c1467f012cd4d1373300026ccd7778ef88bb46

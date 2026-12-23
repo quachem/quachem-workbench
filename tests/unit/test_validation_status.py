@@ -214,6 +214,19 @@ def test_the_form_check_of_a_script_input_returns_the_custom_script_note(api_env
         "Your own scripts are unvalidated. Please check your work."]
 
 
+def test_a_ts_job_carries_the_transition_state_note_and_a_scan_job_the_scan_note():
+    from qchem_workbench.core.calculation import CalculationRequest, Task, resolve
+    from qchem_workbench.core.validation_status import unvalidated_capabilities
+
+    ts = resolve(CalculationRequest(task=Task.TS))
+    scan = resolve(CalculationRequest(task=Task.SCAN, scan={"coordinates": [
+        {"kind": "distance", "atoms": [1, 2], "start": 1.0, "stop": 1.2, "points": 3}]}))
+    ts_notes = [c.note for c in unvalidated_capabilities(ts, ("C", "N", "H"))]
+    scan_notes = [c.note for c in unvalidated_capabilities(scan, ("C", "N", "H"))]
+    assert "Transition-state searches are unvalidated. Please check your work." in ts_notes
+    assert scan_notes == ["Relaxed scans are unvalidated. Please check your work."]
+
+
 def test_a_job_with_an_nmr_step_carries_the_unvalidated_nmr_note():
     from qchem_workbench.core.calculation import CalculationRequest, Task, resolve
     from qchem_workbench.core.validation_status import unvalidated_capabilities

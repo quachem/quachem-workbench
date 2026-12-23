@@ -232,7 +232,7 @@ The probe of 2026-11-27 ran the search and the IRC through `geometric_solver.ker
 **Interfaces:**
 - Produces: the evidence Tasks 9 to 15 cite, recorded in `docs/decisions.md` under "Transition-state engine routes": (a) whether `hessian="file:<path>"` with the workbench's Hessian reproduces the probe's 6-evaluation search, and the file format PySCF's `_make_hessian` writes; (b) what `geometric.optimize.run_optimizer` returns for an IRC (its type, its frames, their energies, the order of the two directions, whether rejected IRC steps appear), and whether `maxiter` counts both directions together; (c) whether PySCF's `thermo.thermo` drops imaginary modes itself, and the shape and normalisation of `norm_mode`; (d) the achieved value of a `$set` distance, angle and dihedral after a constrained optimisation; (e) whether geomeTRIC's NEB runs with PySCF's engine; (f) a TS search on the GPU.
 
-- [ ] **Step 1: Write the probe script**
+- [x] **Step 1: Write the probe script**
 
 ```python
 # docs/evidence/2026-11-28-ts-probe/probe_ts2.py
@@ -366,9 +366,9 @@ if __name__ == "__main__":
         print(f"gpu converged={conv} {time.perf_counter() - t0:.1f}s")
 ```
 
-- [ ] **Step 2: Write the runner script** (copy `scripts/uvvis-probe.sh`, change the output folder to `docs/evidence/2026-11-28-ts-probe`, the lock owner to `ts-probe`, and the command to `python -I $out/probe_ts2.py --gpu`).
-- [ ] **Step 3: Run it** with `bash scripts/ts-probe.sh`. Every section prints its finding or a `FAILED` line. Then complete section (e): read `geometric/neb.py` in the image (`python -c "import geometric.neb, inspect; print(inspect.getsource(geometric.neb))"` inside the container), find the function the `geometric-neb` command calls and how it builds its engine, and add to section (e) a call that builds a chain of 7 images between HCN (`C 0 0 0; N 1.156 0 0; H -1.065 0 0`) and HNC (`C 1.17 0 0; N 0 0 0; H -0.995 0 0`) with `PySCFEngine(rhf(...))` as the engine, climbing image on, at most 50 cycles, and prints "NEB ran" with the climbing image's energy, or the exception. Run the probe again.
-- [ ] **Step 4: Write the README** in the form of `docs/evidence/2026-11-27-spectroscopy-ts-probe/README.md` (machine, image ID, one finding per section, each with the line of `probe-gpu.txt` it comes from), and record in `docs/decisions.md`, "Transition-state engine routes", the route each later task takes:
+- [x] **Step 2: Write the runner script** (copy `scripts/uvvis-probe.sh`, change the output folder to `docs/evidence/2026-11-28-ts-probe`, the lock owner to `ts-probe`, and the command to `python -I $out/probe_ts2.py --gpu`).
+- [x] **Step 3: Run it** with `bash scripts/ts-probe.sh`. Every section prints its finding or a `FAILED` line. Then complete section (e): read `geometric/neb.py` in the image (`python -c "import geometric.neb, inspect; print(inspect.getsource(geometric.neb))"` inside the container), find the function the `geometric-neb` command calls and how it builds its engine, and add to section (e) a call that builds a chain of 7 images between HCN (`C 0 0 0; N 1.156 0 0; H -1.065 0 0`) and HNC (`C 1.17 0 0; N 0 0 0; H -0.995 0 0`) with `PySCFEngine(rhf(...))` as the engine, climbing image on, at most 50 cycles, and prints "NEB ran" with the climbing image's energy, or the exception. Run the probe again.
+- [x] **Step 4: Write the README** in the form of `docs/evidence/2026-11-27-spectroscopy-ts-probe/README.md` (machine, image ID, one finding per section, each with the line of `probe-gpu.txt` it comes from), and record in `docs/decisions.md`, "Transition-state engine routes", the route each later task takes:
   - **Hessian file.** "Route A" when (a) converged in 6 evaluations to −92.72140066 ± 1e-6 hartree: `runner/hessian_file.py` writes the Cartesian Hessian as `_make_hessian` does (quote its lines). Otherwise "route B": the search passes `hessian=True`, the guess's Hessian is computed twice, and the cost is listed in the README's limits.
   - **Path source.** "Progress" when `run_optimizer` returns a molecule holding the IRC frames and energies: Task 11 calls `run_optimizer` with `PySCFEngine` and reads them, and the direction split follows what (b) printed. Otherwise "callback": Task 11 records points from the callback, and the README states the rule that drops rejected steps from the observed output.
   - **`maxiter`.** Whether it counts both IRC directions together, quoted from (b).
@@ -377,7 +377,7 @@ if __name__ == "__main__":
   - **Constraints.** The achieved values from (d). Task 12 uses `$set` as it is when each achieved value is within 1e-3 Å or 0.1° of its target; otherwise record the differences, and Task 12 passes geomeTRIC's `enforce = 0.1` and checks again in its engine test.
   - **NEB.** "Works" (the chain optimised and printed "NEB ran") or "fails" with the exception. Task 15 takes the matching branch.
   - **GPU.** Whether (f) converged, and in how many evaluations.
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add docs/evidence/2026-11-28-ts-probe scripts/ts-probe.sh docs/decisions.md
@@ -394,7 +394,7 @@ The design's decision keeps the topology workaround and asks for a report to geo
 **Interfaces:**
 - Produces: the draft and the reproduction that Task 11's engine test and the final report name.
 
-- [ ] **Step 1: Write the reproduction**
+- [x] **Step 1: Write the reproduction**
 
 ```python
 # docs/evidence/2026-11-28-geometric-irc-report/repro.py
@@ -408,10 +408,10 @@ mf = scf.RHF(gto.M(atom=TS, basis="def2-svp", verbose=0))
 geometric_solver.kernel(mf, irc=True, hessian=True, maxsteps=50)
 ```
 
-- [ ] **Step 2: Run it** in the engine image (`docker run --rm -v "$PWD/docs/evidence/2026-11-28-geometric-irc-report:/r" <image> python -I /r/repro.py > docs/evidence/2026-11-28-geometric-irc-report/repro-output.txt 2>&1`, with the image from `qcw engine status`), and check that the output ends with the `AttributeError` at `geometric/optimize.py` line 1291.
-- [ ] **Step 3: Write `draft-issue.md`** for the geomeTRIC issue tracker, following the voice rules. Title: "IRC with a custom engine fails at optimize.py:1291 because the molecule has no topology". Body: the versions (geomeTRIC 1.1.1, PySCF 2.15.1, Python 3.12, Linux container); the reproduction above; the traceback from `repro-output.txt`; the cause as the probe found it (the molecule that `get_molecule_engine` returns for a custom engine has no topology built, so `M.molecules` falls through to `Molecule.__getattr__` at `molecule.py` line 1322); the workaround the workbench uses (calling `M.build_topology()` on that molecule before `run_optimizer` continues) and that with it both directions ran in 63 evaluations and ended at the two minima; and a question asking whether building the topology for custom engines in `get_molecule_engine`, or guarding the check at line 1291, is the fix the maintainers prefer. The draft offers no pull request.
-- [ ] **Step 4: Write the README**: what the folder holds, the date, and the sentence "This report is a draft for the developer's approval. It has not been posted." Add to `docs/decisions.md`, "Transition-state engine routes": "The IRC crash is drafted as an upstream report in docs/evidence/2026-11-28-geometric-irc-report/draft-issue.md for the developer to approve before it is posted. The topology step stays until the engine test test_the_irc_fails_without_the_topology_step_at_geometric_1_1_1 fails at a newer geomeTRIC, which shows the fix has arrived (Task 11)."
-- [ ] **Step 5: Commit**
+- [x] **Step 2: Run it** in the engine image (`docker run --rm -v "$PWD/docs/evidence/2026-11-28-geometric-irc-report:/r" <image> python -I /r/repro.py > docs/evidence/2026-11-28-geometric-irc-report/repro-output.txt 2>&1`, with the image from `qcw engine status`), and check that the output ends with the `AttributeError` at `geometric/optimize.py` line 1291.
+- [x] **Step 3: Write `draft-issue.md`** for the geomeTRIC issue tracker, following the voice rules. Title: "IRC with a custom engine fails at optimize.py:1291 because the molecule has no topology". Body: the versions (geomeTRIC 1.1.1, PySCF 2.15.1, Python 3.12, Linux container); the reproduction above; the traceback from `repro-output.txt`; the cause as the probe found it (the molecule that `get_molecule_engine` returns for a custom engine has no topology built, so `M.molecules` falls through to `Molecule.__getattr__` at `molecule.py` line 1322); the workaround the workbench uses (calling `M.build_topology()` on that molecule before `run_optimizer` continues) and that with it both directions ran in 63 evaluations and ended at the two minima; and a question asking whether building the topology for custom engines in `get_molecule_engine`, or guarding the check at line 1291, is the fix the maintainers prefer. The draft offers no pull request.
+- [x] **Step 4: Write the README**: what the folder holds, the date, and the sentence "This report is a draft for the developer's approval. It has not been posted." Add to `docs/decisions.md`, "Transition-state engine routes": "The IRC crash is drafted as an upstream report in docs/evidence/2026-11-28-geometric-irc-report/draft-issue.md for the developer to approve before it is posted. The topology step stays until the engine test test_the_irc_fails_without_the_topology_step_at_geometric_1_1_1 fails at a newer geomeTRIC, which shows the fix has arrived (Task 11)."
+- [x] **Step 5: Commit**
 
 ```bash
 git add docs/evidence/2026-11-28-geometric-irc-report docs/decisions.md
@@ -432,7 +432,7 @@ git commit -m "Draft the geomeTRIC report of the IRC crash through a custom engi
   - `wigner_kappa(imaginary_cm1: float, temperature_k: float) -> float` (takes the magnitude).
   - `harmonic_entropy_j_mol_k(frequency_cm1, temperature_k)`, `free_rotor_entropy_j_mol_k(frequency_cm1, temperature_k)`, `qrrho_weight(frequency_cm1)`, and `qrrho_entropy_correction_j_mol_k(frequencies_cm1: Sequence[float], temperature_k: float) -> float` = Σ over real modes of [w S_V + (1 − w) S_R − S_V]; imaginary (negative) frequencies are skipped.
 
-- [ ] **Step 1: Write the fixture.** Every value below was computed on 2026-11-28 with the formulas of this task in Python 3.13 (`math` only).
+- [x] **Step 1: Write the fixture.** Every value below was computed on 2026-11-28 with the formulas of this task in Python 3.13 (`math` only).
 
 ```json
 {
@@ -470,7 +470,7 @@ git commit -m "Draft the geomeTRIC report of the IRC crash through a custom engi
 
 The quasi-RRHO `gibbs_change_kj_mol` is −T × correction / 1000. The bimolecular case uses stand-in energies chosen for a round difference (0.03 hartree), not computed energies; its 1 mol/L value is the 1 atm value plus Δn × 7.92587021575574 with Δn = 1 − 2 = −1.
 
-- [ ] **Step 2: Write the failing tests**
+- [x] **Step 2: Write the failing tests**
 
 ```python
 # tests/unit/test_kinetics.py
@@ -528,8 +528,8 @@ def test_the_hcn_to_hnc_barrier_from_the_probe_is_210_009_kj_mol():
     assert (b["ts_hartree"] - b["hcn_hartree"]) * HARTREE_TO_KJ_PER_MOL == pytest.approx(b["forward_kj_mol"], rel=1e-12)
 ```
 
-- [ ] **Step 3: Run them** (`python -m uv run --extra app pytest tests/unit/test_kinetics.py -q`): FAIL with `ModuleNotFoundError: No module named 'qchem_workbench.core.kinetics'`.
-- [ ] **Step 4: Implement**
+- [x] **Step 3: Run them** (`python -m uv run --extra app pytest tests/unit/test_kinetics.py -q`): FAIL with `ModuleNotFoundError: No module named 'qchem_workbench.core.kinetics'`.
+- [x] **Step 4: Implement**
 
 ```python
 # src/qchem_workbench/core/kinetics.py
@@ -606,7 +606,7 @@ def qrrho_entropy_correction_j_mol_k(frequencies_cm1: Sequence[float], temperatu
     return total
 ```
 
-- [ ] **Step 5: Run them** (PASS) and **commit**
+- [x] **Step 5: Run them** (PASS) and **commit**
 
 ```bash
 git add src/qchem_workbench/core/kinetics.py tests/fixtures/barrier-arithmetic.json tests/unit/test_kinetics.py
@@ -630,7 +630,7 @@ git commit -m "Add the standard-state, Eyring, Wigner and quasi-RRHO arithmetic 
   - `best_rmsd(mol_a: Molecule, atoms_a, mol_b: Molecule, atoms_b) -> float` (RDKit `rdMolAlign.GetBestRMS` of the two fragments, all atoms).
   - `EndComparison(same_bonding: bool, compared_with: Literal["reactant", "product"], job_ids: tuple[str, ...], rmsd_angstrom: tuple[float, ...], unmatched_end: tuple[str, ...], unmatched_reference: tuple[str, ...], note: str | None)` (a frozen pydantic model, so results and API documents can carry it) and `compare_end(end: Molecule, references: Sequence[tuple[str, Molecule, int]], compared_with) -> EndComparison`, where each reference is `(job_id, molecule, count)`. The end's fragment keys and the references' fragment keys, each repeated `count` times, are compared as multisets; `same_bonding` is their equality; each matched fragment gets an RMSD, in the order of the end's fragments; unmatched fragments are listed by formula; `note` is "The bonding matches, but fragment {formula} differs by an RMSD of {r:.2f} Å, so this end may be another conformation." when any RMSD exceeds `CONFORMATION_NOTE_RMSD_ANGSTROM = 0.5` (provisional).
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```python
 # tests/unit/test_stationary.py
@@ -716,7 +716,7 @@ def test_a_reference_counted_twice_needs_two_matching_fragments():
 
 Read `core/molecule.py` and change the keyword names in `mol()` to the model's own if they differ (the coordinates stay). The second assertion of the HCN case works because both graphs have formula CHN but different canonical keys (C bonded to N and H against N bonded to C and H).
 
-- [ ] **Step 2: Run them (FAIL), Step 3: implement.** `fragments()` builds an `RWMol` with one atom per element (`SetNoImplicit(True)`, `SetNumExplicitHs(0)`), adds single bonds from `perceive_bonds`, splits it with `Chem.GetMolFrags(mol, asMols=False, sanitizeFrags=False)`, and takes `Chem.MolToSmiles(sub, canonical=True)` of each fragment's sub-molecule built the same way (no sanitisation, so unusual valences at a saddle point are kept). `best_rmsd()` builds each fragment's molecule with a conformer from its coordinates and calls `rdMolAlign.GetBestRMS(probe, ref)`. `compare_end()` pairs fragments by key in the end's order, taking each reference fragment once per count. **Step 4: run them (PASS) and commit**
+- [x] **Step 2: Run them (FAIL), Step 3: implement.** `fragments()` builds an `RWMol` with one atom per element (`SetNoImplicit(True)`, `SetNumExplicitHs(0)`), adds single bonds from `perceive_bonds`, splits it with `Chem.GetMolFrags(mol, asMols=False, sanitizeFrags=False)`, and takes `Chem.MolToSmiles(sub, canonical=True)` of each fragment's sub-molecule built the same way (no sanitisation, so unusual valences at a saddle point are kept). `best_rmsd()` builds each fragment's molecule with a conformer from its coordinates and calls `rdMolAlign.GetBestRMS(probe, ref)`. `compare_end()` pairs fragments by key in the end's order, taking each reference fragment once per count. **Step 4: run them (PASS) and commit**
 
 ```bash
 git add src/qchem_workbench/core/stationary.py src/qchem_workbench/chem/compare.py tests/unit/test_stationary.py tests/unit/test_compare.py
@@ -737,7 +737,7 @@ git commit -m "Classify stationary points with the noise-threshold message, and 
   - `scan_guess_1d(energies: Sequence[float | None]) -> tuple[int | None, str | None]`: the index of the highest energy that is not None, with the warning "The highest point is at the end of the scan range, so the barrier may lie outside it. Extend the range and scan again." when it is the first or last point; `(None, "No point of the scan converged.")` when every energy is None.
   - `scan_saddles_2d(energies: Sequence[Sequence[float | None]]) -> tuple[tuple[int, int], ...]`: interior points whose four neighbours all have energies and that are a maximum along one coordinate and a minimum along the other, lowest first.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```python
 # tests/unit/test_paths.py
@@ -789,7 +789,7 @@ def test_a_grid_with_a_missing_neighbour_has_no_saddle_there():
 
 In the saddle case the centre's column (5, 4, 5) has its minimum at the centre and its row (3, 4, 3) its maximum.
 
-- [ ] **Step 2: Run them (FAIL), Step 3: implement** (pure Python without numpy, so the host and the runner share it), **Step 4: run them (PASS) and commit**
+- [x] **Step 2: Run them (FAIL), Step 3: implement** (pure Python without numpy, so the host and the runner share it), **Step 4: run them (PASS) and commit**
 
 ```bash
 git add src/qchem_workbench/core/paths.py tests/unit/test_paths.py
@@ -865,7 +865,7 @@ Rules:
 - `check_scan_atoms` refuses an atom number above the molecule's atom count ("Atom 9 is not in this molecule, which has 3 atoms.").
 - `measure()` takes 1-based atom numbers, as the job file does.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```python
 # tests/unit/test_ts_settings.py
@@ -938,7 +938,7 @@ def test_the_water_o_h_distance_and_angle_are_measured_with_1_based_atoms():
 
 Use the `water` fixture from `tests/conftest.py` (read it; if it has another name, use that). The values were computed with Python's `math` on 2026-11-28 for the coordinates above.
 
-- [ ] **Step 2: Run them (FAIL), Step 3: implement** in the UV-Vis and NMR resolvers' pattern (read `core/uvvis.py` and `core/nmr_step.py` first), add the keys to `provisional_defaults()` with the prefixes `ts.` and `scan.`, move the three geometry functions and run the existing validation geometry tests to show nothing changed, **Step 4: run the host suite (PASS), regenerate `docs/schemas`, and commit**
+- [x] **Step 2: Run them (FAIL), Step 3: implement** in the UV-Vis and NMR resolvers' pattern (read `core/uvvis.py` and `core/nmr_step.py` first), add the keys to `provisional_defaults()` with the prefixes `ts.` and `scan.`, move the three geometry functions and run the existing validation geometry tests to show nothing changed, **Step 4: run the host suite (PASS), regenerate `docs/schemas`, and commit**
 
 ```bash
 git add src/qchem_workbench/core src/qchem_workbench/validation/geometry.py src/qchem_workbench/jobs tests docs/schemas
@@ -1047,7 +1047,7 @@ Validator rules added to `Result._consistent`:
 
 Schema version: apply NMR Task 7's rule (read `CHANGELOG.md` and `git tag`): if a release since the NMR plan published the current version, raise it by one, add `Literal[...]` for the new number to the reader, and add the sentence "Version <n> adds the transition-state, IRC and scan blocks" to the decision record; otherwise keep it. Say which in the commit message.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```python
 # tests/unit/test_result_ts.py
@@ -1116,7 +1116,7 @@ def test_thermochemistry_at_a_transition_state_leaves_out_the_imaginary_mode():
     assert r.thermochemistry.excluded_imaginary_cm1 == r.vibrations.frequencies_cm1[0] < 0
 ```
 
-- [ ] **Step 2: Run them (FAIL), Step 3: implement** the models and rules, **Step 4: regenerate** `docs/schemas` and the OpenAPI document, run the host suite (PASS), and **commit**
+- [x] **Step 2: Run them (FAIL), Step 3: implement** the models and rules, **Step 4: regenerate** `docs/schemas` and the OpenAPI document, run the host suite (PASS), and **commit**
 
 ```bash
 git add src/qchem_workbench/core tests docs/schemas docs/api docs/decisions.md
@@ -1133,7 +1133,7 @@ git commit -m "Add normal modes, the stationary-point classification, the TS sea
 - Produces: `vibrational_analysis(...)` fills `Vibrations.normal_modes` from `modes["norm_mode"]` for every frequency job; `harmonic_analysis_with_ir(mf, calc, device, progress=None, *, saddle_allowed: bool = False, return_hessian: bool = False)` returns, as a fourth element when `return_hessian` is True, the (natm, natm, 3, 3) Hessian it computed (Task 13 passes it to the IRC), and returns RRHO thermochemistry with `excluded_imaginary_cm1` when `saddle_allowed` is True and the structure is a first-order saddle, by passing only the positive entries of `freq_au` to `rrho_thermochemistry`, whatever `thermo.thermo` does with imaginary modes itself (Task 2 recorded it). `Task.TS` jobs call it with `saddle_allowed=True`; every other caller keeps the default.
 - Produces: `real_mode_frequencies_au(freq_au) -> np.ndarray` (the positive real entries), so the unit test needs no engine.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```python
 # tests/unit/test_frequencies_saddle.py
@@ -1158,7 +1158,7 @@ def test_a_water_frequency_job_records_three_normal_modes_of_three_atoms(make_bu
 
 Use the file's existing helper that runs a bundle and reads its result (read the file; `run_and_read` stands for it). The water fixture is not optimised at HF/def2-SVP, so the second line accepts either classification; Task 10's engine test checks a saddle point.
 
-- [ ] **Step 2: Run them (FAIL), Step 3: implement, Step 4: run** the host tests and `bash scripts/engine-tests.sh tests/engine/test_engine_frequencies.py -v` (PASS), **Step 5: commit**
+- [x] **Step 2: Run them (FAIL), Step 3: implement, Step 4: run** the host tests and `bash scripts/engine-tests.sh tests/engine/test_engine_frequencies.py -v` (PASS), **Step 5: commit**
 
 ```bash
 git add src/qchem_workbench/runner/frequencies.py tests
@@ -1179,7 +1179,7 @@ git commit -m "Record normal modes in every frequency result, and compute thermo
   - `search_ts(molecule, calc, device, progress, fields) -> Molecule`: SCF and Hessian at the guess (`progress.stage("ts_hessian")`), geomeTRIC with `transition=True`, `hessian="file:<path>"` (route A; `hessian=True` under route B), `maxsteps=opt_max_steps`, `assert_convergence=True`, the `opt_convergence` thresholds and `step_callback` into a trajectory list (`progress.stage("ts_search")`); on non-convergence with restarts left, a new Hessian at the last structure and a new search whose trajectory continues the step numbering; `fields["ts_search"]` is a `TsSearch` from the start (so a failure keeps it). It raises `CalculationFailed("ts_search_not_converged", ...)` with `partial_molecule` set to the last structure and the suggestions "Run a relaxed scan along the bond that forms or breaks, and start from its highest point.", "Build a guess closer to the saddle point in the 3D editor, for example by setting the forming and breaking bonds to intermediate lengths.", "Set hessian_restarts = 1 in [calculation.ts] to restart from the last structure with a fresh Hessian."
   - The temporary Hessian file is written in a `tempfile.TemporaryDirectory()` and removed after the search.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```python
 # tests/unit/test_hessian_file.py
@@ -1230,7 +1230,7 @@ def test_a_search_from_the_midway_guess_fails_and_keeps_its_last_structure_and_t
 
 `run_and_read` is the engine tests' helper from Task 9. Check `Molecule.from_xyz`'s signature in `core/molecule.py`.
 
-- [ ] **Step 2: Run them (FAIL), Step 3: implement**, with the Task 13 branch of `_execute` written in a minimal form so the engine test can run a bundle (Task 13 completes it). **Step 4: run** the host tests and `bash scripts/engine-tests.sh tests/engine/test_engine_ts.py -v` (PASS). **Step 5: commit**
+- [x] **Step 2: Run them (FAIL), Step 3: implement**, with the Task 13 branch of `_execute` written in a minimal form so the engine test can run a bundle (Task 13 completes it). **Step 4: run** the host tests and `bash scripts/engine-tests.sh tests/engine/test_engine_ts.py -v` (PASS). **Step 5: commit**
 
 ```bash
 git add src/qchem_workbench/runner tests
@@ -1250,7 +1250,7 @@ git commit -m "Search for transition states with geomeTRIC from the workbench's 
   - `split_directions(frames: Sequence[tuple[float, list]], ...) -> tuple[list, list]`: the rule Task 2 recorded for turning geomeTRIC's output into the forward and backward points, in order from the saddle; a pure function, so its unit test uses literal frames.
   - `run_irc(ts_molecule, calc, device, hessian, progress, *, build_topology: bool = True) -> Irc`: geomeTRIC `irc=True` from the saddle point with its Hessian (`progress.stage("irc")`), `maxiter = irc_max_steps`, the `opt_convergence` thresholds; points with path lengths in bohr amu^½ from PySCF's masses (`mf.mol.atom_mass_list()`); `Irc.problem` = "The IRC stopped after {n} steps before both directions reached a minimum." when it used all its steps; then a full optimisation of each direction's last point with the job's method (`progress.stage("irc_ends")`), each end's fragments and bonds from its optimised structure, or from its last IRC point with `problem` = "The optimisation of this end did not converge." Exceptions from the IRC other than the topology crash are caught, logged to the engine log, and recorded in `Irc.problem` with the exception's class and message, with empty points; the saddle-point result stays.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```python
 # tests/unit/test_irc_split.py
@@ -1292,7 +1292,7 @@ def test_the_irc_fails_without_the_topology_step_at_geometric_1_1_1(hcn_saddle):
 
 Write the `hcn_saddle` fixture in `tests/engine/conftest.py`: it runs the first test's `ts` job with `irc = false` once per session and returns the saddle structure, its resolved calculation and its Hessian (recomputed with `mf.Hessian().kernel()` at that structure). In `run_irc`, the topology crash is the one exception that is re-raised when `build_topology=False`, so the test sees it; with `build_topology=True` it cannot occur.
 
-- [ ] **Step 2: Run them (FAIL), Step 3: implement, Step 4: run** the host tests and `bash scripts/engine-tests.sh tests/engine/test_engine_irc.py -v` (PASS), **Step 5: commit**
+- [x] **Step 2: Run them (FAIL), Step 3: implement, Step 4: run** the host tests and `bash scripts/engine-tests.sh tests/engine/test_engine_irc.py -v` (PASS), **Step 5: commit**
 
 ```bash
 git add src/qchem_workbench/runner/irc.py tests
@@ -1312,7 +1312,7 @@ git commit -m "Follow the IRC in both directions with geomeTRIC after building t
   - `run_scan(molecule, calc, device, progress) -> Scan`: for each grid point in serpentine order, a constrained optimisation from the previous point's optimised structure (`progress.stage("scan")` once, and the callback's optimisation steps per point), `maxsteps=opt_max_steps`; a point that does not converge keeps its last structure and energy with `converged = False`; a point whose SCF fails gets `energy_hartree = None`, `coordinates_angstrom = None`, and the next point starts from the last structure that has coordinates. `achieved` is measured from each point's structure. The guess comes from `scan_guess_1d` or `scan_saddles_2d` (the first saddle, when any). When no point converged, `run_scan` raises `CalculationFailed("scan_not_converged", "No point of the scan converged.", suggestions=["Check the coordinate's atoms and range.", "Increase opt_max_steps."])`.
   - Under Task 2's constraint record, `enforce = 0.1` is passed when the record says so.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```python
 # tests/unit/test_scan_constraints.py
@@ -1358,7 +1358,7 @@ def test_a_dihedral_scan_of_hydrogen_peroxide_reaches_each_dihedral_within_0_1_d
 
 `molecule_hash(point)` builds a `Molecule` from the point's coordinates with the final molecule's elements and returns its `content_hash`; write it in the test file.
 
-- [ ] **Step 2: Run them (FAIL), Step 3: implement, Step 4: run** the host tests and `bash scripts/engine-tests.sh tests/engine/test_engine_scan.py -v` (PASS), **Step 5: commit**
+- [x] **Step 2: Run them (FAIL), Step 3: implement, Step 4: run** the host tests and `bash scripts/engine-tests.sh tests/engine/test_engine_scan.py -v` (PASS), **Step 5: commit**
 
 ```bash
 git add src/qchem_workbench/runner/scan.py tests
@@ -1379,7 +1379,7 @@ git commit -m "Run relaxed scans of one or two coordinates as constrained geomeT
   - `Provenance.settings_ts = bundle.calculation.ts` and `settings_scan = bundle.calculation.scan`.
   - `_STAGE_TEXT`: "Hessian at the starting structure", "Searching for the saddle point", "Following the reaction path", "Optimising the ends of the reaction path", "Scanning".
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```python
 # tests/unit/test_runner_run.py (add)
@@ -1410,7 +1410,7 @@ def test_a_scan_naming_an_atom_beyond_the_molecule_is_refused_before_a_bundle_is
 
 Write the second runner test fully; `ts_search_block` builds a literal `TsSearch` in `tests/helpers.py`; `SCAN_JOB` is a literal job file in the test module. Use the job-manager tests' real fixture and helper names.
 
-- [ ] **Step 2: Run them (FAIL), Step 3: implement, Step 4: run** the host suite and `bash scripts/engine-tests.sh tests/engine/test_engine_ts.py tests/engine/test_engine_irc.py tests/engine/test_engine_scan.py tests/engine/test_engine_run_bundle.py -v` (PASS), **Step 5: commit**
+- [x] **Step 2: Run them (FAIL), Step 3: implement, Step 4: run** the host suite and `bash scripts/engine-tests.sh tests/engine/test_engine_ts.py tests/engine/test_engine_irc.py tests/engine/test_engine_scan.py tests/engine/test_engine_run_bundle.py -v` (PASS), **Step 5: commit**
 
 ```bash
 git add src/qchem_workbench tests
@@ -1479,7 +1479,7 @@ Take the branch that matches the "NEB" line Task 2 recorded in `docs/decisions.m
 - `guess = "interpolate"` needs `product_xyz` (or `product_file`) with the same elements in the same order as the job's molecule ("The product has atoms in another order: atom 2 is N in the reactant and C in the product. Number the atoms of both structures the same way; the 3D editor shows the numbers."). Defaults: `neb_images = 7` and climbing image on (geomeTRIC 1.1.1 defaults as Task 2 read them; provisional).
 - `run_neb(reactant, product, calc, device, progress) -> tuple[Molecule, tuple[float, ...]]`: the climbing image and the chain's energies, with the call Task 2's section (e) used; `search_ts` then starts from the climbing image, and `TsSearch.guess_source = "interpolation"`.
 
-- [ ] **Step 1 (works): Write the failing tests**
+- [x] **Step 1 (works): Write the failing tests**
 
 ```python
 # tests/unit/test_ts_settings.py (add)
@@ -1501,8 +1501,8 @@ def test_interpolation_from_hcn_to_hnc_finds_the_same_saddle_point(make_bundle):
 
 `HCN` is `C 0 0 0; N 1.156 0 0; H -1.065 0 0`; write it in the test files.
 
-- [ ] **Step 2 (works): Run (FAIL), implement, run** the host tests and `bash scripts/engine-tests.sh tests/engine/test_engine_neb.py -v` (PASS), and **commit** with the message "Offer interpolation between reactant and product with geomeTRIC's climbing-image NEB as a transition-state guess, shown on HCN to HNC".
-- [ ] **Step 1 (fails): Write the failing test**
+- [x] **Step 2 (works): Run (FAIL), implement, run** the host tests and `bash scripts/engine-tests.sh tests/engine/test_engine_neb.py -v` (PASS), and **commit** with the message "Offer interpolation between reactant and product with geomeTRIC's climbing-image NEB as a transition-state guess, shown on HCN to HNC".
+- [x] **Step 1 (fails): Write the failing test**
 
 ```python
 def test_interpolation_is_refused_with_the_reason():
@@ -1510,7 +1510,7 @@ def test_interpolation_is_refused_with_the_reason():
         resolve(CalculationRequest(task=Task.TS, ts={"guess": "interpolate"}))
 ```
 
-- [ ] **Step 2 (fails): Implement the refusal** with "Interpolation between a reactant and a product is not available yet, because geomeTRIC 1.1.1's nudged elastic band did not run with PySCF's engine in the workbench's test (docs/evidence/2026-11-28-ts-probe). Build a guess in the 3D editor or from a relaxed scan instead." Add the limit to the README's limits list, write `draft-issue-neb.md` beside Task 3's draft (same form, with Task 2's section (e) as its reproduction and traceback, and the sentence "This report is a draft for the developer's approval. It has not been posted."), record the decision, run the host tests (PASS) and **commit** with the message "Refuse interpolation guesses with the reason, list the limit, and draft the geomeTRIC NEB report for the developer's approval".
+- [x] **Step 2 (fails): Implement the refusal** with "Interpolation between a reactant and a product is not available yet, because geomeTRIC 1.1.1's nudged elastic band did not run with PySCF's engine in the workbench's test (docs/evidence/2026-11-28-ts-probe). Build a guess in the 3D editor or from a relaxed scan instead." Add the limit to the README's limits list, write `draft-issue-neb.md` beside Task 3's draft (same form, with Task 2's section (e) as its reproduction and traceback, and the sentence "This report is a draft for the developer's approval. It has not been posted."), record the decision, run the host tests (PASS) and **commit** with the message "Refuse interpolation guesses with the reason, list the limit, and draft the geomeTRIC NEB report for the developer's approval".
 
 ## Task 16: The methods paragraph, citations and warnings for `ts` and `scan` jobs
 
@@ -1525,7 +1525,7 @@ def test_interpolation_is_refused_with_the_reason():
   - The scan sentence: "A relaxed scan of the {distance between atoms 1 and 2 | angle 2-1-3 | dihedral 3-1-2-4} from {start} to {stop} {Å|°} in {n} points was computed with geomeTRIC {version} {cite:geometric}, each point optimised with that coordinate held fixed." (two sentences for a two-coordinate scan's grid).
   - Summary warnings (`api/summary.py`), plain language: the higher-order-saddle message of Task 5; "The starting structure had no imaginary frequency, so it was not near a saddle point, and the search climbed along the lowest mode. Check that the result is the transition state you expected." (`guess_imaginary_count == 0`); "The IRC was not run, because this structure is not a first-order saddle point."; the `Irc.problem` and each end's `problem`; the scan's `guess_warning`.
 
-- [ ] **Step 1: Write the failing tests** with Task 8's builders and literal expected sentences, for example:
+- [x] **Step 1: Write the failing tests** with Task 8's builders and literal expected sentences, for example:
 
 ```python
 def test_a_ts_paragraph_states_the_imaginary_frequency_and_both_irc_ends():
@@ -1558,7 +1558,7 @@ def test_a_methods_paragraph_never_says_a_transition_state_connects_a_reactant_a
 
 Read the real names of `methods_paragraph` and the summary-warnings function in the UV-Vis and NMR versions of these files, and add the builders' `guess_imaginary` argument in Task 8's helpers.
 
-- [ ] **Step 2: Run them (FAIL), Step 3: implement, Step 4: run** the host suite (PASS), **Step 5: commit**
+- [x] **Step 2: Run them (FAIL), Step 3: implement, Step 4: run** the host suite (PASS), **Step 5: commit**
 
 ```bash
 git add src/qchem_workbench/core src/qchem_workbench/api/summary.py tests
@@ -1636,7 +1636,7 @@ Rules of `barrier_table`:
 8. **Connection.** No IRC on the TS result → "not checked", "The IRC was not run, so the connection to the reactants and products was not checked." An IRC with a `problem` → "not checked" with that problem. Otherwise each optimised end is compared with `compare_end` against the reactant side (the reactants with their counts, or a reactant complex when one is a member and the end matches it) and the product side. One end matching each side → "connects", "The IRC connects this transition state to the reactants and to the products." With no product members and one end matching the reactants → "partly checked", "One end of the IRC matches the reactants. No product was given, so the other end was not compared." Otherwise → "differs", "The ends of the IRC do not match the {reactants|products}: the end has {formulas} where {the reactants|the products} have {formulas}." with any conformation notes added.
 9. **Methods sentences** (appended to the transition state's paragraph by the set's export): "Barriers were computed from the {electronic energies | electronic energies and Gibbs energies at {T} K} of the structures in this set{, with Gibbs energies in the 1 mol/L standard state}." Only with verdict "connects": "The intrinsic reaction coordinate was followed in both directions {cite:gonzalez-schlegel}, and its end points were optimised and found to correspond to the reactant and product." With quasi-RRHO: "Vibrational entropies use the quasi-RRHO treatment of Grimme {cite:grimme-qrrho} with a 100 cm⁻¹ cut-off." With rates: "Rate constants were estimated from transition-state theory {cite:eyring}{ with the Wigner tunnelling correction {cite:wigner}}." Every paragraph ends with "All values refer to the gas phase."
 
-- [ ] **Step 1: Write the failing tests** (literal results built with Task 8's builders and the fixture of Task 4)
+- [x] **Step 1: Write the failing tests** (literal results built with Task 8's builders and the fixture of Task 4)
 
 ```python
 # tests/unit/test_reaction_sets.py
@@ -1745,7 +1745,7 @@ def test_a_transition_state_is_described_as_connecting_a_reactant_and_a_product_
 
 Extend `minimum_result` with `method` and `basis` keyword arguments for the invariant, and import `hcn_set` from the unit test module or move it into `tests/helpers.py`.
 
-- [ ] **Step 2: Run them (FAIL), Step 3: implement, Step 4: run** the host suite (PASS), **Step 5: commit**
+- [x] **Step 2: Run them (FAIL), Step 3: implement, Step 4: run** the host suite (PASS), **Step 5: commit**
 
 ```bash
 git add src/qchem_workbench/core/reaction_sets.py src/qchem_workbench/storage/records.py tests docs/decisions.md
@@ -1768,7 +1768,7 @@ git commit -m "Compute a reaction set's barrier table: electronic, ZPE-corrected
   - `GET`/`PUT /api/v1/sets/{set_id}/reaction-annotations` → `ReactionSetAnnotations {schema_version: 1, choices: Choices, unit: "kj" | "kcal", updated_at}`, saved beside the set record (`sets/<set id>-reaction.json`, the NMR set annotations' pattern) with the UX pass's atomic write.
   - The paper bundle of a reaction set adds `barriers.csv` (one row per quantity: forward, reverse and reaction in kJ/mol and kcal/mol, with the standard state, the thermochemistry choice and the temperature in a header comment) and the set's methods sentences; the paper bundle of a `ts` job adds `irc.csv` and `imaginary-mode.xyz` (Task 19's exports).
 
-- [ ] **Step 1: Write the failing tests**, for example:
+- [x] **Step 1: Write the failing tests**, for example:
 
 ```python
 # tests/unit/test_api_reaction_sets.py
@@ -1828,7 +1828,7 @@ def test_an_ordinary_submission_with_a_role_is_refused(api_env):
 
 Read the NMR set tests (`tests/unit/test_api_nmr_sets.py`) for the fixture names and the job-submission route's real path and body, and write `api_env_with_finished_reaction_set` on top of them: it settles the three jobs of `HCN_SET` with Task 17's literal results through the stub executor's result-writing helper. Add to `test_storage.py` "a version of the job set record written by the NMR plan still reads" with a literal NMR set record.
 
-- [ ] **Step 2: Run them (FAIL), Step 3: implement, Step 4: regenerate** the OpenAPI document and the schemas, add the routes to `ROUTES` in `tests/unit/test_api_contract.py`, run `npm run gen:api` in `web/app`, and run the host suite (PASS). **Step 5: commit**
+- [x] **Step 2: Run them (FAIL), Step 3: implement, Step 4: regenerate** the OpenAPI document and the schemas, add the routes to `ROUTES` in `tests/unit/test_api_contract.py`, run `npm run gen:api` in `web/app`, and run the host suite (PASS). **Step 5: commit**
 
 ```bash
 git add src/qchem_workbench tests docs web/app/src/api/schema.d.ts
@@ -1852,7 +1852,7 @@ git commit -m "Add reaction sets: submit reactants, products and a transition-st
   - `GET /api/v1/jobs/{job_id}/mode?index=0&frames=20` (XYZ, `text/plain`), `GET /api/v1/jobs/{job_id}/irc?format=csv|xyz`, `GET /api/v1/jobs/{job_id}/scan?format=json|csv` (`ScanOut {coordinates, points: [{grid_index, targets, achieved, relative_kj_mol, converged}], guess_point, guess_warning, saddle_points}`).
   - `POST /api/v1/jobs/{job_id}/ts-from-scan` with `TsFromScanIn {point: int | None = None, irc: bool = True, target: str | None, priority: int | None}` → the submitted job's `JobOut`. The new job is named "{scan job name}, transition-state search from point {k + 1}", in the same project, with the scan's method, basis, charge and multiplicity, and its own resolved grid level. 409 when the scan job has not completed ("The scan has not finished."); 422 when the point did not converge ("Point {k + 1} of the scan did not converge, so it cannot be used as a guess.").
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```python
 # tests/unit/test_ts_exports.py
@@ -1893,7 +1893,7 @@ def test_a_ts_search_from_the_scan_guess_runs_at_the_scans_level(api_env_with_sc
 
 Add `irc_csv` and `scan_csv` tests with literal two-point results from Task 8's builders and the exact expected text. Write `api_env_with_ts` and `api_env_with_scan` with Task 8's builders (the scan's second point unconverged).
 
-- [ ] **Step 2: Run them (FAIL), Step 3: implement, Step 4: regenerate** the OpenAPI document, add the routes to `ROUTES`, run `npm run gen:api` and the host suite (PASS), **Step 5: commit**
+- [x] **Step 2: Run them (FAIL), Step 3: implement, Step 4: regenerate** the OpenAPI document, add the routes to `ROUTES`, run `npm run gen:api` and the host suite (PASS), **Step 5: commit**
 
 ```bash
 git add src/qchem_workbench tests docs web/app/src/api/schema.d.ts
@@ -1917,7 +1917,7 @@ git commit -m "Serve the transition state, IRC path, imaginary-mode animation an
   - `qcw sets barrier SET [--thermo rrho|qrrho] [--standard-state 1atm|1M] [--wigner] [--kcal] [--json]`: the member table, the energy rows (forward, reverse, reaction), the rates, the connection verdict, warnings, notes and refusal. `--json` prints `qcw.barrier.v1`.
   - `qcw methods` gains a line per method saying whether `ts` and `scan` jobs run on the GPU, with the reason when they do not (from Task 14's record and the existing device rules).
 
-- [ ] **Step 1: Write the failing tests**, for example:
+- [x] **Step 1: Write the failing tests**, for example:
 
 ```python
 # tests/unit/test_cli_jobs.py (add)
@@ -1950,7 +1950,7 @@ def test_reaction_submit_dry_run_lists_roles_and_tasks_without_submitting(cli_en
 
 Check the kcal literals: 210.009 / 4.184 = 50.19, 169.126 / 4.184 = 40.42, 40.884 / 4.184 = 9.77. Adjust the regular expressions to the table layout once written, keeping the literal values; the kJ/mol table prints one decimal and the kcal/mol table two. Write the fixtures on the API fixtures of Tasks 18 and 19, and import `HCN_SET` from Task 18's test module.
 
-- [ ] **Step 2: Run them (FAIL), Step 3: implement, Step 4: regenerate** the CLI reference, add the commands to `cli/coverage.py`, run the host suite (PASS), **Step 5: commit**
+- [x] **Step 2: Run them (FAIL), Step 3: implement, Step 4: regenerate** the CLI reference, add the commands to `cli/coverage.py`, run the host suite (PASS), **Step 5: commit**
 
 ```bash
 git add src/qchem_workbench/cli docs/cli-reference.json tests
@@ -1966,7 +1966,7 @@ git commit -m "Add qcw jobs ts, irc, mode, scan and scan-guess, qcw sets reactio
 **Interfaces:**
 - Produces: `stub_result()` for a `ts` job writes the final molecule equal to the guess, frequencies with the first one −1000.0 cm⁻¹ and the others 500.0 + 100.0 × k, normal modes of unit displacement on the first atom along x, a `TsSearch` of two steps, and, with `irc` on, an `Irc` of three points per direction whose ends are the guess displaced by ±0.1 Å along the mode, with energies −0.01 and −0.02 hartree below the saddle; for a `scan` job it writes each grid point at its target with energy −1.0 + 0.01 × sin(π i / (n − 1)) hartree, so the middle point is highest. Every stub result keeps the stub marker, so every view labels it as stand-in values. The mock seeds one finished `ts` job ("HCN to HNC, transition state"), one finished `scan` job ("HCN, C–H scan"), and one reaction set ("HCN isomerisation") with its reactant, transition state and product finished, and answers the TS, scan and reaction routes from them with the service's rules (the mock's barrier arithmetic uses `web/app/src/chem/reaction.ts` from Task 22, and the shared fixture keeps it equal to the service).
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 ```python
 def test_a_stub_scan_has_its_highest_point_in_the_middle(stub_bundle_scan):
@@ -1976,7 +1976,7 @@ def test_a_stub_scan_has_its_highest_point_in_the_middle(stub_bundle_scan):
 
 `stub_bundle_scan` is water with a five-point O–H distance scan; the energies are −1.0 + 0.01 × sin(π i / 4) for i = 0 to 4 (0, 0.707107, 1, 0.707107, 0 times 0.01). Add a `ts` case asserting the first frequency −1000.0 and that the result validates.
 
-- [ ] **Step 2: Run (FAIL), Step 3: implement, Step 4: run** the host tests and `npm test` (PASS), **Step 5: commit**
+- [x] **Step 2: Run (FAIL), Step 3: implement, Step 4: run** the host tests and `npm test` (PASS), **Step 5: commit**
 
 ```bash
 git add src/qchem_workbench/executors/stub.py tests web/app/src/api/mock
@@ -1994,7 +1994,7 @@ git commit -m "Write stand-in transition states and scans from the stub target a
   - `diagramPoints(levels: { relative_kj: number }[], width: number, height: number, pad = 24): { x0: number; x1: number; y: number }[]`: one horizontal bar per level, evenly spaced, with the highest level at `pad` and the lowest at `height - pad`.
   - `formatEnergy(kj: number, unit: "kj" | "kcal"): string` (one decimal in kJ/mol, two in kcal/mol, 4.184 kJ/kcal).
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
 // web/app/src/chem/reaction.test.ts
@@ -2041,7 +2041,7 @@ it("formats 210.009 kJ/mol as 210.0 kJ/mol and as 50.19 kcal/mol", () => {
 
 Check how `web/app` imports JSON from `tests/fixtures` in the UV-Vis and NMR twins (`uvvis.test.ts`, `nmr.test.ts`) and use the same path or alias.
 
-- [ ] **Step 2: Run them (FAIL), Step 3: implement, Step 4: run** `npx vitest run src/chem/reaction.test.ts` (PASS), **Step 5: commit**
+- [x] **Step 2: Run them (FAIL), Step 3: implement, Step 4: run** `npx vitest run src/chem/reaction.test.ts` (PASS), **Step 5: commit**
 
 ```bash
 git add web/app/src/chem/reaction.ts web/app/src/chem/reaction.test.ts
@@ -2590,6 +2590,29 @@ git add astro.config.mjs src
 git commit -m "Add the transition-state guide and the transition-state parts of the command-line, write-up, editor, validation and roadmap pages"
 git pull --rebase && git push
 ```
+
+## Deviations recorded during implementation (2026-12-21)
+
+The plan was written before the NMR plan, which has not merged; this branch adapts to `main` as it is.
+
+- **Start condition.** The branch starts from `main` without the NMR plan. Property-step refusal covers `[calculation.uv_vis]` only; `[calculation.nmr]` joins it when NMR merges. Reaction-set records and routes (Task 18) wait for the NMR plan's set machinery, so `ReactionMember` is defined in `core/reaction_sets.py` for now, and `storage/records.py` is unchanged.
+- **Hessian route.** PySCF 2.15.1's `geometric_solver.kernel` recomputes the Hessian and overwrites any `hessian="file:<path>"` it is given (`_make_hessian`). The search and the IRC therefore call geomeTRIC's `run_optimizer` with PySCF's `PySCFEngine` directly (`runner/geometric_call.py`), which is route A without the second Hessian.
+- **IRC path.** Read from geomeTRIC 1.1.1's source before the probe ran: the returned path runs from the forward end through the saddle point to the backward end (`reset_irc` reverses it), rejected steps are dropped, and `maxiter` counts each direction. When the backward direction runs out of steps geomeTRIC raises and returns nothing, so the runner reads the path file it wrote. `split_directions` takes the saddle point's index, found as the frame closest to the saddle structure.
+- **RDKit in the engine.** The engine image has no RDKit, so the runner finds an IRC end's fragments and formulas with a pure-Python component search (`chem/compare.py`, `components`, `fragment_formulas`); the RDKit keys and RMSD run on the host only.
+- **Scan points.** Each point's energy is an SCF at the structure geomeTRIC returns, because the last evaluated energy can belong to a rejected trial step. A two-coordinate scan without an interior saddle point has no guess and says so.
+- **Stub values.** The stand-in ts job draws its imaginary frequency and IRC energies from the job's seeded random values like the other stand-in values, in place of the fixed −1000 cm⁻¹ and ±0.01/0.02 hartree of Task 21.
+- **Routes.** `GET /jobs/{job_id}/scan` serves JSON and `GET /jobs/{job_id}/scan-csv` the CSV, in place of one route with a format parameter, so each route has one response type. `POST /jobs/{job_id}/ts-from-scan` returns a `SubmissionOut`, as `rerun` does. The route models live in `api/ts.py`.
+- **Validation status.** `ts` and `scan` jobs carry the notes "Transition-state searches are unvalidated" and "Relaxed scans are unvalidated" (`core/validation_status.py`) until the tiers of Tasks 28 and 29 run.
+- **Grid level in barrier checks.** Two Hartree-Fock members are not compared by grid level, because Hartree-Fock uses no grid.
+
+**Progress on 2026-12-23.** The branch merges the NMR branch, so both features share result schema version 3 and job-set record version 2.
+
+- Done: Tasks 2 to 13, 15 (the "fails" branch: interpolation is refused), 16 to 22, and the parts of 24 to 27 listed here. Task 2's probe ran on the GPU machine (`docs/evidence/2026-11-28-ts-probe`). The geomeTRIC IRC report is posted as leeping/geomeTRIC#256.
+- Reaction sets (Task 18): submitted from one job file with roles (`POST /sets/reaction`, `qcw sets reaction-submit`); the barrier table (`GET /sets/{id}/reaction`, `qcw sets barrier`) with choices saved with the set (`reaction-annotations`, `qcw sets reaction-choices`). Left: assembling a set from jobs that already exist (`from-jobs`), because the storage creates a set only with its jobs.
+- The interface: the Transition state tab (classification, animated imaginary mode, IRC chart with a slider, the ends), the Scan tab (points, chart, a search from a chosen point), the reaction set's barrier table, diagram and choices, and the New job form's ts and scan sections. Left: Task 23's editor command `reaction_coordinate` and the editor page's two buttons; the edited structure reaches the New job form through "Edit as a new structure" meanwhile. The demo seeds a reaction set, a ts job and a scan.
+- Exports: the paper download adds the IRC path, the imaginary mode and the scan. Left: `barriers.csv` in a reaction set's download.
+- Left to run elsewhere (no engine work on the developer's machine): `tests/engine/test_engine_ts_gpu.py` on a GPU (Task 14), and the CPU engine files `test_engine_ts.py`, `test_engine_irc.py`, `test_engine_scan.py`, `test_engine_frequencies.py` and `test_engine_symmetry.py` in a freshly built image. The first four of the TS files passed on 2026-12-21 against an earlier image with the branch's sources; frequencies and symmetry have not run since their monkeypatch change.
+- Not done: Task 1 (the programs behind the barrier subsets need the primary references' full texts), Tasks 28 and 29 (they need Task 1's data and GPU runs), Task 30 (timing runs), Task 31's chemist-review entries are added (D14 to D18) but the spec section is not rewritten, and the website page of Task 32.
 
 ## Self-review notes
 

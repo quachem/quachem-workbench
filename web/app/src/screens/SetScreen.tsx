@@ -19,6 +19,7 @@ import { SetSpectra, type SetResult } from "../sets/SetSpectra";
 import { SideBySide } from "../sets/SideBySide";
 import { ScriptSetTable } from "../sets/ScriptSetTable";
 import { QmmmComparisonPanel } from "../sets/QmmmComparison";
+import { ReactionSetView } from "../sets/ReactionSetView";
 import { TrustLabel } from "../results/ScriptResultView";
 import { GAS_PHASE } from "../format/labels";
 import { ErrorNote, StateBadge, StubNotice } from "../ui/Badges";
@@ -82,8 +83,9 @@ export function SetScreen({ setId }: { setId: string }) {
       </> : isQmmm ? null : <Hint>{GAS_PHASE} Relative energies of tautomers can change between the gas phase and solution.</Hint>}
     </Panel>
     {isQmmm && <QmmmComparisonPanel comparison={comparison.data?.qmmm} />}
+    {set.data?.set_kind === "reaction" && <ReactionSetView setId={setId} />}
     {!isScripts && !isQmmm && <>
-    {groups.map((g) => <Ranking key={g.level} group={g} unit={unit} by={by} onBy={setBy} />)}
+    {set.data?.set_kind !== "reaction" && groups.map((g) => <Ranking key={g.level} group={g} unit={unit} by={by} onBy={setBy} />)}
     <SideBySide results={results} groups={groups} unit={unit} />
     <NmrSetView setId={setId} />
     <SetSpectra setId={setId} results={results} />

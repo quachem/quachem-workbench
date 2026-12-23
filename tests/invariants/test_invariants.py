@@ -55,10 +55,13 @@ def test_every_method_grid_level_for_hessians_records_its_source_and_is_provisio
 
 
 def test_a_grid_level_set_in_the_job_input_is_never_replaced_by_a_method_default():
+    scan = {"coordinates": [{"kind": "distance", "atoms": [1, 2], "start": 1.0, "stop": 1.2,
+                             "points": 3}]}
     for name in METHODS:
         for task in Task:
-            grid = resolve(CalculationRequest(task=task, method=name, grid_level=2)).settings[
-                "grid_level"]
+            extra = {"scan": scan} if task is Task.SCAN else {}
+            grid = resolve(CalculationRequest(task=task, method=name, grid_level=2,
+                                              **extra)).settings["grid_level"]
             assert grid.value == 2 and grid.origin == "user", (name, task)
 
 
@@ -2055,6 +2058,55 @@ def test_no_uv_vis_file_is_written_for_a_result_without_finished_excited_states(
                            basis="def2-svp", result=result)
         archive = paper_zip([entry], set_name=None)
         assert not [n for n in zipfile.ZipFile(archive.file).namelist() if "uv-vis" in n]
+
+
+def test_a_structure_is_presented_as_a_transition_state_only_with_exactly_one_imaginary_frequency_and_a_stationary_gradient():  # noqa: E501
+    from qchem_workbench.core.stationary import classify_stationary_point
+
+    for freqs, stationary, expected in (
+        ((-1199.7, 2267.3), True, True),
+        ((-1199.7, -30.0), True, False),
+        ((-1199.7, 2267.3), False, False),
+        ((2267.3,), True, False),
+    ):
+        assert (classify_stationary_point(freqs, stationary) == "first-order saddle") is expected
+
+
+def test_thermochemistry_at_a_transition_state_leaves_out_the_imaginary_mode():
+    from helpers import ts_result
+
+    r = ts_result(frequencies=(-1199.7, 2267.3, 2902.4), thermochemistry=True)
+    assert r.thermochemistry.excluded_imaginary_cm1 == r.vibrations.frequencies_cm1[0] < 0
+
+
+def test_a_methods_paragraph_never_says_a_transition_state_connects_a_reactant_and_product_by_itself():  # noqa: E501
+    from helpers import ts_result
+
+    for irc in (False, True):
+        assert "correspond to the reactant and product" not in methods_paragraph(
+            ts_result(frequencies=(-1199.7, 2267.3, 2902.4), irc=irc))
+
+
+def test_a_barrier_is_computed_only_from_jobs_at_the_same_method_basis_set_and_grid_level():
+    from helpers import hcn_set, minimum_result
+
+    from qchem_workbench.core.reaction_sets import Choices, barrier_table
+
+    for change in ({"method": "b3lyp-d3bj", "basis": "def2-svp"}, {"basis": "def2-tzvp"}):
+        members = hcn_set()
+        members[0] = (members[0][0], minimum_result("HCN", -92.8013889099, **change), "HCN",
+                      "completed")
+        assert barrier_table("s", members, Choices()).rows == ()
+
+
+def test_a_transition_state_is_described_as_connecting_a_reactant_and_a_product_only_after_an_irc_and_an_end_point_comparison():  # noqa: E501
+    from helpers import hcn_set
+
+    from qchem_workbench.core.reaction_sets import Choices, barrier_table
+
+    t = barrier_table("s", hcn_set(irc=False), Choices())
+    assert t.connection.verdict == "not checked"
+    assert "correspond to the reactant and product" not in t.methods_sentences
 
 
 def test_every_nmr_method_records_its_source_citations_caveats_and_gpu_evidence():

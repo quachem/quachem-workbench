@@ -35,14 +35,21 @@ from ..core.result import (
     AtomShielding,
     ExcitedState,
     ExcitedStates,
+    Irc,
+    IrcEnd,
+    IrcPoint,
     NmrShieldings,
+    OptimisationStep,
     OrbitalPair,
     Orbitals,
     Provenance,
     ResidualGradient,
     Result,
+    Scan,
+    ScanPoint,
     Solvation,
     Thermochemistry,
+    TsSearch,
     Vibrations,
     is_stub,
     write_result,
@@ -108,6 +115,13 @@ def stub_progress(bundle: JobBundle) -> list[ProgressRecord]:
         return [ProgressRecord(at=now, stage="script",
                                message="The demonstration target runs no script.")]
     task = bundle.calculation.task
+    if task is Task.SCAN:
+        return [ProgressRecord(at=now, stage="scan")]
+    if task is Task.TS:
+        stages = ("ts_hessian", "ts_search", "final_scf", "hessian", "ir_intensities")
+        if bundle.calculation.ts["irc"].value:
+            stages += ("irc", "irc_ends")
+        return [ProgressRecord(at=now, stage=stage) for stage in stages]
     records = []
     if task in (Task.OPT, Task.OPT_FREQ):
         records += [ProgressRecord(at=now, stage="optimisation")]
@@ -203,9 +217,12 @@ def stub_result(bundle: JobBundle, started_at: datetime) -> Result:
     grid = None if METHODS[method].kind == "hf" else calc.value("grid_level")
 
     vibrations = thermo = None
-    if calc.task in (Task.FREQ, Task.OPT_FREQ) and n > 1:
+    if calc.task in (Task.FREQ, Task.OPT_FREQ, Task.TS) and n > 1:
         modes = 3 * n - (5 if _linear(molecule.coordinates_angstrom) else 6)
         freqs = tuple(sorted(round(rng.uniform(350.0, 3800.0), 2) for _ in range(modes)))
+        if calc.task is Task.TS:
+            # One imaginary mode, so the stand-in is a first-order saddle point.
+            freqs = (round(-rng.uniform(400.0, 1500.0), 2), *freqs[1:])
         intensities = tuple(round(rng.uniform(0.5, 150.0), 2) for _ in range(modes))
         gradient = tuple((rng.uniform(-1e-5, 1e-5), rng.uniform(-1e-5, 1e-5),
                           rng.uniform(-1e-5, 1e-5)) for _ in range(n))
@@ -213,7 +230,10 @@ def stub_result(bundle: JobBundle, started_at: datetime) -> Result:
             frequencies_cm1=freqs, ir_intensities_km_mol=intensities,
             residual_gradient=ResidualGradient(
                 gradient_hartree_per_bohr=gradient, rms_threshold_hartree_per_bohr=3e-4,
-                max_threshold_hartree_per_bohr=4.5e-4, grid_level=grid))
+                max_threshold_hartree_per_bohr=4.5e-4, grid_level=grid),
+            # Stand-in modes: the first atom moves along x, every other atom stays.
+            normal_modes=tuple(tuple((1.0, 0.0, 0.0) if a == 0 else (0.0, 0.0, 0.0)
+                                     for a in range(n)) for _ in freqs))
         zpe = 0.5 * sum(freqs) * _CM1_TO_HARTREE
         enthalpy = energy + zpe + 0.0038
         entropy = 2.4e-4 + 1e-5 * n
@@ -221,13 +241,18 @@ def stub_result(bundle: JobBundle, started_at: datetime) -> Result:
             temperature_k=calc.value("temperature_k"), pressure_pa=calc.value("pressure_pa"),
             zpe_hartree=zpe, enthalpy_hartree=enthalpy,
             gibbs_hartree=enthalpy - calc.value("temperature_k") * entropy,
-            entropy_hartree_per_k=entropy, point_group="C1", symmetry_number=1)
+            entropy_hartree_per_k=entropy, point_group="C1", symmetry_number=1,
+            excluded_imaginary_cm1=freqs[0] if calc.task is Task.TS else None)
+    blocks = _stub_path_blocks(bundle, energy, rng)
+    if calc.task is Task.SCAN:
+        energy = max(p.energy_hartree for p in blocks["scan"].points)
 
-    optimised = calc.task in (Task.OPT, Task.OPT_FREQ)
+    optimised = calc.task in (Task.OPT, Task.OPT_FREQ, Task.TS)
     provenance = Provenance(
         workbench_version=_version(), engine_versions={STUB_ENGINE_KEY: STUB_NOTICE},
         image=bundle.image, task=calc.task, settings=calc.settings,
-        settings_uv_vis=calc.uv_vis, settings_nmr=calc.nmr, device="cpu", gpu=None,
+        settings_uv_vis=calc.uv_vis, settings_nmr=calc.nmr, settings_ts=calc.ts,
+        settings_scan=calc.scan, device="cpu", gpu=None,
         gpu_mode=None, molecule_hash=molecule.content_hash, target=bundle.target,
         route=bundle.route, actor=bundle.actor, started_at=started_at,
         finished_at=datetime.now(UTC))
@@ -243,7 +268,72 @@ def stub_result(bundle: JobBundle, started_at: datetime) -> Result:
         optimisation_converged=True if optimised else None,
         excited_states=_stub_excited_states(bundle, energy) if calc.uv_vis is not None else None,
         nmr=_stub_nmr(bundle, energy) if calc.nmr is not None else None,
-        provenance=provenance)
+        provenance=provenance, **blocks)
+
+
+def _stub_path_blocks(bundle: JobBundle, energy: float, rng: random.Random) -> dict:
+    """The stand-in search and IRC of a ts job, or the stand-in scan of a scan job. The
+    structures are the job's own structure, because no calculation moves an atom."""
+    from ..chem.compare import bond_set, fragment_formulas
+    from ..core.paths import scan_guess_1d, scan_saddles_2d, serpentine
+    from ..runner.scan import scan_coordinates
+
+    molecule, calc = bundle.molecule, bundle.calculation
+    if calc.task is Task.TS:
+        steps = tuple(OptimisationStep(step=i, energy_hartree=energy - 0.002 / i,
+                                       max_gradient_hartree_per_bohr=0.02 / i,
+                                       rms_gradient_hartree_per_bohr=0.01 / i)
+                      for i in (1, 2, 3))
+        search = TsSearch(guess_molecule_hash=molecule.content_hash, guess_imaginary_count=1,
+                          guess_lowest_frequencies_cm1=(-900.0, 300.0, 450.0), converged=True,
+                          restarts=0, trajectory=steps, hessian_route="file")
+        if not calc.ts["irc"].value or len(molecule.elements) < 2:
+            return {"ts_search": search}
+        coords = molecule.coordinates_angstrom
+        names = fragment_formulas(molecule.elements, coords)
+        bonds = tuple(sorted(bond_set(molecule.elements, coords)))
+        drop = (round(rng.uniform(0.03, 0.06), 6), round(rng.uniform(0.01, 0.03), 6))
+        points, ends = [], []
+        for direction, fall in zip(("forward", "backward"), drop, strict=True):
+            for k in range(4):
+                points.append(IrcPoint(direction=direction, path_bohr_amu=0.5 * k,
+                                       energy_hartree=energy - fall * k / 3,
+                                       coordinates_angstrom=coords))
+            ends.append(IrcEnd(direction=direction, last_energy_hartree=energy - fall,
+                               optimised=molecule, optimised_energy_hartree=energy - fall - 1e-4,
+                               optimisation_converged=True, fragments=names, bonds=bonds))
+        return {"ts_search": search,
+                "irc": Irc(points=tuple(points), ends=tuple(ends), evaluations=24,
+                           topology_step=True)}
+    if calc.task is Task.SCAN:
+        coordinates = scan_coordinates(calc.scan)
+        shape = tuple(len(c.values) for c in coordinates)
+        order = serpentine(shape)
+
+        def bump(index) -> float:
+            # A maximum along the first coordinate and, with two, a minimum along the second,
+            # so a two-coordinate grid has a saddle point at its centre.
+            return energy + sum((0.01 if k == 0 else -0.01) * math.sin(math.pi * i / (n - 1))
+                                for k, (i, n) in enumerate(zip(index, shape, strict=True)))
+
+        points = tuple(ScanPoint(grid_index=index, targets=tuple(
+            c.values[i] for c, i in zip(coordinates, index, strict=True)),
+            achieved=tuple(c.values[i] for c, i in zip(coordinates, index, strict=True)),
+            energy_hartree=bump(index), converged=True, steps=4,
+            coordinates_angstrom=molecule.coordinates_angstrom) for index in order)
+        position = {p.grid_index: k for k, p in enumerate(points)}
+        if len(shape) == 1:
+            guess, warning = scan_guess_1d([p.energy_hartree for p in sorted(
+                points, key=lambda p: p.grid_index)])
+            return {"scan": Scan(coordinates=coordinates, points=points,
+                                 guess_point=position[(guess,)], guess_warning=warning)}
+        grid = [[points[position[(i, j)]].energy_hartree for j in range(shape[1])]
+                for i in range(shape[0])]
+        saddles = tuple(position[s] for s in scan_saddles_2d(grid))
+        return {"scan": Scan(coordinates=coordinates, points=points,
+                             guess_point=saddles[0] if saddles else None,
+                             guess_warning=None, saddle_points=saddles)}
+    return {}
 
 
 # A script job on the demonstration target: no script runs, and the stand-in result says so.

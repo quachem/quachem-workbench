@@ -31,11 +31,13 @@ from ..api.models import (
     TargetOut,
 )
 from ..api.molecules import FragmentOut
+from ..api.ts import ScanOut, TsOut
 from ..core.bundle import JobBundle
 from ..core.molecule import Molecule
 from ..core.prepare_result import PreparationResult
 from ..core.protein import ProteinSystem
 from ..core.qmmm_result import QmmmResult
+from ..core.reaction_sets import BarrierTable
 from ..core.result import Result
 from ..core.script_result import OutputFile, Reported, ScriptResult
 from ..core.validation_status import UnvalidatedCapability
@@ -211,6 +213,20 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
     # A job's spectrum file: written to path, or printed and given in text when path is null.
     _document("qcw.spectrum.v1", job_id=(str, ...), kind=(Literal["uv-vis", "ir"], ...),
               format_=(Literal["csv", "jcamp"], Field(alias="format")),
+              path=(str | None, ...), bytes=(int, ...), text=(str | None, ...)),
+    # A ts job's saddle point (GET /jobs/{job_id}/ts) and a scan job's points
+    # (GET /jobs/{job_id}/scan).
+    _document("qcw.ts.v1", job_id=(str, ...), ts=(TsOut, ...)),
+    # A reaction set's barrier table (GET /sets/{set_id}/reaction) and a dry run's roles.
+    _document("qcw.barrier.v1", set_id=(str, ...), table=(BarrierTable, ...)),
+    _document("qcw.reaction-plan.v1", molecules=(list[dict[str, Any]], ...)),
+    _document("qcw.reaction-choices.v1", set_id=(str, ...), choices=(dict[str, Any], ...)),
+    _document("qcw.scan.v1", job_id=(str, ...), scan=(ScanOut, ...)),
+    # A file of a ts or scan job: the IRC path, a mode animation, the scan as CSV or a scan
+    # point's structure; written to path, or printed and given in text when path is null.
+    _document("qcw.ts-file.v1", job_id=(str, ...),
+              kind=(Literal["irc", "mode", "scan", "scan-point"], ...),
+              format_=(Literal["csv", "xyz"], Field(alias="format")),
               path=(str | None, ...), bytes=(int, ...), text=(str | None, ...)),
     # The NMR commands (cli/nmr_cmds.py): the documents of the API routes they call.
     _document("qcw.nmr-shifts.v1", job_id=(str, ...), shifts=(dict[str, Any], ...)),

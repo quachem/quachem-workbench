@@ -702,6 +702,141 @@
         "title": "Band",
         "type": "object"
       },
+      "BarrierTable": {
+        "additionalProperties": false,
+        "properties": {
+          "choices": {
+            "$ref": "#/components/schemas/Choices"
+          },
+          "connection": {
+            "$ref": "#/components/schemas/Connection"
+          },
+          "diagram": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DiagramLevel"
+            },
+            "title": "Diagram",
+            "type": "array"
+          },
+          "diagram_quantity": {
+            "anyOf": [
+              {
+                "enum": [
+                  "E",
+                  "G (RRHO)",
+                  "G (quasi-RRHO)"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diagram Quantity"
+          },
+          "imaginary_cm1": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imaginary Cm1"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/MemberRow"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "methods_sentences": {
+            "default": "",
+            "title": "Methods Sentences",
+            "type": "string"
+          },
+          "notes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "pressure_pa": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pressure Pa"
+          },
+          "rates": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Rate"
+            },
+            "title": "Rates",
+            "type": "array"
+          },
+          "refusal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refusal"
+          },
+          "rows": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/EnergyRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "set_id": {
+            "title": "Set Id",
+            "type": "string"
+          },
+          "temperature_k": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temperature K"
+          },
+          "warnings": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "set_id",
+          "choices",
+          "members",
+          "connection"
+        ],
+        "title": "BarrierTable",
+        "type": "object"
+      },
       "BasisCheckIn": {
         "additionalProperties": false,
         "properties": {
@@ -1032,6 +1167,37 @@
           "looks_like_name"
         ],
         "title": "CheckOut",
+        "type": "object"
+      },
+      "Choices": {
+        "additionalProperties": false,
+        "description": "The researcher's display choices for a reaction set.",
+        "properties": {
+          "standard_state": {
+            "default": "1atm",
+            "enum": [
+              "1atm",
+              "1M"
+            ],
+            "title": "Standard State",
+            "type": "string"
+          },
+          "thermo": {
+            "default": "rrho",
+            "enum": [
+              "rrho",
+              "qrrho"
+            ],
+            "title": "Thermo",
+            "type": "string"
+          },
+          "wigner": {
+            "default": false,
+            "title": "Wigner",
+            "type": "boolean"
+          }
+        },
+        "title": "Choices",
         "type": "object"
       },
       "Citation": {
@@ -1507,6 +1673,51 @@
         "title": "ConformerSettings",
         "type": "object"
       },
+      "Connection": {
+        "additionalProperties": false,
+        "properties": {
+          "backward": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EndComparison"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "forward": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EndComparison"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "verdict": {
+            "enum": [
+              "connects",
+              "differs",
+              "partly checked",
+              "not checked"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "verdict",
+          "text"
+        ],
+        "title": "Connection",
+        "type": "object"
+      },
       "ConnectionOut": {
         "description": "The connection state of a remote target (spec section 3, interface requirements). The\ninterface shows summary with a colour, an icon and a label, and message as the tooltip\nthat says what happens next.",
         "properties": {
@@ -1764,6 +1975,37 @@
           "molblock"
         ],
         "title": "DepictOut",
+        "type": "object"
+      },
+      "DiagramLevel": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "relative_kj": {
+            "title": "Relative Kj",
+            "type": "number"
+          },
+          "role": {
+            "enum": [
+              "reactant",
+              "product",
+              "ts",
+              "reactant-complex",
+              "product-complex"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "label",
+          "relative_kj"
+        ],
+        "title": "DiagramLevel",
         "type": "object"
       },
       "EditHistory": {
@@ -2024,6 +2266,141 @@
           "enabled"
         ],
         "title": "EnabledIn",
+        "type": "object"
+      },
+      "EndComparison": {
+        "additionalProperties": false,
+        "properties": {
+          "compared_with": {
+            "enum": [
+              "reactant",
+              "product"
+            ],
+            "title": "Compared With",
+            "type": "string"
+          },
+          "job_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Job Ids",
+            "type": "array"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "rmsd_angstrom": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Rmsd Angstrom",
+            "type": "array"
+          },
+          "same_bonding": {
+            "title": "Same Bonding",
+            "type": "boolean"
+          },
+          "unmatched_end": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unmatched End",
+            "type": "array"
+          },
+          "unmatched_reference": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unmatched Reference",
+            "type": "array"
+          }
+        },
+        "required": [
+          "same_bonding",
+          "compared_with",
+          "job_ids",
+          "rmsd_angstrom",
+          "unmatched_end",
+          "unmatched_reference"
+        ],
+        "title": "EndComparison",
+        "type": "object"
+      },
+      "EnergyRow": {
+        "additionalProperties": false,
+        "description": "One quantity's barriers in kJ/mol; views convert to kcal/mol.",
+        "properties": {
+          "forward_from_complex_kj": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forward From Complex Kj"
+          },
+          "forward_kj": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forward Kj"
+          },
+          "quantity": {
+            "enum": [
+              "E",
+              "E+ZPE",
+              "H",
+              "G (RRHO)",
+              "G (quasi-RRHO)"
+            ],
+            "title": "Quantity",
+            "type": "string"
+          },
+          "reaction_kj": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reaction Kj"
+          },
+          "reverse_kj": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reverse Kj"
+          }
+        },
+        "required": [
+          "quantity",
+          "forward_kj",
+          "reverse_kj",
+          "reaction_kj"
+        ],
+        "title": "EnergyRow",
         "type": "object"
       },
       "EngineEnvironment": {
@@ -2893,6 +3270,8 @@
               "ground_state_unstable",
               "engine_version_unsupported",
               "qmmm_setup_invalid",
+              "ts_search_not_converged",
+              "scan_not_converged",
               "nmr_not_converged"
             ],
             "title": "Reason",
@@ -3748,6 +4127,368 @@
         "title": "IrTraceIn",
         "type": "object"
       },
+      "Irc": {
+        "additionalProperties": false,
+        "description": "The intrinsic reaction coordinate from the saddle point in both directions (geomeTRIC\nirc=True), and the optimised structure at each end.",
+        "properties": {
+          "ends": {
+            "description": "The forward end, then the backward end.",
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "$ref": "#/components/schemas/IrcEnd"
+              },
+              {
+                "$ref": "#/components/schemas/IrcEnd"
+              }
+            ],
+            "title": "Ends",
+            "type": "array"
+          },
+          "evaluations": {
+            "minimum": 0.0,
+            "title": "Evaluations",
+            "type": "integer"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/IrcPoint"
+            },
+            "title": "Points",
+            "type": "array"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
+          "topology_step": {
+            "description": "True when the runner built the molecule's topology before the IRC, which geomeTRIC 1.1.1 needs with a custom engine.",
+            "title": "Topology Step",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "points",
+          "ends",
+          "evaluations",
+          "topology_step"
+        ],
+        "title": "Irc",
+        "type": "object"
+      },
+      "IrcEnd": {
+        "additionalProperties": false,
+        "properties": {
+          "bonds": {
+            "description": "0-based bonds of the same structure.",
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            },
+            "title": "Bonds",
+            "type": "array"
+          },
+          "direction": {
+            "enum": [
+              "forward",
+              "backward"
+            ],
+            "title": "Direction",
+            "type": "string"
+          },
+          "fragments": {
+            "description": "Formulas of the fragments of the optimised end, or of the last IRC point.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Fragments",
+            "type": "array"
+          },
+          "last_energy_hartree": {
+            "title": "Last Energy Hartree",
+            "type": "number"
+          },
+          "optimisation_converged": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Optimisation Converged"
+          },
+          "optimised": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Molecule"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "optimised_energy_hartree": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Optimised Energy Hartree"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          }
+        },
+        "required": [
+          "direction",
+          "last_energy_hartree",
+          "optimised",
+          "optimised_energy_hartree",
+          "optimisation_converged",
+          "fragments",
+          "bonds"
+        ],
+        "title": "IrcEnd",
+        "type": "object"
+      },
+      "IrcEndOut": {
+        "properties": {
+          "bonds": {
+            "description": "0-based bonds of the end's structure.",
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            },
+            "title": "Bonds",
+            "type": "array"
+          },
+          "direction": {
+            "enum": [
+              "forward",
+              "backward"
+            ],
+            "title": "Direction",
+            "type": "string"
+          },
+          "fragments": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Fragments",
+            "type": "array"
+          },
+          "optimisation_converged": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Optimisation Converged"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
+          "relative_kj_mol": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The optimised end's energy relative to the saddle point; null when the end was not optimised.",
+            "title": "Relative Kj Mol"
+          }
+        },
+        "required": [
+          "direction",
+          "fragments",
+          "bonds",
+          "relative_kj_mol",
+          "optimisation_converged",
+          "problem"
+        ],
+        "title": "IrcEndOut",
+        "type": "object"
+      },
+      "IrcOut": {
+        "properties": {
+          "ends": {
+            "items": {
+              "$ref": "#/components/schemas/IrcEndOut"
+            },
+            "title": "Ends",
+            "type": "array"
+          },
+          "evaluations": {
+            "title": "Evaluations",
+            "type": "integer"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/IrcPointOut"
+            },
+            "title": "Points",
+            "type": "array"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          }
+        },
+        "required": [
+          "points",
+          "ends",
+          "evaluations",
+          "problem"
+        ],
+        "title": "IrcOut",
+        "type": "object"
+      },
+      "IrcPoint": {
+        "additionalProperties": false,
+        "properties": {
+          "coordinates_angstrom": {
+            "items": {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            "title": "Coordinates Angstrom",
+            "type": "array"
+          },
+          "direction": {
+            "enum": [
+              "forward",
+              "backward"
+            ],
+            "title": "Direction",
+            "type": "string"
+          },
+          "energy_hartree": {
+            "title": "Energy Hartree",
+            "type": "number"
+          },
+          "path_bohr_amu": {
+            "description": "Mass-weighted distance from the saddle point along this direction, in bohr amu^1/2.",
+            "minimum": 0.0,
+            "title": "Path Bohr Amu",
+            "type": "number"
+          }
+        },
+        "required": [
+          "direction",
+          "path_bohr_amu",
+          "energy_hartree",
+          "coordinates_angstrom"
+        ],
+        "title": "IrcPoint",
+        "type": "object"
+      },
+      "IrcPointOut": {
+        "properties": {
+          "direction": {
+            "enum": [
+              "forward",
+              "backward"
+            ],
+            "title": "Direction",
+            "type": "string"
+          },
+          "index": {
+            "description": "The point's index in the result's irc.points.",
+            "title": "Index",
+            "type": "integer"
+          },
+          "relative_kj_mol": {
+            "description": "Energy relative to the saddle point.",
+            "title": "Relative Kj Mol",
+            "type": "number"
+          },
+          "signed_path_bohr_amu": {
+            "description": "Mass-weighted distance from the saddle point, negative along the backward direction.",
+            "title": "Signed Path Bohr Amu",
+            "type": "number"
+          }
+        },
+        "required": [
+          "direction",
+          "signed_path_bohr_amu",
+          "relative_kj_mol",
+          "index"
+        ],
+        "title": "IrcPointOut",
+        "type": "object"
+      },
       "IsomerGroup": {
         "properties": {
           "conditions": {
@@ -4447,6 +5188,8 @@
                   "ground_state_unstable",
                   "engine_version_unsupported",
                   "qmmm_setup_invalid",
+                  "ts_search_not_converged",
+                  "scan_not_converged",
                   "nmr_not_converged"
                 ],
                 "type": "string"
@@ -4984,6 +5727,71 @@
           "value_ppm"
         ],
         "title": "MeasuredShiftIn",
+        "type": "object"
+      },
+      "MemberRow": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "energy_hartree": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Energy Hartree"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "reactant",
+              "product",
+              "ts",
+              "reactant-complex",
+              "product-complex"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "stationary_point": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stationary Point"
+          }
+        },
+        "required": [
+          "job_id",
+          "name",
+          "role",
+          "count",
+          "state",
+          "stationary_point",
+          "energy_hartree"
+        ],
+        "title": "MemberRow",
         "type": "object"
       },
       "MethodOut": {
@@ -7358,7 +8166,7 @@
             "title": "Rms Gradient Hartree Per Bohr"
           },
           "stage": {
-            "description": "scf: the SCF on the starting structure. optimisation: the geometry optimisation; without a step, its first SCF and gradient are under way. final_scf: the SCF on the optimised structure. hessian: the Hessian of a frequency calculation. ir_intensities: the dipole derivatives that give the IR intensities. excited_states: the UV-Vis step's SCF and excited states. script: a script job's script is running.",
+            "description": "scf: the SCF on the starting structure. optimisation: the geometry optimisation; without a step, its first SCF and gradient are under way. final_scf: the SCF on the optimised structure. hessian: the Hessian of a frequency calculation. ir_intensities: the dipole derivatives that give the IR intensities. excited_states: the UV-Vis step's SCF and excited states. script: a script job's script is running. ts_hessian: the Hessian at a transition-state guess. ts_search: the transition-state search, with steps like an optimisation. irc: the reaction path from the saddle point in both directions. irc_ends: the optimisations of the path's two ends. scan: a relaxed scan.",
             "enum": [
               "scf",
               "optimisation",
@@ -7367,7 +8175,12 @@
               "ir_intensities",
               "excited_states",
               "nmr",
-              "script"
+              "script",
+              "ts_hessian",
+              "ts_search",
+              "irc",
+              "irc_ends",
+              "scan"
             ],
             "title": "Stage",
             "type": "string"
@@ -8003,6 +8816,34 @@
               }
             ],
             "title": "Settings Nmr"
+          },
+          "settings_scan": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/ResolvedSetting"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Settings Scan"
+          },
+          "settings_ts": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/ResolvedSetting"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Settings Ts"
           },
           "settings_uv_vis": {
             "anyOf": [
@@ -8882,6 +9723,207 @@
           "charge"
         ],
         "title": "QmmmSetup",
+        "type": "object"
+      },
+      "Rate": {
+        "additionalProperties": false,
+        "properties": {
+          "direction": {
+            "enum": [
+              "forward",
+              "reverse"
+            ],
+            "title": "Direction",
+            "type": "string"
+          },
+          "half_life_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Half Life S"
+          },
+          "k": {
+            "title": "K",
+            "type": "number"
+          },
+          "kappa": {
+            "title": "Kappa",
+            "type": "number"
+          },
+          "unit": {
+            "enum": [
+              "s^-1",
+              "L mol^-1 s^-1"
+            ],
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "direction",
+          "k",
+          "unit",
+          "half_life_s",
+          "kappa"
+        ],
+        "title": "Rate",
+        "type": "object"
+      },
+      "ReactionAnnotationsIn": {
+        "additionalProperties": false,
+        "properties": {
+          "standard_state": {
+            "default": "1atm",
+            "enum": [
+              "1atm",
+              "1M"
+            ],
+            "title": "Standard State",
+            "type": "string"
+          },
+          "thermo": {
+            "default": "rrho",
+            "enum": [
+              "rrho",
+              "qrrho"
+            ],
+            "title": "Thermo",
+            "type": "string"
+          },
+          "unit": {
+            "default": "kj",
+            "enum": [
+              "kj",
+              "kcal"
+            ],
+            "title": "Unit",
+            "type": "string"
+          },
+          "wigner": {
+            "default": false,
+            "title": "Wigner",
+            "type": "boolean"
+          }
+        },
+        "title": "ReactionAnnotationsIn",
+        "type": "object"
+      },
+      "ReactionAnnotationsOut": {
+        "properties": {
+          "standard_state": {
+            "enum": [
+              "1atm",
+              "1M"
+            ],
+            "title": "Standard State",
+            "type": "string"
+          },
+          "thermo": {
+            "enum": [
+              "rrho",
+              "qrrho"
+            ],
+            "title": "Thermo",
+            "type": "string"
+          },
+          "unit": {
+            "enum": [
+              "kj",
+              "kcal"
+            ],
+            "title": "Unit",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "wigner": {
+            "title": "Wigner",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "thermo",
+          "standard_state",
+          "wigner",
+          "unit",
+          "updated_at"
+        ],
+        "title": "ReactionAnnotationsOut",
+        "type": "object"
+      },
+      "ReactionSetIn": {
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "items": {
+              "type": "string"
+            },
+            "title": "After",
+            "type": "array"
+          },
+          "files": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "XYZ files the job file names with xyz_file, keyed by that name.",
+            "title": "Files",
+            "type": "object"
+          },
+          "input_toml": {
+            "description": "A job file whose [calculation] has no task and whose molecules each carry a role.",
+            "maxLength": 1000000,
+            "minLength": 1,
+            "title": "Input Toml",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "priority": {
+            "default": 0,
+            "maximum": 1000.0,
+            "minimum": -1000.0,
+            "title": "Priority",
+            "type": "integer"
+          },
+          "project": {
+            "description": "The project's name or ID.",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Project",
+            "type": "string"
+          },
+          "target": {
+            "default": "local",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project",
+          "name",
+          "input_toml"
+        ],
+        "title": "ReactionSetIn",
         "type": "object"
       },
       "RebuildOut": {
@@ -9768,6 +10810,16 @@
             "title": "Ground State Complete",
             "type": "boolean"
           },
+          "irc": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Irc"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "job_id": {
             "title": "Job Id",
             "type": "string"
@@ -9853,6 +10905,16 @@
             "title": "Result Id",
             "type": "string"
           },
+          "scan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Scan"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "scf_converged": {
             "anyOf": [
               {
@@ -9902,6 +10964,16 @@
               }
             ],
             "title": "Thermochemistry Warning"
+          },
+          "ts_search": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TsSearch"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "vibrations": {
             "anyOf": [
@@ -10231,6 +11303,364 @@
           "published"
         ],
         "title": "ScaleFactorsOut",
+        "type": "object"
+      },
+      "Scan": {
+        "additionalProperties": false,
+        "description": "A relaxed scan: one constrained optimisation per grid point, in visiting order.",
+        "properties": {
+          "coordinates": {
+            "items": {
+              "$ref": "#/components/schemas/ScanCoordinate"
+            },
+            "maxItems": 2,
+            "minItems": 1,
+            "title": "Coordinates",
+            "type": "array"
+          },
+          "guess_point": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Index into points of the guess.",
+            "title": "Guess Point"
+          },
+          "guess_warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guess Warning"
+          },
+          "points": {
+            "description": "In visiting (serpentine) order.",
+            "items": {
+              "$ref": "#/components/schemas/ScanPoint"
+            },
+            "title": "Points",
+            "type": "array"
+          },
+          "saddle_points": {
+            "default": [],
+            "description": "Two-coordinate scans: indices into points of the discrete saddle points, lowest first.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Saddle Points",
+            "type": "array"
+          }
+        },
+        "required": [
+          "coordinates",
+          "points",
+          "guess_point",
+          "guess_warning"
+        ],
+        "title": "Scan",
+        "type": "object"
+      },
+      "ScanCoordinate": {
+        "additionalProperties": false,
+        "properties": {
+          "atoms": {
+            "description": "1-based atom numbers.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Atoms",
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "distance",
+              "angle",
+              "dihedral"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "unit": {
+            "enum": [
+              "angstrom",
+              "degree"
+            ],
+            "title": "Unit",
+            "type": "string"
+          },
+          "values": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "atoms",
+          "values",
+          "unit"
+        ],
+        "title": "ScanCoordinate",
+        "type": "object"
+      },
+      "ScanCoordinateOut": {
+        "properties": {
+          "atoms": {
+            "description": "1-based atom numbers.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Atoms",
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "distance",
+              "angle",
+              "dihedral"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "unit": {
+            "enum": [
+              "angstrom",
+              "degree"
+            ],
+            "title": "Unit",
+            "type": "string"
+          },
+          "values": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "atoms",
+          "values",
+          "unit"
+        ],
+        "title": "ScanCoordinateOut",
+        "type": "object"
+      },
+      "ScanOut": {
+        "properties": {
+          "coordinates": {
+            "items": {
+              "$ref": "#/components/schemas/ScanCoordinateOut"
+            },
+            "title": "Coordinates",
+            "type": "array"
+          },
+          "guess_point": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Index into points of the guess.",
+            "title": "Guess Point"
+          },
+          "guess_warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guess Warning"
+          },
+          "points": {
+            "description": "In visiting order.",
+            "items": {
+              "$ref": "#/components/schemas/ScanPointOut"
+            },
+            "title": "Points",
+            "type": "array"
+          },
+          "saddle_points": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Saddle Points",
+            "type": "array"
+          }
+        },
+        "required": [
+          "coordinates",
+          "points",
+          "guess_point",
+          "guess_warning",
+          "saddle_points"
+        ],
+        "title": "ScanOut",
+        "type": "object"
+      },
+      "ScanPoint": {
+        "additionalProperties": false,
+        "properties": {
+          "achieved": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Achieved"
+          },
+          "converged": {
+            "title": "Converged",
+            "type": "boolean"
+          },
+          "coordinates_angstrom": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coordinates Angstrom"
+          },
+          "energy_hartree": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Energy Hartree"
+          },
+          "grid_index": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Grid Index",
+            "type": "array"
+          },
+          "steps": {
+            "minimum": 0.0,
+            "title": "Steps",
+            "type": "integer"
+          },
+          "targets": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Targets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "grid_index",
+          "targets",
+          "achieved",
+          "energy_hartree",
+          "converged",
+          "steps",
+          "coordinates_angstrom"
+        ],
+        "title": "ScanPoint",
+        "type": "object"
+      },
+      "ScanPointOut": {
+        "properties": {
+          "achieved": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Achieved"
+          },
+          "converged": {
+            "title": "Converged",
+            "type": "boolean"
+          },
+          "grid_index": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Grid Index",
+            "type": "array"
+          },
+          "relative_kj_mol": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Energy relative to the lowest converged point; null for a point without an energy.",
+            "title": "Relative Kj Mol"
+          },
+          "targets": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Targets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "grid_index",
+          "targets",
+          "achieved",
+          "relative_kj_mol",
+          "converged"
+        ],
+        "title": "ScanPointOut",
         "type": "object"
       },
       "ScriptFailure": {
@@ -11051,6 +12481,17 @@
           },
           "set_id": {
             "title": "Set Id",
+            "type": "string"
+          },
+          "set_kind": {
+            "default": "plain",
+            "description": "nmr for an NMR set of candidates and conformers, reaction for a reaction set whose barrier table GET /sets/{set_id}/reaction serves, plain otherwise.",
+            "enum": [
+              "plain",
+              "nmr",
+              "reaction"
+            ],
+            "title": "Set Kind",
             "type": "string"
           }
         },
@@ -12814,7 +14255,9 @@
           "single-point",
           "opt",
           "freq",
-          "opt-freq"
+          "opt-freq",
+          "ts",
+          "scan"
         ],
         "title": "Task",
         "type": "string"
@@ -12830,6 +14273,18 @@
           "entropy_hartree_per_k": {
             "title": "Entropy Hartree Per K",
             "type": "number"
+          },
+          "excluded_imaginary_cm1": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The imaginary frequency (cm^-1, negative) left out of the vibrational terms at a first-order saddle point in a ts job; null otherwise.",
+            "title": "Excluded Imaginary Cm1"
           },
           "gibbs_hartree": {
             "description": "Absolute Gibbs energy G = H - TS, including the electronic energy E0.",
@@ -12992,6 +14447,230 @@
           "kind"
         ],
         "title": "TraceIn",
+        "type": "object"
+      },
+      "TsFromScanIn": {
+        "additionalProperties": false,
+        "properties": {
+          "irc": {
+            "default": true,
+            "title": "Irc",
+            "type": "boolean"
+          },
+          "point": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "0-based index into the scan's points; the scan's guess when null.",
+            "title": "Point"
+          },
+          "priority": {
+            "default": 0,
+            "maximum": 1000.0,
+            "minimum": -1000.0,
+            "title": "Priority",
+            "type": "integer"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          }
+        },
+        "title": "TsFromScanIn",
+        "type": "object"
+      },
+      "TsOut": {
+        "description": "A ts job's saddle point, its search and its IRC.",
+        "properties": {
+          "converged": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Converged"
+          },
+          "guess_imaginary_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guess Imaginary Count"
+          },
+          "imaginary_cm1": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The largest imaginary frequency, as a negative number; null without one.",
+            "title": "Imaginary Cm1"
+          },
+          "irc": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IrcOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the structure is not a transition state.",
+            "title": "Message"
+          },
+          "standalone_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Standalone Note"
+          },
+          "stationary_point": {
+            "anyOf": [
+              {
+                "enum": [
+                  "minimum",
+                  "first-order saddle",
+                  "higher-order saddle",
+                  "not stationary"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the job has no frequencies, for example after a failed search.",
+            "title": "Stationary Point"
+          },
+          "trajectory": {
+            "items": {
+              "$ref": "#/components/schemas/OptimisationStep"
+            },
+            "title": "Trajectory",
+            "type": "array"
+          }
+        },
+        "required": [
+          "stationary_point",
+          "imaginary_cm1",
+          "message",
+          "guess_imaginary_count",
+          "trajectory",
+          "converged",
+          "irc",
+          "standalone_note"
+        ],
+        "title": "TsOut",
+        "type": "object"
+      },
+      "TsSearch": {
+        "additionalProperties": false,
+        "description": "A transition-state search: what the analytic Hessian showed at the guess, and the steps\ngeomeTRIC took (transition=True) to the saddle point.",
+        "properties": {
+          "converged": {
+            "title": "Converged",
+            "type": "boolean"
+          },
+          "guess_imaginary_count": {
+            "description": "Imaginary frequencies of the projected Hessian at the guess.",
+            "minimum": 0.0,
+            "title": "Guess Imaginary Count",
+            "type": "integer"
+          },
+          "guess_lowest_frequencies_cm1": {
+            "description": "The three lowest frequencies at the guess, imaginary ones negative.",
+            "items": {
+              "type": "number"
+            },
+            "title": "Guess Lowest Frequencies Cm1",
+            "type": "array"
+          },
+          "guess_molecule_hash": {
+            "title": "Guess Molecule Hash",
+            "type": "string"
+          },
+          "guess_source": {
+            "default": "structure",
+            "enum": [
+              "structure",
+              "interpolation"
+            ],
+            "title": "Guess Source",
+            "type": "string"
+          },
+          "hessian_route": {
+            "description": "file: the runner's analytic Hessian at the guess, passed to geomeTRIC as a file; pyscf: PySCF computed it for geomeTRIC.",
+            "enum": [
+              "file",
+              "pyscf"
+            ],
+            "title": "Hessian Route",
+            "type": "string"
+          },
+          "restarts": {
+            "description": "Searches restarted with a new analytic Hessian.",
+            "minimum": 0.0,
+            "title": "Restarts",
+            "type": "integer"
+          },
+          "trajectory": {
+            "items": {
+              "$ref": "#/components/schemas/OptimisationStep"
+            },
+            "title": "Trajectory",
+            "type": "array"
+          }
+        },
+        "required": [
+          "guess_molecule_hash",
+          "guess_imaginary_count",
+          "guess_lowest_frequencies_cm1",
+          "converged",
+          "restarts",
+          "trajectory",
+          "hessian_route"
+        ],
+        "title": "TsSearch",
         "type": "object"
       },
       "UnvalidatedCapability": {
@@ -13453,8 +15132,50 @@
             "title": "Is Minimum",
             "type": "boolean"
           },
+          "normal_modes": {
+            "anyOf": [
+              {
+                "items": {
+                  "items": {
+                    "maxItems": 3,
+                    "minItems": 3,
+                    "prefixItems": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ],
+                    "type": "array"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Normal Modes"
+          },
           "residual_gradient": {
             "$ref": "#/components/schemas/ResidualGradient"
+          },
+          "stationary_point": {
+            "description": "Minimum, first-order saddle, higher-order saddle, or not stationary (core/\nstationary.py). Only a first-order saddle is presented as a transition state.",
+            "enum": [
+              "minimum",
+              "first-order saddle",
+              "higher-order saddle",
+              "not stationary"
+            ],
+            "readOnly": true,
+            "title": "Stationary Point",
+            "type": "string"
           }
         },
         "required": [
@@ -13462,7 +15183,8 @@
           "ir_intensities_km_mol",
           "residual_gradient",
           "imaginary_count",
-          "is_minimum"
+          "is_minimum",
+          "stationary_point"
         ],
         "title": "Vibrations",
         "type": "object"
@@ -18472,6 +20194,183 @@
         "summary": "Save Job Ir Annotations"
       }
     },
+    "/api/v1/jobs/{job_id}/irc": {
+      "get": {
+        "description": "A ts job's IRC path as a file. 404 when the job has no IRC path.",
+        "operationId": "job_irc",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "csv: one row per point from the backward end to the forward end; xyz: the same points as frames.",
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "csv",
+              "description": "csv: one row per point from the backward end to the forward end; xyz: the same points as frames.",
+              "enum": [
+                "csv",
+                "xyz"
+              ],
+              "title": "Format",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+            "in": "header",
+            "name": "X-QCW-Session-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+              "title": "X-Qcw-Session-Key"
+            }
+          },
+          {
+            "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+            "in": "header",
+            "name": "X-QCW-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+              "maxLength": 100,
+              "pattern": "^[ -~]{1,100}$",
+              "title": "X-Qcw-Actor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The file's text."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request carries no valid credential."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "A project, job, job set, target or editor session named in the request does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The operation is not possible in the current state, or the project already exists."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request, its job input, a structure or a setting is not valid."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Job Irc"
+      }
+    },
     "/api/v1/jobs/{job_id}/job-script": {
       "get": {
         "description": "The batch script (Slurm) or launch script (SSH workstation) the workbench wrote for a\nremote job, as it was sent. 404 for a job that has not been sent to a remote target, and\nfor a job sent before the workbench kept its script.",
@@ -18606,6 +20505,193 @@
           }
         ],
         "summary": "Remote Job Script"
+      }
+    },
+    "/api/v1/jobs/{job_id}/mode": {
+      "get": {
+        "description": "A normal mode as a multi-frame XYZ animation, its largest atom displacement 0.3 Å. 404\nwhen the result has no normal modes or no mode of that index.",
+        "operationId": "job_mode",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "0-based index of the mode, in the order of the frequencies; 0 is the imaginary mode of a first-order saddle.",
+            "in": "query",
+            "name": "index",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "0-based index of the mode, in the order of the frequencies; 0 is the imaginary mode of a first-order saddle.",
+              "maximum": 100000,
+              "minimum": 0,
+              "title": "Index",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "frames",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 2,
+              "title": "Frames",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+            "in": "header",
+            "name": "X-QCW-Session-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+              "title": "X-Qcw-Session-Key"
+            }
+          },
+          {
+            "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+            "in": "header",
+            "name": "X-QCW-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+              "maxLength": 100,
+              "pattern": "^[ -~]{1,100}$",
+              "title": "X-Qcw-Actor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The file's text."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request carries no valid credential."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "A project, job, job set, target or editor session named in the request does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The operation is not possible in the current state, or the project already exists."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request, its job input, a structure or a setting is not valid."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Job Mode"
       }
     },
     "/api/v1/jobs/{job_id}/move": {
@@ -20815,6 +22901,323 @@
         "summary": "Job Scale Factors"
       }
     },
+    "/api/v1/jobs/{job_id}/scan": {
+      "get": {
+        "description": "A scan job's points with their energies relative to the lowest converged point, its\nguess and, for two coordinates, its saddle points. 404 for a job without a scan.",
+        "operationId": "job_scan",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+            "in": "header",
+            "name": "X-QCW-Session-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+              "title": "X-Qcw-Session-Key"
+            }
+          },
+          {
+            "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+            "in": "header",
+            "name": "X-QCW-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+              "maxLength": 100,
+              "pattern": "^[ -~]{1,100}$",
+              "title": "X-Qcw-Actor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request carries no valid credential."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "A project, job, job set, target or editor session named in the request does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The operation is not possible in the current state, or the project already exists."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request, its job input, a structure or a setting is not valid."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Job Scan"
+      }
+    },
+    "/api/v1/jobs/{job_id}/scan-csv": {
+      "get": {
+        "description": "A scan job's points as CSV, in grid order. 404 for a job without a scan.",
+        "operationId": "job_scan_csv",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+            "in": "header",
+            "name": "X-QCW-Session-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+              "title": "X-Qcw-Session-Key"
+            }
+          },
+          {
+            "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+            "in": "header",
+            "name": "X-QCW-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+              "maxLength": 100,
+              "pattern": "^[ -~]{1,100}$",
+              "title": "X-Qcw-Actor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The file's text."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request carries no valid credential."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "A project, job, job set, target or editor session named in the request does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The operation is not possible in the current state, or the project already exists."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request, its job input, a structure or a setting is not valid."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Job Scan Csv"
+      }
+    },
     "/api/v1/jobs/{job_id}/script": {
       "get": {
         "description": "A script job's script as the job runs it, with its device, its time limit and its input\nfiles by size and SHA-256. 409 for a calculation.",
@@ -21297,6 +23700,348 @@
           }
         ],
         "summary": "Job System"
+      }
+    },
+    "/api/v1/jobs/{job_id}/ts": {
+      "get": {
+        "description": "A ts job's saddle point: its classification, imaginary frequency, the search's steps and\nthe IRC path with energies relative to the saddle point in kJ/mol. 404 for a job that is\nnot a transition-state search; 409 when it has no result.",
+        "operationId": "job_ts",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+            "in": "header",
+            "name": "X-QCW-Session-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+              "title": "X-Qcw-Session-Key"
+            }
+          },
+          {
+            "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+            "in": "header",
+            "name": "X-QCW-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+              "maxLength": 100,
+              "pattern": "^[ -~]{1,100}$",
+              "title": "X-Qcw-Actor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request carries no valid credential."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "A project, job, job set, target or editor session named in the request does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The operation is not possible in the current state, or the project already exists."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request, its job input, a structure or a setting is not valid."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Job Ts"
+      }
+    },
+    "/api/v1/jobs/{job_id}/ts-from-scan": {
+      "post": {
+        "description": "Submit a transition-state search from a point of a finished scan (its guess by default),\nin the same project, at the scan's method and basis set with the ts job's own resolved\nsettings. 409 when the scan has not finished; 422 when the point did not converge.",
+        "operationId": "ts_from_scan",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+            "in": "header",
+            "name": "X-QCW-Session-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+              "title": "X-Qcw-Session-Key"
+            }
+          },
+          {
+            "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+            "in": "header",
+            "name": "X-QCW-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+              "maxLength": 100,
+              "pattern": "^[ -~]{1,100}$",
+              "title": "X-Qcw-Actor"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TsFromScanIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmissionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request carries no valid credential."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request is refused: a browser change without this service's Origin, or an operation the credential may not perform."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "A project, job, job set, target or editor session named in the request does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The operation is not possible in the current state, or the project already exists."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request, its job input, a structure or a setting is not valid."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use."
+          },
+          "507": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The storage holding the project is full."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Ts From Scan"
       }
     },
     "/api/v1/jobs/{job_id}/uv-vis-annotations": {
@@ -24583,6 +27328,183 @@
         "summary": "Submit Nmr Set"
       }
     },
+    "/api/v1/sets/reaction": {
+      "post": {
+        "description": "Submit a reaction set from one job file: each reactant, product and complex runs as\nopt-freq, and the transition-state guess as ts, all at the job file's level, named\n\"{set name}: {molecule name}\", in one job set of kind \"reaction\". 422 when [calculation]\nnames a task, when the file has no ts molecule or more than one, no reactant, or a molecule\nwithout a role.",
+        "operationId": "submit_reaction_set",
+        "parameters": [
+          {
+            "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+            "in": "header",
+            "name": "X-QCW-Session-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+              "title": "X-Qcw-Session-Key"
+            }
+          },
+          {
+            "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+            "in": "header",
+            "name": "X-QCW-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+              "maxLength": 100,
+              "pattern": "^[ -~]{1,100}$",
+              "title": "X-Qcw-Actor"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReactionSetIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmissionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request carries no valid credential."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request is refused: a browser change without this service's Origin, or an operation the credential may not perform."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "A project, job, job set, target or editor session named in the request does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The operation is not possible in the current state, or the project already exists."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request, its job input, a structure or a setting is not valid."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use."
+          },
+          "507": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The storage holding the project is full."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Submit Reaction Set"
+      }
+    },
     "/api/v1/sets/{set_id}": {
       "get": {
         "description": "A job set with its jobs in the order of their submission.",
@@ -25822,6 +28744,530 @@
           }
         ],
         "summary": "Set Paper Link"
+      }
+    },
+    "/api/v1/sets/{set_id}/reaction": {
+      "get": {
+        "description": "A reaction set's barrier table: its members, the forward, reverse and reaction energies\nin kJ/mol, the rates, the energy diagram, the verdict on the IRC's ends, and the reason when\nno barrier can be computed. Without query parameters it uses the choices saved with the set.\n404 for a set that is not a reaction set.",
+        "operationId": "set_reaction",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "set_id",
+            "required": true,
+            "schema": {
+              "title": "Set Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The Gibbs energy of the rates and the diagram; the saved choice when left out.",
+            "in": "query",
+            "name": "thermo",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "rrho",
+                    "qrrho"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The Gibbs energy of the rates and the diagram; the saved choice when left out.",
+              "title": "Thermo"
+            }
+          },
+          {
+            "in": "query",
+            "name": "standard_state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "1atm",
+                    "1M"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Standard State"
+            }
+          },
+          {
+            "in": "query",
+            "name": "wigner",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Wigner"
+            }
+          },
+          {
+            "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+            "in": "header",
+            "name": "X-QCW-Session-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+              "title": "X-Qcw-Session-Key"
+            }
+          },
+          {
+            "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+            "in": "header",
+            "name": "X-QCW-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+              "maxLength": 100,
+              "pattern": "^[ -~]{1,100}$",
+              "title": "X-Qcw-Actor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BarrierTable"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request carries no valid credential."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "A project, job, job set, target or editor session named in the request does not exist."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request, its job input, a structure or a setting is not valid."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Set Reaction"
+      }
+    },
+    "/api/v1/sets/{set_id}/reaction-annotations": {
+      "get": {
+        "description": "The display choices saved with a reaction set, or the defaults.",
+        "operationId": "reaction_annotations",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "set_id",
+            "required": true,
+            "schema": {
+              "title": "Set Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+            "in": "header",
+            "name": "X-QCW-Session-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+              "title": "X-Qcw-Session-Key"
+            }
+          },
+          {
+            "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+            "in": "header",
+            "name": "X-QCW-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+              "maxLength": 100,
+              "pattern": "^[ -~]{1,100}$",
+              "title": "X-Qcw-Actor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReactionAnnotationsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request carries no valid credential."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "A project, job, job set, target or editor session named in the request does not exist."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Reaction Annotations"
+      },
+      "put": {
+        "description": "Save the display choices of a reaction set: the thermochemistry (RRHO or quasi-RRHO),\nthe standard state, the Wigner correction and the unit.",
+        "operationId": "save_reaction_annotations",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "set_id",
+            "required": true,
+            "schema": {
+              "title": "Set Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+            "in": "header",
+            "name": "X-QCW-Session-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+              "title": "X-Qcw-Session-Key"
+            }
+          },
+          {
+            "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+            "in": "header",
+            "name": "X-QCW-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+              "maxLength": 100,
+              "pattern": "^[ -~]{1,100}$",
+              "title": "X-Qcw-Actor"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReactionAnnotationsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReactionAnnotationsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request carries no valid credential."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request is refused: a browser change without this service's Origin, or an operation the credential may not perform."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "A project, job, job set, target or editor session named in the request does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The operation is not possible in the current state, or the project already exists."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request, its job input, a structure or a setting is not valid."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use."
+          },
+          "507": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The storage holding the project is full."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Save Reaction Annotations"
       }
     },
     "/api/v1/sets/{set_id}/reschedule": {

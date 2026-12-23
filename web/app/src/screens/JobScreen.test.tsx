@@ -430,3 +430,28 @@ describe("the mock's job whose UV-Vis step failed", () => {
     expect(screen.getByRole("tab", { name: "IR spectrum" })).toBeTruthy();
   });
 });
+
+describe("a transition-state search and a scan", () => {
+  it("shows the imaginary frequency, the animated mode and the IRC ends on the Transition state tab", async () => {
+    setup("job-hcn-ts");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("tab", { name: "Transition state" }));
+    expect(screen.getByText(/a first-order saddle point, so it is a transition state/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Pause the mode" })).toBeTruthy();
+    const ends = screen.getByRole("table", { name: "The ends of the IRC" });
+    expect(within(ends).getAllByRole("row").map((r) => r.textContent)).toEqual([
+      "EndFragmentsEnergy relative to the saddle pointNote", "ForwardCHN-169.1 kJ/mol", "BackwardCHN-210.0 kJ/mol"]);
+    expect(screen.queryByText(/not part of a reaction set/)).toBeNull();
+  });
+
+  it("starts a transition-state search from the scan's guess", async () => {
+    const mock = new MockWorkbench({ clock: { now: () => NINE } });
+    const search = vi.spyOn(mock, "tsFromScan");
+    setup("job-hcn-scan", mock);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("tab", { name: "Scan" }));
+    await user.click(screen.getByRole("button", { name: /Search for a transition state from point/ }));
+    await waitFor(() => expect(search).toHaveBeenCalledTimes(1));
+    expect(search.mock.calls[0]![0]).toBe("job-hcn-scan");
+  });
+});
