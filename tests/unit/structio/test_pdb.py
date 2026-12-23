@@ -99,3 +99,11 @@ def test_structure_without_residues_writes_unl_with_element_numbered_names():
 def test_unreadable_pdb_is_refused():
     with pytest.raises(FileError, match="no model|no atoms"):
         read_pdb("REMARK nothing here\nEND\n")
+
+
+def test_protein_without_helix_or_strand_records_gets_a_note():
+    notes = _read("gly_ala.pdb").notes
+    assert ("the file has no helix or strand records (HELIX and SHEET, or _struct_conf), so the "
+            "cartoon draws every residue as a loop; the editor does not compute secondary "
+            "structure yet") in notes
+    assert not any("helix or strand" in n for n in _read("helix_sheet.pdb").notes)

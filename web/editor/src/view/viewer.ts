@@ -40,6 +40,9 @@ export interface ViewState {
   readonly structures: readonly ViewStructure[];
   readonly active: number;
   readonly selection: readonly number[];
+  /** What the active structure is, such as its session and scene entry. When it changes, the
+   * viewer frames the new structure; edits keep the key, so they never move the camera. */
+  readonly key?: string;
 }
 
 export interface ViewHighlights {
@@ -206,6 +209,7 @@ export class MoleculeViewer {
   private drawn: { dispose(): void }[] = [];
   private coordinates: readonly Vec3[] = [];
   private activeStructure: ViewStructure | null = null;
+  private shownKey: string | undefined = undefined;
   private frame = 0;
   private dirty = true;
   private readonly resizeObserver: ResizeObserver;
@@ -310,7 +314,9 @@ export class MoleculeViewer {
     const coordinates = highlights.preview ?? active.coordinates_angstrom;
     // The camera fits the structure when it first appears and when it grows from one atom, since
     // a single atom gives it no extent to fit.
-    const fresh = this.coordinates.length <= 1 && coordinates.length > this.coordinates.length;
+    const fresh = (this.coordinates.length <= 1 && coordinates.length > this.coordinates.length)
+      || (state.key !== undefined && state.key !== this.shownKey);
+    this.shownKey = state.key;
     this.coordinates = coordinates;
     this.activeStructure = active;
     this.content.clear();
@@ -377,7 +383,7 @@ export class MoleculeViewer {
     if (this.display.style !== "sphere" || [...(options.representations?.values() ?? [])].some((b) => b & (REP.sticks | REP.lines))) {
       this.add(...this.bonds(s, at, mask, hidden, options));
     }
-    this.drawCartoon(s, at, mask, colourOf, options);
+    this.drawCartoon(s, at, mask, options);
   }
 
   private bonds(s: ViewStructure, at: (i: number) => Vec3 | undefined, mask: (i: number) => number, hidden: (i: number) => boolean,
@@ -421,7 +427,7 @@ export class MoleculeViewer {
     return [mesh, mesh ?? undefined];
   }
 
-  private drawCartoon(s: ViewStructure, at: (i: number) => Vec3 | undefined, mask: (i: number) => number, colourOf: (i: number) => string,
+  private drawCartoon(s: ViewStructure, at: (i: number) => Vec3 | undefined, mask: (i: number) => number,
     options: DrawOptions): void {
     if (!s.residues || !s.residue_index || !s.atom_names) return;
     const ca = new Map<number, number>();
@@ -438,7 +444,10 @@ export class MoleculeViewer {
       const p = at(i);
       if (!p) return;
       const oi = o.get(r);
-      residues.push({ ca: p, o: oi === undefined ? null : at(oi) ?? null, chain: residue.chain, secondary: residue.secondary ?? "none", colour: colourOf(i) });
+      // A residue the color command left alone takes its secondary structure's colour, so a
+      // helix and a strand read as such at a glance.
+      const colour = options.colours?.get(i) ?? SS_COLOURS[residue.secondary ?? "none"];
+      residues.push({ ca: p, o: oi === undefined ? null : at(oi) ?? null, chain: residue.chain, secondary: residue.secondary ?? "none", colour });
     });
     if (residues.length < 2) return;
     const geometry = cartoonGeometry(residues);
@@ -493,13 +502,48 @@ export class MoleculeViewer {
   fit(atoms?: readonly number[] | null): void {
     this.invalidate();
     const points = this.points(atoms);
+    // The whole structure includes its unit cell and the periodic images drawn around it.
+    const s = this.activeStructure;
+    if (!atoms && s?.lattice) {
+      const pbc = s.pbc ?? [true, true, true];
+      const n = this.display.images.map((c, k) => (pbc[k] ? c : 0));
+      for (const i of [-n[0]!, n[0]! + 1]) {
+        for (const j of [-n[1]!, n[1]! + 1]) {
+          for (const k of [-n[2]!, n[2]! + 1]) points.push(new THREE.Vector3(...translation(s.lattice, [i, j, k])));
+        }
+      }
+      if (this.display.images.some((c) => c > 0)) {
+        for (const shift of imageShifts(this.display.images, pbc)) {
+          const d = translation(s.lattice, shift);
+          for (const p of this.points(null)) points.push(p.clone().add(new THREE.Vector3(...d)));
+        }
+      }
+    }
     if (points.length === 0) return;
+    // The camera keeps its direction and moves back until every point, padded by an atom's
+    // reach of about 1.5 Å, lies inside both the vertical and the horizontal field of view.
+    const pad = 1.5;
+    const toCamera = this.camera.position.clone().sub(this.controls.target).normalize();
+    const up = this.camera.up.clone().sub(toCamera.clone().multiplyScalar(this.camera.up.dot(toCamera))).normalize();
+    const right = up.clone().cross(toCamera).normalize();
     const box = new THREE.Box3().setFromPoints(points);
     const centre = box.getCenter(new THREE.Vector3());
-    const size = Math.max(box.getSize(new THREE.Vector3()).length(), 2);
-    const direction = this.camera.position.clone().sub(this.controls.target).normalize();
+    const tanV = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) / 1.08;
+    const tanH = tanV * this.camera.aspect;
+    let distance = 4;
+    let radius = 1;
+    for (const p of points) {
+      const d = p.clone().sub(centre);
+      const x = Math.abs(d.dot(right)) + pad;
+      const y = Math.abs(d.dot(up)) + pad;
+      const z = d.dot(toCamera);
+      distance = Math.max(distance, z + x / tanH, z + y / tanV);
+      radius = Math.max(radius, d.length() + pad);
+    }
     this.controls.target.copy(centre);
-    this.camera.position.copy(centre.clone().add(direction.multiplyScalar(size * 1.6 + 2)));
+    this.camera.position.copy(centre.clone().add(toCamera.multiplyScalar(distance)));
+    this.camera.far = Math.max(5000, distance + radius * 4);
+    this.camera.updateProjectionMatrix();
   }
 
   /** Turns about the centre of the given atoms without changing the distance. */

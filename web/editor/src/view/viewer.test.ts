@@ -169,4 +169,39 @@ describe("MoleculeViewer", () => {
     expect(meshes(viewer).filter((m) => m instanceof THREE.InstancedMesh).length).toBe(9);
     viewer.dispose();
   });
+
+  it("frames every atom of a structure opened over another, and keeps the camera for an edit of it", () => {
+    const viewer = new MoleculeViewer(document.createElement("div"), DRAWING);
+    const camera = (viewer as unknown as { camera: THREE.PerspectiveCamera }).camera;
+    const inView = (coordinates: readonly (readonly [number, number, number])[]) => coordinates.every(([x, y, z]) => {
+      camera.updateMatrixWorld();
+      const p = new THREE.Vector3(x, y, z).project(camera);
+      return Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1 && p.z < 1;
+    });
+    viewer.show({ ...WATER, key: "session-1:m1" }, { focus: null });
+    // A 30 Å chain far from the water, as a protein file opened over it is.
+    const chain = Array.from({ length: 20 }, (_, i) => [40 + 1.5 * i, -20, 10] as [number, number, number]);
+    const protein: ViewState = { structures: [{ elements: Array(20).fill("O"), coordinates_angstrom: chain, bonds: [] }], active: 0, selection: [], key: "session-2:m1" };
+    viewer.show(protein, { focus: null });
+    expect(inView(chain)).toBe(true);
+    const before = camera.position.clone();
+    viewer.show({ ...protein, structures: [{ ...protein.structures[0]!, coordinates_angstrom: [[200, 0, 0], ...chain.slice(1)] }] }, { focus: null });
+    expect(camera.position.equals(before)).toBe(true);
+    viewer.dispose();
+  });
+
+  it("frames a crystal's unit cell and the images drawn around it", () => {
+    const viewer = new MoleculeViewer(document.createElement("div"), DRAWING);
+    const camera = (viewer as unknown as { camera: THREE.PerspectiveCamera }).camera;
+    const lattice = [[5.64, 0, 0], [0, 5.64, 0], [0, 0, 5.64]] as const;
+    const crystal: ViewState = { structures: [{ elements: ["O"], coordinates_angstrom: [[0, 0, 0]], bonds: [], lattice, pbc: [true, true, true] }], active: 0, selection: [], key: "s:m1" };
+    viewer.display.images = [1, 1, 1];
+    viewer.show(crystal, { focus: null });
+    camera.updateMatrixWorld();
+    for (const corner of [[-5.64, -5.64, -5.64], [11.28, 11.28, 11.28], [-5.64, 11.28, -5.64]] as const) {
+      const p = new THREE.Vector3(...corner).project(camera);
+      expect(Math.max(Math.abs(p.x), Math.abs(p.y))).toBeLessThanOrEqual(1);
+    }
+    viewer.dispose();
+  });
 });

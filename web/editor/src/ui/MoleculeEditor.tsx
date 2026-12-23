@@ -47,6 +47,10 @@ interface Prompting {
   readonly preview: PreviewOut | null;
 }
 
+/** Commands whose result is a different structure or a different extent, which the view frames
+ * whole afterwards: cell building and conversion. Ordinary edits keep the camera where it is. */
+export const REFRAMING_COMMANDS = new Set(["supercell", "slab", "primitive", "conventional", "cell"]);
+
 const IDLE: Prompting = { prompt: "Command", expects: null, command: null, preview: null };
 const DRAG_THRESHOLD_PX = 4;
 
@@ -110,6 +114,8 @@ export function MoleculeEditor({ client, open, keymapOverrides, onChange }: Mole
   // The structures whose metal note the researcher dismissed, by entry ID.
   const [metalDismissed, setMetalDismissed] = useState<ReadonlySet<string>>(new Set());
   const notesShown = useRef<string | null>(null);
+  // Set when a command changed what the view should frame; the next drawing fits the camera.
+  const reframe = useRef(false);
   const shownActive = useRef<number | null>(null);
   const followedUp = useRef<string | null>(null);
   const latest = useRef<EditorStateOut | null>(null);
@@ -234,7 +240,14 @@ export function MoleculeEditor({ client, open, keymapOverrides, onChange }: Mole
       if (!reps) representations.current.set(state.active, (reps = new Map()));
       viewerRef.current.display.representations = reps;
       shownActive.current = state.active;
-      viewerRef.current.show({ structures: state.structures, active: state.active, selection: state.selection }, { focus: focused, preview });
+      const active = state.structures[state.active];
+      // A new session or another structure of the scene is a different structure: the view frames it.
+      const key = `${state.session_id}:${active?.entry_id ?? state.active}`;
+      viewerRef.current.show({ structures: state.structures, active: state.active, selection: state.selection, key }, { focus: focused, preview });
+      if (reframe.current) {
+        reframe.current = false;
+        viewerRef.current.fit();
+      }
     }
   }, [state, focused, preview, drawing, displayTick]);
 
@@ -297,6 +310,7 @@ export function MoleculeEditor({ client, open, keymapOverrides, onChange }: Mole
         break;
       case "images":
         if (viewer) viewer.display.images = args.counts as [number, number, number];
+        reframe.current = true;
         setDisplayTick((n) => n + 1);
         break;
       case "shown":
@@ -306,7 +320,13 @@ export function MoleculeEditor({ client, open, keymapOverrides, onChange }: Mole
     }
   };
 
+  /** Marks a successful reframing command, before its state is drawn. */
+  const noteReframe = (ok: boolean, line: string | null | undefined) => {
+    if (ok && line && line.trim() !== "cell" && REFRAMING_COMMANDS.has(line.trim().split(/[\s,]+/)[0] ?? "")) reframe.current = true;
+  };
+
   const finished = (out: CommandOut) => {
+    noteReframe(out.ok && out.kind === "edit", out.line);
     accept(out.state);
     const feedback: FeedbackOut[] = [{ kind: "echo", text: out.line }];
     if (!out.ok) feedback.push({ kind: "error", text: out.error ?? "" });
@@ -316,6 +336,9 @@ export function MoleculeEditor({ client, open, keymapOverrides, onChange }: Mole
   };
 
   const answered = (out: InputOut) => {
+    // A command entered on the command line ran when its echo arrives without an error after it.
+    const echo = out.feedback.find((f) => f.kind === "echo");
+    noteReframe(Boolean(echo) && !out.feedback.some((f) => f.kind === "error"), echo?.text);
     accept(out.state);
     setPrompting({ prompt: out.prompt, expects: out.expects, command: out.command, preview: out.preview });
     report(out.feedback);

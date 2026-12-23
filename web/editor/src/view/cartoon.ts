@@ -75,9 +75,15 @@ export function cartoonGeometry(residues: readonly CartoonResidue[]): THREE.Buff
       const along = (k % SAMPLES_PER_RESIDUE) / SAMPLES_PER_RESIDUE;
       const residue = run[index]!;
       // The ribbon's width lies along the CA-to-O direction, made perpendicular to the curve.
+      // Without a carbonyl oxygen (a CA-only trace) the ribbon lies along the curve's bend: from
+      // the CA towards the middle of its two neighbours.
+      const prev = run[index - 1] ?? residue;
+      const after = run[index + 1] ?? residue;
       let normal = residue.o
         ? new THREE.Vector3(residue.o[0] - residue.ca[0], residue.o[1] - residue.ca[1], residue.o[2] - residue.ca[2])
-        : new THREE.Vector3(0, 0, 1);
+        : new THREE.Vector3((prev.ca[0] + after.ca[0]) / 2 - residue.ca[0], (prev.ca[1] + after.ca[1]) / 2 - residue.ca[1],
+          (prev.ca[2] + after.ca[2]) / 2 - residue.ca[2]);
+      if (normal.lengthSq() < 1e-6 && previousNormal) normal = previousNormal.clone();
       normal.sub(tangent.clone().multiplyScalar(normal.dot(tangent)));
       if (normal.lengthSq() < 1e-8) normal = new THREE.Vector3(1, 0, 0).cross(tangent);
       if (normal.lengthSq() < 1e-8) normal = new THREE.Vector3(0, 1, 0).cross(tangent);

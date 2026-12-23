@@ -109,6 +109,12 @@ def read_pdb(text: str, name: str | None = None, *, mmcif: bool = False) -> Read
     if dropped:
         notes.append(f"{plural(dropped, 'alternate location')} dropped; the editor keeps the "
                      "location with the highest occupancy")
+    from .templates import AMINO_ACIDS
+
+    if not marks and sum(1 for r in residues if r.name in AMINO_ACIDS) > 1:
+        notes.append("the file has no helix or strand records (HELIX and SHEET, or _struct_conf), "
+                     "so the cartoon draws every residue as a loop; the editor does not compute "
+                     "secondary structure yet")
     charge = None
     if "H" not in elements:
         # Without hydrogens the termini and side chains have no known protonation state.

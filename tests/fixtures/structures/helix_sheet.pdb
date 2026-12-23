@@ -1,16 +1,17 @@
-REMARK   1 HAND-WRITTEN TEST FIXTURE: TWELVE ALANINE CA ATOMS WITH HELIX AND SHEET RECORDS.
+REMARK   1 HAND-WRITTEN TEST FIXTURE: TWELVE ALANINE CA ATOMS, A HELIX THEN A STRAND, WITH HELIX
+REMARK   1 AND SHEET RECORDS FOR RESIDUES 2-5 AND 8-10 (IDEAL ALPHA-HELIX AND ZIGZAG GEOMETRY).
 HELIX    1   1 ALA A    2  ALA A    5  1                                   4
 SHEET    1   A 1 ALA A   8  ALA A  10  0
-ATOM      1  CA  ALA A   1       0.000   0.000   0.000  1.00 20.00           C
-ATOM      2  CA  ALA A   2       3.800   0.000   0.000  1.00 20.00           C
-ATOM      3  CA  ALA A   3       7.600   0.000   0.000  1.00 20.00           C
-ATOM      4  CA  ALA A   4      11.400   0.000   0.000  1.00 20.00           C
-ATOM      5  CA  ALA A   5      15.200   0.000   0.000  1.00 20.00           C
-ATOM      6  CA  ALA A   6      19.000   0.000   0.000  1.00 20.00           C
-ATOM      7  CA  ALA A   7      22.800   0.000   0.000  1.00 20.00           C
-ATOM      8  CA  ALA A   8      26.600   0.000   0.000  1.00 20.00           C
-ATOM      9  CA  ALA A   9      30.400   0.000   0.000  1.00 20.00           C
-ATOM     10  CA  ALA A  10      34.200   0.000   0.000  1.00 20.00           C
-ATOM     11  CA  ALA A  11      38.000   0.000   0.000  1.00 20.00           C
-ATOM     12  CA  ALA A  12      41.800   0.000   0.000  1.00 20.00           C
+ATOM      1  CA  ALA A   1       2.300   0.000   0.000  1.00 20.00           C
+ATOM      2  CA  ALA A   2      -0.399   2.265   1.500  1.00 20.00           C
+ATOM      3  CA  ALA A   3      -2.161  -0.787   3.000  1.00 20.00           C
+ATOM      4  CA  ALA A   4       1.150  -1.992   4.500  1.00 20.00           C
+ATOM      5  CA  ALA A   5       1.762   1.478   6.000  1.00 20.00           C
+ATOM      6  CA  ALA A   6      -1.762   1.478   7.500  1.00 20.00           C
+ATOM      7  CA  ALA A   7       1.538   2.478   7.500  1.00 20.00           C
+ATOM      8  CA  ALA A   8       4.838   0.478   7.500  1.00 20.00           C
+ATOM      9  CA  ALA A   9       8.138   2.478   7.500  1.00 20.00           C
+ATOM     10  CA  ALA A  10      11.438   0.478   7.500  1.00 20.00           C
+ATOM     11  CA  ALA A  11      14.738   2.478   7.500  1.00 20.00           C
+ATOM     12  CA  ALA A  12      18.038   0.478   7.500  1.00 20.00           C
 END
