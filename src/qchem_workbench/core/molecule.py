@@ -4,11 +4,23 @@ import math
 from collections.abc import Iterable, Sequence
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SerializerFunctionWrapHandler,
+    model_serializer,
+    model_validator,
+)
 
+from .annotations import Annotations, Residue, groups_from
 from .elements import ATOMIC_NUMBER, normalise_symbol
 
 Coordinate = tuple[float, float, float]
+Lattice = tuple[Coordinate, Coordinate, Coordinate]
+Periodic = tuple[bool, bool, bool]
+# The smallest cell volume, in Å³, that three lattice vectors must span.
+MIN_CELL_VOLUME = 1e-6
 
 # The most atoms a StructureRecord holds: the 3D editor's limit (editor/structure.py, MAX_ATOMS).
 MAX_RECORD_ATOMS = 20_000
@@ -50,15 +62,22 @@ HASH_DECIMALS = 9
 
 
 def content_hash_of(elements: Sequence[str], coordinates: Iterable[Sequence[float]], charge: int,
-                    multiplicity: int) -> str:
+                    multiplicity: int, *, lattice: Sequence[Sequence[float]] | None = None,
+                    pbc: Sequence[bool] | None = None) -> str:
     """SHA-256 of the key-sorted compact JSON of the elements, the coordinates rounded to
-    9 decimals, the charge and the multiplicity. Names, bonds and parents are not part of it."""
-    payload = {
+    9 decimals, the charge and the multiplicity, and, for a structure with a lattice, the lattice
+    vectors rounded the same way and the periodic directions (all three when pbc is None).
+    Names, bonds, residues, groups and parents are not part of it, so a structure without a
+    lattice keeps the hash it had before record version 2."""
+    payload: dict = {
         "elements": list(elements),
         "coordinates": [[round(c, HASH_DECIMALS) + 0.0 for c in row] for row in coordinates],
         "charge": charge,
         "multiplicity": multiplicity,
     }
+    if lattice is not None:
+        payload["lattice"] = [[round(c, HASH_DECIMALS) + 0.0 for c in row] for row in lattice]
+        payload["pbc"] = [bool(p) for p in (pbc if pbc is not None else (True, True, True))]
     text = json.dumps(payload, separators=(",", ":"), sort_keys=True)
     return "sha256:" + hashlib.sha256(text.encode()).hexdigest()
 
@@ -111,17 +130,43 @@ def hill_formula(elements: Iterable[str]) -> str:
     return "".join(f"{e}{counts[e] if counts[e] > 1 else ''}" for e in order)
 
 
+def cell_volume(lattice: Sequence[Sequence[float]]) -> float:
+    """The volume in Å³ that three lattice vectors span (the absolute triple product)."""
+    (ax, ay, az), (bx, by, bz), (cx, cy, cz) = lattice
+    return abs(ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx))
+
+
+def lattice_problem(lattice: Sequence[Sequence[float]]) -> str | None:
+    """Why three vectors are not a lattice, or None."""
+    if len(lattice) != 3 or any(len(row) != 3 for row in lattice):
+        return "the lattice needs three vectors of three numbers"
+    if not all(math.isfinite(c) and abs(c) <= MAX_COORDINATE_ANGSTROM for row in lattice
+               for c in row):
+        return "every lattice vector component must be a finite number"
+    if cell_volume(lattice) < MIN_CELL_VOLUME:
+        return "the lattice vectors span no volume"
+    return None
+
+
+# The fields record version 2 adds; a record without any of them is written as version 1.
+V2_FIELDS = ("atom_names", "residue_index", "residues", "b_factors", "groups", "lattice", "pbc")
+
+
 class StructureRecord(BaseModel):
-    """A structure in the molecule record format (the fields of Molecule, schema_version 1)
-    without Molecule's version 1 checks, so it may also hold a structure version 1 cannot compute,
-    such as an empty one or one with an odd electron count. It keeps the bonds with their orders,
-    and JSON writes and reads its coordinates back as the same floats. A job keeps the structure
-    the 3D editor started from in this form (core/edit_history.py), and the editor opens a .json
-    file that holds one (editor/files.py)."""
+    """A structure in the molecule record format (the fields of Molecule) without Molecule's
+    version 1 checks, so it may also hold a structure version 1 cannot compute, such as an empty
+    one or one with an odd electron count. It keeps the bonds with their orders, and JSON writes
+    and reads its coordinates back as the same floats. A job keeps the structure the 3D editor
+    started from in this form (core/edit_history.py), and the editor opens a .json file that
+    holds one (editor/files.py).
+
+    Version 2 adds optional atom names, residues, B-factors, named groups and a lattice with its
+    periodic directions. A record without them is version 1 and is written exactly as before;
+    the version follows from the fields, whatever schema_version the input gave."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    schema_version: Literal[1] = 1
+    schema_version: Literal[1, 2] = 1
     name: str | None = None
     elements: tuple[str, ...] = Field(max_length=MAX_RECORD_ATOMS)
     coordinates_angstrom: tuple[Coordinate, ...] = Field(max_length=MAX_RECORD_ATOMS)
@@ -132,6 +177,62 @@ class StructureRecord(BaseModel):
     bonds: tuple[tuple[int, int, float], ...] | None = Field(default=None,
                                                                max_length=4 * MAX_RECORD_ATOMS)
     parent_hash: str | None = None
+    atom_names: tuple[str, ...] | None = Field(default=None, max_length=MAX_RECORD_ATOMS)
+    residue_index: tuple[int, ...] | None = Field(default=None, max_length=MAX_RECORD_ATOMS)
+    residues: tuple[Residue, ...] | None = Field(default=None, max_length=MAX_RECORD_ATOMS)
+    b_factors: tuple[float, ...] | None = Field(default=None, max_length=MAX_RECORD_ATOMS)
+    # Named atom sets with 0-based atoms, such as qm, fixed or ligand.
+    groups: dict[str, tuple[int, ...]] | None = None
+    # The lattice vectors a, b and c in Å, as rows, and which of them are periodic.
+    lattice: Lattice | None = None
+    pbc: Periodic | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _version(cls, data):
+        if isinstance(data, dict):
+            v2 = any(data.get(name) is not None for name in V2_FIELDS)
+            data = {**data, "schema_version": 2 if v2 else 1}
+        return data
+
+    @model_validator(mode="after")
+    def _aligned(self) -> "StructureRecord":
+        problem = self.annotations().problem(len(self.elements))
+        if problem is not None:
+            raise ValueError(problem)
+        if self.pbc is not None and self.lattice is None:
+            raise ValueError("pbc needs a lattice")
+        if self.lattice is not None:
+            problem = lattice_problem(self.lattice)
+            if problem is not None:
+                raise ValueError(problem)
+        return self
+
+    @model_serializer(mode="wrap")
+    def _write(self, handler: SerializerFunctionWrapHandler):
+        data = handler(self)
+        if isinstance(data, dict):
+            for name in V2_FIELDS:
+                if data.get(name) is None:
+                    data.pop(name, None)
+        return data
+
+    def annotations(self) -> Annotations:
+        return Annotations(self.atom_names, self.residue_index, self.residues, self.b_factors,
+                           groups_from(self.groups))
+
+    @property
+    def periodic(self) -> Periodic | None:
+        """The periodic directions of a structure with a lattice (all three when pbc is not
+        given), or None without a lattice."""
+        if self.lattice is None:
+            return None
+        return self.pbc if self.pbc is not None else (True, True, True)
+
+    @property
+    def content_hash(self) -> str:
+        return content_hash_of(self.elements, self.coordinates_angstrom, self.charge,
+                               self.multiplicity, lattice=self.lattice, pbc=self.periodic)
 
 
 def record_problem(record: StructureRecord) -> str | None:
