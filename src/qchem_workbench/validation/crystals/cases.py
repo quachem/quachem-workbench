@@ -3,12 +3,14 @@ result."""
 
 import hashlib
 import json
+import math
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
 from ...core.crystal import PeriodicStructure
 from ...core.periodic import PeriodicRequest, ResolvedPeriodic, resolve_periodic
+from ...core.periodic_cost import periodic_size
 
 RESULT_SCHEMA = "qcw.validation-crystal-case.v1"
 Kind = Literal["energy", "gap", "relax", "derivatives", "differences", "direct"]
@@ -80,3 +82,24 @@ def read_case_result(case: Case, folder: Path) -> dict | None:
         return {"status": "failed", "problem": f"{path.name} was computed with other settings or "
                                                "another structure; run the case again"}
     return found
+
+
+# The SCF of silicon on 27 k-points, 68921 plane-wave points and 26 basis functions took 39.6 s on
+# 8 threads (docs/evidence/2026-12-23-periodic-differences).
+_SILICON_SCF = 39.6 / (27 * 68921 * 26)
+
+
+def estimate(case: Case) -> dict:
+    """The size of a case and a rough time for one SCF on 8 CPU threads, scaled from silicon by
+    the numbers of k-points, plane-wave points and basis functions. It needs no engine. A hybrid
+    step has no estimated time."""
+    resolved = case.resolved()
+    size = periodic_size(case.structure, resolved.value("basis"))
+    hybrid = resolved.band_gap is not None
+    kpoints = math.prod((resolved.band_gap if hybrid else resolved.settings)["kmesh"].value)
+    seconds = _SILICON_SCF * kpoints * size.points * size.basis_functions
+    return {"case": case.id, "kind": case.kind, "atoms": len(case.structure.elements),
+            "kpoints": kpoints, "basis_functions": size.basis_functions,
+            "mesh_set_by": size.hardest_element, "cutoff_hartree": round(size.cutoff_hartree),
+            "pw_mesh": list(size.pw_mesh),
+            "scf_minutes_on_8_threads": None if hybrid else round(seconds / 60, 1)}

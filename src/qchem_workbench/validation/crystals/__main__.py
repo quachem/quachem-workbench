@@ -6,19 +6,20 @@ Commands:
   run CASE ... --results DIR    run the cases one after the other; each writes its own file
   report --results DIR          write report.md and results.json from the files in DIR
 
-`run` and `estimate` need the CPU engine (PySCF, pyscf-dispersion, ASE and spglib), and a case
-whose id ends in /gpu needs GPU4PySCF. Neither needs Docker or the workbench service: a checkout
-with PYTHONPATH=src and the engine's packages is enough. `run` skips a case whose file already
-holds a completed result, and runs a failed one again.
+`run` needs the CPU engine (PySCF, pyscf-dispersion, ASE and spglib), and a case whose id ends in
+/gpu needs GPU4PySCF. The other commands need no engine. No command needs Docker or the workbench
+service: a checkout with PYTHONPATH=src and the engine's packages is enough. `run` skips a case
+whose file already holds a completed result, and runs a failed one again.
 
 Exit codes: 0 done, 2 an unknown case or an unreadable file, 3 a case failed.
 """
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
-from .cases import read_case_result
+from .cases import estimate, read_case_result
 from .suite import all_cases, select
 
 
@@ -43,9 +44,8 @@ def main(argv: list[str] | None = None) -> int:
             print(case.id)
         return 0
     if args.command == "estimate":
-        from .compute import print_estimates
-
-        print_estimates(select(args.prefix))
+        for case in select(args.prefix):
+            print(json.dumps(estimate(case)))
         return 0
     if args.command == "report":
         from .report import write_report

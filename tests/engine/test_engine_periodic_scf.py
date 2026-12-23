@@ -11,10 +11,11 @@ import pytest
 
 pytest.importorskip("ase")  # the Materials layer of the full engine images
 
-from periodic_cases import ALUMINIUM, DISTORTED_SILICON, SILICON  # noqa: E402
+from periodic_cases import ALUMINIUM, DISTORTED_SILICON, HBN, MGO, SILICON, UREA  # noqa: E402
 
 from qchem_workbench.core.gth import COVERAGE_FILE  # noqa: E402
 from qchem_workbench.core.periodic import PeriodicRequest, resolve_periodic  # noqa: E402
+from qchem_workbench.core.periodic_cost import periodic_size  # noqa: E402
 from qchem_workbench.runner.errors import CalculationFailed  # noqa: E402
 from qchem_workbench.runner.periodic.bands import (  # noqa: E402
     band_edges,
@@ -151,3 +152,13 @@ def test_the_gth_coverage_file_matches_the_installed_pyscf():
         assert re.fullmatch(r"gth-[a-z0-9-]+", name)
         for symbol in elements:
             assert basis.load(name, symbol), (name, symbol)
+
+
+def test_the_workbench_predicts_the_plane_wave_mesh_that_pyscf_chooses():
+    for structure in (SILICON, MGO, HBN, UREA):
+        for basis_set in ("gth-dzvp-molopt-sr", "gth-dzvp"):
+            resolved = resolve_periodic(PeriodicRequest(basis=basis_set, kmesh=(1, 1, 1)),
+                                        structure)
+            cell, size = build_cell(structure, resolved), periodic_size(structure, basis_set)
+            assert (tuple(cell.mesh), cell.nao) == (size.pw_mesh, size.basis_functions), (
+                structure.name, basis_set)

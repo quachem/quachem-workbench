@@ -9,7 +9,6 @@ method is enabled on the GPU, because its result is what decides that.
 import json
 import os
 import platform
-import sys
 import time
 import traceback
 from datetime import UTC, datetime
@@ -271,36 +270,3 @@ def run_case(case: Case, folder: Path) -> dict:
     if document["status"] == "completed":
         note.path.unlink(missing_ok=True)
     return document
-
-
-# The SCF of silicon on 27 k-points, 68921 plane-wave points and 26 basis functions took 39.6 s on
-# 8 threads (docs/evidence/2026-12-23-periodic-differences).
-_SILICON_SCF = 39.6 / (27 * 68921 * 26)
-
-
-def estimate(case: Case) -> dict:
-    """The size of a case and a rough time for one SCF on 8 CPU threads, scaled from silicon by
-    the numbers of k-points, plane-wave points and basis functions. It builds the cell and runs
-    no SCF. A hybrid step has no estimate."""
-    from ...runner.periodic.scf import build_cell
-
-    resolved = case.resolved()
-    cell = build_cell(case.structure, resolved)
-    mesh = _mesh(case) or [int(n) for n in cell.mesh]
-    hybrid = resolved.band_gap is not None
-    kpoints = int(np.prod((resolved.band_gap if hybrid else resolved.settings)["kmesh"].value))
-    seconds = _SILICON_SCF * kpoints * int(np.prod(mesh)) * cell.nao
-    return {"case": case.id, "kind": case.kind, "atoms": int(cell.natm), "kpoints": kpoints,
-            "pw_mesh": mesh, "basis_functions": int(cell.nao),
-            "scf_minutes_on_8_threads": None if hybrid else round(seconds / 60, 1)}
-
-
-def print_estimates(cases: list[Case]) -> None:
-    for case in cases:
-        cell_log, sys.stdout = sys.stdout, open(os.devnull, "w", encoding="utf-8")
-        try:
-            row = estimate(case)
-        finally:
-            sys.stdout.close()
-            sys.stdout = cell_log
-        print(json.dumps(row), flush=True)
