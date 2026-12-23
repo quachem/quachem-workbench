@@ -55,7 +55,7 @@ from ..executors.base import (
 from ..storage.base import NotFound, StorageFull
 from ..storage.files import replace_text
 from ..storage.folders import FolderStorage, utc_now
-from ..storage.records import JobSetRecord
+from ..storage.records import JobSetRecord, NmrSetInfo
 from .approval import ScriptRules, held_reasons, script_reasons
 from .model import ACTIVE_STATES, EventRoute, JobSpec, JobState, JobStatus, Route
 from .notices import NoticeKind
@@ -127,6 +127,9 @@ class SubmissionRequest:
     # A script job's script, and its input files by name, which the job folder keeps.
     script: ScriptJob | None = None
     script_inputs: Mapping[str, bytes] = field(default_factory=dict)
+    # For an NMR set: its candidates and conformers, one member per molecule in order; the
+    # manager fills in each member's job ID (storage/records.py, NmrSetInfo).
+    nmr_set: NmrSetInfo | None = None
 
 
 # Whether a job's state is confirmed: "current"; "checking" while the manager has not yet
@@ -252,8 +255,12 @@ class JobManager:
                  targets: Mapping[str, TargetConfig], *,
                  clock: Callable[[], datetime] = utc_now, tz: tzinfo | None = None,
                  free_bytes: Callable[[Path], int] = _free_bytes, tick_seconds: float = 5.0,
-                 script_rules: Callable[[], ScriptRules] = ScriptRules):
+                 script_rules: Callable[[], ScriptRules] = ScriptRules,
+                 reference_folder: Callable[[], Path] | None = None):
         self.storage = storage
+        # The folder the "NMR references" project is created in when a job first needs a TMS
+        # reference (jobs/references.py); None: the default projects folder.
+        self.reference_folder = reference_folder
         # The rules for script jobs now (service/policy.py, script_rules): whether they are
         # switched off, and which script submissions wait for approval. The manager applies
         # them to every script submission and every pass, whatever route a job came by.
@@ -666,7 +673,11 @@ class JobManager:
                 if request.actor is not None and not rules.agent_approval:
                     skipped = "agent_script_approval_off"
             now = self._clock()
-            grouped = request.set_name is not None or len(request.molecules) > 1
+            if request.nmr_set is not None and len(request.nmr_set.members) != len(
+                    request.molecules):
+                raise InvalidOperation("an NMR set names one candidate and conformer per job")
+            grouped = (request.set_name is not None or len(request.molecules) > 1
+                       or request.nmr_set is not None)
             set_id = new_id() if grouped else None
             submission_id = new_id()
             specs = [JobSpec(job_id=new_id(), project_id=request.project_id, set_id=set_id,
@@ -693,10 +704,16 @@ class JobManager:
                      for index, item in enumerate(request.molecules)]
             job_set = None
             if set_id is not None:
+                nmr = None
+                if request.nmr_set is not None:
+                    nmr = request.nmr_set.model_copy(update={"members": tuple(
+                        m.model_copy(update={"job_id": s.job_id})
+                        for m, s in zip(request.nmr_set.members, specs, strict=True))})
                 job_set = JobSetRecord(set_id=set_id, project_id=request.project_id,
                                        name=request.set_name or specs[0].name, created_at=now,
                                        route=request.route, actor=request.actor,
-                                       job_ids=tuple(s.job_id for s in specs))
+                                       job_ids=tuple(s.job_id for s in specs),
+                                       kind="nmr" if nmr is not None else "plain", nmr=nmr)
             statuses = self.storage.create_jobs(specs, job_set, request.script_inputs)
             for spec, status in zip(specs, statuses, strict=True):
                 self._emit(spec, status)
@@ -715,7 +732,35 @@ class JobManager:
                     + others,
                     request.project_id, tuple(s.job_id for s in held), set_id,
                     names=tuple(s.name for s in held)))
-            return [self._view(s, st) for s, st in zip(specs, statuses, strict=True)]
+            views = [self._view(s, st) for s, st in zip(specs, statuses, strict=True)]
+            self._ensure_reference(request)
+            return views
+
+    def _ensure_reference(self, request: SubmissionRequest) -> None:
+        """Submit the TMS reference job an NMR submission needs, unless one at its level is
+        finished or pending. A failure here never refuses the researcher's own jobs; the shifts
+        view says that the reference is missing and offers to submit it again."""
+        if request.calculation is None or request.calculation.nmr is None:
+            return
+        try:
+            self.ensure_reference(request)
+        except Exception as exc:  # noqa: BLE001  (logged; the submission itself stands)
+            log.warning("the TMS reference job for an NMR submission could not be submitted: "
+                        "%s: %s", type(exc).__name__, exc)
+
+    def ensure_reference(self, request: SubmissionRequest, *, force: bool = False) -> str | None:
+        """The job ID of the TMS reference at the level of the request's calculation, submitted
+        when none is finished or pending, or always with force (jobs/references.py)."""
+        from .references import REFERENCE_FOLDER_NAME, ensure_tms_reference
+
+        def folder() -> Path:
+            if self.reference_folder is not None:
+                return self.reference_folder()
+            from ..service.home import default_projects_root
+
+            return default_projects_root() / REFERENCE_FOLDER_NAME
+
+        return ensure_tms_reference(self, request, folder, force=force)
 
     def _expand_dependencies(self, project_id: str, after: Sequence[str]) -> tuple[str, ...]:
         ids: list[str] = []

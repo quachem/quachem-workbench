@@ -1,0 +1,1271 @@
+{
+  "jobs": {
+    "job-butanone-nmr": {
+      "auto": {
+        "atoms": [
+          {
+            "atom": 0,
+            "element": "C",
+            "group": "C1",
+            "shielding_ppm": 180.0,
+            "shift_ppm": 8.0
+          },
+          {
+            "atom": 1,
+            "element": "C",
+            "group": "C2",
+            "shielding_ppm": 170.0,
+            "shift_ppm": 18.0
+          },
+          {
+            "atom": 2,
+            "element": "C",
+            "group": "C3",
+            "shielding_ppm": 160.0,
+            "shift_ppm": 28.0
+          },
+          {
+            "atom": 3,
+            "element": "C",
+            "group": "C4",
+            "shielding_ppm": 150.0,
+            "shift_ppm": 38.0
+          },
+          {
+            "atom": 4,
+            "element": "O",
+            "group": "O5",
+            "shielding_ppm": 250.0,
+            "shift_ppm": null
+          },
+          {
+            "atom": 5,
+            "element": "H",
+            "group": "H6",
+            "shielding_ppm": 31.5,
+            "shift_ppm": 0.10000000000000497
+          },
+          {
+            "atom": 6,
+            "element": "H",
+            "group": "H6",
+            "shielding_ppm": 31.3,
+            "shift_ppm": 0.30000000000000426
+          },
+          {
+            "atom": 7,
+            "element": "H",
+            "group": "H6",
+            "shielding_ppm": 31.1,
+            "shift_ppm": 0.5000000000000036
+          },
+          {
+            "atom": 8,
+            "element": "H",
+            "group": "H9",
+            "shielding_ppm": 30.9,
+            "shift_ppm": 0.7000000000000064
+          },
+          {
+            "atom": 9,
+            "element": "H",
+            "group": "H9",
+            "shielding_ppm": 30.7,
+            "shift_ppm": 0.9000000000000057
+          },
+          {
+            "atom": 10,
+            "element": "H",
+            "group": "H11",
+            "shielding_ppm": 31.5,
+            "shift_ppm": 0.10000000000000497
+          },
+          {
+            "atom": 11,
+            "element": "H",
+            "group": "H11",
+            "shielding_ppm": 31.3,
+            "shift_ppm": 0.30000000000000426
+          },
+          {
+            "atom": 12,
+            "element": "H",
+            "group": "H11",
+            "shielding_ppm": 31.1,
+            "shift_ppm": 0.5000000000000036
+          }
+        ],
+        "conversions": {
+          "C": {
+            "job_id": "job-tms-nmr",
+            "kind": "tms",
+            "level": "B3LYP/pcSseg-2 at r2SCAN-3c structures",
+            "result_id": "r-job-tms-nmr",
+            "sigma_c_ppm": 188.0,
+            "sigma_h_ppm": 31.600000000000005
+          },
+          "H": {
+            "job_id": "job-tms-nmr",
+            "kind": "tms",
+            "level": "B3LYP/pcSseg-2 at r2SCAN-3c structures",
+            "result_id": "r-job-tms-nmr",
+            "sigma_c_ppm": 188.0,
+            "sigma_h_ppm": 31.600000000000005
+          }
+        },
+        "grouping_source": "Workbench choice, provisional until the chemist collaborator's review (design 2026-11-28 section 3.3 and chemist question 7): topological symmetry from RDKit's canonical ranking without tie-breaking, methyl hydrogens always averaged, and diastereotopic atoms kept separate by an isotope-substitution test with 3D stereochemistry.",
+        "groups": [
+          {
+            "atoms": [
+              0
+            ],
+            "count": 1,
+            "element": "C",
+            "key": "C1",
+            "reason": "single",
+            "shielding_ppm": 180.0,
+            "shift_ppm": 8.0
+          },
+          {
+            "atoms": [
+              1
+            ],
+            "count": 1,
+            "element": "C",
+            "key": "C2",
+            "reason": "single",
+            "shielding_ppm": 170.0,
+            "shift_ppm": 18.0
+          },
+          {
+            "atoms": [
+              2
+            ],
+            "count": 1,
+            "element": "C",
+            "key": "C3",
+            "reason": "single",
+            "shielding_ppm": 160.0,
+            "shift_ppm": 28.0
+          },
+          {
+            "atoms": [
+              3
+            ],
+            "count": 1,
+            "element": "C",
+            "key": "C4",
+            "reason": "single",
+            "shielding_ppm": 150.0,
+            "shift_ppm": 38.0
+          },
+          {
+            "atoms": [
+              4
+            ],
+            "count": 1,
+            "element": "O",
+            "key": "O5",
+            "reason": "single",
+            "shielding_ppm": 250.0,
+            "shift_ppm": null
+          },
+          {
+            "atoms": [
+              5,
+              6,
+              7
+            ],
+            "count": 3,
+            "element": "H",
+            "key": "H6",
+            "reason": "methyl",
+            "shielding_ppm": 31.3,
+            "shift_ppm": 0.30000000000000426
+          },
+          {
+            "atoms": [
+              8,
+              9
+            ],
+            "count": 2,
+            "element": "H",
+            "key": "H9",
+            "reason": "symmetry",
+            "shielding_ppm": 30.799999999999997,
+            "shift_ppm": 0.8000000000000078
+          },
+          {
+            "atoms": [
+              10,
+              11,
+              12
+            ],
+            "count": 3,
+            "element": "H",
+            "key": "H11",
+            "reason": "methyl",
+            "shielding_ppm": 31.3,
+            "shift_ppm": 0.30000000000000426
+          }
+        ],
+        "job_id": "job-butanone-nmr",
+        "level": "B3LYP/pcSseg-2 at r2SCAN-3c structures",
+        "match": {
+          "C": null,
+          "H": null
+        },
+        "notes": [
+          "No fitted regression applies to this level for 1H yet, so its shifts are taken against TMS computed at the same level.",
+          "No fitted regression applies to this level for 13C yet, so its shifts are taken against TMS computed at the same level.",
+          "These are gas-phase shifts. Measured shifts depend on the solvent, which these values do not include."
+        ],
+        "phase": "gas",
+        "published": [],
+        "rdkit_version": "2026.09.2",
+        "reference_job_id": "job-tms-nmr",
+        "reference_state": "finished",
+        "warnings": []
+      },
+      "regression": {
+        "atoms": [
+          {
+            "atom": 0,
+            "element": "C",
+            "group": "C1",
+            "shielding_ppm": 180.0,
+            "shift_ppm": null
+          },
+          {
+            "atom": 1,
+            "element": "C",
+            "group": "C2",
+            "shielding_ppm": 170.0,
+            "shift_ppm": null
+          },
+          {
+            "atom": 2,
+            "element": "C",
+            "group": "C3",
+            "shielding_ppm": 160.0,
+            "shift_ppm": null
+          },
+          {
+            "atom": 3,
+            "element": "C",
+            "group": "C4",
+            "shielding_ppm": 150.0,
+            "shift_ppm": null
+          },
+          {
+            "atom": 4,
+            "element": "O",
+            "group": "O5",
+            "shielding_ppm": 250.0,
+            "shift_ppm": null
+          },
+          {
+            "atom": 5,
+            "element": "H",
+            "group": "H6",
+            "shielding_ppm": 31.5,
+            "shift_ppm": null
+          },
+          {
+            "atom": 6,
+            "element": "H",
+            "group": "H6",
+            "shielding_ppm": 31.3,
+            "shift_ppm": null
+          },
+          {
+            "atom": 7,
+            "element": "H",
+            "group": "H6",
+            "shielding_ppm": 31.1,
+            "shift_ppm": null
+          },
+          {
+            "atom": 8,
+            "element": "H",
+            "group": "H9",
+            "shielding_ppm": 30.9,
+            "shift_ppm": null
+          },
+          {
+            "atom": 9,
+            "element": "H",
+            "group": "H9",
+            "shielding_ppm": 30.7,
+            "shift_ppm": null
+          },
+          {
+            "atom": 10,
+            "element": "H",
+            "group": "H11",
+            "shielding_ppm": 31.5,
+            "shift_ppm": null
+          },
+          {
+            "atom": 11,
+            "element": "H",
+            "group": "H11",
+            "shielding_ppm": 31.3,
+            "shift_ppm": null
+          },
+          {
+            "atom": 12,
+            "element": "H",
+            "group": "H11",
+            "shielding_ppm": 31.1,
+            "shift_ppm": null
+          }
+        ],
+        "conversions": {},
+        "grouping_source": "Workbench choice, provisional until the chemist collaborator's review (design 2026-11-28 section 3.3 and chemist question 7): topological symmetry from RDKit's canonical ranking without tie-breaking, methyl hydrogens always averaged, and diastereotopic atoms kept separate by an isotope-substitution test with 3D stereochemistry.",
+        "groups": [
+          {
+            "atoms": [
+              0
+            ],
+            "count": 1,
+            "element": "C",
+            "key": "C1",
+            "reason": "single",
+            "shielding_ppm": 180.0,
+            "shift_ppm": null
+          },
+          {
+            "atoms": [
+              1
+            ],
+            "count": 1,
+            "element": "C",
+            "key": "C2",
+            "reason": "single",
+            "shielding_ppm": 170.0,
+            "shift_ppm": null
+          },
+          {
+            "atoms": [
+              2
+            ],
+            "count": 1,
+            "element": "C",
+            "key": "C3",
+            "reason": "single",
+            "shielding_ppm": 160.0,
+            "shift_ppm": null
+          },
+          {
+            "atoms": [
+              3
+            ],
+            "count": 1,
+            "element": "C",
+            "key": "C4",
+            "reason": "single",
+            "shielding_ppm": 150.0,
+            "shift_ppm": null
+          },
+          {
+            "atoms": [
+              4
+            ],
+            "count": 1,
+            "element": "O",
+            "key": "O5",
+            "reason": "single",
+            "shielding_ppm": 250.0,
+            "shift_ppm": null
+          },
+          {
+            "atoms": [
+              5,
+              6,
+              7
+            ],
+            "count": 3,
+            "element": "H",
+            "key": "H6",
+            "reason": "methyl",
+            "shielding_ppm": 31.3,
+            "shift_ppm": null
+          },
+          {
+            "atoms": [
+              8,
+              9
+            ],
+            "count": 2,
+            "element": "H",
+            "key": "H9",
+            "reason": "symmetry",
+            "shielding_ppm": 30.799999999999997,
+            "shift_ppm": null
+          },
+          {
+            "atoms": [
+              10,
+              11,
+              12
+            ],
+            "count": 3,
+            "element": "H",
+            "key": "H11",
+            "reason": "methyl",
+            "shielding_ppm": 31.3,
+            "shift_ppm": null
+          }
+        ],
+        "job_id": "job-butanone-nmr",
+        "level": "B3LYP/pcSseg-2 at r2SCAN-3c structures",
+        "match": {
+          "C": null,
+          "H": null
+        },
+        "notes": [
+          "1H: The workbench has not fitted a regression for B3LYP/pcSseg-2 at r2SCAN-3c structures yet.",
+          "13C: The workbench has not fitted a regression for B3LYP/pcSseg-2 at r2SCAN-3c structures yet.",
+          "These are gas-phase shifts. Measured shifts depend on the solvent, which these values do not include."
+        ],
+        "phase": "gas",
+        "published": [],
+        "rdkit_version": "2026.09.2",
+        "reference_job_id": "job-tms-nmr",
+        "reference_state": "finished",
+        "warnings": []
+      },
+      "tms": {
+        "atoms": [
+          {
+            "atom": 0,
+            "element": "C",
+            "group": "C1",
+            "shielding_ppm": 180.0,
+            "shift_ppm": 8.0
+          },
+          {
+            "atom": 1,
+            "element": "C",
+            "group": "C2",
+            "shielding_ppm": 170.0,
+            "shift_ppm": 18.0
+          },
+          {
+            "atom": 2,
+            "element": "C",
+            "group": "C3",
+            "shielding_ppm": 160.0,
+            "shift_ppm": 28.0
+          },
+          {
+            "atom": 3,
+            "element": "C",
+            "group": "C4",
+            "shielding_ppm": 150.0,
+            "shift_ppm": 38.0
+          },
+          {
+            "atom": 4,
+            "element": "O",
+            "group": "O5",
+            "shielding_ppm": 250.0,
+            "shift_ppm": null
+          },
+          {
+            "atom": 5,
+            "element": "H",
+            "group": "H6",
+            "shielding_ppm": 31.5,
+            "shift_ppm": 0.10000000000000497
+          },
+          {
+            "atom": 6,
+            "element": "H",
+            "group": "H6",
+            "shielding_ppm": 31.3,
+            "shift_ppm": 0.30000000000000426
+          },
+          {
+            "atom": 7,
+            "element": "H",
+            "group": "H6",
+            "shielding_ppm": 31.1,
+            "shift_ppm": 0.5000000000000036
+          },
+          {
+            "atom": 8,
+            "element": "H",
+            "group": "H9",
+            "shielding_ppm": 30.9,
+            "shift_ppm": 0.7000000000000064
+          },
+          {
+            "atom": 9,
+            "element": "H",
+            "group": "H9",
+            "shielding_ppm": 30.7,
+            "shift_ppm": 0.9000000000000057
+          },
+          {
+            "atom": 10,
+            "element": "H",
+            "group": "H11",
+            "shielding_ppm": 31.5,
+            "shift_ppm": 0.10000000000000497
+          },
+          {
+            "atom": 11,
+            "element": "H",
+            "group": "H11",
+            "shielding_ppm": 31.3,
+            "shift_ppm": 0.30000000000000426
+          },
+          {
+            "atom": 12,
+            "element": "H",
+            "group": "H11",
+            "shielding_ppm": 31.1,
+            "shift_ppm": 0.5000000000000036
+          }
+        ],
+        "conversions": {
+          "C": {
+            "job_id": "job-tms-nmr",
+            "kind": "tms",
+            "level": "B3LYP/pcSseg-2 at r2SCAN-3c structures",
+            "result_id": "r-job-tms-nmr",
+            "sigma_c_ppm": 188.0,
+            "sigma_h_ppm": 31.600000000000005
+          },
+          "H": {
+            "job_id": "job-tms-nmr",
+            "kind": "tms",
+            "level": "B3LYP/pcSseg-2 at r2SCAN-3c structures",
+            "result_id": "r-job-tms-nmr",
+            "sigma_c_ppm": 188.0,
+            "sigma_h_ppm": 31.600000000000005
+          }
+        },
+        "grouping_source": "Workbench choice, provisional until the chemist collaborator's review (design 2026-11-28 section 3.3 and chemist question 7): topological symmetry from RDKit's canonical ranking without tie-breaking, methyl hydrogens always averaged, and diastereotopic atoms kept separate by an isotope-substitution test with 3D stereochemistry.",
+        "groups": [
+          {
+            "atoms": [
+              0
+            ],
+            "count": 1,
+            "element": "C",
+            "key": "C1",
+            "reason": "single",
+            "shielding_ppm": 180.0,
+            "shift_ppm": 8.0
+          },
+          {
+            "atoms": [
+              1
+            ],
+            "count": 1,
+            "element": "C",
+            "key": "C2",
+            "reason": "single",
+            "shielding_ppm": 170.0,
+            "shift_ppm": 18.0
+          },
+          {
+            "atoms": [
+              2
+            ],
+            "count": 1,
+            "element": "C",
+            "key": "C3",
+            "reason": "single",
+            "shielding_ppm": 160.0,
+            "shift_ppm": 28.0
+          },
+          {
+            "atoms": [
+              3
+            ],
+            "count": 1,
+            "element": "C",
+            "key": "C4",
+            "reason": "single",
+            "shielding_ppm": 150.0,
+            "shift_ppm": 38.0
+          },
+          {
+            "atoms": [
+              4
+            ],
+            "count": 1,
+            "element": "O",
+            "key": "O5",
+            "reason": "single",
+            "shielding_ppm": 250.0,
+            "shift_ppm": null
+          },
+          {
+            "atoms": [
+              5,
+              6,
+              7
+            ],
+            "count": 3,
+            "element": "H",
+            "key": "H6",
+            "reason": "methyl",
+            "shielding_ppm": 31.3,
+            "shift_ppm": 0.30000000000000426
+          },
+          {
+            "atoms": [
+              8,
+              9
+            ],
+            "count": 2,
+            "element": "H",
+            "key": "H9",
+            "reason": "symmetry",
+            "shielding_ppm": 30.799999999999997,
+            "shift_ppm": 0.8000000000000078
+          },
+          {
+            "atoms": [
+              10,
+              11,
+              12
+            ],
+            "count": 3,
+            "element": "H",
+            "key": "H11",
+            "reason": "methyl",
+            "shielding_ppm": 31.3,
+            "shift_ppm": 0.30000000000000426
+          }
+        ],
+        "job_id": "job-butanone-nmr",
+        "level": "B3LYP/pcSseg-2 at r2SCAN-3c structures",
+        "match": {
+          "C": null,
+          "H": null
+        },
+        "notes": [
+          "1H shifts are taken against TMS computed at the same level.",
+          "13C shifts are taken against TMS computed at the same level.",
+          "These are gas-phase shifts. Measured shifts depend on the solvent, which these values do not include."
+        ],
+        "phase": "gas",
+        "published": [],
+        "rdkit_version": "2026.09.2",
+        "reference_job_id": "job-tms-nmr",
+        "reference_state": "finished",
+        "warnings": []
+      }
+    }
+  },
+  "pairing_note": "Measured shifts without atom numbers are paired with computed groups in order of value, so that the sum of the differences is smallest. This pairing is a reading aid, not an assignment.",
+  "sets": {
+    "set-menthol-nmr": {
+      "candidates": [
+        {
+          "conformers": [
+            {
+              "conformer": 1,
+              "duplicate_of": null,
+              "excluded_reason": null,
+              "is_minimum": true,
+              "job_id": "job-menthol-1",
+              "relative_energy_kj_mol": 50.4473018173374,
+              "state": "finished",
+              "weight": 1.4521620897603187e-09
+            },
+            {
+              "conformer": 2,
+              "duplicate_of": null,
+              "excluded_reason": null,
+              "is_minimum": true,
+              "job_id": "job-menthol-2",
+              "relative_energy_kj_mol": 0.0,
+              "state": "finished",
+              "weight": 0.9999999985478378
+            },
+            {
+              "conformer": 3,
+              "duplicate_of": null,
+              "excluded_reason": "the job failed",
+              "is_minimum": null,
+              "job_id": "job-menthol-3",
+              "relative_energy_kj_mol": null,
+              "state": "failed",
+              "weight": null
+            }
+          ],
+          "name": "menthol",
+          "shifts": {
+            "atoms": [
+              {
+                "atom": 0,
+                "element": "C",
+                "group": "C1",
+                "shielding_ppm": 180.0,
+                "shift_ppm": 8.0
+              },
+              {
+                "atom": 1,
+                "element": "C",
+                "group": "C2",
+                "shielding_ppm": 170.00000000000003,
+                "shift_ppm": 17.99999999999997
+              },
+              {
+                "atom": 2,
+                "element": "C",
+                "group": "C3",
+                "shielding_ppm": 160.00000000000003,
+                "shift_ppm": 27.99999999999997
+              },
+              {
+                "atom": 3,
+                "element": "C",
+                "group": "C4",
+                "shielding_ppm": 150.00000000000003,
+                "shift_ppm": 37.99999999999997
+              },
+              {
+                "atom": 4,
+                "element": "C",
+                "group": "C5",
+                "shielding_ppm": 140.00000000000003,
+                "shift_ppm": 47.99999999999997
+              },
+              {
+                "atom": 5,
+                "element": "C",
+                "group": "C6",
+                "shielding_ppm": 130.0,
+                "shift_ppm": 58.0
+              },
+              {
+                "atom": 6,
+                "element": "C",
+                "group": "C7",
+                "shielding_ppm": 120.00000000000001,
+                "shift_ppm": 67.99999999999999
+              },
+              {
+                "atom": 7,
+                "element": "C",
+                "group": "C8",
+                "shielding_ppm": 180.0,
+                "shift_ppm": 8.0
+              },
+              {
+                "atom": 8,
+                "element": "C",
+                "group": "C9",
+                "shielding_ppm": 170.00000000000003,
+                "shift_ppm": 17.99999999999997
+              },
+              {
+                "atom": 9,
+                "element": "C",
+                "group": "C10",
+                "shielding_ppm": 160.00000000000003,
+                "shift_ppm": 27.99999999999997
+              },
+              {
+                "atom": 10,
+                "element": "O",
+                "group": "O11",
+                "shielding_ppm": 250.0,
+                "shift_ppm": null
+              },
+              {
+                "atom": 11,
+                "element": "H",
+                "group": "H12",
+                "shielding_ppm": 31.3,
+                "shift_ppm": 0.30000000000000426
+              },
+              {
+                "atom": 12,
+                "element": "H",
+                "group": "H12",
+                "shielding_ppm": 31.100000000000005,
+                "shift_ppm": 0.5
+              },
+              {
+                "atom": 13,
+                "element": "H",
+                "group": "H12",
+                "shielding_ppm": 30.9,
+                "shift_ppm": 0.7000000000000064
+              },
+              {
+                "atom": 14,
+                "element": "H",
+                "group": "H15",
+                "shielding_ppm": 30.700000000000003,
+                "shift_ppm": 0.9000000000000021
+              },
+              {
+                "atom": 15,
+                "element": "H",
+                "group": "H16",
+                "shielding_ppm": 31.500000000000004,
+                "shift_ppm": 0.10000000000000142
+              },
+              {
+                "atom": 16,
+                "element": "H",
+                "group": "H16",
+                "shielding_ppm": 31.3,
+                "shift_ppm": 0.30000000000000426
+              },
+              {
+                "atom": 17,
+                "element": "H",
+                "group": "H16",
+                "shielding_ppm": 31.100000000000005,
+                "shift_ppm": 0.5
+              },
+              {
+                "atom": 18,
+                "element": "H",
+                "group": "H19",
+                "shielding_ppm": 30.9,
+                "shift_ppm": 0.7000000000000064
+              },
+              {
+                "atom": 19,
+                "element": "H",
+                "group": "H20",
+                "shielding_ppm": 30.700000000000003,
+                "shift_ppm": 0.9000000000000021
+              },
+              {
+                "atom": 20,
+                "element": "H",
+                "group": "H21",
+                "shielding_ppm": 31.500000000000004,
+                "shift_ppm": 0.10000000000000142
+              },
+              {
+                "atom": 21,
+                "element": "H",
+                "group": "H22",
+                "shielding_ppm": 31.3,
+                "shift_ppm": 0.30000000000000426
+              },
+              {
+                "atom": 22,
+                "element": "H",
+                "group": "H23",
+                "shielding_ppm": 31.100000000000005,
+                "shift_ppm": 0.5
+              },
+              {
+                "atom": 23,
+                "element": "H",
+                "group": "H24",
+                "shielding_ppm": 30.9,
+                "shift_ppm": 0.7000000000000064
+              },
+              {
+                "atom": 24,
+                "element": "H",
+                "group": "H25",
+                "shielding_ppm": 30.700000000000003,
+                "shift_ppm": 0.9000000000000021
+              },
+              {
+                "atom": 25,
+                "element": "H",
+                "group": "H25",
+                "shielding_ppm": 31.500000000000004,
+                "shift_ppm": 0.10000000000000142
+              },
+              {
+                "atom": 26,
+                "element": "H",
+                "group": "H25",
+                "shielding_ppm": 31.3,
+                "shift_ppm": 0.30000000000000426
+              },
+              {
+                "atom": 27,
+                "element": "H",
+                "group": "H28",
+                "shielding_ppm": 31.100000000000005,
+                "shift_ppm": 0.5
+              },
+              {
+                "atom": 28,
+                "element": "H",
+                "group": "H29",
+                "shielding_ppm": 30.9,
+                "shift_ppm": 0.7000000000000064
+              },
+              {
+                "atom": 29,
+                "element": "H",
+                "group": "H30",
+                "shielding_ppm": 30.700000000000003,
+                "shift_ppm": 0.9000000000000021
+              },
+              {
+                "atom": 30,
+                "element": "H",
+                "group": "H31",
+                "shielding_ppm": 31.500000000000004,
+                "shift_ppm": 0.10000000000000142
+              }
+            ],
+            "conversions": {
+              "C": {
+                "job_id": "job-tms-nmr",
+                "kind": "tms",
+                "level": "B3LYP/pcSseg-2 at r2SCAN-3c structures",
+                "result_id": "r-job-tms-nmr",
+                "sigma_c_ppm": 188.0,
+                "sigma_h_ppm": 31.600000000000005
+              },
+              "H": {
+                "job_id": "job-tms-nmr",
+                "kind": "tms",
+                "level": "B3LYP/pcSseg-2 at r2SCAN-3c structures",
+                "result_id": "r-job-tms-nmr",
+                "sigma_c_ppm": 188.0,
+                "sigma_h_ppm": 31.600000000000005
+              }
+            },
+            "grouping_source": "Workbench choice, provisional until the chemist collaborator's review (design 2026-11-28 section 3.3 and chemist question 7): topological symmetry from RDKit's canonical ranking without tie-breaking, methyl hydrogens always averaged, and diastereotopic atoms kept separate by an isotope-substitution test with 3D stereochemistry.",
+            "groups": [
+              {
+                "atoms": [
+                  0
+                ],
+                "count": 1,
+                "element": "C",
+                "key": "C1",
+                "reason": "single",
+                "shielding_ppm": 180.0,
+                "shift_ppm": 8.0
+              },
+              {
+                "atoms": [
+                  1
+                ],
+                "count": 1,
+                "element": "C",
+                "key": "C2",
+                "reason": "single",
+                "shielding_ppm": 170.00000000000003,
+                "shift_ppm": 17.99999999999997
+              },
+              {
+                "atoms": [
+                  2
+                ],
+                "count": 1,
+                "element": "C",
+                "key": "C3",
+                "reason": "single",
+                "shielding_ppm": 160.00000000000003,
+                "shift_ppm": 27.99999999999997
+              },
+              {
+                "atoms": [
+                  3
+                ],
+                "count": 1,
+                "element": "C",
+                "key": "C4",
+                "reason": "single",
+                "shielding_ppm": 150.00000000000003,
+                "shift_ppm": 37.99999999999997
+              },
+              {
+                "atoms": [
+                  4
+                ],
+                "count": 1,
+                "element": "C",
+                "key": "C5",
+                "reason": "single",
+                "shielding_ppm": 140.00000000000003,
+                "shift_ppm": 47.99999999999997
+              },
+              {
+                "atoms": [
+                  5
+                ],
+                "count": 1,
+                "element": "C",
+                "key": "C6",
+                "reason": "single",
+                "shielding_ppm": 130.0,
+                "shift_ppm": 58.0
+              },
+              {
+                "atoms": [
+                  6
+                ],
+                "count": 1,
+                "element": "C",
+                "key": "C7",
+                "reason": "single",
+                "shielding_ppm": 120.00000000000001,
+                "shift_ppm": 67.99999999999999
+              },
+              {
+                "atoms": [
+                  7
+                ],
+                "count": 1,
+                "element": "C",
+                "key": "C8",
+                "reason": "single",
+                "shielding_ppm": 180.0,
+                "shift_ppm": 8.0
+              },
+              {
+                "atoms": [
+                  8
+                ],
+                "count": 1,
+                "element": "C",
+                "key": "C9",
+                "reason": "single",
+                "shielding_ppm": 170.00000000000003,
+                "shift_ppm": 17.99999999999997
+              },
+              {
+                "atoms": [
+                  9
+                ],
+                "count": 1,
+                "element": "C",
+                "key": "C10",
+                "reason": "single",
+                "shielding_ppm": 160.00000000000003,
+                "shift_ppm": 27.99999999999997
+              },
+              {
+                "atoms": [
+                  10
+                ],
+                "count": 1,
+                "element": "O",
+                "key": "O11",
+                "reason": "single",
+                "shielding_ppm": 250.0,
+                "shift_ppm": null
+              },
+              {
+                "atoms": [
+                  11,
+                  12,
+                  13
+                ],
+                "count": 3,
+                "element": "H",
+                "key": "H12",
+                "reason": "methyl",
+                "shielding_ppm": 31.100000000000005,
+                "shift_ppm": 0.5
+              },
+              {
+                "atoms": [
+                  14
+                ],
+                "count": 1,
+                "element": "H",
+                "key": "H15",
+                "reason": "single",
+                "shielding_ppm": 30.700000000000003,
+                "shift_ppm": 0.9000000000000021
+              },
+              {
+                "atoms": [
+                  15,
+                  16,
+                  17
+                ],
+                "count": 3,
+                "element": "H",
+                "key": "H16",
+                "reason": "methyl",
+                "shielding_ppm": 31.3,
+                "shift_ppm": 0.30000000000000426
+              },
+              {
+                "atoms": [
+                  18
+                ],
+                "count": 1,
+                "element": "H",
+                "key": "H19",
+                "reason": "single",
+                "shielding_ppm": 30.9,
+                "shift_ppm": 0.7000000000000064
+              },
+              {
+                "atoms": [
+                  19
+                ],
+                "count": 1,
+                "element": "H",
+                "key": "H20",
+                "reason": "single",
+                "shielding_ppm": 30.700000000000003,
+                "shift_ppm": 0.9000000000000021
+              },
+              {
+                "atoms": [
+                  20
+                ],
+                "count": 1,
+                "element": "H",
+                "key": "H21",
+                "reason": "single",
+                "shielding_ppm": 31.500000000000004,
+                "shift_ppm": 0.10000000000000142
+              },
+              {
+                "atoms": [
+                  21
+                ],
+                "count": 1,
+                "element": "H",
+                "key": "H22",
+                "reason": "single",
+                "shielding_ppm": 31.3,
+                "shift_ppm": 0.30000000000000426
+              },
+              {
+                "atoms": [
+                  22
+                ],
+                "count": 1,
+                "element": "H",
+                "key": "H23",
+                "reason": "single",
+                "shielding_ppm": 31.100000000000005,
+                "shift_ppm": 0.5
+              },
+              {
+                "atoms": [
+                  23
+                ],
+                "count": 1,
+                "element": "H",
+                "key": "H24",
+                "reason": "single",
+                "shielding_ppm": 30.9,
+                "shift_ppm": 0.7000000000000064
+              },
+              {
+                "atoms": [
+                  24,
+                  25,
+                  26
+                ],
+                "count": 3,
+                "element": "H",
+                "key": "H25",
+                "reason": "methyl",
+                "shielding_ppm": 31.166666666666668,
+                "shift_ppm": 0.4333333333333371
+              },
+              {
+                "atoms": [
+                  27
+                ],
+                "count": 1,
+                "element": "H",
+                "key": "H28",
+                "reason": "single",
+                "shielding_ppm": 31.100000000000005,
+                "shift_ppm": 0.5
+              },
+              {
+                "atoms": [
+                  28
+                ],
+                "count": 1,
+                "element": "H",
+                "key": "H29",
+                "reason": "single",
+                "shielding_ppm": 30.9,
+                "shift_ppm": 0.7000000000000064
+              },
+              {
+                "atoms": [
+                  29
+                ],
+                "count": 1,
+                "element": "H",
+                "key": "H30",
+                "reason": "single",
+                "shielding_ppm": 30.700000000000003,
+                "shift_ppm": 0.9000000000000021
+              },
+              {
+                "atoms": [
+                  30
+                ],
+                "count": 1,
+                "element": "H",
+                "key": "H31",
+                "reason": "single",
+                "shielding_ppm": 31.500000000000004,
+                "shift_ppm": 0.10000000000000142
+              }
+            ],
+            "job_id": "set-menthol-nmr",
+            "level": "B3LYP/pcSseg-2 at r2SCAN-3c structures",
+            "notes": [
+              "These are gas-phase shifts. Measured shifts depend on the solvent, which these values do not include."
+            ],
+            "phase": "gas",
+            "rdkit_version": "2026.09.2",
+            "warnings": []
+          },
+          "temperature_k": 298.15,
+          "warnings": [],
+          "weights_from": "gibbs"
+        }
+      ],
+      "members": [
+        {
+          "candidate": "menthol",
+          "conformer": 1,
+          "force_field_energy_kj_mol": null,
+          "job_id": "job-menthol-1",
+          "source": "conformer-search"
+        },
+        {
+          "candidate": "menthol",
+          "conformer": 2,
+          "force_field_energy_kj_mol": null,
+          "job_id": "job-menthol-2",
+          "source": "conformer-search"
+        },
+        {
+          "candidate": "menthol",
+          "conformer": 3,
+          "force_field_energy_kj_mol": null,
+          "job_id": "job-menthol-3",
+          "source": "conformer-search"
+        }
+      ],
+      "methods_sentences": "Shifts were Boltzmann-averaged over conformers provided by the researcher.",
+      "notes": [],
+      "ranked_by": null,
+      "ranking": [],
+      "set_id": "set-menthol-nmr"
+    }
+  }
+}

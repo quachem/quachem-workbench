@@ -1,0 +1,27 @@
+# NMR tier A0: GPU-against-CPU agreement of GIAO shieldings. The molecules are built from their
+# SMILES with the workbench's seeded embedding, so the tier needs no reference geometry.
+# Workbench choice, provisional.
+
+[[molecule]]
+id = "methane"
+smiles = "C"
+
+[[molecule]]
+id = "ethylene"
+smiles = "C=C"
+
+[[molecule]]
+id = "benzene"
+smiles = "c1ccccc1"
+
+[[molecule]]
+id = "acetone"
+smiles = "CC(C)=O"
+
+[[molecule]]
+id = "acetonitrile"
+smiles = "CC#N"
+
+[[molecule]]
+id = "methanol"
+smiles = "CO"

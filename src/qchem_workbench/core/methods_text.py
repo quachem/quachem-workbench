@@ -6,11 +6,12 @@ from .basis import display_name, pyscf_key
 from .calculation import Task
 from .citations import CITATIONS, ECP_CITATIONS, Citation
 from .elements import ATOMIC_NUMBER
-from .methods import BASIS_DISPLAY, METHODS, UV_VIS_METHODS
+from .methods import BASIS_DISPLAY, METHODS, NMR_METHODS, UV_VIS_METHODS
 from .result import ExcitedState, ExcitedStates, Result, is_stub
 from .spectrum import UvVisDisplay
 
 if TYPE_CHECKING:
+    from .nmr_shifts import NmrDisplay
     from .script_result import ScriptResult
 
 _TOKEN = re.compile(r"\{cite:([a-z0-9-]+)\}")
@@ -156,7 +157,7 @@ def finished_excited_states(result: Result) -> ExcitedStates | None:
     without the step and for one whose step failed, so that no sentence, warning or export
     describes excitations that the result does not hold."""
     block = result.excited_states
-    if result.status != "completed" or block is None or not block.states:
+    if not result.uv_vis_finished or block is None or not block.states:
         return None
     return block
 
@@ -250,7 +251,95 @@ def uv_vis_warnings(result: Result) -> list[str]:
     return out
 
 
-def _template(result: Result, display: UvVisDisplay | None = None) -> str:
+def finished_nmr(result: Result):
+    """The NMR block when the step finished; None for a job without one or whose step failed
+    (the runner keeps no shieldings from a failed step)."""
+    return result.nmr
+
+
+def _signed(x: float, digits: int) -> str:
+    """A number with a minus sign (U+2212) when negative, for the regression sentences."""
+    text = f"{abs(x):.{digits}f}"
+    return f"−{text}" if x < 0 else text
+
+
+def _nmr_sentences(result: Result, display: "NmrDisplay | None") -> list[str]:
+    """The NMR sentences of ``result`` (design 2026-11-28 section 3.8)."""
+    block = finished_nmr(result)
+    if block is None:
+        return []
+    method = NMR_METHODS[block.method]
+    cites = "".join(f" {{cite:{k}}}" for k in method.citations)
+    basis = display_name(block.basis)
+    pcs = " {cite:pcsseg}" if "pcsseg" in pyscf_key(block.basis) else (
+        " {cite:def2}" if pyscf_key(block.basis).startswith("def2") else "")
+    v = result.provenance.engine_versions
+    if block.device == "gpu":
+        engine = (f"GPU4PySCF {gpu4pyscf_version(v)} {{cite:gpu4pyscf-2024a}} "
+                  "{cite:gpu4pyscf-2024b}")
+    else:
+        engine = "pyscf-properties at commit 4eee5a4 {cite:pyscf-properties}"
+    parts = [f"NMR shielding tensors were computed with gauge-including atomic orbitals "
+             f"{{cite:ditchfield}} {{cite:wolinski}} using {method.display}{cites} in the "
+             f"{basis} basis set{pcs}, at the structure described above, with {engine}."]
+    conversions = display.conversions if display is not None else None
+    if not conversions:
+        parts.append("Shieldings were converted to shifts as stated with the shift table.")
+    else:
+        from .nmr_shifts import TmsConversion
+
+        kinds = {n: c for n, c in conversions.items() if n in ("H", "C")}
+        if kinds and all(isinstance(c, TmsConversion) for c in kinds.values()):
+            parts.append("Chemical shifts were obtained relative to tetramethylsilane optimised "
+                         "and computed at the same levels.")
+        else:
+            for nucleus, c in kinds.items():
+                name = "1H" if nucleus == "H" else "13C"
+                if isinstance(c, TmsConversion):
+                    parts.append(f"{name} chemical shifts were obtained relative to "
+                                 "tetramethylsilane optimised and computed at the same levels.")
+                    continue
+                formula = (f"δ = (σ − {_signed(c.intercept, 2)})/({_signed(c.slope, 4)}) for "
+                           f"{name}")
+                if c.kind == "published":
+                    parts.append(f"Chemical shifts were obtained from the linear regression "
+                                 f"{formula} published by {c.citation}.")
+                else:
+                    parts.append(f"Chemical shifts were obtained from the linear regression "
+                                 f"{formula}, fitted by the workbench against the measured "
+                                 "shifts of the DELTA50 data set {cite:delta50}.")
+    parts.append("All shieldings refer to the gas phase.")
+    return parts
+
+
+def nmr_warnings(result: Result, *, in_nmr_set: bool = False) -> list[str]:
+    """The warnings that go with NMR shifts, in plain words; empty for a result without a
+    finished NMR block."""
+    block = finished_nmr(result)
+    if block is None:
+        return []
+    out = []
+    vib = result.vibrations
+    if vib is not None and not vib.is_minimum:
+        out.append("The structure is not a minimum, so these shieldings belong to a structure "
+                   "the molecule does not settle in.")
+    if block.cphf_converged is None:
+        out.append("The engine does not report whether the shielding calculation's "
+                   "coupled-perturbed equations converged.")
+    if not in_nmr_set and result.final_molecule is not None:
+        from ..chem.nmr_equivalence import rotatable_bonds
+
+        n = rotatable_bonds(result.final_molecule)
+        if n:
+            bonds = "rotatable bond" if n == 1 else "rotatable bonds"
+            out.append(f"This molecule has {n} {bonds}, so its shifts may depend on its "
+                       "conformation. An NMR set with a conformer search averages them over its "
+                       "conformers.")
+    return out
+
+
+def _template(result: Result, display: UvVisDisplay | None = None,
+              nmr_display: "NmrDisplay | None" = None) -> str:
     prov = result.provenance
     block = finished_excited_states(result)
     scope = ("The ground-state calculations are" if block is not None and block.solvation
@@ -270,6 +359,7 @@ def _template(result: Result, display: UvVisDisplay | None = None) -> str:
             parts.append("Thermochemical corrections were not computed, because the structure "
                          "is not a minimum.")
     parts.extend(_uv_vis_sentences(result, display or UvVisDisplay()))
+    parts.extend(_nmr_sentences(result, nmr_display))
     parts.extend(x for x in (_device_sentence(result), _actor_sentence(result)) if x)
     return " ".join(parts)
 
@@ -279,21 +369,23 @@ def _group(match: re.Match) -> str:
     return "(" + "; ".join(CITATIONS[k].short for k in keys) + ")"
 
 
-def methods_paragraph(result: Result, uv_vis_display: UvVisDisplay | None = None) -> str:
+def methods_paragraph(result: Result, uv_vis_display: UvVisDisplay | None = None,
+                      nmr_display: "NmrDisplay | None" = None) -> str:
     """The methods paragraph of ``result``, built from its provenance and from whether it has
     thermochemistry, so it never states corrections that were not computed. A stub-engine
     result gets a notice instead, because no calculation was run."""
     if is_stub(result):
         return STAND_IN_PARAGRAPH
-    text = _template(result, uv_vis_display)
+    text = _template(result, uv_vis_display, nmr_display)
     return _RUN.sub(_group, text)
 
 
-def citations_for(result: Result, uv_vis_display: UvVisDisplay | None = None) -> list[Citation]:
+def citations_for(result: Result, uv_vis_display: UvVisDisplay | None = None,
+                  nmr_display: "NmrDisplay | None" = None) -> list[Citation]:
     if is_stub(result):
         return []
     seen: list[str] = []
-    for key in _TOKEN.findall(_template(result, uv_vis_display)):
+    for key in _TOKEN.findall(_template(result, uv_vis_display, nmr_display)):
         if key not in seen:
             seen.append(key)
     return [CITATIONS[k] for k in seen]

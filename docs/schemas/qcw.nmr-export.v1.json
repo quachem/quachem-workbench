@@ -1,0 +1,62 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "enum": [
+        "csv",
+        "jcamp"
+      ],
+      "title": "Format",
+      "type": "string"
+    },
+    "job_id": {
+      "title": "Job Id",
+      "type": "string"
+    },
+    "nucleus": {
+      "enum": [
+        "H",
+        "C"
+      ],
+      "title": "Nucleus",
+      "type": "string"
+    },
+    "path": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Path"
+    },
+    "schema": {
+      "const": "qcw.nmr-export.v1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "text": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Text"
+    }
+  },
+  "required": [
+    "schema",
+    "job_id",
+    "nucleus",
+    "format",
+    "path",
+    "text"
+  ],
+  "title": "NmrExportDocument",
+  "type": "object"
+}

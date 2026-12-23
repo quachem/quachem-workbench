@@ -12,6 +12,8 @@ import type {
   AutomationSetupOut, ConnectionOut, ImageBuildIn, ImageStateOut, RemoteConfig, SlurmConfig, UnvalidatedCapability,
   UnvalidatedCheckIn, UnvalidatedCheckOut, ScriptFilesOut, ScriptOut, ScriptResultOut, ScriptTemplateOut,
   EnvironmentOut, EnvironmentSetupOut, JobScriptOut,
+  NmrShiftsMatchOut, NmrAnnotationsOut, NmrAnnotationsIn, NmrReferenceOut, NmrSetAverage, NmrSetAnnotationsOut,
+  NmrSetAnnotationsIn, NmrSetIn, NmrSetSubmissionOut,
 } from "../types";
 import { CUSTOM_SCRIPT_NOTE, demoFinishedScript, demoRunningScript, type MockScript, readScriptTable, SCRIPT_TEMPLATES,
   scriptFromSubmission, scriptProgress, sha256Hex, standInScriptResult } from "./scripts";
@@ -30,6 +32,7 @@ import { compareIsomers, hillFormula, type IsomerInput } from "./isomers";
 import { BEST_MARGIN, bestMatch, COMMON_EXPLANATION, matchScore, PEAK_EXPLANATION, SPECTRUM_MATCH_NOTE, TRACE_EXPLANATION,
   type MeasuredInput } from "./spectrumMatch";
 import resultsJson from "./results.json";
+import { EMPTY_NMR_RECORD, mockJobNmr, NMR_VIEWS } from "./nmr";
 import { SEED_JOBS, SEED_PROJECTS, SEED_SETS, START } from "./seed";
 
 export { hillFormula };
@@ -248,13 +251,15 @@ function slug(text: string): string {
 export interface SubmittedMolecule { name: string; smiles: string | null; xyz: string | null; charge: number | null; atoms: number }
 
 export function readSubmittedInput(text: string, script = false): { task: Task; method: string | null;
-  basis: string | null; uvVis: boolean; uvVisDisplay: string | null; solvent: string | null; molecules: SubmittedMolecule[] } {
+  basis: string | null; uvVis: boolean; uvVisDisplay: string | null; solvent: string | null; nmr: boolean;
+  molecules: SubmittedMolecule[] } {
   const value = (line: string) => JSON.parse(line.slice(line.indexOf("=") + 1).trim()) as unknown;
   let task: Task = "single-point";
   let method: string | null = null;
   let basis: string | null = null;
   const molecules: SubmittedMolecule[] = [];
   let uvVis = false;
+  let nmr = false;
   const step: UvVisStep = {};
   // The section a line belongs to, so that the UV-Vis step's method and basis are not read as
   // the ground state's.
@@ -263,6 +268,7 @@ export function readSubmittedInput(text: string, script = false): { task: Task; 
     const line = raw.trim();
     if (line.startsWith("[")) section = line;
     if (line === "[calculation.uv_vis]") uvVis = true;
+    if (line === "[calculation.nmr]") nmr = true;
     if (line === "[[molecule]]") molecules.push({ name: "", smiles: null, xyz: null, charge: null, atoms: 1 });
     const current = molecules[molecules.length - 1];
     const ground = section === "[calculation]" || section === "";
@@ -285,13 +291,15 @@ export function readSubmittedInput(text: string, script = false): { task: Task; 
   if (molecules.length === 0 && !script) {
     throw new ApiError(422, "the job input needs at least one [[molecule]] entry");
   }
-  return { task, method, basis, uvVis, uvVisDisplay: uvVis ? uvVisDisplay(step) : null, solvent: step.solvent ?? null, molecules };
+  return { task, method, basis, uvVis, uvVisDisplay: uvVis ? uvVisDisplay(step) : null, solvent: step.solvent ?? null, nmr,
+    molecules };
 }
 
 /** The notes a molecule of a submitted input would carry (mockUnvalidated). */
 function inputNotes(input: ReturnType<typeof readSubmittedInput>, molecules: readonly SubmittedMolecule[]): UnvalidatedCapability[] {
   const read = molecules.map((m) => roughElements(m));
   return mockUnvalidated({ task: input.task, method: input.method, basis: input.basis, uvVis: input.uvVis, solvent: input.solvent,
+    nmr: input.nmr,
     elements: read.flatMap((r) => r.elements), charges: read.map((r, i) => molecules[i]!.charge ?? r.charge),
     atomCounts: read.map((r) => r.elements.length) });
 }
@@ -326,7 +334,7 @@ const THRESHOLDS = { energy_hartree: 1e-6, rms_gradient_hartree_per_bohr: 3e-4, 
 const STAGE_SUMMARY: Record<ProgressOut["stage"], string> = { scf: "SCF on the starting structure",
   optimisation: "optimisation: SCF and gradient on the starting structure", final_scf: "SCF on the optimised structure",
   hessian: "frequencies (Hessian)", ir_intensities: "IR intensities", excited_states: "UV-Vis excited states",
-  script: "running your script" };
+  nmr: "NMR shieldings", script: "running your script" };
 const OPT_STEPS = 6;
 
 /** The stages each task runs, in the runner's order (core/progress.py, planned_stages). */
@@ -398,6 +406,8 @@ export class MockWorkbench implements WorkbenchApi {
   /** The researcher's IR data saved with each job, as researcher/ir.json holds it in the service. */
   private irRecords = new Map<string, IrAnnotations>();
   private uvVisRecords = new Map<string, UvVisAnnotations>();
+  private nmrRecords = new Map<string, NmrAnnotationsOut>();
+  private nmrSetRecords = new Map<string, NmrSetAnnotationsOut>();
   private setsById = new Map<string, MockSet>();
   private targetConfigs = new Map<string, TargetConfig>();
   private unavailable = new Map<string, string>();
@@ -906,6 +916,110 @@ export class MockWorkbench implements WorkbenchApi {
       epsilon: b.epsilon ?? null, label: b.label ?? "" })), trace: body.trace ?? null, fwhm_ev: fwhm, shift_ev: shift,
       axis: body.axis ?? "nm", updated_at: this.nextSaveTime(savedAt), route: "interface", actor: null };
     this.uvVisRecords.set(jobId, record);
+    return structuredClone(record);
+  }
+
+  async jobNmr(jobId: string, reference?: string): Promise<NmrShiftsMatchOut> {
+    this.ready();
+    const job = this.findJob(jobId);
+    if (job.out.state !== "finished") throw new ApiError(409, `job ${jobId} has no result (it is ${job.out.state})`);
+    const record = this.nmrRecords.get(jobId) ?? EMPTY_NMR_RECORD;
+    const view = mockJobNmr(job.result, record, reference ?? record.reference);
+    if (!view) {
+      throw new ApiError(404, `job ${jobId} has no NMR shieldings: its input has no [calculation.nmr] step, or the step did not finish`);
+    }
+    return { ...view, job_id: jobId };
+  }
+
+  async submitNmrReference(jobId: string): Promise<NmrReferenceOut> {
+    await this.jobNmr(jobId);
+    return { reference_job_id: "job-tms-nmr" };
+  }
+
+  async jobNmrExport(jobId: string, nucleus: "H" | "C", format: "csv" | "jcamp"): Promise<string> {
+    const view = await this.jobNmr(jobId);
+    const name = this.findJob(jobId).out.name;
+    const rows = view.groups.filter((g) => g.element === nucleus)
+      .sort((a, b) => (b.shift_ppm ?? -1e9) - (a.shift_ppm ?? -1e9));
+    const conversion = view.conversions[nucleus] ? `${nucleus === "H" ? "1H" : "13C"} shifts relative to tetramethylsilane optimised and computed at ${view.level}.`
+      : `No ${nucleus === "H" ? "1H" : "13C"} shifts: only shieldings are given.`;
+    if (format === "csv") {
+      return [`# ${name}: computed NMR shifts`, `# ${conversion}`, "# Gas-phase values; measured shifts depend on the solvent.",
+        "group,atoms,element,count,shielding_ppm,shift_ppm",
+        ...rows.map((g) => `${g.key},${g.atoms.map((a) => a + 1).join(" ")},${g.element},${g.count},${g.shielding_ppm.toFixed(4)},${g.shift_ppm === null ? "" : g.shift_ppm.toFixed(4)}`)]
+        .join("\n") + "\n";
+    }
+    return [`##TITLE=${name} computed NMR shifts`, "##JCAMP-DX=5.01", "##DATA TYPE=NMR PEAK TABLE",
+      `##.OBSERVE NUCLEUS=^${nucleus === "H" ? "1H" : "13C"}`, "##XUNITS=PPM", "##YUNITS=ATOMS", `##$QCW CONVERSION=${conversion}`,
+      "##$QCW PHASE=gas", "##PEAK TABLE=(XY..XY)", ...rows.filter((g) => g.shift_ppm !== null).map((g) => `${g.shift_ppm!.toFixed(4)},${g.count}`),
+      "##END="].join("\n") + "\n";
+  }
+
+  async jobNmrAnnotations(jobId: string): Promise<NmrAnnotationsOut> {
+    this.ready();
+    this.findJob(jobId);
+    return structuredClone(this.nmrRecords.get(jobId) ?? EMPTY_NMR_RECORD);
+  }
+
+  /** The service's limits (storage/annotations.py): at most 1,000 shifts per nucleus, each from -50 to 400 ppm. */
+  async saveJobNmrAnnotations(jobId: string, body: NmrAnnotationsIn): Promise<NmrAnnotationsOut> {
+    this.ready();
+    this.findJob(jobId);
+    const savedAt = this.nmrRecords.get(jobId)?.updated_at ?? null;
+    if ((body.base_updated_at ?? null) !== savedAt) {
+      throw new ApiError(409, "another window or the command line saved this job's NMR data after it was read; read it again and repeat the change");
+    }
+    const measured = { H: body.measured?.H ?? [], C: body.measured?.C ?? [] };
+    for (const [nucleus, values] of Object.entries(measured)) {
+      if (values.length > 1000) throw new ApiError(413, `${values.length} measured ${nucleus} shifts is more than 1000, the most a record holds`);
+      for (const v of values) {
+        if (!(v.value_ppm >= -50 && v.value_ppm <= 400)) {
+          throw new ApiError(422, `measured.${nucleus}: Value error, a measured shift must be between -50 and 400 ppm, not ${v.value_ppm}`);
+        }
+      }
+    }
+    const record: NmrAnnotationsOut = { measured: { H: measured.H.map((v) => ({ value_ppm: v.value_ppm, atoms: v.atoms ?? [], label: v.label ?? "" })),
+      C: measured.C.map((v) => ({ value_ppm: v.value_ppm, atoms: v.atoms ?? [], label: v.label ?? "" })) },
+    merges: body.merges ?? [], splits: body.splits ?? [], reference: body.reference ?? "auto", nucleus_view: body.nucleus_view ?? "H",
+    updated_at: this.nextSaveTime(savedAt) };
+    this.nmrRecords.set(jobId, record);
+    return structuredClone(record);
+  }
+
+  async submitNmrSet(body: NmrSetIn): Promise<NmrSetSubmissionOut> {
+    if (!/\[calculation\.nmr\]/.test(body.input_toml)) {
+      throw new ApiError(422, "An NMR set needs a [calculation.nmr] section in its job file.");
+    }
+    const out = await this.submit({ project: body.project, input_toml: body.input_toml, files: body.files ?? {},
+      target: body.target ?? "local", after: body.after ?? [], priority: body.priority ?? 0, set_name: body.name });
+    return { ...out, conformer_searches: [] };
+  }
+
+  async setNmr(setId: string): Promise<NmrSetAverage> {
+    this.ready();
+    const set = this.findSet(setId);
+    const view = NMR_VIEWS.sets[setId];
+    if (!view) throw new ApiError(404, `the job set ${set.name} is not an NMR set`);
+    const { members: _members, ...average } = structuredClone(view);
+    return average;
+  }
+
+  async setNmrAnnotations(setId: string): Promise<NmrSetAnnotationsOut> {
+    await this.setNmr(setId);
+    return structuredClone(this.nmrSetRecords.get(setId) ?? { measured: { H: [], C: [] }, reference: "auto", updated_at: null });
+  }
+
+  async saveSetNmrAnnotations(setId: string, body: NmrSetAnnotationsIn): Promise<NmrSetAnnotationsOut> {
+    await this.setNmr(setId);
+    const measured = { H: body.measured?.H ?? [], C: body.measured?.C ?? [] };
+    if ([...measured.H, ...measured.C].some((v) => (v.atoms ?? []).length > 0)) {
+      throw new ApiError(422, "Atom numbers differ between candidates, so measured shifts for a set cannot name atoms.");
+    }
+    const savedAt = this.nmrSetRecords.get(setId)?.updated_at ?? null;
+    const record: NmrSetAnnotationsOut = { measured: { H: measured.H.map((v) => ({ value_ppm: v.value_ppm, atoms: [], label: v.label ?? "" })),
+      C: measured.C.map((v) => ({ value_ppm: v.value_ppm, atoms: [], label: v.label ?? "" })) }, reference: body.reference ?? "auto",
+    updated_at: this.nextSaveTime(savedAt) };
+    this.nmrSetRecords.set(setId, record);
     return structuredClone(record);
   }
 
@@ -1926,6 +2040,7 @@ export class MockWorkbench implements WorkbenchApi {
         ...(seed.state === "finished" ? minimumMarking(stored) : { is_minimum: null, imaginary_count: null }),
         progress: null,
         unvalidated: mockUnvalidated({ task: seed.task, method: "r2scan-3c", basis: null, uvVis: !!seed.uv_vis_display,
+          nmr: !!seed.nmr,
           solvent: seed.uv_vis_display?.includes(" in ") ? "solvent" : null, elements: [], charges: [] }),
       };
       this.jobsById.set(seed.job_id, { out, result: seed.result, atoms: seed.atoms,

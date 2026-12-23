@@ -302,3 +302,16 @@ key = "s30l/benchmark-S30L-71dadff9.tar.gz"
 url = "https://codeload.github.com/grimme-lab/benchmark-S30L/tar.gz/71dadff95584512c864e6b2c3d8d09ea676a6b9d"
 sha256 = "157ad82f9a89726e823c7ecf8da27b5c34c29581c7109e9faaa0e77e3ca3b1d6"
 dataset = "s30l"
+
+# NMR references. docs/decisions.md, "NMR references and their programs", records what was read
+# from each source and the program behind each set of numbers.
+
+[dataset.teale2013]
+citation = "A. M. Teale, O. B. Lutnæs, T. Helgaker, D. J. Tozer and J. Gauss, Benchmarking density-functional theory calculations of NMR shielding constants and spin-rotation constants using accurate coupled-cluster calculations, J. Chem. Phys. 2013, 138, 024111, https://doi.org/10.1063/1.4773016"
+terms = "Published shieldings and geometries are to be transcribed into validation/data/nmr_teale2013.toml with this citation; the paper and its supporting information are not redistributed."
+terms_source = "https://doi.org/10.1063/1.4773016"
+
+[dataset.delta50]
+citation = "R. D. Cohen, J. S. Wood, Y.-H. Lam, A. V. Buevich, E. C. Sherer, M. Reibarkh, R. T. Williamson and G. E. Martin, DELTA50: A Highly Accurate Database of Experimental 1H and 13C NMR Chemical Shifts Applied to DFT Benchmarking, Molecules 2023, 28, 2449, https://doi.org/10.3390/molecules28062449 (experimental shifts only)"
+terms = "CC BY 4.0 (MDPI). The measured shifts and their assignments are transcribed into validation/data/nmr_delta50.toml with this citation; the suite downloads the supporting information at run time to check the transcription. The paper's computed values are not used."
+terms_source = "https://www.mdpi.com/1420-3049/28/6/2449"

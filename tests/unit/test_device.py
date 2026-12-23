@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 from qchem_workbench.core.calculation import CalculationRequest, Task, resolve
-from qchem_workbench.core.methods import METHODS, UV_VIS_METHODS
+from qchem_workbench.core.methods import METHODS, NMR_METHODS, UV_VIS_METHODS
 from qchem_workbench.core.result import EnginePatch, GpuInfo
 from qchem_workbench.runner.device import (
     DeviceChoice,
@@ -15,9 +15,11 @@ from qchem_workbench.runner.device import (
     apply_gpu_mode,
     choose_device,
     choose_job_devices,
+    choose_rule_device,
     choose_step_device,
     cpu_fallback_warning,
     gpu_is_usable,
+    nmr_rule,
     probe_gpu_detailed,
 )
 from qchem_workbench.runner.errors import DeviceUnavailable
@@ -419,3 +421,51 @@ def test_a_job_that_asked_for_the_cpu_gets_no_cpu_warning():
 
 def test_a_job_that_ran_on_the_gpu_gets_no_cpu_warning():
     assert cpu_fallback_warning("auto", JobDevices(ON_GPU, None), gpu_assigned=True) is None
+
+
+def test_an_auto_nmr_step_with_cam_b3lyp_runs_on_the_cpu_and_says_why(usable_gpu):
+    choice = choose_rule_device("auto", nmr_rule(NMR_METHODS["cam-b3lyp"]), usable_gpu,
+                                probe_reason=None, patches=())
+    assert choice.device == "cpu" and "range-separated" in choice.reason
+
+
+def test_an_auto_nmr_step_with_an_enabled_b3lyp_runs_on_the_gpu(usable_gpu):
+    m = replace(NMR_METHODS["b3lyp"], gpu_enabled=True)
+    assert choose_rule_device("auto", nmr_rule(m), usable_gpu, probe_reason=None,
+                              patches=()).device == "gpu"
+
+
+def test_a_gpu_nmr_step_with_hartree_fock_is_refused_with_the_evidence(usable_gpu):
+    with pytest.raises(DeviceUnavailable, match="_numint"):
+        choose_rule_device("gpu", nmr_rule(NMR_METHODS["hf"]), usable_gpu, probe_reason=None,
+                           patches=())
+
+
+def test_a_job_with_an_nmr_step_records_its_choice_beside_the_ground_state(usable_gpu):
+    calc = resolve(CalculationRequest(task=Task.OPT, method="b3lyp-d3bj", device="auto",
+                                      nmr={"method": "cam-b3lyp"}))
+    devices = choose_job_devices("auto", calc, usable_gpu, probe_reason=None, patches=())
+    assert (devices.ground.device, devices.nmr.device) == ("gpu", "cpu")
+
+
+def test_an_auto_job_whose_nmr_step_falls_back_to_the_cpu_says_so(usable_gpu):
+    calc = resolve(CalculationRequest(task=Task.OPT, method="b3lyp-d3bj", device="auto",
+                                      nmr={"method": "hf"}))
+    devices = choose_job_devices("auto", calc, usable_gpu, probe_reason=None, patches=())
+    assert "The NMR step ran on the CPU" in cpu_fallback_warning("auto", devices,
+                                                                 gpu_assigned=True)
+
+
+def test_an_auto_job_asks_for_the_gpu_only_when_its_nmr_method_is_enabled_there(monkeypatch):
+    from qchem_workbench.core import gpu as gpu_module
+    from qchem_workbench.core import methods
+
+    calc = resolve(CalculationRequest(task=Task.SINGLE_POINT, method="hf", device="auto",
+                                      nmr={"method": "b3lyp"}))
+    monkeypatch.setitem(METHODS, "hf", replace(METHODS["hf"], gpu_enabled=False))
+    monkeypatch.setitem(methods.NMR_METHODS, "b3lyp",
+                        replace(NMR_METHODS["b3lyp"], gpu_enabled=False))
+    assert not gpu_module.calculation_wants_gpu(calc)
+    monkeypatch.setitem(methods.NMR_METHODS, "b3lyp",
+                        replace(NMR_METHODS["b3lyp"], gpu_enabled=True))
+    assert gpu_module.calculation_wants_gpu(calc)

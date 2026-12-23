@@ -1,0 +1,14 @@
+# Compare two candidate structures against measured shifts. Submit with:
+# qcw sets nmr-submit examples/nmr-candidates.toml --project PROJECT
+[calculation]
+task = "opt-freq"
+
+[calculation.nmr]
+
+[[molecule]]
+name = "2-butanone"
+smiles = "CCC(C)=O"
+
+[[molecule]]
+name = "butanal"
+smiles = "CCCC=O"

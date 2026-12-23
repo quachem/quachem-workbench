@@ -336,6 +336,22 @@
           ],
           "title": "Energy Hartree"
         },
+        "failed_step": {
+          "anyOf": [
+            {
+              "enum": [
+                "UV-Vis",
+                "NMR"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Failed Step"
+        },
         "failure": {
           "anyOf": [
             {

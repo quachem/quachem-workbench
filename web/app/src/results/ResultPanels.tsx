@@ -31,7 +31,7 @@ export function ResultSummaryPanel({ out, onShowMode }: { out: ResultOut; onShow
   const banner = failure && (
     <Marking tone="error" role="alert">
       {/* gpu_unavailable: CUDA refused the GPU before any calculation ran (runner/run.py). */}
-      <strong>{s.ground_state_kept ? "The UV-Vis step failed" : failure.reason === "gpu_unavailable" ? "The job stopped before the calculation started" : "The calculation failed"}: {failure.message}</strong>
+      <strong>{s.ground_state_kept ? `The ${s.failed_step ?? "UV-Vis"} step failed` : failure.reason === "gpu_unavailable" ? "The job stopped before the calculation started" : "The calculation failed"}: {failure.message}</strong>
       {s.ground_state_kept && <p>The ground-state calculation finished, so its results are shown below.</p>}
       {failure.last_energy_hartree != null && <p>Last energy: {formatHartree(failure.last_energy_hartree)}</p>}
       {failure.suggestions && failure.suggestions.length > 0 && (
@@ -77,7 +77,7 @@ export function ExportPanel({ job, out, labels = {} }: { job: JobOut; out: Resul
   return (
     <>
       <GasPhaseNote />
-      {s.ground_state_kept && <Marking as="p" tone="warning" role="note">The UV-Vis step of this job failed. The downloads below hold its ground-state results, which are complete.</Marking>}
+      {s.ground_state_kept && <Marking as="p" tone="warning" role="note">The {s.failed_step ?? "UV-Vis"} step of this job failed. The downloads below hold its ground-state results, which are complete.</Marking>}
       <div className="my-2">
         <PaperDownload fetchLink={() => api.jobPaper(job.job_id)}>Download for a paper (ZIP)</PaperDownload>
         <Hint>One ZIP with the structure, the summary, the full result, the frequencies scaled by the factor

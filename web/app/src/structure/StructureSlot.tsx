@@ -30,12 +30,20 @@ export function labelClass(fill: string): "atom-label" | "atom-label dark" {
   return contrast(LIGHT.atomLabelDark, fill) > contrast(LIGHT.atomLabel, fill) ? "atom-label dark" : "atom-label";
 }
 
+/** An atom's name as the NMR view gives it: its element and 1-based number, such as "H7". */
+export const atomName = (elements: readonly string[], i: number) => `${elements[i]}${i + 1}`;
+
 /**
  * `size` is the drawn width and height in pixels, 360 by default. Below 240 pixels the view is a
  * thumbnail, in which the atoms keep their colours but not their symbols, which would be too small
- * to read; a screen that shows a thumbnail states the formula beside it.
+ * to read; a screen that shows a thumbnail states the formula beside it. With `numbered`, each atom
+ * shows its element and 1-based number; `highlight` rings the atoms it holds (0-based) and the
+ * caption names them; with `onAtomClick`, each atom is a button that reports its 0-based index.
  */
-export function StructureSlot({ molecule, label, size = SIZE }: { molecule: Molecule; label: string; size?: number }) {
+export function StructureSlot({ molecule, label, size = SIZE, numbered = false, highlight, onAtomClick }: {
+  molecule: Molecule; label: string; size?: number; numbered?: boolean; highlight?: ReadonlySet<number>;
+  onAtomClick?: (atom: number) => void;
+}) {
   const thumbnail = size < 240;
   const [view, setView] = useState(FIRST_VIEW);
   const drag = useRef<{ x: number; y: number } | null>(null);
@@ -75,10 +83,18 @@ export function StructureSlot({ molecule, label, size = SIZE }: { molecule: Mole
         {order.map((i) => {
           const e = molecule.elements[i]!;
           const r = 6 + 10 * covalentRadius(e);
+          const name = atomName(molecule.elements, i);
+          const activate = (ev: KeyboardEvent) => {
+            if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); ev.stopPropagation(); onAtomClick!(i); }
+          };
+          const clickable = onAtomClick ? { role: "button", tabIndex: 0, "aria-label": `Atom ${name}`,
+            onClick: () => onAtomClick(i), onKeyDown: activate, onPointerDown: (ev: PointerEvent) => ev.stopPropagation() } : {};
           return (
-            <g key={i}>
-              <circle cx={points[i]!.x} cy={points[i]!.y} r={r} fill={COLOURS[e] ?? OTHER_ELEMENT} className="atom" />
+            <g key={i} {...clickable}>
+              <circle cx={points[i]!.x} cy={points[i]!.y} r={r} fill={COLOURS[e] ?? OTHER_ELEMENT}
+                className={highlight?.has(i) ? "atom highlighted" : "atom"} />
               {!thumbnail && <text x={points[i]!.x} y={points[i]!.y + 4} textAnchor="middle" className={labelClass(COLOURS[e] ?? OTHER_ELEMENT)}>{e}</text>}
+              {numbered && <text x={points[i]!.x + r + 2} y={points[i]!.y - r + 2} className="atom-number">{name}</text>}
             </g>
           );
         })}
@@ -86,6 +102,9 @@ export function StructureSlot({ molecule, label, size = SIZE }: { molecule: Mole
       <figcaption id={help} className="mt-1 text-xs text-muted-foreground">{thumbnail
         ? "Drag, or use the arrow keys, to turn the structure."
         : "Drag to turn the structure, or use the arrow keys (hold Shift for larger steps). The Home key or Reset view returns to the first view."}</figcaption>
+      {highlight && highlight.size > 0 && (
+        <p className="mt-1 text-xs">{`Highlighted: ${[...highlight].sort((a, b) => a - b).map((i) => atomName(molecule.elements, i)).join(", ")}`}</p>
+      )}
       {!thumbnail && (
         <Button type="button" size="sm" variant="outline" className="mt-1" onClick={() => setView(FIRST_VIEW)}>
           <RotateCcw />Reset view</Button>

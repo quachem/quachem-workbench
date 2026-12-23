@@ -9,6 +9,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { WorkbenchApi } from "../api/port";
 import { SpectrumView } from "../results/SpectrumView";
 import { mockUvVisJob, renderUvVis } from "../results/UvVisView.test";
+import { mockNmrJob, renderNmr } from "../results/NmrView.test";
 import { PROVISIONAL_COLUMNS, Ranking } from "../sets/Ranking";
 import { LastChecked, StateBadge, StateConfirmation } from "../ui/Badges";
 import { downloadText } from "../ui/download";
@@ -436,5 +437,17 @@ describe("invariants: script jobs", () => {
     expect(screen.queryByText("Which isomer is most stable?")).toBeNull();
     expect(screen.queryByText("Relative energies")).toBeNull();
     expect(comparison).not.toHaveBeenCalled();
+  });
+});
+
+describe("invariants: NMR shifts", () => {
+  it("every NMR shift shown is labelled as a gas-phase value", async () => {
+    renderNmr(mockNmrJob());
+    expect(await screen.findByText(/These are gas-phase shifts/)).toBeTruthy();
+  });
+
+  it("every NMR shift shown states the conversion that produced it", async () => {
+    renderNmr(mockNmrJob());
+    expect(await screen.findByText(/1H shifts are relative to tetramethylsilane/)).toBeTruthy();
   });
 });

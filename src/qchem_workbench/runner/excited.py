@@ -20,9 +20,10 @@ from ..core.result import ExcitedState, ExcitedStates, OrbitalPair, Solvation
 from ..core.setting import ResolvedSetting
 from ..core.spectrum import ev_to_nm, nm_to_ev
 from ..core.units import HARTREE_TO_EV
-from .engine import _mole, composite_3c_scf, run_scf, to_numpy
+from .engine import composite_3c_scf, run_scf, to_numpy
 from .errors import CalculationFailed
 from .overlap import overlap_lambda
+from .property_scf import apply_step_scf_settings, build_property_scf
 
 Spin = Literal["singlet", "triplet"]
 
@@ -38,28 +39,9 @@ def build_uv_vis_scf(molecule: Molecule, step: dict[str, ResolvedSetting], devic
             raise RuntimeError(f"{m.display} ran in {mf.mol.basis}, but the step resolved "
                                f"{step['basis'].value}")
     else:
-        mol = _mole(molecule, step["basis"].value)
-        if m.kind == "hf":
-            if device == "cpu":
-                from pyscf import scf
-
-                mf = scf.RHF(mol)
-            else:
-                from gpu4pyscf import scf as gscf
-
-                mf = gscf.RHF(mol)
-        elif device == "cpu":
-            from pyscf import dft
-
-            mf = dft.RKS(mol, xc=m.pyscf_xc)
-        else:
-            from gpu4pyscf.dft import rks
-
-            mf = rks.RKS(mol, xc=m.pyscf_xc)
-    mf.conv_tol = step["scf_conv_tol"].value
-    mf.max_cycle = step["scf_max_cycle"].value
-    if hasattr(mf, "grids"):
-        mf.grids.level = step["grid_level"].value
+        mf = build_property_scf(molecule, kind=m.kind, pyscf_xc=m.pyscf_xc,
+                                basis=step["basis"].value, step=step, device=device)
+    apply_step_scf_settings(mf, step)
     if step["solvent"].value is not None:
         # The Task 2 probe ran mf.PCM() on both engines' SCF objects.
         mf = mf.PCM()

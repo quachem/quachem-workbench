@@ -212,3 +212,12 @@ def test_the_form_check_of_a_script_input_returns_the_custom_script_note(api_env
     assert r.status_code == 200, r.text
     assert [u["note"] for u in r.json()["unvalidated"]] == [
         "Your own scripts are unvalidated. Please check your work."]
+
+
+def test_a_job_with_an_nmr_step_carries_the_unvalidated_nmr_note():
+    from qchem_workbench.core.calculation import CalculationRequest, Task, resolve
+    from qchem_workbench.core.validation_status import unvalidated_capabilities
+
+    calc = resolve(CalculationRequest(task=Task.OPT, nmr={}))
+    notes = {c.key: c.note for c in unvalidated_capabilities(calc, ["C", "H"], (0,), (5,))}
+    assert notes["spectrum:nmr"] == "NMR shifts are unvalidated. Please check your work."

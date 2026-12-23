@@ -201,6 +201,17 @@ def _execute_step(bundle: JobBundle, devices: JobDevices, fields: dict,
                                               progress)
 
 
+def _execute_nmr(bundle: JobBundle, devices: JobDevices, fields: dict,
+                 progress: ProgressWriter) -> None:
+    """Run the NMR step at the ground-state task's final structure and record its block."""
+    from .nmr import nmr_shieldings
+
+    choice = devices.nmr
+    fields["nmr"] = nmr_shieldings(fields["final_molecule"], bundle.calculation.nmr,
+                                   choice.device, choice.reason, choice.gpu, choice.gpu_mode,
+                                   progress)
+
+
 def run_bundle(bundle_dir: Path) -> int:
     """Run one job bundle: a calculation here, and a script job in runner/script.py. Returns 0
     for a completed result, 2 for a failed result and 1 when the bundle cannot be read, the
@@ -263,7 +274,8 @@ def _run(bundle: JobBundle, image: EngineImage | EngineEnvironment, out: Path) -
     patches: tuple[EnginePatch, ...] = ()
     fields: dict = {}
     failure: Failure | None = None
-    ground_completed = False  # the ground-state task finished; only the UV-Vis step may follow
+    ground_completed = False  # the ground-state task finished; only the property steps follow
+    uv_vis_completed = False  # the UV-Vis step finished, or the job has none
     progress = ProgressWriter(out / PROGRESS_FILE)
     gpu_memory = None  # the job's share of the GPU's memory, once a GPU has started
     try:
@@ -286,7 +298,8 @@ def _run(bundle: JobBundle, image: EngineImage | EngineEnvironment, out: Path) -
             requested, bundle.calculation, probe.gpu if probe else None,
             probe_reason=probe.reason if probe else None, patches=patches,
         )
-        for part, c in (("device", devices.ground), ("UV-Vis step device", devices.step)):
+        for part, c in (("device", devices.ground), ("UV-Vis step device", devices.step),
+                        ("NMR step device", devices.nmr)):
             if c is not None:
                 print(f"[qcw] {part}: {c.device} ({c.reason}); mode: {c.gpu_mode}")
         fallback = cpu_fallback_warning(requested, devices,
@@ -312,6 +325,9 @@ def _run(bundle: JobBundle, image: EngineImage | EngineEnvironment, out: Path) -
         ground_completed = True
         if bundle.calculation.uv_vis is not None:
             _execute_step(bundle, devices, fields, progress)
+        uv_vis_completed = True
+        if bundle.calculation.nmr is not None:
+            _execute_nmr(bundle, devices, fields, progress)
     except PatchRecordInvalid as exc:
         failure = Failure(reason="engine_patch_record_invalid",
                           message=f"The engine image's patch record cannot be trusted: {exc}",
@@ -356,9 +372,12 @@ def _run(bundle: JobBundle, image: EngineImage | EngineEnvironment, out: Path) -
         # A failure in the ground-state task keeps the structure reached and the energy of a
         # finished SCF, not properties or frequencies from a calculation that did not finish.
         # A failure in the UV-Vis step keeps everything the completed ground-state task produced
-        # (docs/decisions.md, "A failed UV-Vis step"). Either way, excited states are kept only
-        # for excited_states_not_converged: the states that converged, at the final structure.
-        keep_states = failure.reason == "excited_states_not_converged"
+        # (docs/decisions.md, "A failed UV-Vis step"), and a failure in the NMR step keeps the
+        # finished UV-Vis block too. Otherwise excited states are kept only for
+        # excited_states_not_converged: the states that converged, at the final structure. A
+        # failed NMR step keeps no shieldings.
+        keep_states = uv_vis_completed or failure.reason == "excited_states_not_converged"
+        fields.pop("nmr", None)
         if ground_completed:
             fields = {k: v for k, v in fields.items() if k != "excited_states" or keep_states}
         else:
@@ -377,6 +396,7 @@ def _run(bundle: JobBundle, image: EngineImage | EngineEnvironment, out: Path) -
             task=bundle.calculation.task,
             settings=bundle.calculation.settings,
             settings_uv_vis=bundle.calculation.uv_vis,
+            settings_nmr=bundle.calculation.nmr,
             device=devices.ground.device if devices else None,
             gpu=devices.ground.gpu if devices else None,
             gpu_mode=devices.ground.gpu_mode if devices else None,
@@ -395,6 +415,8 @@ def _run(bundle: JobBundle, image: EngineImage | EngineEnvironment, out: Path) -
             result_id=new_id(), job_id=bundle.job_id,
             status="failed" if failure else "completed", failure=failure,
             ground_state_complete=ground_completed,
+            failed_step=(("nmr" if uv_vis_completed else "uv_vis")
+                         if failure is not None and ground_completed else None),
             provenance=provenance, **fields,
         )
         write_result(out / RESULT_FILE, result)

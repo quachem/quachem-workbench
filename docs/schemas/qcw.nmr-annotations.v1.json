@@ -1,0 +1,26 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "annotations": {
+      "additionalProperties": true,
+      "title": "Annotations",
+      "type": "object"
+    },
+    "job_id": {
+      "title": "Job Id",
+      "type": "string"
+    },
+    "schema": {
+      "const": "qcw.nmr-annotations.v1",
+      "title": "Schema",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "job_id",
+    "annotations"
+  ],
+  "title": "NmrAnnotationsDocument",
+  "type": "object"
+}

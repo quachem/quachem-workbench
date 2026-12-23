@@ -39,7 +39,7 @@ from ..core.validation_status import UnvalidatedCapability
 from ..jobs.model import JobEvent, JobSpec
 from ..service.policy import AgentApprovalState
 from ..service.settings import Settings
-from ..storage.annotations import IrAnnotations, UvVisAnnotations
+from ..storage.annotations import IrAnnotations, NmrAnnotations, NmrSetAnnotations, UvVisAnnotations
 from ..storage.records import JobSetRecord, ProjectRecord
 
 _CONFIG = ConfigDict(extra="forbid", populate_by_name=True)
@@ -96,7 +96,8 @@ class RunEntry(BaseModel):
     methods_paragraph: str | None
     citations: list[dict[str, Any]]
     stand_in: bool  # the stub engine wrote the result; no calculation was run
-    ground_state_kept: bool = False  # the UV-Vis step failed after the ground-state task finished
+    ground_state_kept: bool = False  # a property step failed after the ground-state task finished
+    failed_step: Literal["UV-Vis", "NMR"] | None = None  # that step, when ground_state_kept
     script: RunScript | None = None  # a script job's reported values; null for a calculation
 
 
@@ -138,6 +139,9 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
               uv_vis_methods=(list[dict[str, Any]], ...),
               uv_vis_refused=(list[dict[str, Any]], ...),
               uv_vis_defaults=(dict[str, Any], ...),
+              nmr_methods=(list[dict[str, Any]], ...),
+              nmr_refused=(list[dict[str, Any]], ...),
+              nmr_defaults=(dict[str, Any], ...),
               solvents=(list[dict[str, Any]], ...)),
     _document("qcw.engine-info.v1", image=(str, ...), digest=(str, ...),
               gpu=(dict[str, Any], ...)),
@@ -192,6 +196,18 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
     _document("qcw.spectrum.v1", job_id=(str, ...), kind=(Literal["uv-vis", "ir"], ...),
               format_=(Literal["csv", "jcamp"], Field(alias="format")),
               path=(str | None, ...), bytes=(int, ...), text=(str | None, ...)),
+    # The NMR commands (cli/nmr_cmds.py): the documents of the API routes they call.
+    _document("qcw.nmr-shifts.v1", job_id=(str, ...), shifts=(dict[str, Any], ...)),
+    _document("qcw.nmr-annotations.v1", job_id=(str, ...), annotations=(dict[str, Any], ...)),
+    _document("qcw.nmr-export.v1", job_id=(str, ...), nucleus=(Literal["H", "C"], ...),
+              format_=(Literal["csv", "jcamp"], Field(alias="format")),
+              path=(str | None, ...), text=(str | None, ...)),
+    _document("qcw.nmr-reference.v1", job_id=(str, ...), reference_job_id=(str, ...)),
+    _document("qcw.nmr-conformers.v1", candidates=(list[dict[str, Any]], ...)),
+    _document("qcw.nmr-set-submission.v1", submission=(dict[str, Any], ...)),
+    _document("qcw.nmr-set.v1", set_id=(str, ...), average=(dict[str, Any], ...)),
+    _document("qcw.nmr-set-annotations.v1", set_id=(str, ...),
+              annotations=(dict[str, Any], ...)),
     _document("qcw.scale-factors.v1", job_id=(str, ...), fitted=(ScaleFactorOut | None, ...),
               fitted_note=(str | None, ...), published=(list[ScaleFactorOut], ...)),
     # comparison: the set's energies compared (GET /sets/{set_id}/comparison), which
@@ -251,6 +267,7 @@ RECORDS: dict[str, type[BaseModel]] = {
     "job-spec": JobSpec, "job-event": JobEvent,
     "project": ProjectRecord, "job-set": JobSetRecord, "molecule": Molecule,
     "ir-annotations": IrAnnotations, "uv-vis-annotations": UvVisAnnotations,
+    "nmr-annotations": NmrAnnotations, "nmr-set-annotations": NmrSetAnnotations,
 }
 
 

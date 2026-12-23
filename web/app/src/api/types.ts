@@ -65,6 +65,19 @@ export type ArchiveLinkOut = Schemas["ArchiveLinkOut"];
 export type PaperLinkOut = Schemas["PaperLinkOut"];
 export type MethodOut = Schemas["MethodOut"];
 export type MethodsOut = Schemas["MethodsOut"];
+export type NmrShiftsMatchOut = Schemas["NmrShiftsMatchOut"];
+export type NmrGroup = Schemas["GroupShift"];
+export type NmrAtomShift = Schemas["AtomShift"];
+export type NmrMatchOut = Schemas["MatchOut"];
+export type NmrAnnotationsOut = Schemas["NmrAnnotationsOut"];
+export type NmrAnnotationsIn = Schemas["NmrAnnotationsIn"];
+export type NmrReferenceOut = Schemas["NmrReferenceOut"];
+export type NmrSetAverage = Schemas["NmrSetAverage"];
+export type NmrCandidateAverage = Schemas["CandidateAverage"];
+export type NmrSetAnnotationsOut = Schemas["NmrSetAnnotationsOut"];
+export type NmrSetAnnotationsIn = Schemas["NmrSetAnnotationsIn"];
+export type NmrSetIn = Schemas["NmrSetIn"];
+export type NmrSetSubmissionOut = Schemas["NmrSetSubmissionOut"];
 export type PrepareIn = Schemas["PrepareIn"];
 export type CheckOut = Schemas["CheckOut"];
 export type BasisListOut = Schemas["BasisListOut"];
@@ -122,5 +135,7 @@ export const REQUIRED_SCHEMAS = [
   "UnvalidatedCheckIn", "UnvalidatedCheckOut", "ScriptSummaryOut", "ScriptOut", "ScriptInput", "ScriptFilesOut",
   "OutputFileOut", "ScriptTemplateOut", "ScriptResultOut", "ScriptResult", "ScriptProvenance", "ScriptFailure", "Reported",
   "ReportedEnergy", "ReportedStructure", "ReportedValue", "EnvironmentOut", "EnvironmentSetupOut", "JobScriptOut",
-  "EngineEnvironment",
+  "EngineEnvironment", "NmrShiftsMatchOut", "GroupShift", "AtomShift", "MatchOut", "NmrAnnotationsOut", "NmrAnnotationsIn",
+  "NmrReferenceOut", "NmrSetAverage", "CandidateAverage", "NmrSetAnnotationsOut", "NmrSetAnnotationsIn", "NmrSetIn",
+  "NmrSetSubmissionOut",
 ] as const;

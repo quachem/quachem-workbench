@@ -1,0 +1,21 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "qcw.nmr-set-submission.v1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "submission": {
+      "additionalProperties": true,
+      "title": "Submission",
+      "type": "object"
+    }
+  },
+  "required": [
+    "schema",
+    "submission"
+  ],
+  "title": "NmrSetSubmissionDocument",
+  "type": "object"
+}
