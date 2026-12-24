@@ -4,17 +4,17 @@
  "pyscf_dispersion": "1.7.0",
  "structure_hash": "sha256:812d0f376d6694d6c73f258d1497705efed62e73507ceb714e1ad5af44613640",
  "pw_mesh": [
-  41,
-  41,
-  41
+  27,
+  27,
+  27
  ],
  "fftdf": {
-  "energy_hartree": -7.79485673099088,
-  "gap_ev": 2.511160251749411
+  "energy_hartree": -7.794856752591798,
+  "gap_ev": 2.511160012734792
  },
  "gdf": {
-  "energy_hartree": -7.7950345411737345,
-  "gap_ev": 2.5037708746060634
+  "energy_hartree": -7.794881776464651,
+  "gap_ev": 2.511073351082584
  },
- "seconds": 333.4
+ "seconds": 134.5
 }
