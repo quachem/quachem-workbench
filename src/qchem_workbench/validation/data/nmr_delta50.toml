@@ -13,6 +13,8 @@
 # carbon whose two hydrogens are reported apart has "1Ha" and "1Hb" (the coordinate table's atoms are
 # in the note). Equivalent atoms share one row, as in the spreadsheet. formula counts the atoms of the
 # compound's coordinate table.
+# [[compound.cis]] and [[compound.conformer]] record geometry the SMILES cannot (validation/
+# delta50.py, CisRule and ConformerRule), each from the SI coordinates.
 # The paper's probe set of 20 natural products and organic compounds is not transcribed yet.
 
 [[compound]]
@@ -281,6 +283,18 @@ nucleus = "H"
 atoms = ["5H"]
 value_ppm = 2.96
 
+# The SMILES cannot tell the two methyls apart. The SI coordinates (compound 10) put C4 (31.44 ppm)
+# opposite the oxygen (dihedral O2-C1-N3-C4 180 degrees), but NOE experiments in DMF assign the
+# downfield methyl (36 ppm) to the one opposite the carbonyl oxygen (Quintanilla-Licea et al.,
+# Molecules 2002, 7, 662, doi:10.3390/70800662, and the earlier work it cites), as DMAc's SI
+# coordinates also have it. C4 is
+# therefore the methyl on the oxygen's side (docs/decisions.md, "DELTA50 transcription").
+[[compound.cis]]
+atom = 4
+partner = 5
+reference = 2
+bond = [1, 3]
+
 [[compound]]
 id = "propionitrile"
 number = 11
@@ -508,6 +522,14 @@ value_ppm = 3.01
 nucleus = "H"
 atoms = ["6H"]
 value_ppm = 2.08
+
+# In the SI coordinates (compound 17) the dihedral O1-C2-N3-C4 is 0 degrees, so C4 is the methyl
+# on the oxygen's side.
+[[compound.cis]]
+atom = 4
+partner = 5
+reference = 1
+bond = [2, 3]
 
 [[compound]]
 id = "cyclobutanone"
@@ -848,6 +870,14 @@ value_ppm = 1.56
 nucleus = "H"
 atoms = ["5H"]
 value_ppm = 1.68
+
+# In the SI coordinates (compound 27) the dihedral C4-C3-C2-C1 is 0 degrees, so C1 is the methyl
+# on the same side as C4.
+[[compound.cis]]
+atom = 1
+partner = 5
+reference = 4
+bond = [3, 2]
 
 [[compound]]
 id = "methyl-t-butyl-ether"
@@ -1332,6 +1362,12 @@ value_ppm = 1.60
 nucleus = "H"
 atoms = ["8H"]
 value_ppm = 1.42
+
+# The SI's dominant conformer (compound 40) has the methyl equatorial: dihedral C2-N3-C4-C6 is
+# 174.9 degrees. MMFF94 puts the axial conformer lowest, so the starting conformer is chosen by it.
+[[compound.conformer]]
+atoms = [2, 3, 4, 6]
+min_abs_degrees = 120.0
 
 [[compound]]
 id = "cyclohexanone"

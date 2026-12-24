@@ -2,6 +2,7 @@ import copy
 import io
 import json
 import zipfile
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -290,3 +291,57 @@ def test_a_tier_c_row_with_a_problem_blocks_the_regressions():
         {"compound": "b1", "level": "b3lyp/pcsseg-2", "reason": "the job failed"})
     assert regression_blockers(results) == []
     assert regression_blockers(broken) == ["1 section(s) failed with an error"]
+
+
+def test_tier_c_reports_the_mean_and_largest_leave_one_out_error_with_the_worst_shift():
+    section = run_nmr_c(fake_run_nmr_c, BENCH_PROBE, (DEFAULT_LEVEL,))
+    [row] = [r for r in section["rows"] if r["nucleus"] == "H"]
+    # Task 3's case without each point: b1 +1/7, b2 -0.1, b3 +1/3 ppm (computed 2026-12-24;
+    # their RMSD is the plan's 0.21719367269514814).
+    assert row["loo_max_abs_ppm"] == pytest.approx(1 / 3, rel=1e-9)
+    assert row["loo_mae_ppm"] == pytest.approx((1 / 7 + 0.1 + 1 / 3) / 3, rel=1e-9)
+    assert [e["compound"] for e in row["largest_loo_errors"]] == ["b3", "b1", "b2"]
+
+
+def _butene(c1_up: bool):
+    from qchem_workbench.validation.delta50 import CisRule
+
+    compound = replace(_compound("mb", "[CH3:1][C:2](=[CH:3][CH3:4])[CH3:5]",
+                                 [("C", ["1"], 17.32), ("C", ["5"], 25.63)]),
+                       cis=(CisRule(1, 5, 4, (3, 2)),))
+    up, down = (-0.7, 1.2, 0.0), (-0.7, -1.2, 0.0)
+    heavy = [up if c1_up else down, (0.0, 0.0, 0.0), (1.34, 0.0, 0.0), (2.0, 1.2, 0.0),
+             down if c1_up else up]
+    hydrogens = [(9.0 + i, 0.5 * i, 1.0) for i in range(10)]
+    return compound, heavy + hydrogens
+
+
+def test_a_cis_rule_keeps_the_labels_when_the_computed_structure_has_them_as_the_paper_does():
+    compound, coords = _butene(c1_up=True)
+    iso = [170.0, 0.0, 0.0, 0.0, 160.0] + [31.0] * 10
+    assert shift_shieldings(compound, iso, coords) == [170.0, 160.0]
+
+
+def test_a_cis_rule_swaps_the_labels_when_the_computed_structure_has_them_the_other_way():
+    compound, coords = _butene(c1_up=False)
+    iso = [170.0, 0.0, 0.0, 0.0, 160.0] + [31.0] * 10
+    assert shift_shieldings(compound, iso, coords) == [160.0, 170.0]
+
+
+def test_n_methylpiperidine_starts_from_its_equatorial_conformer_as_the_paper_has_it():
+    from qchem_workbench.validation.delta50 import (
+        _map_indices,
+        dihedral_degrees,
+        starting_structure,
+    )
+
+    [c] = [c for c in DATA if c.id == "n-methylpiperidine"]
+    m = starting_structure(c.smiles, c.id, c.conformer)
+    idx = _map_indices(c.smiles)
+    angle = dihedral_degrees(*(m.coordinates_angstrom[idx[k]] for k in (2, 3, 4, 6)))
+    assert abs(angle) > 150.0
+
+
+def test_only_the_amides_and_2_methyl_2_butene_carry_cis_rules():
+    assert sorted(c.id for c in DATA if c.cis) == [
+        "2-methyl-2-butene", "n-n-dimethylacetamide", "n-n-dimethylformamide"]

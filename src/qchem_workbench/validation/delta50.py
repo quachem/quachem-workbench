@@ -49,6 +49,30 @@ class Delta50Shift:
 
 
 @dataclass(frozen=True)
+class CisRule:
+    """Two atoms that the SMILES cannot tell apart (the methyls of an amide's nitrogen, or of one
+    end of a trisubstituted alkene) take their measured shifts by geometry: ``atom`` is the one
+    on the same side as ``reference`` across the bond ``bond`` (reference on bond[0], the two
+    atoms on bond[1]), as in the supporting information's coordinates. Map numbers."""
+
+    atom: int
+    partner: int
+    reference: int
+    bond: tuple[int, int]
+
+
+@dataclass(frozen=True)
+class ConformerRule:
+    """The dihedral of four atoms (map numbers) that the starting conformer must have, as the
+    supporting information's dominant conformer has it: |dihedral| at least ``min_abs_degrees``
+    and at most ``max_abs_degrees``."""
+
+    atoms: tuple[int, int, int, int]
+    min_abs_degrees: float = 0.0
+    max_abs_degrees: float = 180.0
+
+
+@dataclass(frozen=True)
 class Delta50Compound:
     id: str
     number: int
@@ -58,6 +82,8 @@ class Delta50Compound:
     set: str  # "benchmark" or "probe"
     smiles: str
     shifts: tuple[Delta50Shift, ...]
+    cis: tuple[CisRule, ...] = ()
+    conformer: tuple[ConformerRule, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -79,11 +105,55 @@ def load_delta50(path: Path = DELTA50_FILE) -> list[Delta50Compound]:
     return [Delta50Compound(
         c["id"], c["number"], c["name"], c["xlsx_name"], c["formula"], c["set"], c["smiles"],
         tuple(Delta50Shift(s["nucleus"], tuple(str(a) for a in s["atoms"]), s["value_ppm"],
-                           s.get("note")) for s in c["shift"]))
+                           s.get("note")) for s in c["shift"]),
+        tuple(CisRule(r["atom"], r["partner"], r["reference"], tuple(r["bond"]))
+              for r in c.get("cis", [])),
+        tuple(ConformerRule(tuple(r["atoms"]), r.get("min_abs_degrees", 0.0),
+                            r.get("max_abs_degrees", 180.0)) for r in c.get("conformer", [])))
         for c in data["compound"]]
 
 
-def atom_groups(compound: Delta50Compound) -> list[tuple[int, ...] | tuple[str, int]]:
+def dihedral_degrees(p0, p1, p2, p3) -> float:
+    """The dihedral angle of four points, in degrees from -180 to 180."""
+    def sub(a, b):
+        return [x - y for x, y in zip(a, b, strict=True)]
+
+    def dot(a, b):
+        return sum(x * y for x, y in zip(a, b, strict=True))
+
+    def cross(a, b):
+        return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+
+    b0, b1, b2 = sub(p0, p1), sub(p2, p1), sub(p3, p2)
+    norm = math.sqrt(dot(b1, b1))
+    b1 = [x / norm for x in b1]
+    v = sub(b0, [dot(b0, b1) * x for x in b1])
+    w = sub(b2, [dot(b2, b1) * x for x in b1])
+    return math.degrees(math.atan2(dot(cross(b1, v), w), dot(v, w)))
+
+
+def _map_indices(smiles: str) -> dict[int, int]:
+    from rdkit import Chem
+
+    mol = Chem.AddHs(Chem.MolFromSmiles(smiles))
+    return {a.GetAtomMapNum(): a.GetIdx() for a in mol.GetAtoms() if a.GetAtomMapNum()}
+
+
+def swapped_pairs(compound: Delta50Compound, coordinates) -> list[tuple[int, int]]:
+    """The (atom, partner) pairs of the cis rules whose computed structure has them the other
+    way round, so their measured shifts swap."""
+    idx = _map_indices(compound.smiles)
+    out = []
+    for rule in compound.cis:
+        angle = dihedral_degrees(*(coordinates[idx[m]] for m in
+                                   (rule.reference, *rule.bond, rule.atom)))
+        if abs(angle) > 90.0:
+            out.append((rule.atom, rule.partner))
+    return out
+
+
+def atom_groups(compound: Delta50Compound, swaps: list[tuple[int, int]] = ()
+                ) -> list[tuple[int, ...] | tuple[str, int]]:
     """For each shift, the 0-based atom indices of the molecule the workbench embeds from the
     SMILES (heavy atoms in SMILES order, then the hydrogens RDKit adds). A hydrogen reported
     apart from its partner ("1Ha") gives ("a", carbon index) instead: the pair is assigned by
@@ -92,6 +162,8 @@ def atom_groups(compound: Delta50Compound) -> list[tuple[int, ...] | tuple[str, 
 
     mol = Chem.AddHs(Chem.MolFromSmiles(compound.smiles))
     by_map = {a.GetAtomMapNum(): a for a in mol.GetAtoms() if a.GetAtomMapNum()}
+    for a, b in swaps:
+        by_map[a], by_map[b] = by_map[b], by_map[a]
     groups: list = []
     for shift in compound.shifts:
         indices: list[int] = []
@@ -126,11 +198,16 @@ def hydrogens_on(smiles: str, carbon: int) -> list[int]:
             if n.GetSymbol() == "H"]
 
 
-def shift_shieldings(compound: Delta50Compound, isotropic: list[float]) -> list[float]:
+def shift_shieldings(compound: Delta50Compound, isotropic: list[float],
+                     coordinates=None) -> list[float]:
     """The computed shielding of each measured shift: the mean over the atoms it names. Of two
-    hydrogens reported apart, "a" (the larger measured shift) takes the smaller shielding."""
+    hydrogens reported apart, "a" (the larger measured shift) takes the smaller shielding. A
+    compound with cis rules needs the computed structure's coordinates."""
+    if compound.cis and coordinates is None:
+        raise ValueError(f"{compound.id}: its cis rules need the computed coordinates")
+    swaps = swapped_pairs(compound, coordinates) if compound.cis else []
     out = []
-    for group in atom_groups(compound):
+    for group in atom_groups(compound, swaps):
         if group and isinstance(group[0], str):
             letter, carbon = group
             pair = sorted(isotropic[i] for i in hydrogens_on(compound.smiles, carbon))
@@ -263,23 +340,44 @@ def _spec(compound_id: str, molecule, level: NmrCLevel, task: str) -> JobSpec:
                         task=task, method=GEOMETRY_METHOD)
 
 
-def starting_structure(smiles: str, name: str):
+def starting_structure(smiles: str, name: str, rules: tuple[ConformerRule, ...] = ()):
     """The lowest force-field conformer of the workbench's conformer search on the SMILES. A
     single seeded embedding can land in a higher conformer (N-methylpiperidine's embeds 3.3
-    kcal/mol above its lowest MMFF conformer with RDKit 2026.09)."""
+    kcal/mol above its lowest MMFF conformer with RDKit 2026.09). With conformer rules, the
+    lowest MMFF conformer of 50 seeded embeddings that satisfies them: MMFF94 puts
+    N-methylpiperidine's axial methyl lowest, and the supporting information's dominant
+    conformer has it equatorial."""
     from ..chem.conformers import search_conformers
-    from ..chem.smiles import molecule_from_smiles
+    from ..chem.smiles import EMBED_SEED, molecule_from_smiles
 
-    return search_conformers(molecule_from_smiles(smiles, name=name)).conformers[0].molecule
+    molecule = molecule_from_smiles(smiles, name=name)
+    if not rules:
+        return search_conformers(molecule).conformers[0].molecule
+    from rdkit import Chem
+    from rdkit.Chem import AllChem
+
+    mol = Chem.AddHs(Chem.MolFromSmiles(smiles))
+    params = AllChem.ETKDGv3()
+    params.randomSeed = EMBED_SEED
+    ids = list(AllChem.EmbedMultipleConfs(mol, numConfs=50, params=params))
+    energies = AllChem.MMFFOptimizeMoleculeConfs(mol, maxIters=2000)
+    idx = _map_indices(smiles)
+    for _, cid in sorted((e, cid) for (_, e), cid in zip(energies, ids, strict=True)):
+        conf = mol.GetConformer(cid)
+        coords = [tuple(conf.GetAtomPosition(i)) for i in range(mol.GetNumAtoms())]
+        if all(r.min_abs_degrees <= abs(dihedral_degrees(*(coords[idx[m]] for m in r.atoms)))
+               <= r.max_abs_degrees for r in rules):
+            return molecule.model_copy(update={"coordinates_angstrom": tuple(coords)})
+    raise ValueError(f"{name}: no conformer of 50 embeddings satisfies its conformer rules")
 
 
-def _structures(run, molecules: dict[str, str], levels):
+def _structures(run, molecules: dict[str, tuple[str, tuple]], levels):
     """Each molecule's outcome per level: the optimisation with the NMR step at the first level,
     and single points at its optimised structure for the others. Returns {id: {level: outcome}}
     and {id: problem} for molecules whose optimisation failed."""
     out: dict = {}
-    for mid, smiles in molecules.items():
-        first = run(_spec(mid, starting_structure(smiles, mid), levels[0], "opt"))
+    for mid, (smiles, rules) in molecules.items():
+        first = run(_spec(mid, starting_structure(smiles, mid, rules), levels[0], "opt"))
         out[mid] = {levels[0]: first}
         problems = job_problems({"opt": first}, check_device=False)
         if problems:
@@ -314,6 +412,17 @@ def _isotropic(outcome: JobOutcome) -> list[float] | str:
     return [a.isotropic_ppm for a in outcome.result.nmr.atoms]
 
 
+def _loo_errors(pairs: list[tuple[float, float]]) -> list[float]:
+    """Each shift's error (predicted minus measured) from the line fitted without it."""
+    from ..core.nmr import _ols
+
+    out = []
+    for i, (d, s) in enumerate(pairs):
+        m, b = _ols([p for j, p in enumerate(pairs) if j != i])
+        out.append((s - b) / m - d)
+    return out
+
+
 def _stats(errors: list[float]) -> dict:
     if not errors:
         return {"rmsd_ppm": None, "mae_ppm": None, "n": 0}
@@ -326,9 +435,9 @@ def run_nmr_c(run: Callable[[JobSpec], JobOutcome], compounds: list[Delta50Compo
     """Per level and nucleus: the regression fitted on the benchmark compounds (slope,
     intercept, RMSD, leave-one-out RMSD), the probe compounds' RMSD and MAE with that fit, and
     for comparison the shifts against the computed TMS on both sets. No pass or fail."""
-    molecules = {"tms": TMS_SMILES} | {c.id: c.smiles for c in compounds}
+    molecules = {"tms": (TMS_SMILES, ())} | {c.id: (c.smiles, c.conformer) for c in compounds}
     outcomes = _structures(run, molecules, levels)
-    rows, left_out, level_records = [], [], []
+    rows, left_out, level_records, relabelled = [], [], [], []
     for level in levels:
         tms = outcomes["tms"].get(level)
         tms_iso = (_isotropic(tms) if tms is not None
@@ -351,7 +460,13 @@ def run_nmr_c(run: Callable[[JobSpec], JobOutcome], compounds: list[Delta50Compo
             if isinstance(iso, str):
                 left_out.append({"compound": c.id, "level": level.label(), "reason": iso})
                 continue
-            for shift, sigma in zip(c.shifts, shift_shieldings(c, iso), strict=True):
+            coordinates = outcome.result.final_molecule.coordinates_angstrom
+            if c.cis and level == levels[0]:
+                swaps = swapped_pairs(c, coordinates)
+                relabelled.append({"compound": c.id, "rules": len(c.cis),
+                                   "swapped": [list(s) for s in swaps]})
+            for shift, sigma in zip(c.shifts, shift_shieldings(c, iso, coordinates),
+                                    strict=True):
                 points[shift.nucleus].append((c.set, c.id, shift.value_ppm, sigma))
         for nucleus in ("H", "C"):
             row: dict = {"level": level.label(), "nucleus": nucleus}
@@ -364,6 +479,15 @@ def run_nmr_c(run: Callable[[JobSpec], JobOutcome], compounds: list[Delta50Compo
             fit = fit_shielding_regression(bench)
             row.update(slope=fit.slope, intercept=fit.intercept, rmsd_ppm=fit.rmsd_ppm,
                        loo_rmsd_ppm=fit.loo_rmsd_ppm, n=fit.n)
+            fitted = [(s - fit.intercept) / fit.slope - d for d, s in bench]
+            loo = _loo_errors(bench)
+            row.update(mae_ppm=_stats(fitted)["mae_ppm"], max_abs_ppm=max(map(abs, fitted)),
+                       loo_mae_ppm=_stats(loo)["mae_ppm"], loo_max_abs_ppm=max(map(abs, loo)))
+            named = [(cid, d, e) for (st, cid, d, _), e in
+                     zip([p for p in points[nucleus] if p[0] == "benchmark"], loo, strict=True)]
+            row["largest_loo_errors"] = [
+                {"compound": cid, "measured_ppm": d, "error_ppm": e}
+                for cid, d, e in sorted(named, key=lambda x: -abs(x[2]))[:5]]
             probe_stats = _stats([(s - fit.intercept) / fit.slope - d for d, s in probe])
             row.update(probe_rmsd_ppm=probe_stats["rmsd_ppm"], probe_mae_ppm=probe_stats["mae_ppm"],
                        probe_n=probe_stats["n"])
@@ -373,12 +497,13 @@ def run_nmr_c(run: Callable[[JobSpec], JobOutcome], compounds: list[Delta50Compo
                     stats = _stats([(ref - s) - d for d, s in pairs])
                     row[f"tms_{name}_rmsd_ppm"] = stats["rmsd_ppm"]
                     row[f"tms_{name}_mae_ppm"] = stats["mae_ppm"]
+                row["tms_benchmark_max_abs_ppm"] = max(abs((ref - s) - d) for d, s in bench)
             row["points"] = [{"set": st, "compound": cid, "measured_ppm": d, "shielding_ppm": s}
                              for st, cid, d, s in points[nucleus]]
             rows.append(row)
     return {"geometry_method": GEOMETRY_METHOD, "levels": [lv.label() for lv in levels],
             "level_source": LEVEL_SOURCE, "nmr_levels": level_records, "rows": rows,
-            "left_out": left_out, "compounds": len(compounds),
+            "left_out": left_out, "relabelled": relabelled, "compounds": len(compounds),
             "probe_compounds": sum(c.set == "probe" for c in compounds)}
 
 
@@ -388,8 +513,9 @@ def render_nmr_c(section: dict | None) -> list[str]:
         return lines + ["Tier C did not run.", ""]
     if section.get("failed"):
         return lines + [f"Tier C failed: {section['error']}", ""]
-    lines += [f"Structures: {section['geometry_method']} optimisations from the workbench's "
-              f"seeded embedding. Levels ({section['level_source']}): "
+    lines += [f"Structures: {section['geometry_method']} optimisations from the lowest "
+              "force-field conformer of the workbench's conformer search. "
+              f"Levels ({section['level_source']}): "
               f"{', '.join(section['levels'])}. {section['compounds']} compounds, of which "
               f"{section['probe_compounds']} are in the probe set.", "",
               f"{SOLVENT_NOTE} {EXPECTED_SCALE} The paper's own computed values are not used. "
@@ -404,7 +530,33 @@ def render_nmr_c(section: dict | None) -> list[str]:
         lines.append(f"| {r['level']} | {r['nucleus']} | {r['n']} | {f(r['slope'], '.4f')} | "
                      f"{f(r['intercept'])} | {f(r['rmsd_ppm'])} | {f(r['loo_rmsd_ppm'])} | "
                      f"{f(r.get('probe_rmsd_ppm'))} | {f(r.get('tms_benchmark_rmsd_ppm'))} |")
+    lines += ["", "Errors in ppm (predicted minus measured), over the benchmark shifts: with the "
+              "fitted line (in sample), with the line fitted without each shift (leave one "
+              "out), and against the computed TMS.", "",
+              "| Level | Nucleus | n | MAE fit | Largest fit | MAE leave-one-out | Largest "
+              "leave-one-out | MAE TMS | Largest TMS |", "|---|---|---|---|---|---|---|---|---|"]
+    for r in section["rows"]:
+        if "problem" in r or "mae_ppm" not in r:
+            continue
+        lines.append(f"| {r['level']} | {r['nucleus']} | {r['n']} | {f(r['mae_ppm'])} | "
+                     f"{f(r['max_abs_ppm'])} | {f(r['loo_mae_ppm'])} | {f(r['loo_max_abs_ppm'])} | "
+                     f"{f(r.get('tms_benchmark_mae_ppm'))} | "
+                     f"{f(r.get('tms_benchmark_max_abs_ppm'))} |")
+    lines += ["", "The five largest leave-one-out errors of each row:", ""]
+    for r in section["rows"]:
+        if r.get("largest_loo_errors"):
+            worst = "; ".join(
+                f"{x['compound']} {x['measured_ppm']:.2f} ppm ({x['error_ppm']:+.2f})"
+                for x in r["largest_loo_errors"])
+            lines.append(f"- {r['level']} {r['nucleus']}: {worst}")
     lines.append("")
+    for x in section.get("relabelled", []):
+        what = (", ".join(f"atoms {a} and {b} swapped" for a, b in x["swapped"])
+                or "no swap needed")
+        lines.append(f"- {x['compound']}: the measured shifts of atoms the SMILES cannot tell "
+                     f"apart follow the computed geometry ({what}).")
+    if section.get("relabelled"):
+        lines.append("")
     if not section["probe_compounds"]:
         lines += ["The probe set is not transcribed, so the leave-one-out RMSD is the only "
                   "out-of-fit error here. Each left-out shift's molecule still contributes its "

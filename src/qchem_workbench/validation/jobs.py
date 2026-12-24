@@ -109,10 +109,11 @@ class JobSpec:
             lines += ['xyz = """', self.molecule.to_xyz().rstrip("\n"), '"""']
         return "\n".join(lines) + "\n"
 
-    def key(self, image_digest: str) -> str:
+    def key(self, image_digest: str, version: str | None = None) -> str:
         # The workbench version is part of the key because it decides how qcw builds a job. The
         # host GPU model is not (docs/decisions.md): provenance records it with each result.
-        text = f"{image_digest}\n{__version__}\n{self.input_toml()}"
+        # validation/batch.py passes the version its runs folder was planned with.
+        text = f"{image_digest}\n{version or __version__}\n{self.input_toml()}"
         return hashlib.sha256(text.encode()).hexdigest()[:20]
 
 
