@@ -276,7 +276,13 @@ class ClusterSetupService:
                 raise SetupBusy("a test job of this cluster is already under way")
             setup.submitting = True
         try:
-            test = self._submit(name, config, preview, proposal, values, setup.tried)
+            given = changes.model_dump(exclude_unset=True)
+
+            def outcome(more: dict[str, Any]) -> dict[str, Any]:
+                wanted = ClusterSettings.model_validate(given | more)
+                return settings_values(self.proposal(name, wanted), wanted)
+
+            test = self._submit(name, config, preview, proposal, values, setup.tried, outcome)
             with self._lock:
                 setup.tried.append(values)
                 setup.test, setup.unseen = test, 0
@@ -289,7 +295,8 @@ class ClusterSetupService:
                              name=f"qcw-setup-test-{name}").start()
 
     def _submit(self, name: str, config: TargetConfig, preview: ScriptPreview,
-                proposal: Proposal, values: dict[str, Any], tried: list) -> SetupTest:
+                proposal: Proposal, values: dict[str, Any], tried: list,
+                outcome: Callable[[dict[str, Any]], dict[str, Any]]) -> SetupTest:
         def run(command: list[str], input: str | None = None):
             return self.hub.run(name, command, agent=False, interactive_only=True,
                                 input=None if input is None else input.encode())
@@ -300,7 +307,7 @@ class ClusterSetupService:
             why = refusal(text)
             return SetupTest("refused", why.message, slurm_message=text, values=values,
                            alternative=next_alternative(why.kind, proposal, values,
-                                                        [*tried, values]))
+                                                        [*tried, values], outcome))
 
         result = run(["sbatch", "--test-only"], acceptance_script(config))
         if result.exit_status != 0:

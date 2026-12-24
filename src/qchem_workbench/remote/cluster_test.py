@@ -88,6 +88,7 @@ class Refusal:
 
 # Slurm's error texts (slurm_strerror, src/common/slurm_errno.c) and what they mean. The first
 # match wins.
+_POLICY = "A limit on your account or its QOS does not allow this job now."
 _REFUSALS: tuple[tuple[str, str, str], ...] = (
     (r"invalid qos", "qos", "Slurm does not let this account use that QOS (class of job)."),
     (r"invalid account|account/partition combination|(specify|need|require).{0,40}account"
@@ -96,14 +97,14 @@ _REFUSALS: tuple[tuple[str, str, str], ...] = (
     (r"no partition specified|invalid partition|group not permitted to use this partition"
      r"|partition.{0,40}(not available|inactive|down)", "partition",
      "Slurm did not accept this partition."),
+    (r"accounting/qos policy", "policy", _POLICY),
     (r"time limit", "time", "Slurm does not allow a job this long here."),
     (r"generic resource|\bgres\b", "gpu", "Slurm cannot give a job these GPUs here."),
     (r"memory specification|memory required", "memory",
      "Slurm cannot give a job this much memory here."),
     (r"more processors requested|node configuration is not available|cpu count", "size",
      "No node here has this many CPUs, this much memory and these GPUs together."),
-    (r"accounting/qos policy|limit", "policy",
-     "A limit on your account or its QOS does not allow this job now."),
+    (r"limit", "policy", _POLICY),
     (r"permission denied|access.{0,10}denied", "permission",
      "Slurm does not allow you to submit jobs here."),
     (r"unable to contact|connection refused|socket timed out|controller", "controller",
@@ -119,12 +120,13 @@ def refusal(message: str) -> Refusal:
 
 
 def next_alternative(kind: str, proposal: Proposal, values: dict[str, Any],
-                     tried: list[dict[str, Any]]) -> Alternative | None:
+                     tried: list[dict[str, Any]],
+                     outcome: Callable[[dict[str, Any]], dict[str, Any]]) -> Alternative | None:
     """The next settings to try after a refusal of `kind`, or None when the evidence offers no
-    more. tried holds the values of every attempt so far, the refused one included."""
+    more. tried holds the values of every attempt so far, the refused one included. outcome
+    gives the values that result from a change, because an account also decides others."""
     def new(changes: dict[str, Any]) -> bool:
-        wanted = {**values, **changes}
-        return all(any(t.get(k) != v for k, v in wanted.items()) for t in tried)
+        return outcome(changes) not in tried
 
     def others(key: str, words: Callable[[Any], str]) -> Alternative | None:
         setting = next((s for s in proposal.settings if s.key == key), None)
