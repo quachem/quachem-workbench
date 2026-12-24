@@ -42,6 +42,7 @@ EDIT_EXAMPLES = {
     "multiplicity": "multiplicity 3",
     "protonate": "protonate",
     "conformers": "conformers 3",
+    "ligand": "ligand O",
 }
 # Commands whose example needs a protein: they run on tests/fixtures/structures/hdk.pdb.
 NEEDS_PROTEIN = {"protonate"}

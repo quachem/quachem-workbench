@@ -4,6 +4,7 @@ active-site cluster model from it, and set the spin multiplicity (chem/qmregion.
 
 from dataclasses import replace
 
+from ...chem import ligand as ligands
 from ...chem import protonate as protonation
 from ...chem import qmregion
 from ..commands import ArgSpec, CommandSpec, RunResult
@@ -93,6 +94,29 @@ def _cluster(state, values):
     return RunResult(replace(state, entries=entries, active=count, selection=()), message)
 
 
+def _ligand(state, values):
+    [smiles] = values
+    s = active_structure(state)
+    placement = ligands.add_ligand(s, smiles, tuple(state.selection))
+    where = "near the selection" if state.selection else "beside the structure"
+    contacts = ligands.describe_contacts(placement.structure, placement.contacts)
+    message = (f"added {smiles.strip()} as {len(placement.atoms)} atoms {where}, in the group "
+               f"{placement.group}; {contacts}")
+    return RunResult(with_structure(state, placement.structure, placement.atoms), message)
+
+
+def _clashes(state, values):
+    [atoms] = values
+    s = active_structure(state)
+    if atoms is None:
+        groups = [n for n, _ in s.annotations.groups if n.lower().startswith("ligand")]
+        atoms = list(state.selection) or list(s.annotations.group(groups[-1]) if groups else [])
+    if not atoms:
+        raise CommandError("clashes needs atoms: select some, or name them, for example "
+                           "clashes ligand")
+    return RunResult(message=ligands.describe_contacts(s, ligands.close_contacts(s, atoms)))
+
+
 def _multiplicity(state, values):
     [value] = values
     if not 1 <= value <= 20:
@@ -106,6 +130,17 @@ def _multiplicity(state, values):
 
 
 BIOCHEM_COMMANDS = (
+    CommandSpec("ligand", ("lig",), "edit",
+                "Add a molecule from SMILES near the selection, where it has the fewest close "
+                "contacts, as the group ligand; then move it with move ligand or a drag.",
+                "ligand <SMILES>", "ligand c1ccccc1O",
+                (ArgSpec("SMILES", "text", "type the ligand's SMILES string"),),
+                _ligand, chemistry=True),
+    CommandSpec("clashes", ("contacts",), "info",
+                "List close contacts between atoms (the selection, or the newest ligand) and the "
+                "rest of the structure.", "clashes [<atoms>]", "clashes ligand",
+                (ArgSpec("atoms", "atoms", "type a selection, or press Enter for the selection "
+                         "or the newest ligand", optional=True),), _clashes),
     CommandSpec("protonate", ("prot",), "edit",
                 "Add every hydrogen to the protein with PDB2PQR and choose each titratable "
                 "residue's state from PROPKA at a pH (7.0 when none is given), or set one "
