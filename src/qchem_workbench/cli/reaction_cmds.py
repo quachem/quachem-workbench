@@ -36,7 +36,7 @@ def _read(job_file: Path, as_json: bool) -> tuple[str, dict, dict[str, str]]:
 
 
 @sets_app.command("reaction-submit", help="Submit a reaction set from one job file whose "
-                  "[calculation] has no task and whose molecules each have a role (reactant, "
+                  "\\[calculation] has no task and whose molecules each have a role (reactant, "
                   "product, ts, reactant-complex or product-complex): the reactants and products "
                   "run as opt-freq and the transition-state guess as ts. --dry-run lists the "
                   "roles without submitting. Example: qcw sets reaction-submit "

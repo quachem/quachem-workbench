@@ -294,7 +294,7 @@ def _cancel_waiting(client, sub: dict, as_json: bool) -> tuple[str, int] | None:
     "unfinished job waits for approval, saying how to check the jobs, which stay queued; "
     "--wait-for-approval keeps waiting instead. With --no-approval-wait the jobs that wait are "
     "cancelled, the others run, and the command exits 2. "
-    "A job input with a [script] table runs your own PySCF script, and the end of the run "
+    "A job input with a \\[script] table runs your own PySCF script, and the end of the run "
     "prints the energies and values it reported, labelled \"Computed by your script\". "
     "With --target stub, on a service started with qcw service start --demo, the jobs get "
     "labelled stand-in results and no calculation is run. "
