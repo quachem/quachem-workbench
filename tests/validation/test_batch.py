@@ -141,6 +141,27 @@ def test_a_spec_read_back_from_its_folder_writes_the_same_input(tmp_path):
     assert batch.read_spec(folder).input_toml() == spec.input_toml()
 
 
+def test_a_planned_uv_vis_job_keeps_its_settings_and_its_device(tmp_path):
+    water = Molecule.from_xyz("3\nwater\nO 0 0 0.1173\nH 0 0.7572 -0.4692\nH 0 -0.7572 -0.4692\n")
+    spec = JobSpec.make("uv-vis", "water gpu", water, task="single-point", device="gpu",
+                        uv_vis={"method": "b3lyp", "states": 5})
+    folder = tmp_path / batch.batch_key(spec)
+    batch.write_job(folder, spec)
+    planned = batch.read_spec(folder)
+    assert dict(planned.uv_vis) == {"method": "b3lyp", "states": 5}
+    assert (planned.device, planned.nmr) == ("gpu", None)
+
+
+def test_plan_takes_the_uv_vis_tier_options_of_run(tmp_path, monkeypatch):
+    seen = {}
+    monkeypatch.setattr(batch, "plan", lambda profile, *_: seen.update(profile=profile) or {
+        "done": 0, "to_do": []})
+    assert main(["plan", "--profile", "workstation", "--tiers", "uv-vis", "--uv-vis-a-only",
+                 "--runs", str(tmp_path)]) == 0
+    assert (seen["profile"].name, seen["profile"].uv_vis_b, seen["profile"].uv_vis_c) == (
+        "workstation-a-only", (), ())
+
+
 def test_the_command_line_plans_and_gathers_with_exit_code_3_for_jobs_not_run(tmp_path, capsys,
                                                                              monkeypatch):
     monkeypatch.setitem(PROFILES, "smoke", SMOKE)

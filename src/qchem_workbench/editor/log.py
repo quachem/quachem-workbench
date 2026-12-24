@@ -26,7 +26,7 @@ MAX_REPLAY_ATOM_LINES = 10_000_000
 # that every command that records a chemistry result is listed here.
 HEAVY_COMMANDS = frozenset({"clean", "addh", "symmetrize", "replicate", "pointgroup", "validate",
                             "primitive", "conventional", "slab", "spacegroup", "protonate",
-                            "conformers"})
+                            "conformers", "ligand"})
 CHEMISTRY_WEIGHT = 3600
 CHEMISTRY_ATOM_CAP = 500
 

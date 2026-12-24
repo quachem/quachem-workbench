@@ -19,6 +19,7 @@ from .kinetics import (
     wigner_kappa,
 )
 from .methods import METHODS
+from .methods_text import with_citations
 from .molecule import Molecule
 from .result import Result
 from .stationary import stationary_message
@@ -214,6 +215,11 @@ def _connection(ts: Result, reactants, products, reactant_complex) -> Connection
 
 
 def _differs(side: str, c: EndComparison, *, forward, backward) -> Connection:
+    if sorted(c.unmatched_end) == sorted(c.unmatched_reference):
+        # Isomers have the same formulas, so naming them would not say what differs.
+        return Connection(verdict="differs", forward=forward, backward=backward, text=(
+            f"The ends of the IRC do not match the {side}: the end has the same atoms as the "
+            f"{side}, but its bonds differ."))
     have = " + ".join(c.unmatched_end) or "nothing else"
     where = " + ".join(c.unmatched_reference) or "nothing else"
     return Connection(verdict="differs", forward=forward, backward=backward, text=(
@@ -381,4 +387,4 @@ def _methods(choices: Choices, temperature: float | None, connection: Connection
                      + (" with the Wigner tunnelling correction {cite:wigner}"
                         if choices.wigner else "") + ".")
     parts.append("All values refer to the gas phase.")
-    return " ".join(parts)
+    return with_citations(" ".join(parts))

@@ -217,8 +217,10 @@ def read_spec(folder: Path) -> JobSpec:
     molecule = Molecule.from_xyz(entry["xyz"], charge=entry.get("charge", 0),
                                  multiplicity=entry.get("multiplicity", 1), name=entry["name"])
     calculation = dict(data["calculation"])
+    uv_vis = calculation.pop("uv_vis", None)
     nmr = calculation.pop("nmr", None)
-    return JobSpec.make(described["tier"], described["label"], molecule, nmr=nmr, **calculation)
+    return JobSpec.make(described["tier"], described["label"], molecule, uv_vis=uv_vis, nmr=nmr,
+                        **calculation)
 
 
 def plan(profile, fetcher, tiers: tuple[str, ...], runs_dir: Path) -> dict:

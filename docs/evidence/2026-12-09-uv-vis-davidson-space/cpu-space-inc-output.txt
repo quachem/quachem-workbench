@@ -1,0 +1,25 @@
+# SPACE_INC unset (PySCF default 20):
+cpu b3lyp tddft nstates=8 E_scf=-232.0838599746
+   1    5.52472 eV  f= 0.00000  conv=True
+   2    6.26971 eV  f= 0.00000  conv=True
+   3    7.33247 eV  f= 0.59259  conv=True
+   4    7.33247 eV  f= 0.59259  conv=True
+   5    7.58572 eV  f= 0.00000  conv=True
+   6    7.58574 eV  f= 0.00000  conv=True
+   7    7.76690 eV  f= 0.00000  conv=True
+   8    7.87074 eV  f= 0.00000  conv=True
+
+[exited with code 0]
+# SPACE_INC=none:
+MAX_SPACE_INC = None
+cpu b3lyp tddft nstates=8 E_scf=-232.0838599746
+   1    5.52472 eV  f= 0.00000  conv=True
+   2    6.26971 eV  f= 0.00000  conv=True
+   3    7.58572 eV  f= 0.00000  conv=True
+   4    7.58574 eV  f= 0.00000  conv=True
+   5    7.76690 eV  f= 0.00000  conv=True
+   6    7.87074 eV  f= 0.00000  conv=True
+   7    7.87075 eV  f= 0.00000  conv=True
+   8    7.88152 eV  f= 0.00826  conv=True
+
+[exited with code 0]

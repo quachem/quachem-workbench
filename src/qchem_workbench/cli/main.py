@@ -49,12 +49,12 @@ from typer.exceptions import Abort
 
 from .. import DEFAULT_IMAGE, ENGINE_VERSION, __version__
 from ..core.calculation import DEVICES
-from ..core.defaults import DEFAULTS, setting_label
+from ..core.defaults import DEFAULTS
 from ..core.gpu import cuda_version_text, gpu_is_usable, launch_mode, no_gpu_reason
 from ..core.methods import METHODS
 from ..core.minimum import not_minimum_label
 from ..core.processes import hidden_window_options
-from ..core.setting_labels import plain_setting_label, uv_vis_setting_label
+from ..core.setting_names import setting_label, uv_vis_setting_label
 from ..executors.arch import choose_variant, normalise_arch
 from ..executors.base import EngineUnavailable
 from ..executors.local import LocalDockerExecutor
@@ -372,7 +372,7 @@ def run(
             typer.echo(f"error: {error[0]}", err=True)
         calculations = [e for e in entries if e.get("kind", "calculation") == "calculation"]
         if calculations:
-            plain = ", ".join(plain_setting_label(k)
+            plain = ", ".join(setting_label(k)
                               for k in calculations[0]["provisional_defaults"])
             typer.echo("All results are gas-phase values. Provisional defaults, pending a "
                        f"chemist's review: {plain}.")
@@ -385,9 +385,8 @@ def run(
 def _print_ground_state(entry: dict, label: str) -> None:
     line = f"  {label}: E = {entry['energy_hartree']:.10f} hartree"
     if entry["is_minimum"] is False:
-        cause = entry.get("not_minimum_cause")
-        line += (f"  NOT A MINIMUM: {cause}" if cause
-                 else "  " + not_minimum_label(entry["imaginary_count"]))
+        line += "  " + not_minimum_label(entry["imaginary_count"], entry.get("task"),
+                                         entry.get("not_minimum_cause"))
     typer.echo(line)
     if entry.get("stand_in"):
         typer.echo("  STAND-IN VALUES from the stub engine: no calculation was run, so they "

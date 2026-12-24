@@ -20,6 +20,7 @@ from qchem_workbench.core.result import (
     EnginePatch,
     ExcitedState,
     ExcitedStates,
+    ExcitedStatesRetry,
     Failure,
     Irc,
     IrcEnd,
@@ -36,6 +37,7 @@ from qchem_workbench.core.result import (
     Vibrations,
 )
 from qchem_workbench.core.script import ScriptRequest, resolve_script
+from qchem_workbench.core.uvvis import davidson_space_inc
 from qchem_workbench.saved_script import ScriptRefused, save_as_script
 from qchem_workbench.saved_script.coverage import left_out
 from qchem_workbench.saved_script.saddle import _orientation
@@ -271,7 +273,8 @@ class Watched(dict):
 
 
 UV_VIS_CASES = [None, {}, {"solvent": "ethanol"}, {"min_wavelength_nm": 200, "spin": "both"},
-                {"approximation": "tda", "method": "b3lyp-d3bj"}, {"method": "hf"}]
+                {"approximation": "tda", "method": "b3lyp-d3bj"}, {"method": "hf"},
+                {"validation_symmetry": True}]
 NMR_CASES = [None, {}, {"method": "b3lyp-d3bj"}, {"method": "hf"}]
 
 
@@ -448,6 +451,99 @@ def test_a_result_without_a_setting_the_script_needs_is_refused(water):
     old = result.model_copy(update={"provenance": result.provenance.model_copy(
         update={"settings": settings})})
     assert "no scf_max_cycle" in refusal(water, old)
+
+
+# The UV-Vis solver ---------------------------------------------------------------------------
+
+class FakeTd:
+    """Stands in for a TD object: records what the script sets and finds `count` states."""
+
+    def __init__(self, module, seen):
+        self.module, self.seen = module, seen
+
+    def kernel(self):
+        self.seen.append((self.singlet, self.nstates, self.max_cycle, self.module.MAX_SPACE_INC))
+        self.e = np.arange(1, self.nstates + 1) / 10
+        self.converged = np.ones(self.nstates, dtype=bool)
+
+    def oscillator_strength(self, gauge):
+        return np.zeros(self.nstates)
+
+
+def solves(text: str) -> list[tuple]:
+    """(singlet, states computed, max_cycle, MAX_SPACE_INC) of each solve a script makes, from
+    running its solver functions and its calls to them on a fake TD object."""
+    seen, module = [], SimpleNamespace(MAX_SPACE_INC=None)
+    tree = ast.parse(text)
+    wanted = {"to_numpy", "solve_states", "excited_states"}
+    constants = {"HARTREE_EV", "EV_NM", "STATES", "EXTRA_STATES", "MAX_CYCLE", "SHORTEST_NM",
+                 "MOST_STATES", "singlets", "triplets"}
+    kept = [n for n in tree.body if (isinstance(n, ast.FunctionDef) and n.name in wanted)
+            or (isinstance(n, ast.Assign) and getattr(n.targets[0], "id", None) in constants)]
+    td = lambda: FakeTd(module, seen)  # noqa: E731
+    mf = SimpleNamespace(TDDFT=td, TDHF=td, TDA=td)
+    exec(compile(ast.Module(kept, []), "script", "exec"),
+         {"np": np, "_lr_eig": module, "uv_vis_mf": mf})
+    return seen
+
+
+@pytest.mark.parametrize("states", [5, 10, 30])
+def test_the_script_gives_the_solver_the_same_space_as_the_workbench(water, states):
+    text = saved(water, method="hf", uv_vis={"states": states})
+    assert solves(text) == [(True, states + 3, 100, davidson_space_inc(states + 3))]
+
+
+@pytest.mark.parametrize(("device", "module"), [("cpu", "pyscf"), ("gpu", "gpu4pyscf")])
+def test_the_script_sets_the_solver_space_of_the_package_that_solves(water, device, module):
+    text = saved(water, method="hf", device=device, uv_vis={})
+    assert f"from {module}.tdscf import _lr_eig" in text.splitlines()
+
+
+def test_a_script_of_an_old_gpu_job_says_its_states_can_differ(water):
+    text = words(saved(water, method="hf", device="gpu", uv_vis={}))
+    assert "workbench version before 0.9.0, whose solver could leave out states" in text
+    assert "before 0.9.0" not in words(saved(water, method="hf", uv_vis={}))
+
+
+def retry(max_cycle, computed, unconverged, spin="singlet") -> ExcitedStatesRetry:
+    return ExcitedStatesRetry(spin=spin, max_cycle=max_cycle, states_computed=computed,
+                              unconverged_states=unconverged, converged=unconverged == 0)
+
+
+def retried(water, *runs, **uv_vis) -> str:
+    result = job(water, method="hf", uv_vis=uv_vis)
+    block = result.excited_states.model_copy(update={"retries": runs})
+    return save_as_script("water", water, result.model_copy(
+        update={"excited_states": block})).text
+
+
+def test_a_job_retried_once_gives_a_script_with_the_retrys_iterations_and_says_so(water):
+    text = retried(water, retry(300, 13, 0))
+    assert solves(text) == [(True, 13, 300, 26)]
+    assert ("In the job, the singlet states did not all converge within 100 solver cycles, so "
+            "the workbench computed them again until they did. The script uses the settings of "
+            "the last run from the start: at most 300 cycles and 3 extra states."
+            ) in words(text)
+
+
+def test_a_job_retried_twice_gives_a_script_with_five_more_states(water):
+    text = retried(water, retry(300, 13, 1), retry(300, 18, 0))
+    assert solves(text) == [(True, 18, 300, 36)]
+
+
+def test_only_the_spin_that_was_retried_takes_the_retrys_settings(water):
+    text = retried(water, retry(300, 13, 0, "triplet"), spin="both")
+    assert solves(text) == [(True, 13, 100, 26), (False, 13, 300, 26)]
+
+
+def test_a_script_of_a_job_without_a_retry_mentions_none(water):
+    assert "computed them again" not in words(saved(water, method="hf", uv_vis={}))
+
+
+def test_a_full_response_script_says_it_does_not_recover_lost_states_and_a_tda_one_need_not(water):
+    warning = "The solver's trial vectors can become linearly dependent"
+    assert warning in words(saved(water, method="hf", uv_vis={}))
+    assert warning not in words(saved(water, method="hf", uv_vis={"approximation": "tda"}))
 
 
 # The direction of the reaction path -----------------------------------------------------------

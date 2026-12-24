@@ -2,7 +2,7 @@
 
 import pytest
 
-from qchem_workbench.core.minimum import not_minimum_cause, not_minimum_label
+from qchem_workbench.core.minimum import GRADIENT_ABOVE, not_minimum_cause, not_minimum_label
 
 
 @pytest.mark.parametrize(("imaginary", "gradient_above", "text"), [
@@ -22,6 +22,14 @@ def test_the_list_label_counts_imaginary_frequencies_and_is_plain_without_them()
     assert [not_minimum_label(1), not_minimum_label(2), not_minimum_label(0)] == [
         "NOT A MINIMUM: 1 imaginary frequency", "NOT A MINIMUM: 2 imaginary frequencies",
         "NOT A MINIMUM"]
+
+
+def test_a_transition_state_search_is_marked_by_what_it_looked_for():
+    assert [not_minimum_label(n, "ts") for n in (1, 2, 0)] == [
+        "1 imaginary frequency, as a transition state has",
+        "NOT A TRANSITION STATE: 2 imaginary frequencies", "NOT A TRANSITION STATE"]
+    cause = f"1 imaginary frequency (845i cm⁻¹) and {GRADIENT_ABOVE}"
+    assert not_minimum_label(1, "ts", cause) == f"NOT A TRANSITION STATE: {cause}"
 
 
 @pytest.mark.parametrize(("method", "basis", "text"), [

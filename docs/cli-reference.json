@@ -1012,6 +1012,7 @@
         "--environment-kind",
         "--gpu-devices",
         "--gpu-memory",
+        "--jobs-per-gpu",
         "--json",
         "--managed-environment",
         "--max-concurrent",

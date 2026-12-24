@@ -427,4 +427,5 @@ export const NOT_USED: Record<string, string> = {
   "post /api/v1/editor/sessions/{session_id}/replay": "the 3D editor (@qcw/editor) calls the editor routes through its own client",
   "get /api/v1/editor/sessions/{session_id}/export": "the 3D editor (@qcw/editor) calls the editor routes through its own client",
   "get /api/v1/editor/sessions/{session_id}/file": "the 3D editor (@qcw/editor) calls the editor routes through its own client",
+  "post /api/v1/editor/sessions/{session_id}/ligand": "the 3D editor (@qcw/editor) calls the editor routes through its own client",
 };

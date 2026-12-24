@@ -141,3 +141,26 @@ def test_the_description_of_a_method_with_its_own_basis_shows_no_basis():
 def test_the_description_of_a_step_set_by_wavelength_names_the_wavelength():
     assert describe(min_wavelength_nm=250) == (
         "UV-Vis, singlet states down to 250 nm, CAM-B3LYP/def2-TZVP")
+
+
+def test_the_validation_symmetry_key_adds_a_setting_only_when_it_is_true():
+    assert "validation_symmetry" not in uv()
+    assert "validation_symmetry" not in uv(validation_symmetry=False)
+    setting = uv(validation_symmetry=True)["validation_symmetry"]
+    assert (setting.value, setting.origin, setting.provisional) == (True, "user", False)
+
+
+def test_the_interface_defaults_do_not_list_the_validation_symmetry_key():
+    from qchem_workbench.core.uvvis import uv_vis_defaults
+
+    assert "validation_symmetry" not in uv_vis_defaults()
+
+
+def test_an_excited_state_written_before_state_labels_existed_reads_with_no_label():
+    from qchem_workbench.core.result import ExcitedState
+
+    state = ExcitedState.model_validate({
+        "index": 1, "spin": "singlet", "energy_ev": 4.0, "energy_hartree": 0.147,
+        "wavelength_nm": 310.0, "oscillator_strength": 0.0,
+        "transition_dipole_au": [0.0, 0.0, 0.0], "pairs": [], "converged": True})
+    assert state.symmetry is None

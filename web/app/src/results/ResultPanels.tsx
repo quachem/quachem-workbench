@@ -46,7 +46,7 @@ export function ResultSummaryPanel({ out, onShowMode }: { out: ResultOut; onShow
     <>
       {banner}
       <GasPhaseNote />
-      {s.is_minimum === false && <NotMinimum count={s.imaginary_count} frequencies={r.vibrations?.frequencies_cm1}
+      {s.is_minimum === false && <NotMinimum count={s.imaginary_count} task={r.provenance.task} frequencies={r.vibrations?.frequencies_cm1}
         residualGradient={r.vibrations?.residual_gradient} onShowMode={onShowMode} />}
       {s.warnings.map((w) => <Marking as="p" key={w} tone="warning" role="note">{w}</Marking>)}
       <dl className="my-3 grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-x-4 gap-y-3">
@@ -249,8 +249,10 @@ export function ProvenancePanel({ job, out, labels = {} }: { job: JobOut; out: R
         <table className="rows">
           <thead><tr><th>Setting</th><th>Value</th><th>Origin</th><th>Source</th></tr></thead>
           <tbody>
-            {Object.entries(p.settings).sort(([a], [b]) => a.localeCompare(b)).map(([key, s]) => (
-              <tr key={key}><td>{plainSetting(key, labels)}<span className="block font-mono text-xs text-muted-foreground">{key} in the input</span></td>
+            {[...Object.entries(p.settings).map(([key, s]) => ({ key, s, where: "in the input", input: key })),
+              ...Object.entries(p.settings_uv_vis ?? {}).map(([key, s]) => ({ key: `uv_vis.${key}`, s, where: "in [calculation.uv_vis]", input: key }))]
+              .sort((a, b) => a.key.localeCompare(b.key)).map(({ key, s, where, input }) => (
+              <tr key={key}><td>{plainSetting(key, labels)}<span className="block font-mono text-xs text-muted-foreground">{input} {where}</span></td>
                 <td className="mono break-all">{JSON.stringify(s.value)}</td>
                 <td>{ORIGIN_TEXT[s.origin]}{s.provisional ? ", provisional" : ""}</td><td>{s.source}</td></tr>
             ))}

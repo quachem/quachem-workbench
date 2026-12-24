@@ -323,3 +323,13 @@ class FetchedFileOut(BaseModel):
 
     file_name: str
     text: str
+
+
+class LigandIn(BaseModel):
+    """A sketched ligand as a MOL block, which the service turns into SMILES and adds with the
+    editor's ligand command near the selection."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    molfile: str = Field(min_length=1, max_length=1_000_000)
+    source: Source = "mouse"

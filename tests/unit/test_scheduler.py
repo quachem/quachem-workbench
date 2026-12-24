@@ -89,6 +89,23 @@ def test_a_gpu_job_takes_a_free_gpu_and_waits_when_every_gpu_is_busy():
     assert p.holds["g2"] == (Hold("gpu_busy", "every GPU of target local is in use (0, 1)"),)
 
 
+def test_with_two_jobs_per_gpu_three_gpu_jobs_fill_one_gpu_twice_and_the_third_waits():
+    config = TargetConfig(name="local", max_concurrent=4, jobs_per_gpu=2)
+    p = plan(NOW, [job(f"g{i}", wants_gpu=True, position=float(i)) for i in range(3)],
+             view(config=config, gpu_devices=("0",)), {}, tz=MST)
+    assert [(s.job_id, s.gpu_device) for s in p.starts] == [("g0", "0"), ("g1", "0")]
+    assert [h.code for h in p.holds["g2"]] == ["gpu_busy"]
+
+
+def test_shared_gpus_take_new_jobs_on_the_least_loaded_gpu_first():
+    config = TargetConfig(name="local", max_concurrent=8, jobs_per_gpu=3)
+    targets = view(config=config, running=2, gpu_devices=("0", "1"), gpu_jobs={"0": 2})
+    p = plan(NOW, [job(f"g{i}", wants_gpu=True, position=float(i)) for i in range(5)],
+             targets, {}, tz=MST)
+    assert [s.gpu_device for s in p.starts] == ["1", "1", "0", "1"]
+    assert [h.code for h in p.holds["g4"]] == ["gpu_busy"]
+
+
 def test_a_held_job_does_not_block_a_later_job_that_can_start():
     p = plan(NOW, [job("first", position=1.0, not_before=NOW + timedelta(hours=1)),
                    job("second", position=2.0)], view(), {}, tz=MST)

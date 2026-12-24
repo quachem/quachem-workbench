@@ -49,6 +49,9 @@ def _uv_vis(step: dict) -> dict[str, str]:
     reasons = {"ecp": "the script names the potential of each element that has one"}
     if "method_resolution" in step:
         reasons["method_resolution"] = "it says how the workbench chose the step's method"
+    if "validation_symmetry" in step:
+        reasons["validation_symmetry"] = ("it names each state's symmetry for the validation "
+                                          "suite and changes no energy")
     if UV_VIS_METHODS[step["method"].value].kind == "hf":
         reasons["grid_level"] = _NO_GRID
     if step["min_wavelength_nm"].value is None:

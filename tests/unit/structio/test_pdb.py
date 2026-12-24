@@ -101,9 +101,11 @@ def test_unreadable_pdb_is_refused():
         read_pdb("REMARK nothing here\nEND\n")
 
 
-def test_protein_without_helix_or_strand_records_gets_a_note():
-    notes = _read("gly_ala.pdb").notes
-    assert ("the file has no helix or strand records (HELIX and SHEET, or _struct_conf), so the "
-            "cartoon draws every residue as a loop; the editor does not compute secondary "
-            "structure yet") in notes
-    assert not any("helix or strand" in n for n in _read("helix_sheet.pdb").notes)
+def test_protein_without_records_is_assigned_with_a_note_and_records_win():
+    from qchem_workbench.structio.secondary import ASSIGNED_NOTE
+
+    assert ASSIGNED_NOTE in _read("gly_ala.pdb").notes
+    with_records = _read("helix_sheet.pdb")
+    assert ASSIGNED_NOTE not in with_records.notes
+    assert [r.secondary for r in with_records.structures[0].annotations.residues][1:5] == \
+        ["helix"] * 4

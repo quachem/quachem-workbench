@@ -80,6 +80,14 @@ def test_the_barrier_route_gives_the_hcn_to_hnc_barriers_and_the_connection(fini
     assert out["connection"]["verdict"] == "connects"
 
 
+def test_the_ts_job_of_a_reaction_set_is_not_called_standalone(finished_set):
+    env, set_id = finished_set
+    record = env.ctx.storage.job_set(set_id)
+    [ts] = [m.job_id for m in record.reaction.members if m.role == "ts"]
+    out = env.client.get(f"/api/v1/jobs/{ts}/ts", headers=env.auth()).json()
+    assert out["standalone_note"] is None
+
+
 def test_the_barrier_route_uses_the_saved_choices_unless_the_query_overrides_them(finished_set):
     env, set_id = finished_set
     saved = env.client.put(f"/api/v1/sets/{set_id}/reaction-annotations",

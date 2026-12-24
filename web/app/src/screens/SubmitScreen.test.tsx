@@ -119,6 +119,21 @@ describe("the molecules of a new job", () => {
 });
 
 describe("the Project list", () => {
+  it("shows the project on the protein form too, and files the job in the one chosen there", async () => {
+    const { api } = show();
+    const submit = vi.spyOn(api, "submit");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("radio", { name: "Protein (QM/MM)" }));
+    const projects = await api.projects();
+    const last = projects.at(-1)!;
+    expect(last.project_id).not.toBe(projects[0]!.project_id);
+    await choose(user, screen.getByRole("combobox", { name: "Project" }), last.name);
+    await user.upload(screen.getByLabelText("Structure file"), new File(["END\n"], "1l2y.pdb"));
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+    await waitFor(() => expect(submit).toHaveBeenCalled());
+    expect(submit.mock.calls[0]![0].project).toBe(last.project_id);
+  });
+
   it("creates a project from its New project item and chooses it", async () => {
     const { api } = show();
     const user = userEvent.setup();

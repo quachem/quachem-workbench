@@ -233,7 +233,7 @@ def nmr_submit(job_file: Annotated[Path, typer.Argument(help="Job file")],
     body = {"project": project, "name": name or job_file.stem, "input_toml": text_in,
             "files": files, "conformer_search": conformer_search,
             "conformer_settings": settings or None, "target": target}
-    out = api(as_json, lambda: client.post("/api/v1/sets/nmr", body))
+    out = api(as_json, lambda: client.post("/sets/nmr", body))
 
     def text() -> None:
         typer.echo(f"NMR set {out['set_id']}: {len(out['jobs'])} jobs")

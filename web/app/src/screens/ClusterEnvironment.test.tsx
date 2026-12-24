@@ -11,7 +11,7 @@ import { ClusterEnvironment, HOW_IT_RUNS, SETUP_CHOICES, SETUP_QUESTION } from "
 async function connected(): Promise<{ api: MockWorkbench; target: TargetOut }> {
   const api = new MockWorkbench();
   await api.createTarget({ name: "cluster", kind: "slurm", engine: "real", max_concurrent: 2, cpus_per_job: 8,
-    gpu_devices: null, run_windows: [], min_free_disk_mb: 1024,
+    gpu_devices: null, jobs_per_gpu: 1, run_windows: [], min_free_disk_mb: 1024,
     remote: remoteSettings("cluster.example.org", "clg_demo", slurmSettings()) });
   await api.connectTarget("cluster");
   for (const answer of [{ accept_host_key: true }, { responses: ["demo"] }, { responses: ["1"] }]) {
@@ -91,7 +91,7 @@ describe("the cluster software of a target", () => {
     const { api, target } = await connected();
     show(api, target);
     expect((screen.getByRole("radio", { name: /Use the cluster's packages\./ }) as HTMLInputElement).checked).toBe(true);
-    expect(SETUP_CHOICES[1].hint).toBe("This downloads uv, its own Python and the engine's PySCF 2.15.1 from github.com and pypi.org into ~/quachem. You need it for r²SCAN-3c, ωB97X-3c and UV-Vis when the cluster has PySCF 2.14.");
+    expect(SETUP_CHOICES[1].hint).toBe("This downloads uv, its own Python and the engine's PySCF 2.15.1 from github.com and pypi.org into ~/quachem. You need it for r²SCAN-3c, ωB97X-3c, UV-Vis and NMR shifts when the cluster has PySCF 2.14.");
   });
 
   it("saves the uv choice with the rest of the remote settings", async () => {

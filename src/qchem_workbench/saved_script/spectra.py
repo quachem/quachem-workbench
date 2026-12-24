@@ -3,11 +3,13 @@ shieldings, as runner/nmr.py does."""
 
 from ..core.basis import display_name
 from ..core.methods import BASIS_DISPLAY, NMR_METHODS, UV_VIS_METHODS
+from ..core.methods_text import missing_states_note
 from ..core.molecule import Molecule
-from ..core.result import Result
+from ..core.result import ExcitedStates, Result
 from ..core.setting import ResolvedSetting
 from ..core.spectrum import HC_EV_NM
 from ..core.units import HARTREE_TO_EV
+from ..core.uvvis import MIN_SPACE_INC, RETRY_EXTRA_STATES, SPACE_INC_FACTOR
 from .agreement import (
     excitation_tolerance,
     ground_tolerances,
@@ -90,7 +92,7 @@ def write_uv_vis(script: Script, molecule: Molecule, result: Result) -> None:
     else:
         lines += comment("No solvent: the gas phase.", 4)
     script.helper("make_uv_vis_scf", "\n".join([*lines, "    return mf"]))
-    _write_excitations(script, step, hartree_fock=method.kind == "hf")
+    _write_excitations(script, step, block.device, hartree_fock=method.kind == "hf")
     spin = step["spin"].value
     spins = ("singlet", "triplet") if spin == "both" else (spin,)
     code = ["uv_vis_mf = make_uv_vis_scf(atoms)", "uv_vis_energy = run_scf(uv_vis_mf)"]
@@ -101,7 +103,8 @@ def write_uv_vis(script: Script, molecule: Molecule, result: Result) -> None:
                   ground_tolerances(task, _wider(result, block.device)).energy)
     tolerance = excitation_tolerance(_wider(result, block.device), moved=moved)
     for s in spins:
-        code.append(f"{s}s = excited_states(uv_vis_mf, singlet={s == 'singlet'})")
+        retried = _retried_run(script, block, step, s)
+        code.append(f"{s}s = excited_states(uv_vis_mf, singlet={s == 'singlet'}{retried})")
         script.results += [
             f"for i, (ev, strength) in enumerate({s}s):",
             f'    report("{s.capitalize()}", ev, 6, "eV", i)',
@@ -117,9 +120,36 @@ def write_uv_vis(script: Script, molecule: Molecule, result: Result) -> None:
     script.note("The workbench also stops a UV-Vis step whose ground state is unstable, and "
                 "found no instability in this job. The script leaves that check out, with the "
                 "charge-transfer diagnostic and the broadened spectrum.")
+    if missing_states_note(result):
+        script.note("The job ran on a GPU with a workbench version before 0.9.0, whose solver "
+                    "could leave out states. The script does not leave them out, so its states "
+                    "can differ from the job's.")
+    if step["approximation"].value != "tda":
+        script.note("The solver's trial vectors can become linearly dependent, and PySCF then "
+                    "loses states. The workbench checks for this and carries on without them. The "
+                    "script does not check, so it can then stop with an error from PySCF, such as "
+                    "\"could not broadcast input array\".")
 
 
-def _write_excitations(script: Script, step: dict[str, ResolvedSetting], *,
+def _retried_run(script: Script, block: ExcitedStates, step: dict[str, ResolvedSetting],
+                 spin: str) -> str:
+    """The arguments that give the script the last run of a spin whose states the job had to
+    compute again (runner/excited.py, retry_steps), with a note; "" when the first run
+    converged."""
+    runs = [r for r in block.retries if r.spin == spin]
+    if not runs:
+        return ""
+    # The first retry has more iterations, and the second has more states as well.
+    extra = step["extra_states"].value + (RETRY_EXTRA_STATES if len(runs) > 1 else 0)
+    cycles = runs[-1].max_cycle
+    script.note(f"In the job, the {spin} states did not all converge within "
+                f"{step['max_cycle'].value} solver cycles, so the workbench computed them again "
+                f"until they did. The script uses the settings of the last run from the start: "
+                f"at most {cycles} cycles and {extra} extra states.")
+    return f", extra_states={extra}, max_cycle={cycles}"
+
+
+def _write_excitations(script: Script, step: dict[str, ResolvedSetting], device: str, *,
                        hartree_fock: bool) -> None:
     tda = step["approximation"].value == "tda"
     call = "TDA" if tda else ("TDHF" if hartree_fock else "TDDFT")
@@ -131,7 +161,9 @@ def _write_excitations(script: Script, step: dict[str, ResolvedSetting], *,
         *setting(f"STATES = {literal(step['states'].value)}", step["states"],
                  "states to report for each spin", 0),
         *setting(f"EXTRA_STATES = {literal(step['extra_states'].value)}", step["extra_states"],
-                 "more states to compute, so the solver misses none", 0)]
+                 "more states to compute, so the solver misses none", 0),
+        *setting(f"MAX_CYCLE = {literal(step['max_cycle'].value)}", step["max_cycle"],
+                 "most solver cycles", 0)]
     shortest = step["min_wavelength_nm"]
     if shortest.value is not None:
         states += [*setting(f"SHORTEST_NM = {literal(shortest.value)}", shortest,
@@ -139,8 +171,10 @@ def _write_excitations(script: Script, step: dict[str, ResolvedSetting], *,
                    *setting(f"MOST_STATES = {literal(step['max_states'].value)}",
                             step["max_states"], "the most states to report", 0)]
     script.helper("state_constants", "\n".join(states))
+    package = "gpu4pyscf" if device == "gpu" else "pyscf"
+    script.imports.add(f"from {package}.tdscf import _lr_eig")
     script.helper("solve_states", "\n".join([
-        "def solve_states(mf, singlet, count):",
+        "def solve_states(mf, singlet, count, max_cycle):",
         '    """The energies (hartree), oscillator strengths and convergence of `count` '
         'states."""',
         *setting(f"td = mf.{call}()", step["approximation"], meaning),
@@ -148,8 +182,12 @@ def _write_excitations(script: Script, step: dict[str, ResolvedSetting], *,
         "    td.nstates = count",
         *setting(f"td.conv_tol = {literal(step['conv_tol'].value)}", step["conv_tol"],
                  "convergence of the states"),
-        *setting(f"td.max_cycle = {literal(step['max_cycle'].value)}", step["max_cycle"],
-                 "most solver cycles"),
+        "    td.max_cycle = max_cycle",
+        *comment(f"The solver follows this many states, as in the workbench: "
+                 f"{SPACE_INC_FACTOR} times those it computes, and at least {MIN_SPACE_INC}. "
+                 "GPU4PySCF from version 1.7.0 follows only those it computes, and can then miss "
+                 "a state, such as benzene's bright pair.", 4),
+        f"    _lr_eig.MAX_SPACE_INC = max({MIN_SPACE_INC}, {SPACE_INC_FACTOR} * count)",
         *(["    td.positive_eig_threshold = -np.inf  # keep every root, also a negative one"]
           if tda else []),
         "    td.kernel()",
@@ -161,23 +199,25 @@ def _write_excitations(script: Script, step: dict[str, ResolvedSetting], *,
         "    return energies[order], strengths[order], converged[order]"]))
     if shortest.value is None:
         solve = ["    energies, strengths, converged = solve_states(mf, singlet, STATES + "
-                 "EXTRA_STATES)",
+                 "extra_states,",
+                 "                                                   max_cycle)",
                  "    count = min(STATES, len(energies))"]
     else:
-        solve = ["    limit = MOST_STATES + EXTRA_STATES",
-                 "    solved = STATES + EXTRA_STATES",
+        solve = ["    limit = MOST_STATES + extra_states",
+                 "    solved = STATES + extra_states",
                  "    while True:",
-                 "        energies, strengths, converged = solve_states(mf, singlet, solved)",
-                 "        candidates = energies[:solved - EXTRA_STATES] * HARTREE_EV",
+                 "        energies, strengths, converged = solve_states(mf, singlet, solved, "
+                 "max_cycle)",
+                 "        candidates = energies[:solved - extra_states] * HARTREE_EV",
                  "        reached = np.nonzero(candidates >= EV_NM / SHORTEST_NM)[0]",
                  "        if reached.size or solved >= limit:",
                  "            break",
                  "        solved = min(limit, 2 * solved)",
                  "    count = (max(STATES, int(reached[0]) + 1) if reached.size",
-                 "             else solved - EXTRA_STATES)",
+                 "             else solved - extra_states)",
                  "    count = min(count, MOST_STATES, len(energies))"]
     script.helper("excited_states", "\n".join([
-        "def excited_states(mf, singlet):",
+        "def excited_states(mf, singlet, extra_states=EXTRA_STATES, max_cycle=MAX_CYCLE):",
         '    """(energy in eV, oscillator strength) of each reported state, lowest first."""',
         *solve,
         "    if not converged[:count].all():",

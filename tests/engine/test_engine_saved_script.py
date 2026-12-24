@@ -16,6 +16,8 @@ from qchem_workbench.runner.run import run_bundle
 from qchem_workbench.saved_script import save_as_script
 
 from .conftest import write_bundle
+from .test_engine_excited import FORMALDEHYDE as EXCITED_FORMALDEHYDE
+from .test_engine_excited_gpu import BENZENE, BENZENE_B3LYP_EV
 from .test_engine_script import run_script
 
 HARTREE = 1e-8
@@ -218,6 +220,27 @@ def test_a_saved_uv_vis_step_gives_the_jobs_states(tmp_path, case):
 @pytest.mark.parametrize("case", ["tddft", "ethanol"])
 def test_a_saved_gpu_uv_vis_step_gives_the_jobs_states(tmp_path, case):
     check_uv_vis(tmp_path, "gpu", case, 2e-4)
+
+
+def test_a_script_of_a_job_that_retried_its_states_gives_the_jobs_states(tmp_path):
+    # tests/engine/test_engine_excited.py: this step converges on the first retry, with 18 cycles.
+    job, values, _ = run_and_save(
+        tmp_path, EXCITED_FORMALDEHYDE, task="single-point", method="hf", basis="def2-svp",
+        device="cpu", uv_vis={"basis": "def2-svp", "states": 5, "max_cycle": 6})
+    assert [r.max_cycle for r in job.excited_states.retries] == [18]
+    assert [values[f"Singlet {i}"][0] for i in range(1, 6)] == pytest.approx(
+        [s.energy_ev for s in job.excited_states.states], abs=1e-4)
+
+
+@pytest.mark.gpu
+def test_a_saved_gpu_script_of_benzene_finds_the_bright_degenerate_pair(tmp_path):
+    _, values, _ = run_and_save(
+        tmp_path, BENZENE, task="single-point", method="hf", basis="def2-svp", device="gpu",
+        uv_vis={"method": "b3lyp", "basis": "def2-svp", "states": 5})
+    assert [values[f"Singlet {i}"][0] for i in range(1, 6)] == pytest.approx(
+        BENZENE_B3LYP_EV, abs=2e-4)
+    assert [values[f"Oscillator strength {i}"][0] for i in (3, 4)] == pytest.approx(
+        [0.5926, 0.5926], abs=1e-3)
 
 
 def check_nmr(parent, molecule, device, method):

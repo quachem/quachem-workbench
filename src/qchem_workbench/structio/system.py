@@ -11,6 +11,7 @@ from ..core.protein import ION_CHARGES, WATER_RESIDUES, ProteinSystem
 from ..editor.errors import FileError
 from ..editor.structure import Bond, Structure
 from .common import ReadResult
+from .secondary import assign_secondary
 from .templates import AMINO_ACIDS, NUCLEOTIDES
 
 
@@ -39,8 +40,13 @@ def structure_of(system: ProteinSystem, name: str | None = None) -> Structure:
                                 insertion=a.insertion_code, hetero=hetero))
         for i in members:
             residue_index[i] = len(residues) - 1
-    annotations = Annotations(atom_names=tuple(a.name for a in system.atoms),
-                              residue_index=tuple(residue_index), residues=tuple(residues))
+    # A protein system carries no secondary structure, so the editor assigns it for the cartoon.
+    names = tuple(a.name for a in system.atoms)
+    assigned = assign_secondary(names, residue_index, residues, [a.xyz for a in system.atoms])
+    residues = [r.model_copy(update={"secondary": s}) for r, s in zip(residues, assigned,
+                                                                      strict=True)]
+    annotations = Annotations(atom_names=names, residue_index=tuple(residue_index),
+                              residues=tuple(residues))
     return Structure(elements=tuple(a.element for a in system.atoms),
                      coordinates=tuple(tuple(a.xyz) for a in system.atoms),
                      bonds=tuple(Bond(a, b, order) for a, b, order in system.bonds),

@@ -79,11 +79,13 @@ export function plainSetting(key: string, labels: SettingLabels = {}): string {
 }
 
 /** The service's names for every setting (GET /api/v1/methods): the ground-state defaults by key, and
- *  the UV-Vis step's by "uv_vis.<key>", as a job lists them among its provisional defaults. */
-export function settingLabels(list: Pick<MethodsOut, "defaults" | "uv_vis_defaults">): SettingLabels {
+ *  the UV-Vis step's by "uv_vis.<key>", as a job lists them among its provisional defaults. `uv_vis_labels`
+ *  also names the settings a UV-Vis step records that are not defaults of their own, such as its SCF settings. */
+export function settingLabels(list: Pick<MethodsOut, "defaults" | "uv_vis_defaults"> & Partial<Pick<MethodsOut, "uv_vis_labels">>): SettingLabels {
   return Object.fromEntries([
     ...list.defaults.map((d) => [d.key, d.label] as const),
     ...Object.entries(list.uv_vis_defaults).map(([k, d]) => [`uv_vis.${k}`, d.label] as const),
+    ...Object.entries(list.uv_vis_labels ?? {}).map(([k, label]) => [`uv_vis.${k}`, label] as const),
   ]);
 }
 
@@ -98,11 +100,22 @@ export function provisionalLine(keys: readonly string[], labels: SettingLabels =
 
 export const GAS_PHASE = "All results are gas-phase values.";
 
-/** The short marking in job lists, which know only how many imaginary frequencies a result has
- *  (core/minimum.py, not_minimum_label). */
-export function notMinimumLabel(imaginaryCount: number | null): string {
-  if (!imaginaryCount) return "NOT A MINIMUM";
-  return `NOT A MINIMUM: ${imaginaryCount} imaginary frequenc${imaginaryCount === 1 ? "y" : "ies"}`;
+const GRADIENT_ABOVE = "the residual gradient is above the optimiser's thresholds";
+
+/** Whether a structure that is not a minimum has what its job looked for: a transition-state search ends at a structure
+ *  with exactly one imaginary frequency (core/minimum.py, is_expected_saddle). */
+export function isExpectedSaddle(task: string | null | undefined, imaginaryCount: number | null | undefined): boolean {
+  return task === "ts" && imaginaryCount === 1;
+}
+
+/** The marking of a structure that is not a minimum (core/minimum.py, not_minimum_label). Job lists know only how many
+ *  imaginary frequencies a result has; `cause` is notMinimumCause's sentence where the result is at hand. One imaginary
+ *  frequency is the expected result of a transition-state search; any other count is marked NOT A TRANSITION STATE. */
+export function notMinimumLabel(imaginaryCount: number | null, task?: string | null, cause?: string): string {
+  const what = cause || (imaginaryCount ? `${imaginaryCount} imaginary frequenc${imaginaryCount === 1 ? "y" : "ies"}` : "");
+  if (isExpectedSaddle(task, imaginaryCount) && !what.includes(GRADIENT_ABOVE)) return `${what}, as a transition state has`;
+  const head = task === "ts" ? "NOT A TRANSITION STATE" : "NOT A MINIMUM";
+  return what ? `${head}: ${what}` : head;
 }
 
 function joined(parts: readonly string[]): string {
@@ -119,7 +132,7 @@ export function notMinimumCause({ imaginary, gradientAbove }: { imaginary: reado
     const n = imaginary.length;
     parts.push(`${n} imaginary frequenc${n === 1 ? "y" : "ies"} (${joined(imaginary.map((f) => `${Math.round(Math.abs(f))}i`))} cm⁻¹)`);
   }
-  if (gradientAbove) parts.push("the residual gradient is above the optimiser's thresholds");
+  if (gradientAbove) parts.push(GRADIENT_ABOVE);
   return parts.join(" and ");
 }
 
@@ -161,9 +174,10 @@ export const APPROVAL_SKIPPED_TEXT: Record<NonNullable<JobOut["approval_skipped"
 };
 
 /** True for a finished job whose result is not a minimum: it is never shown as plainly finished
- *  (spec section 4, "Error handling", and the section 7 invariant). */
-export function finishedNotMinimum(job: Pick<JobOut, "state" | "outcome" | "is_minimum">): boolean {
-  return job.state === "finished" && job.outcome === "completed" && job.is_minimum === false;
+ *  (spec section 4, "Error handling", and the section 7 invariant). A transition-state search with one
+ *  imaginary frequency found what it looked for, and its label says so. */
+export function finishedNotMinimum(job: Pick<JobOut, "state" | "outcome" | "is_minimum"> & Partial<Pick<JobOut, "task" | "imaginary_count">>): boolean {
+  return job.state === "finished" && job.outcome === "completed" && job.is_minimum === false && !isExpectedSaddle(job.task, job.imaginary_count);
 }
 
 export const NOT_MINIMUM_STATE_HELP = "The calculation finished, but the structure is not a minimum, so it must " +
@@ -171,7 +185,10 @@ export const NOT_MINIMUM_STATE_HELP = "The calculation finished, but the structu
 
 /** The outcome-aware status a researcher reads first. */
 export function jobStatusText(job: JobOut): string {
-  if (finishedNotMinimum(job)) return notMinimumLabel(job.imaginary_count);
+  if (finishedNotMinimum(job)) return notMinimumLabel(job.imaginary_count, job.task);
+  if (job.state === "finished" && job.outcome === "completed" && job.is_minimum === false) {
+    return `Finished: ${notMinimumLabel(job.imaginary_count, job.task)}`;
+  }
   // gpu_unavailable: CUDA refused the GPU before the calculation started (runner/run.py).
   if (job.state === "finished" && job.outcome === "failed" && job.outcome_reason === "gpu_unavailable")
     return "Finished: stopped before the calculation started";

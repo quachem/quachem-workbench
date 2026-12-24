@@ -198,6 +198,7 @@ ROUTES = {
     "GET /api/v1/editor/sessions/{session_id}/export": NO_INPUT | {404},
     "GET /api/v1/editor/sessions/{session_id}/file": BASE | {404},
     "GET /api/v1/editor/fetch": BASE | {409},
+    "POST /api/v1/editor/sessions/{session_id}/ligand": WITH_BODY | {404},
 }
 
 SUCCESS = {"POST /api/v1/service/stop": "202", "POST /api/v1/projects": "201",
@@ -500,7 +501,8 @@ PROJECT = {"project_id": "44444444-4444-4444-8444-444444444444", "name": "Tautom
            "created_at": "2026-11-24T12:00:00Z", "route": "interface", "actor": None,
            "available": True, "job_count": 3, "set_count": 1}
 TARGET_CONFIG = {"name": "local", "kind": "local-docker", "engine": "real", "max_concurrent": 2,
-                 "cpus_per_job": None, "gpu_devices": ["0"], "gpu_memory_gb": 6.0,
+                 "cpus_per_job": None, "gpu_devices": ["0"], "jobs_per_gpu": 1,
+                 "gpu_memory_gb": 6.0,
                  "run_windows": ["daily 20:00-07:00"], "min_free_disk_mb": 1024,
                  "remote": None}
 SIF = "/home/clg_x/qcw/images/qcw-engine-cccccccccccc.sif"
@@ -509,8 +511,8 @@ HPC_DEVICE_TEXT = ("Authenticate at\n-----------------\nhttps://cilogon.org/devi
 REMOTE_TARGET = {
     "name": "hpc",
     "config": {"name": "hpc", "kind": "slurm", "engine": "real", "max_concurrent": 4,
-               "cpus_per_job": 8, "gpu_devices": None, "gpu_memory_gb": None,
-               "run_windows": [], "min_free_disk_mb": 1024,
+               "cpus_per_job": 8, "gpu_devices": None, "jobs_per_gpu": 1,
+               "gpu_memory_gb": None, "run_windows": [], "min_free_disk_mb": 1024,
                "remote": {"host": "hpc.example.org", "port": 22, "username": "clg_x",
                           "identity_file": None, "use_agent": True, "use_ssh_config": True,
                           "remote_root": "/home/clg_x/qcw", "runtime": "apptainer",
@@ -667,10 +669,12 @@ EXAMPLES = [
     ("JobScriptOut", {"job_id": "0f8fad5b-d9cb-469f-a165-70867728950e",
                       "text": "#!/bin/bash\nmodule load python/3.12.4\n"}),
     ("TargetPatch", {"max_concurrent": 2, "cpus_per_job": None, "gpu_devices": None,
+                     "jobs_per_gpu": None,
                      "run_windows": ["daily 20:00-07:00"], "min_free_disk_mb": None,
                      "gpu_memory_gb": 3.0, "engine": None, "remote": None,
                      "clear": ["cpus_per_job"]}),
     ("TargetPatch", {"max_concurrent": None, "cpus_per_job": None, "gpu_devices": None,
+                     "jobs_per_gpu": None,
                      "run_windows": None, "min_free_disk_mb": None, "gpu_memory_gb": None,
                      "engine": "stub",
                      "remote": REMOTE_TARGET["config"]["remote"], "clear": []}),

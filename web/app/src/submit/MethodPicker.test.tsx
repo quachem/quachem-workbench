@@ -47,7 +47,7 @@ describe("the method picker", () => {
     const user = userEvent.setup();
     await choose(user, await screen.findByLabelText("Method"), "B3LYP-D3(BJ)");
     expect(await provisionalNames()).toEqual(["Basis set def2-TZVP", "Density fitting", "Integration grid", "SCF convergence threshold",
-      "Most SCF iterations", "Optimiser", "Most optimisation steps", "Optimisation thresholds", "Effective core potentials", "Device"]);
+      "Maximum SCF iterations", "Optimiser", "Maximum optimisation steps", "Optimisation thresholds", "Effective core potentials", "Device"]);
     await choose(user, screen.getByLabelText("Basis set"), "def2-SVP");
     expect((await provisionalNames())[0]).toBe("Integration grid");
   });
@@ -105,7 +105,7 @@ describe("the method picker", () => {
     const user = userEvent.setup();
     await choose(user, await screen.findByLabelText("Method"), "B3LYP-D3(BJ)");
     expect(await provisionalNames()).toEqual(["Basis set def2-TZVP", "Density fitting", "Integration grid", "SCF convergence threshold",
-      "Most SCF iterations", "Effective core potentials", "Device"]);
+      "Maximum SCF iterations", "Effective core potentials", "Device"]);
   });
 
   it("names the density fitting of a method whose basis is fixed when the workbench chose it provisionally", async () => {

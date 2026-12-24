@@ -5,13 +5,21 @@ workstation with an 8 GB GPU: every tier A0 and tier C job, tier A1 and tier B f
 subset with the two 3c methods, and tier B with the four def2-TZVP methods on the subsets of 26
 atoms or fewer. ``full`` adds Amino20x4 (up to 36 atoms) for the def2-TZVP methods and the
 PBE0-D3(BJ)/def2-QZVP reproduction on every subset; it runs locally over several nights, or on
-a cluster once the Slurm executor (Plan 3) exists. Workbench choices, provisional.
+a cluster once the Slurm executor (Plan 3) exists. The UV-Vis tier ("uv-vis") runs formaldehyde
+with CAM-B3LYP in ``smoke`` (tier A0, and tier B in def2-TZVP) and every tier A0 molecule and
+method, every tier A1 case and every tier C molecule in the other two profiles, with tier B for
+every molecule and the choices the workbench offers: each UV-Vis method in def2-TZVP, the step's
+default basis (validation/uvvis.py B_METHODS and B_BASES). The optional profile
+``uv-vis-b-all-bases`` runs only UV-Vis tier B, every method in def2-TZVP and def2-TZVPD, the
+wider plan of the UV-Vis design; run it with ``--tiers uv-vis``. Workbench choices, provisional.
 
 ``QUEUED_LARGE`` defines tier B on larger molecules (validation/large.py): the GMTKN55 subsets
 PCONF21 and MCONF, L7 and S30L. No profile runs it yet; it is sized for a data-centre GPU.
 """
 
 from dataclasses import dataclass
+
+from .uvvis import B_ALL_BASES
 
 ALL_METHODS = ("r2scan-3c", "wb97x-3c", "b3lyp-d3bj", "pbe0-d3bj", "wb97x-v", "hf")
 SMALL_SUBSETS = ("ISO34", "TAUT15", "ACONF", "SCONF", "BUT14DIOL")
@@ -40,6 +48,20 @@ class Profile:
     gmtkn: tuple[GmtknPlan, ...]
     c_molecules: tuple[str, ...] | None  # None: every molecule in the Shimanouchi selection
     c_methods: tuple[str, ...]
+    # UV-Vis (tier "uv-vis"). None means every molecule, method, basis or case the suite has,
+    # and () means none. uv_vis_b names tier B's molecules (data/uvvis_quest.toml), and its
+    # methods and bases default to validation/uvvis.py B_METHODS and B_BASES, and uv_vis_c
+    # names tier C's molecules (data/uvvis_experiment.toml).
+    uv_vis_a0_molecules: tuple[str, ...] | None = ()
+    uv_vis_a0_methods: tuple[str, ...] | None = ()
+    uv_vis_a1_cases: tuple[str, ...] | None = ()
+    uv_vis_b: tuple[str, ...] | None = ()
+    uv_vis_b_methods: tuple[str, ...] | None = None
+    uv_vis_b_bases: tuple[str, ...] | None = None
+    uv_vis_c: tuple[str, ...] | None = ()
+    # A pilot run (validation run --uv-vis-b-only) times tier B on a few molecules; its results
+    # and report say so, so they are never read as the full tier B result.
+    pilot: bool = False
     # NMR tier A0 (validation/nmr.py): None for every molecule in data/nmr_a0.toml.
     nmr_a0_molecules: tuple[str, ...] | None = None
     nmr_a0_methods: tuple[str, ...] = ("b3lyp", "pbe0")
@@ -67,6 +89,12 @@ PROFILES: dict[str, Profile] = {
         gmtkn=(GmtknPlan("r2scan-3c", None, ("ACONF",), first_reactions=1, **_R2SCAN_A1),),
         c_molecules=("water",),
         c_methods=("b3lyp-d3bj",),
+        uv_vis_a0_molecules=("formaldehyde",),
+        uv_vis_a0_methods=("cam-b3lyp",),
+        uv_vis_a1_cases=("formaldehyde",),
+        uv_vis_b=("formaldehyde",),
+        uv_vis_b_methods=("cam-b3lyp",),
+        uv_vis_b_bases=("def2-tzvp",),
         nmr_a0_molecules=("methane",),
         nmr_a0_methods=("b3lyp",),
         nmr_c_compounds=("acetonitrile", "acetone", "benzene"),
@@ -87,6 +115,11 @@ PROFILES: dict[str, Profile] = {
         ),
         c_molecules=None,
         c_methods=ALL_METHODS,
+        uv_vis_a0_molecules=None,
+        uv_vis_a0_methods=None,
+        uv_vis_a1_cases=None,
+        uv_vis_b=None,
+        uv_vis_c=None,
         nmr_c_compounds=None,
         nmr_c_levels=NMR_C_LEVELS,
     ),
@@ -106,6 +139,26 @@ PROFILES: dict[str, Profile] = {
         ),
         c_molecules=None,
         c_methods=ALL_METHODS,
+        uv_vis_a0_molecules=None,
+        uv_vis_a0_methods=None,
+        uv_vis_a1_cases=None,
+        uv_vis_b=None,
+        uv_vis_c=None,
+    ),
+    # Optional: UV-Vis tier B only, in def2-TZVP and def2-TZVPD. Its def2-TZVP jobs are the
+    # workstation profile's, so a run after that one reuses them.
+    "uv-vis-b-all-bases": Profile(
+        name="uv-vis-b-all-bases",
+        a0_molecules=(),
+        a0_methods=(),
+        psi4_cases=(),
+        gmtkn=(),
+        c_molecules=(),
+        c_methods=(),
+        uv_vis_b=None,
+        uv_vis_b_bases=B_ALL_BASES,
+        nmr_a0_molecules=(),
+        nmr_a0_methods=(),
         nmr_c_compounds=None,
         nmr_c_levels=NMR_C_LEVELS,
     ),

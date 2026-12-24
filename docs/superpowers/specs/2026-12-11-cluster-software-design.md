@@ -69,7 +69,7 @@ On a cluster with no wheel collection, the proposed commands use `pip install` f
 
 Each method is checked against the versions the probe reports.
 
-- **Patches that run in Python** apply on the cluster's PySCF, so they carry over: the GPU memory cap, the UV-Vis subspace fix (`MAX_SPACE_INC`, which comes with the UV-Vis branch) and the CPU frequency fix (the Krylov linear-dependence patch). Today the Krylov patch is applied to the image at build time, and it changes into a runtime patch that both modes use.
+- **Patches that run in Python** apply on the cluster's PySCF, so they carry over: the GPU memory cap, the UV-Vis subspace fix (`MAX_SPACE_INC`) and the CPU frequency fix (the Krylov linear-dependence patch). Today the Krylov patch is applied to the image at build time, and it changes into a runtime patch that both modes use.
 - **r²SCAN-3c on the GPU** needs the patched GPU4PySCF (the gcp patch), so on cluster software it runs on the CPU. The New job form gives the reason. This also fixes `core/methods.py`, which marks r²SCAN-3c GPU-ready whether or not the patch is there.
 - **The Libxc host-memory patch** matters only on Windows/WSL2, so it has no effect here.
 - **Version floors:** the runner supports the oldest versions the probe finds on real clusters, starting with PySCF 2.14.0 and GPU4PySCF 1.8.0. Any method that needs something newer is marked unavailable on that target, with the reason.

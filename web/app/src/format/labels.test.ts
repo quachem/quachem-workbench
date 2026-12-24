@@ -61,6 +61,7 @@ describe("the readable name of a setting", () => {
     expect(Object.keys(methods.uv_vis_defaults).map((k) => plainSetting(`uv_vis.${k}`, all)))
       .toEqual(Object.values(methods.uv_vis_defaults).map((d) => d.label));
     expect(plainSetting("uv_vis.fwhm_ev", all)).toBe("UV-Vis band width (FWHM)");
+    expect(plainSetting("uv_vis.scf_conv_tol", all)).toBe("UV-Vis SCF convergence threshold");
   });
 
   it("writes the job page's line with readable names", () => {

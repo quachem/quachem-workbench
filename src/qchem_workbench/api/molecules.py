@@ -33,7 +33,7 @@ from ..core.basis import (
     search_basis_names,
 )
 from ..core.calculation import resolve
-from ..core.defaults import DEFAULTS, FORM_SETTINGS, setting_label
+from ..core.defaults import DEFAULTS, FORM_SETTINGS
 from ..core.errors import InputError, SettingError
 from ..core.inputfile import parse_job_input
 from ..core.methods import (
@@ -46,7 +46,7 @@ from ..core.methods import (
 )
 from ..core.molecule import Molecule, parse_xyz
 from ..core.nmr_step import NMR_DEFAULTS, NMR_SETTING_LABELS
-from ..core.setting_labels import uv_vis_setting_label
+from ..core.setting_names import UV_VIS_SETTING_LABEL, setting_label, uv_vis_setting_label
 from ..core.solvents import all_solvents
 from ..core.uvvis import uv_vis_defaults
 from ..core.validation_status import (
@@ -170,6 +170,8 @@ class MethodsOut(BaseModel):
     uv_vis_defaults: dict[str, UvVisDefaultOut] = Field(description=(
         "The UV-Vis step's defaults by setting name, and the display defaults fwhm_ev and "
         "shift_ev, each with its source."))
+    uv_vis_labels: dict[str, str] = Field(description=(
+        "The plain name of each UV-Vis step setting, by its name without the uv_vis. prefix."))
     solvents: list[SolventOut] = Field(description=(
         "The solvents a UV-Vis step can name, with the constants of the solvent model."))
     nmr_methods: list[NmrMethodOut] = Field(description=(
@@ -253,6 +255,7 @@ def methods_out() -> MethodsOut:
                                             source=d.source,
                                             provisional=d.provisional)
                          for k, d in uv_vis_defaults().items()},
+        uv_vis_labels=dict(UV_VIS_SETTING_LABEL),
         solvents=[SolventOut(name=s.name, epsilon=s.epsilon,
                              refractive_index=s.refractive_index) for s in all_solvents()],
         nmr_methods=[NmrMethodOut(name=m.name, display=m.display, default_basis=m.default_basis,

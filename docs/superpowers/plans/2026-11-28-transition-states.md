@@ -2522,7 +2522,7 @@ git commit -m "Bring the specification up to date for transition-state searches,
 - Modify: `README.md` (features, the `ts` and `scan` jobs, reaction sets, the validation and performance lines, the limits list: open-shell transition states, interpolation as Task 15 found, the topology step while the upstream fix is pending; one line per paragraph or list item), `docs/guides/` (add `transition-states.md` if the UV-Vis and NMR plans added guides there), `examples/` (add `examples/ts-hcn-isomerisation.toml` and `examples/scan-cyclobutene.toml`), `CHANGELOG.md` ("Unreleased"), `docs/cli-reference.json` (regenerated)
 - Test: `tests/unit/test_inputfile.py` (`test_every_example_job_file_parses`)
 
-**Files (website repository, `C:\Users\djgra\Claude\Projects\quachem-website`):**
+**Files (website repository, `quachem-website`):**
 - Create: `src/content/docs/docs/find-a-transition-state.md`
 - Modify: `astro.config.mjs` (sidebar entry "Finding a transition state" after the NMR entry), `src/content/docs/docs/index.md`, `src/content/docs/docs/writing-up-results.md` (the TS, IRC, scan and barrier sentences and the exports), `src/content/docs/docs/command-line-and-agents.md` (the commands and the `[calculation.ts]` and `[calculation.scan]` sub-tables), `src/content/docs/docs/3d-editor.md` or the page that documents the editor's commands (the `reaction_coordinate` commands and the two buttons), `src/content/docs/docs/developers/validation.md` (the barrier tiers and the search tier), `src/pages/roadmap.astro` (transition states move from planned to available in the next release)
 

@@ -327,6 +327,15 @@ def test_a_jobs_paper_bundle_with_excited_states_adds_the_uv_vis_files(uv_result
                      "water-uv-vis-states.csv", "water-uv-vis.csv", "water.xyz"]
 
 
+def test_the_paper_summary_of_an_old_gpu_spectrum_says_that_states_may_be_missing(water):
+    from conftest import build_uv_result
+
+    from qchem_workbench.storage.paper import summary_text
+
+    text = summary_text(entry(build_uv_result(water, device="gpu")))
+    assert "Warning: This spectrum was computed on a GPU by a workbench version before" in text
+
+
 def test_a_jobs_paper_bundle_draws_and_describes_the_uv_vis_spectrum_with_the_saved_width(
         uv_result_cam):
     from qchem_workbench.storage.annotations import Band, UvVisAnnotations

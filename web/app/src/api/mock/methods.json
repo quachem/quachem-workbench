@@ -160,7 +160,7 @@
     },
     {
       "key": "scf_max_cycle",
-      "label": "most SCF iterations",
+      "label": "maximum SCF iterations",
       "value": 100,
       "provisional": true,
       "source": "PySCF 2.15.1 allows 50 cycles; the workbench allows 100 before reporting non-convergence",
@@ -184,7 +184,7 @@
     },
     {
       "key": "opt_max_steps",
-      "label": "most optimisation steps",
+      "label": "maximum optimisation steps",
       "value": 100,
       "provisional": true,
       "source": "PySCF 2.15.1 default (geomopt.geometric_solver.kernel maxsteps)",
@@ -363,19 +363,19 @@
       "provisional": true
     },
     "extra_states": {
-      "label": "UV-Vis extra states searched",
+      "label": "UV-Vis extra states",
       "value": 3,
       "source": "Workbench choice: the probe of 2026-11-27 showed a Davidson solver missing a root when it asked only for the reported number (docs/evidence/2026-11-27-spectroscopy-ts-probe); design section 2.3",
       "provisional": true
     },
     "max_states": {
-      "label": "UV-Vis most states",
+      "label": "UV-Vis maximum number of states",
       "value": 50,
       "source": "Workbench limit for min_wavelength_nm, design section 2.3",
       "provisional": true
     },
     "min_wavelength_nm": {
-      "label": "UV-Vis wavelength limit",
+      "label": "UV-Vis shortest wavelength",
       "value": null,
       "source": "Design section 2.3: unset, so the state count decides",
       "provisional": false
@@ -387,13 +387,13 @@
       "provisional": true
     },
     "conv_tol": {
-      "label": "UV-Vis convergence threshold",
+      "label": "UV-Vis excited-state convergence threshold",
       "value": 1e-05,
       "source": "PySCF 2.15.1 default (tdscf_rhf_TDA_conv_tol, pyscf/tdscf/rhf.py); the probe showed 1e-8 is often not reached",
       "provisional": true
     },
     "max_cycle": {
-      "label": "UV-Vis most iterations",
+      "label": "UV-Vis maximum excited-state iterations",
       "value": 100,
       "source": "PySCF 2.15.1 default (tdscf_rhf_TDA_max_cycle, pyscf/tdscf/rhf.py)",
       "provisional": true
@@ -417,25 +417,25 @@
       "provisional": true
     },
     "solvation": {
-      "label": "UV-Vis solvation regime",
+      "label": "UV-Vis solvent response",
       "value": "non-equilibrium",
       "source": "Cossi and Barone, J. Chem. Phys. 2000, 112, 2427; the engines' default for TDDFT() and TDA() (PySCF 2.15.1 solvent/_attach_solvent.py; GPU4PySCF 1.9.2 solvent/tdscf/pcm.py)",
       "provisional": true
     },
     "pcm_radii": {
-      "label": "UV-Vis PCM radii",
+      "label": "UV-Vis cavity radii",
       "value": "modified Bondi × 1.2",
       "source": "PySCF 2.15.1 and GPU4PySCF 1.9.2 PCM defaults (solvent/pcm.py: modified_Bondi, vdw_scale = 1.2)",
       "provisional": true
     },
     "pcm_lebedev_order": {
-      "label": "UV-Vis PCM Lebedev order",
+      "label": "UV-Vis cavity Lebedev grid order",
       "value": 29,
       "source": "PySCF 2.15.1 and GPU4PySCF 1.9.2 PCM default (lebedev_order = 29)",
       "provisional": true
     },
     "pcm_discretisation": {
-      "label": "UV-Vis PCM discretisation",
+      "label": "UV-Vis cavity discretisation",
       "value": "SWIG",
       "source": "Lange and Herbert, J. Chem. Phys. 2010, 133, 244111; the engines' default surface_discretization_method",
       "provisional": true
@@ -452,6 +452,35 @@
       "source": "Workbench display choice (docs/decisions.md, \"UV-Vis display defaults\"; design section 2.5): no shift unless the researcher sets one",
       "provisional": true
     }
+  },
+  "uv_vis_labels": {
+    "method": "UV-Vis method",
+    "basis": "UV-Vis basis set",
+    "ecp": "UV-Vis effective core potentials",
+    "density_fitting": "UV-Vis density fitting",
+    "approximation": "UV-Vis approximation",
+    "states": "UV-Vis number of states",
+    "extra_states": "UV-Vis extra states",
+    "max_states": "UV-Vis maximum number of states",
+    "min_wavelength_nm": "UV-Vis shortest wavelength",
+    "spin": "UV-Vis spin",
+    "conv_tol": "UV-Vis excited-state convergence threshold",
+    "max_cycle": "UV-Vis maximum excited-state iterations",
+    "grid_level": "UV-Vis integration grid",
+    "scf_conv_tol": "UV-Vis SCF convergence threshold",
+    "scf_max_cycle": "UV-Vis maximum SCF iterations",
+    "solvent": "UV-Vis solvent",
+    "solvent_model": "UV-Vis solvent model",
+    "solvation": "UV-Vis solvent response",
+    "pcm_radii": "UV-Vis cavity radii",
+    "pcm_lebedev_order": "UV-Vis cavity Lebedev grid order",
+    "pcm_discretisation": "UV-Vis cavity discretisation",
+    "epsilon": "UV-Vis solvent dielectric constant",
+    "epsilon_optical": "UV-Vis solvent optical dielectric constant",
+    "method_resolution": "UV-Vis method resolution",
+    "validation_symmetry": "UV-Vis state symmetry labels",
+    "fwhm_ev": "UV-Vis band width (FWHM)",
+    "shift_ev": "UV-Vis energy shift"
   },
   "solvents": [
     {

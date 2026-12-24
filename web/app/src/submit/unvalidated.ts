@@ -4,11 +4,13 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import type { UnvalidatedCapability } from "../api/types";
 import { useApi } from "../app/api-context";
-import { buildJobInput, tomlString, type MoleculeEntry } from "./jobInput";
-import type { Draft } from "./draft";
+import { buildJobInput, DEFAULT_SCAN, DEFAULT_TS, tomlString, type MoleculeEntry } from "./jobInput";
+import { propertySteps, scanProblems, type Draft } from "./draft";
 
 /** The job input the check reads: the form's calculation and every molecule that has a structure, or
- *  methane while none has, so the method's and the task's notes show before a molecule is entered. */
+ *  methane while none has, so the method's and the task's notes show before a molecule is entered. Every step
+ *  that adds a note is part of it: the UV-Vis and NMR steps, the transition-state search and the scan. A number the
+ *  form cannot use yet is left at its default here, so a half-typed field does not hide the notes. */
 export function checkInput(d: Draft): string {
   // A script job carries the custom-script note whatever it runs, so the check needs only the [script] table.
   if (d.mode === "script") return `[script]\nfile = ${tomlString(d.script?.fileName || "script.py")}\n`;
@@ -18,7 +20,12 @@ export function checkInput(d: Draft): string {
       source: m.kind === "smiles" ? { kind: "smiles", smiles: m.text.trim() } : { kind: "xyz", xyz: m.text },
       charge: /^[+-]?\d+$/.test(m.charge.trim()) ? Number(m.charge) : null }));
   const entries = molecules.length > 0 ? molecules : [{ name: "molecule-1", source: { kind: "smiles", smiles: "C" }, charge: null } as MoleculeEntry];
-  return buildJobInput({ task: d.task, method: d.method, basis: d.basis }, entries, d.uvVis);
+  const { uvVis, nmr } = propertySteps(d);
+  const number = (x: number | null) => (x !== null && Number.isFinite(x) ? x : null);
+  const scan = d.scan ?? DEFAULT_SCAN;
+  return buildJobInput({ task: d.task, method: d.method, basis: d.basis }, entries,
+    uvVis && { ...uvVis, states: number(uvVis.states), minWavelengthNm: number(uvVis.minWavelengthNm) }, nmr,
+    { ts: d.ts ?? DEFAULT_TS, scan: scanProblems(scan).length === 0 ? scan : DEFAULT_SCAN });
 }
 
 function useDebounced(value: string, ms: number): string {

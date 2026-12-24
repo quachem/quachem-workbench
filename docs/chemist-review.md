@@ -605,6 +605,115 @@ The classical energy runs on OpenMM's double-precision Reference platform, with 
 - Set in: `core/qmmm.py` (`open_shell_metal_note`, `OPEN_SHELL_METALS`)
 - Checked by: nobody yet
 
+## UV-Vis spectra
+
+These items cover the UV-Vis step (`[calculation.uv_vis]`) and its validation tiers. The deviations quoted here come from docs/evidence/2026-12-08-cluster-uv-vis.
+
+### G1. Default UV-Vis method
+- Priority: yes
+- Now: CAM-B3LYP/def2-TZVP; PBE0, B3LYP, ωB97X-3c (screening) and Hartree-Fock offered; r2SCAN-3c and ωB97X-V refused
+- Check: UV-Vis spectra use CAM-B3LYP/def2-TZVP by default. Is that the right default for organic molecules?
+- Source: Yanai, Tew and Handy, Chem. Phys. Lett. 2004, 393, 51; design section 2.2
+- Set in: `core/uvvis.py`; `core/methods.py` (`UV_VIS_METHODS`, `UV_VIS_REFUSED`)
+- Checked by: nobody yet
+
+A range-separated hybrid avoids the worst underestimates of charge-transfer states. Against QUESTDB's valence singlets, CAM-B3LYP and PBE0 have the same mean absolute deviation, 0.30 eV. Should the interface suggest a functional from the Λ diagnostic?
+
+### G2. Full TDDFT or TDA
+- Priority: yes
+- Now: full TDDFT (TDHF for Hartree-Fock), TDA offered; length-gauge oscillator strengths
+- Check: The step runs full linear response by default and offers the Tamm-Dancoff approximation. Is that the better default?
+- Source: design section 2.3; Hirata and Head-Gordon, Chem. Phys. Lett. 1999, 314, 291
+- Set in: `core/uvvis.py` (`approximation`); `runner/excited.py`
+- Checked by: nobody yet
+
+Full linear response keeps the Thomas-Reiche-Kuhn sum rule in a complete basis. TDA is cheaper on the CPU and more robust near an instability, and the failure message for an unstable ground state suggests it. Should velocity-gauge oscillator strengths be shown beside the length-gauge values?
+
+### G3. The structure the step runs at
+- Priority: yes
+- Now: the job's final structure, by default r2SCAN-3c
+- Check: A default job computes excitations at an r2SCAN-3c structure. Is that suitable for conjugated molecules, or should the UV-Vis default use a hybrid structure?
+- Source: design section 1.2
+- Set in: `runner/run.py`
+- Checked by: nobody yet
+
+### G4. Broadening and energy shift
+- Priority: yes
+- Now: Gaussian broadening of 0.3 eV FWHM on the energy axis; a labelled uniform shift, 0 eV by default
+- Check: Is a 0.3 eV Gaussian width a sensible default for comparison with measured spectra, and is a labelled uniform shift acceptable?
+- Source: `docs/decisions.md`, "UV-Vis display defaults"
+- Set in: `core/spectrum.py`; `web/app/src/chem/uvvis.ts`
+- Checked by: nobody yet
+
+The width and the shift you choose are saved with the job and stated in the methods paragraph and every export.
+
+### G5. Number of states
+- Now: 10 states reported and 3 more computed, up to 50 with a shortest wavelength; singlets by default
+- Check: Are 10 reported singlets a sensible default?
+- Source: design section 2.3; the probe of 2026-11-27
+- Set in: `core/uvvis.py`
+- Checked by: nobody yet
+
+### G6. Gas phase when no solvent is named
+- Now: gas phase unless the job names a solvent
+- Check: Should the step default to the gas phase when the researcher names no solvent, or ask for one every time?
+- Source: `docs/decisions.md`, "UV-Vis step: solvent, model and device rules"
+- Set in: `core/uvvis.py` (`solvent`)
+- Checked by: nobody yet
+
+Most UV-Vis spectra are measured in solution, but the workbench cannot know in which solvent. The New job form asks for the solvent of the measurement, and every view states the phase.
+
+### G7. IEF-PCM with the engines' default cavity
+- Now: modified Bondi radii × 1.2, Lebedev order 29, SWIG; non-equilibrium solvation for the excitations
+- Check: Does IEF-PCM with these cavity settings suit organic dyes, or should the radii or the scaling change?
+- Source: Cancès, Mennucci and Tomasi 1997; Cossi and Barone 2000; Lange and Herbert 2010; PySCF 2.15.1 and GPU4PySCF 1.9.2 defaults
+- Set in: `core/uvvis.py`; `runner/excited.py`
+- Checked by: nobody yet
+
+### G8. Charge-transfer warning
+- Now: Λ below 0.3 warns of charge transfer for B3LYP and PBE0
+- Check: Is 0.3 the right threshold for the overlap diagnostic?
+- Source: Peach, Benfield, Helgaker and Tozer, J. Chem. Phys. 2008, 128, 044118
+- Set in: `runner/overlap.py`; `core/methods_text.py`
+- Checked by: nobody yet
+
+### G9. Pairing with measured bands
+- Now: measured bands pair with states of f ≥ 0.01; orbital pairs are listed at weight ≥ 0.1
+- Check: Are these two thresholds sensible?
+- Source: `docs/decisions.md`, "UV-Vis display defaults"
+- Set in: `core/spectrum.py`; `web/app/src/chem/uvvis.ts`
+- Checked by: nobody yet
+
+### G10. Tier C rule for the measured band
+- Now: the lowest computed singlet of f ≥ 0.1 is compared with the measured λmax
+- Check: Is this rule sound for the lowest bright band, or should the tier pair by oscillator strength within an energy window?
+- Source: `docs/decisions.md`, "UV-Vis references and their programs"
+- Set in: `validation/uvvis.py` (`C_BRIGHT_F`)
+- Checked by: nobody yet
+
+### G11. UV-Vis validation tolerances
+- Now: tier A0 1e-4 eV and 1e-4 in f; tier A1 0.02 eV and 0.005 in f
+- Check: Are these tolerances right for GPU against CPU, and for published values computed with a frozen core and another grid?
+- Source: design section 2.8
+- Set in: `validation/uvvis.py`
+- Checked by: nobody yet
+
+### G12. What tier B covers
+- Now: each offered UV-Vis method in def2-TZVP (ωB97X-3c in vDZP), singlets and triplets; def2-TZVPD only in the optional profile `uv-vis-b-all-bases`
+- Check: Is this coverage enough, or should the form offer def2-TZVPD by name for Rydberg states and anions, and tier B validate it too?
+- Source: the developer's decision of 8 December 2026 (`docs/decisions.md`, "UV-Vis references and their programs")
+- Set in: `validation/uvvis.py` (`B_METHODS`, `B_BASES`); `validation/profiles.py`
+- Checked by: nobody yet
+
+Rydberg states need diffuse functions, so their deviations in def2-TZVP are large.
+
+### G13. The excited-state solver and its retries
+- Now: the solver follows twice the states it computes, and at least 20; an unconverged state is run again with 3 times the iterations, then with 5 more states as well
+- Check: Are these numbers sensible for organic molecules?
+- Source: PySCF 2.15.1's value of 20; the rest are workbench choices (`docs/decisions.md`, "UV-Vis step: the Davidson solve" and "Retrying unconverged excited states")
+- Set in: `core/uvvis.py` (`davidson_space_inc`, `RETRY_CYCLE_FACTOR`, `RETRY_EXTRA_STATES`)
+- Checked by: nobody yet
+
 ## Notes
 
 Paths are under `src/qchem_workbench/` unless they start with `web/`, `tests/` or `docs/`. The E items cover the validation suite (`validation/`, specified in Plan 6) and its reference extracts in `validation/data/`.

@@ -108,7 +108,18 @@ def _ts_result(ctx, job_id: str) -> Result:
     return result
 
 
-def ts_out(result: Result) -> TsOut:
+def _in_reaction_set(ctx, job_id: str) -> bool:
+    """Whether the job belongs to a reaction set, whose page compares its IRC ends."""
+    set_id = ctx.storage.spec(job_id).set_id
+    if set_id is None:
+        return False
+    try:
+        return ctx.storage.job_set(set_id).kind == "reaction"
+    except NotFound:  # the job set's file is gone
+        return False
+
+
+def ts_out(result: Result, *, in_reaction_set: bool = False) -> TsOut:
     vib, search, irc = result.vibrations, result.ts_search, result.irc
     irc_out = None
     if irc is not None:
@@ -139,7 +150,7 @@ def ts_out(result: Result) -> TsOut:
         guess_imaginary_count=search.guess_imaginary_count if search is not None else None,
         trajectory=list(search.trajectory) if search is not None else [],
         converged=search.converged if search is not None else None,
-        irc=irc_out, standalone_note=STANDALONE_NOTE)
+        irc=irc_out, standalone_note=None if in_reaction_set else STANDALONE_NOTE)
 
 
 @router.get("/jobs/{job_id}/ts", response_model=TsOut, responses=errors(404, 409))
@@ -147,7 +158,9 @@ def job_ts(job_id: str, ctx: Ctx, who: Who) -> TsOut:
     """A ts job's saddle point: its classification, imaginary frequency, the search's steps and
     the IRC path with energies relative to the saddle point in kJ/mol. 404 for a job that is
     not a transition-state search; 409 when it has no result."""
-    return ts_out(_ts_result(ctx, _checked_id(job_id, "job")))
+    job_id = _checked_id(job_id, "job")
+    result = _ts_result(ctx, job_id)
+    return ts_out(result, in_reaction_set=_in_reaction_set(ctx, job_id))
 
 
 TEXT_RESPONSE = {200: {"description": "The file's text.",

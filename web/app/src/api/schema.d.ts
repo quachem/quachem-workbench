@@ -440,6 +440,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/editor/sessions/{session_id}/ligand": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Sketched Ligand
+         * @description Adds a sketched ligand: RDKit turns the MOL block into SMILES, and the session runs the
+         *     logged line `ligand <SMILES>`, which places it near the selection, so a replayed log needs no
+         *     sketch. A sketch RDKit cannot read is 422 with the reason.
+         */
+        post: operations["add_sketched_ligand"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/editor/sessions/{session_id}/replay": {
         parameters: {
             query?: never;
@@ -3548,6 +3570,11 @@ export interface components {
              * @enum {string}
              */
             spin: "singlet" | "triplet";
+            /**
+             * Symmetry
+             * @description The irreducible representation, for example "B1u", in the axis convention of Mulliken (J. Chem. Phys. 23, 1997 (1955)), which fixes the axes from the structure. Set only by a validation job (validation_symmetry in [calculation.uv_vis]); None otherwise and for a state whose orbitals have no single label.
+             */
+            symmetry?: string | null;
             /** Transition Dipole Au */
             transition_dipole_au: [
                 number,
@@ -3588,8 +3615,18 @@ export interface components {
             method: string;
             /** Molecule Hash */
             molecule_hash: string;
+            /**
+             * Retries
+             * @default []
+             */
+            retries: components["schemas"]["ExcitedStatesRetry"][];
             /** @description None: gas phase. */
             solvation: components["schemas"]["Solvation"] | null;
+            /**
+             * Solver States
+             * @description The approximate states the solver followed in each iteration (core/uvvis.py, davidson_space_inc). Absent from results made before version 0.9.0, whose GPU solver followed only the states computed and could miss some.
+             */
+            solver_states?: number | null;
             /** States */
             states: components["schemas"]["ExcitedState"][];
             /**
@@ -3604,6 +3641,38 @@ export interface components {
              * @description Extra states that did not converge and were dropped.
              */
             unconverged_extra_states: number;
+        };
+        /**
+         * ExcitedStatesRetry
+         * @description One more run of a spin's excited states after a reported state did not converge
+         *     (runner/excited.py; docs/decisions.md, "Retrying unconverged excited states").
+         */
+        ExcitedStatesRetry: {
+            /**
+             * Converged
+             * @description True when every reported state converged.
+             */
+            converged: boolean;
+            /**
+             * Max Cycle
+             * @description The Davidson iterations this run allowed.
+             */
+            max_cycle: number;
+            /**
+             * Spin
+             * @enum {string}
+             */
+            spin: "singlet" | "triplet";
+            /**
+             * States Computed
+             * @description The roots this run computed.
+             */
+            states_computed: number;
+            /**
+             * Unconverged States
+             * @description Reported states that still did not converge in this run.
+             */
+            unconverged_states: number;
         };
         /** ExportOut */
         ExportOut: {
@@ -4531,6 +4600,21 @@ export interface components {
             vdw: components["schemas"]["LigandVdw"][];
         };
         /**
+         * LigandIn
+         * @description A sketched ligand as a MOL block, which the service turns into SMILES and adds with the
+         *     editor's ligand command near the selection.
+         */
+        LigandIn: {
+            /** Molfile */
+            molfile: string;
+            /**
+             * Source
+             * @default mouse
+             * @enum {string}
+             */
+            source: "typed" | "hotkey" | "mouse" | "script";
+        };
+        /**
          * LigandVdw
          * @description The Sage 2.3.0 van der Waals parameters of one ligand atom (core/sage_vdw.py).
          */
@@ -4693,6 +4777,13 @@ export interface components {
              */
             uv_vis_defaults: {
                 [key: string]: components["schemas"]["UvVisDefaultOut"];
+            };
+            /**
+             * Uv Vis Labels
+             * @description The plain name of each UV-Vis step setting, by its name without the uv_vis. prefix.
+             */
+            uv_vis_labels: {
+                [key: string]: string;
             };
             /**
              * Uv Vis Methods
@@ -6619,6 +6710,8 @@ export interface components {
              * @default A
              */
             chain: string;
+            /** Formal Charge */
+            formal_charge?: number | null;
             /**
              * Hetero
              * @default false
@@ -7451,7 +7544,7 @@ export interface components {
             name: string;
             /**
              * Not Minimum
-             * @description How many of the set's finished jobs have a structure that is not a minimum (is_minimum false, as recorded when each job finished).
+             * @description How many of the set's finished jobs have a structure that is not a minimum (is_minimum false, as recorded when each job finished). A transition-state search with one imaginary frequency is not counted.
              */
             not_minimum: number;
             /** Project Id */
@@ -8157,6 +8250,11 @@ export interface components {
             /** Gpu Memory Gb */
             gpu_memory_gb?: number | null;
             /**
+             * Jobs Per Gpu
+             * @default 1
+             */
+            jobs_per_gpu: number;
+            /**
              * Kind
              * @default local-docker
              * @enum {string}
@@ -8248,6 +8346,8 @@ export interface components {
             gpu_devices?: string[] | null;
             /** Gpu Memory Gb */
             gpu_memory_gb?: number | null;
+            /** Jobs Per Gpu */
+            jobs_per_gpu?: number | null;
             /** Max Concurrent */
             max_concurrent?: number | null;
             /** Min Free Disk Mb */
@@ -10631,6 +10731,109 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InputOut"];
+                };
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request is refused: a browser change without this service's Origin, or an operation the credential may not perform. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description A project, job, job set, target or editor session named in the request does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request, its job input, a structure or a setting is not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    add_sketched_ligand: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LigandIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandOut"];
                 };
             };
             /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */

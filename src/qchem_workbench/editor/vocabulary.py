@@ -6,7 +6,7 @@ from .builtin.biochem import BIOCHEM_COMMANDS
 from .builtin.chemistry import CHEMISTRY_COMMANDS, CONFORMERS
 from .builtin.crystal import CRYSTAL_COMMANDS
 from .builtin.fragment import FRAGMENT
-from .builtin.geometry import ANGLE, DIHEDRAL, DISTANCE, MOVE, ROTATE
+from .builtin.geometry import ANGLE, DIHEDRAL, DISTANCE, MOVE, PIVOT, ROTATE
 from .builtin.groups import GROUP
 from .builtin.interface import interface_commands
 from .builtin.scene import SCENE
@@ -26,7 +26,7 @@ KEY_DESCRIPTIONS: dict[str, str] = {
 }
 
 STRUCTURE_COMMANDS = (SELECT, DELETE, UNDO, REDO, ADD, ELEMENT, BOND, UNBOND, CHARGE, DISTANCE,
-                      ANGLE, DIHEDRAL, ROTATE, MOVE, FRAGMENT, SCENE, GROUP)
+                      ANGLE, DIHEDRAL, ROTATE, PIVOT, MOVE, FRAGMENT, SCENE, GROUP)
 
 
 def default_registry() -> Registry:

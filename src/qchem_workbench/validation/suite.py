@@ -4,9 +4,11 @@ import json
 from datetime import UTC, datetime
 from pathlib import Path
 
+from ..core.methods import UV_VIS_METHODS
 from .fetch import ChecksumMismatch, Fetcher, FetchError
 from .jobs import JobRunError, QcwRunner
 from .nmr import load_nmr_a0, run_nmr_a0
+from .parallel import run_in_waves
 from .profiles import Profile
 from .shimanouchi import FUNDAMENTALS_FILE, load_fundamentals
 from .sources import load_cccbdb_lock, load_datasets, load_sources
@@ -23,8 +25,27 @@ from .tier_gmtkn import (
     run_plan,
 )
 from .tier_gmtkn import TOLERANCE_SOURCE as A1_SOURCE
+from .uvvis import (
+    B_BASES,
+    B_METHODS,
+    UV_VIS_A0_TOLERANCES,
+    UV_VIS_A1_TOLERANCES,
+    a1_section,
+    load_a0_entries,
+    load_a1_entries,
+    load_b_data,
+    load_c_entries,
+    read_a1_cases,
+    read_quest_molecules,
+    read_xyz,
+    run_uvvis_a0,
+    run_uvvis_a1,
+    run_uvvis_b,
+    run_uvvis_c,
+)
+from .uvvis import TOLERANCE_SOURCE as UV_VIS_SOURCE
 
-TIERS = ("a0", "gmtkn", "c", "nmr")
+TIERS = ("a0", "gmtkn", "c", "uv-vis", "nmr")
 RESULTS_SCHEMA = "qcw.validation.v1"
 
 
@@ -64,6 +85,44 @@ def profile_molecules(profile: Profile):
     return _select(load_fundamentals(FUNDAMENTALS_FILE), profile.c_molecules, "molecules")
 
 
+def _uvvis_a0_entries(profile: Profile):
+    return _select(load_a0_entries(), profile.uv_vis_a0_molecules, "UV-Vis A0 molecules")
+
+
+def _uvvis_b_entries(profile: Profile):
+    return _select(load_b_data().entries, profile.uv_vis_b, "UV-Vis B molecules")
+
+
+def _uvvis_c_entries(profile: Profile):
+    return _select(load_c_entries(), profile.uv_vis_c, "UV-Vis C molecules")
+
+
+def _uvvis_b_plan(profile: Profile) -> tuple[list[str], list[str]]:
+    """The tier B methods and bases of the profile; an unknown method is a ProfileError."""
+    methods = list(B_METHODS if profile.uv_vis_b_methods is None else profile.uv_vis_b_methods)
+    bases = list(B_BASES if profile.uv_vis_b_bases is None else profile.uv_vis_b_bases)
+    unknown = [m for m in methods if m not in UV_VIS_METHODS]
+    if unknown:
+        raise ProfileError(f"the profile names unknown UV-Vis methods: {unknown}")
+    return methods, bases
+
+
+def _uvvis_a1_entries(profile: Profile) -> list[dict] | None:
+    """The profile's tier A1 cases from the reference file, or None when the file does not exist
+    yet (the profile's case names cannot be checked then, and the section says so)."""
+    entries = load_a1_entries()
+    if entries is None:
+        return None
+    ids = profile.uv_vis_a1_cases
+    if ids is None:
+        return entries
+    by_id = {e["id"]: e for e in entries}
+    missing = [i for i in ids if i not in by_id]
+    if missing:
+        raise ProfileError(f"the profile names unknown UV-Vis A1 cases: {missing}")
+    return [by_id[i] for i in ids]
+
+
 def _gmtkn_pages(profile: Profile, name: str) -> set[tuple[str, str]]:
     return {(p.published_page, p.published_column) for p in profile.gmtkn
             if p.published_page and name in p.subsets}
@@ -86,6 +145,14 @@ def fetch_profile(profile: Profile, fetcher: Fetcher, tiers: tuple[str, ...],
     if "gmtkn" in tiers:
         for name in _gmtkn_names(profile):
             load_subsets(fetcher, sources, [name], _gmtkn_pages(profile, name))
+    if "uv-vis" in tiers:
+        read_xyz(_uvvis_a0_entries(profile), sources, fetcher.file)
+        entries = _uvvis_a1_entries(profile)
+        if entries:
+            read_a1_cases(entries, sources, fetcher.file)
+        excluded = load_b_data().excluded
+        read_quest_molecules([e for e in _uvvis_b_entries(profile) if e.id not in excluded],
+                             sources, fetcher.file)
     if "c" in tiers:
         fetcher.file(sources["shimanouchi/nbsnsrds39.pdf"])
         data = load_cccbdb(fetcher, profile_molecules(profile), load_cccbdb_lock(),
@@ -163,6 +230,67 @@ def _run_c(profile, fetcher, runner, molecules) -> dict:
             "cccbdb_release": sorted({g.release for g in cccbdb.geometries.values()})}
 
 
+def _run_uvvis(profile, fetcher, runner, sources, a0_entries, a1_entries, b_entries,
+               c_entries, device: str | None = None) -> dict:
+    """The UV-Vis tier: A0 (CPU against GPU), A1 (Sarkar et al. 2021), B (QUESTDB) and C
+    (measured band maxima, Jacquemin et al. 2009). A section that fails to load or run keeps its
+    error and the other sections still run. ``device`` (run --uv-vis-device) runs tiers A1, B
+    and C on that device; tier A0 always runs on both. Tier C runs when the profile names its
+    molecules (None or a list), and says so when the data file has none yet."""
+    section: dict = {}
+    pinned = {} if device is None else {"device": device}
+    methods = (list(UV_VIS_METHODS) if profile.uv_vis_a0_methods is None
+               else list(profile.uv_vis_a0_methods))
+    try:
+        unknown = [m for m in methods if m not in UV_VIS_METHODS]
+        if unknown:
+            raise ProfileError(f"the profile names unknown UV-Vis methods: {unknown}")
+        section["a0"] = run_uvvis_a0(runner.run, read_xyz(a0_entries, sources, fetcher.file),
+                                     methods)
+    except (FetchError, ChecksumMismatch, JobRunError):
+        raise
+    except Exception as error:
+        section["a0"] = {"tolerances": UV_VIS_A0_TOLERANCES,
+                         "tolerance_source": UV_VIS_SOURCE, "rows": [], "skipped": [],
+                         "error": _failed(error)["error"]}
+    try:
+        if a1_entries is None:
+            section["a1"] = run_uvvis_a1(runner.run, None, **pinned)
+            section["a1"]["skipped_cases"] = list(profile.uv_vis_a1_cases or [])
+        else:
+            section["a1"] = run_uvvis_a1(runner.run,
+                                         read_a1_cases(a1_entries, sources, fetcher.file),
+                                         **pinned)
+    except (FetchError, ChecksumMismatch, JobRunError):
+        raise
+    except Exception as error:
+        section["a1"] = {**a1_section([]), "tolerances": UV_VIS_A1_TOLERANCES,
+                         "error": _failed(error)["error"]}
+    try:
+        if b_entries:
+            data = load_b_data()
+            methods, bases = _uvvis_b_plan(profile)
+            # The files of a left-out molecule are not downloaded; the section lists the
+            # molecule with the reason.
+            included = [e for e in b_entries if e.id not in data.excluded]
+            section["b"] = run_uvvis_b(
+                runner.run, read_quest_molecules(included, sources, fetcher.file), methods,
+                bases, data, left_out=[e for e in b_entries if e.id in data.excluded],
+                **pinned)
+    except (FetchError, ChecksumMismatch, JobRunError):
+        raise
+    except Exception as error:
+        section["b"] = {"plans": [], "error": _failed(error)["error"]}
+    try:
+        if profile.uv_vis_c != ():
+            section["c"] = run_uvvis_c(runner.run, c_entries, device=device)
+    except (FetchError, ChecksumMismatch, JobRunError):
+        raise
+    except Exception as error:
+        section["c"] = {"rows": [], "error": _failed(error)["error"]}
+    return section
+
+
 def _run_nmr(profile, runner, molecules) -> dict:
     section = {"a0": run_nmr_a0(runner.run, molecules, profile.nmr_a0_methods)}
     if profile.nmr_c_compounds != ():
@@ -174,57 +302,98 @@ def _run_nmr(profile, runner, molecules) -> dict:
     return section
 
 
-def _compute(job_times: dict) -> dict | None:
+def _compute(job_times: dict, job_names: dict | None = None) -> dict | None:
     """The window and total time of the jobs this run used, from the jobs' own provenance, so a
-    run that reuses finished jobs reports when they computed and not when it was resumed."""
+    run that reuses finished jobs reports when they computed and not when it was resumed.
+    ``wall_seconds`` is the length of the window; with jobs run at once it is shorter than
+    ``job_seconds``. ``per_job`` lists each job's own time, longest first."""
     if not job_times:
         return None
     spans = list(job_times.values())
-    return {"started_at": min(s for s, _ in spans).isoformat(),
-            "finished_at": max(f for _, f in spans).isoformat(),
+    first, last = min(s for s, _ in spans), max(f for _, f in spans)
+    names = job_names or {}
+    per_job = sorted(({"job": names.get(key, key), "key": key, "started_at": s.isoformat(),
+                       "seconds": round((f - s).total_seconds(), 3)}
+                      for key, (s, f) in job_times.items()),
+                     key=lambda j: (-j["seconds"], j["job"]))
+    return {"started_at": first.isoformat(), "finished_at": last.isoformat(),
             "job_seconds": sum((f - s).total_seconds() for s, f in spans),
-            "jobs": len(spans)}
+            "wall_seconds": (last - first).total_seconds(), "jobs": len(spans),
+            "per_job": per_job}
 
 
 def run_profile(profile: Profile, fetcher: Fetcher, runner: QcwRunner,
-                tiers: tuple[str, ...]) -> dict:
+                tiers: tuple[str, ...], parallel: int = 1,
+                log=print, uv_vis_device: str | None = None) -> dict:
     """Run the tiers in order. A profile that names unknown molecules or cases is rejected
     before any job runs. A tier that fails to load or run becomes a section with ``failed``
-    and its reason; the other tiers still run."""
+    and its reason; the other tiers still run. With ``parallel`` above 1 the jobs run that many
+    at a time, in waves (validation/parallel.py), and the results are the same.
+    ``uv_vis_device`` runs UV-Vis tiers A1, B and C on that device instead of their default."""
     sources = load_sources()
     datasets = load_datasets()
-    a0_molecules = a0_cases = c_molecules = None
+    a0_molecules = a0_cases = c_molecules = uv_a0 = uv_a1 = uv_b = uv_c = None
     if "a0" in tiers:
         molecules, cases = load_a0()
         a0_cases = _select(cases, profile.psi4_cases, "Psi4 cases")
         a0_molecules = _select(molecules, profile.a0_molecules, "A0 molecules")
     if "c" in tiers:
         c_molecules = profile_molecules(profile)
+    if "uv-vis" in tiers:
+        uv_a0 = _uvvis_a0_entries(profile)
+        uv_a1 = _uvvis_a1_entries(profile)
+        uv_b = _uvvis_b_entries(profile)
+        _uvvis_b_plan(profile)
+        uv_c = _uvvis_c_entries(profile)
     nmr_molecules = (_select(load_nmr_a0(), profile.nmr_a0_molecules, "NMR A0 molecules")
                      if "nmr" in tiers else None)
     started = datetime.now(UTC)
     results: dict = {"schema": RESULTS_SCHEMA, "profile": profile.name,
                      "image_digest": runner.image_digest, "started_at": started.isoformat(),
                      "datasets": {k: vars(v) for k, v in datasets.items()}, "tiers": {}}
-    if "a0" in tiers:
-        results["tiers"]["a0"] = _guarded(
-            lambda: _run_a0(profile, fetcher, runner, sources, a0_molecules, a0_cases), _failed)
-    if "gmtkn" in tiers:
-        results["tiers"]["gmtkn"] = _guarded(
-            lambda: _run_gmtkn(profile, fetcher, runner, sources), _failed)
-    if "c" in tiers:
-        results["tiers"]["c"] = _guarded(
-            lambda: _run_c(profile, fetcher, runner, c_molecules), _failed)
-    if "nmr" in tiers:
-        results["tiers"]["nmr"] = _guarded(
-            lambda: _run_nmr(profile, runner, nmr_molecules), _failed)
+    if profile.pilot:
+        # A pilot times tier B on a few molecules; the report marks it so (report.py, _pilot).
+        results["pilot"] = {"uv_vis_b": [e.id for e in uv_b or []]}
+
+    def compute(runner) -> dict:
+        sections: dict = {}
+        if "a0" in tiers:
+            sections["a0"] = _guarded(
+                lambda: _run_a0(profile, fetcher, runner, sources, a0_molecules, a0_cases),
+                _failed)
+        if "gmtkn" in tiers:
+            sections["gmtkn"] = _guarded(
+                lambda: _run_gmtkn(profile, fetcher, runner, sources), _failed)
+        if "c" in tiers:
+            sections["c"] = _guarded(
+                lambda: _run_c(profile, fetcher, runner, c_molecules), _failed)
+        if "uv-vis" in tiers:
+            sections["uv-vis"] = _guarded(
+                lambda: _run_uvvis(profile, fetcher, runner, sources, uv_a0, uv_a1, uv_b,
+                                   uv_c, uv_vis_device), _failed)
+        if "nmr" in tiers:
+            sections["nmr"] = _guarded(
+                lambda: _run_nmr(profile, runner, nmr_molecules), _failed)
+        return sections
+
+    results["tiers"] = run_in_waves(compute, runner, parallel, log=log)
     finished = datetime.now(UTC)
     results["finished_at"] = finished.isoformat()
-    results["compute"] = _compute(getattr(runner, "job_times", {}))
+    results["compute"] = _compute(getattr(runner, "job_times", {}),
+                                  getattr(runner, "job_names", {}))
     results["sessions"] = [{"started_at": started.isoformat(),
                             "finished_at": finished.isoformat(),
+                            "wall_seconds": (finished - started).total_seconds(),
+                            "parallel": parallel,
+                            "target": getattr(runner, "target", "local"),
+                            "devices": sorted(getattr(runner, "devices", None) or []) or None,
                             "jobs_run": getattr(runner, "jobs_run", 0),
                             "jobs_reused": getattr(runner, "jobs_reused", 0)}]
+    not_run = sorted(getattr(runner, "not_run", ()))
+    if not_run:
+        # Jobs a run with --devices left for another run: the results are partial until a run
+        # that includes their device has run them.
+        results["not_run"] = not_run
     results["environment"] = runner.environment
     return results
 

@@ -46,13 +46,14 @@ from ..core.methods_text import (
     script_methods_paragraph,
     set_citations,
     set_methods_paragraph,
+    uv_vis_warnings,
 )
 from ..core.minimum import not_minimum_cause, not_minimum_label
 from ..core.molecule import Molecule
 from ..core.result import Result, is_stub, step_failed_line
 from ..core.scale_factors import JobScaleFactors, StartingFactor, common_factor, starting_factor
 from ..core.script_result import TRUST_LABEL, ScriptResult
-from ..core.setting_labels import plain_setting_label
+from ..core.setting_names import setting_label
 from ..core.spectrum import UvVisDisplay
 from ..core.spectrum_files import (
     DEFAULT_IR_FWHM_CM1,
@@ -197,7 +198,7 @@ def summary_text(entry: PaperEntry) -> str:
     if vib is not None and not vib.is_minimum:
         cause = not_minimum_cause([f for f in vib.frequencies_cm1 if f < 0],
                                   not vib.residual_gradient.is_stationary)
-        lines.append(f"NOT A MINIMUM: {cause}" if cause else not_minimum_label(0))
+        lines.append(not_minimum_label(vib.imaginary_count, entry.task, cause or None))
     if r.dipole_debye:
         x, y, z = r.dipole_debye
         magnitude = (x * x + y * y + z * z) ** 0.5
@@ -218,9 +219,9 @@ def summary_text(entry: PaperEntry) -> str:
                   f"  Gibbs energy G (absolute, includes E): {_hartree(t.gibbs_hartree)}"]
     warnings = [w for w in (vib.residual_gradient.warning if vib else None,
                             r.thermochemistry_warning) if w]
-    lines += [f"Warning: {w}" for w in [*warnings, *entry.unvalidated]]
+    lines += [f"Warning: {w}" for w in [*warnings, *uv_vis_warnings(r), *entry.unvalidated]]
     if entry.provisional_defaults:
-        names = ", ".join(plain_setting_label(k) for k in entry.provisional_defaults)
+        names = ", ".join(setting_label(k) for k in entry.provisional_defaults)
         lines.append(f"Provisional defaults, pending a chemist's review: {names}.")
     lines += ["", "Methods", methods_paragraph(r, entry.uv_vis_display)]
     citations = citations_for(r, entry.uv_vis_display)

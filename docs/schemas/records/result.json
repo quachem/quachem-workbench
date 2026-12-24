@@ -379,6 +379,19 @@
           "title": "Spin",
           "type": "string"
         },
+        "symmetry": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The irreducible representation, for example \"B1u\", in the axis convention of Mulliken (J. Chem. Phys. 23, 1997 (1955)), which fixes the axes from the structure. Set only by a validation job (validation_symmetry in [calculation.uv_vis]); None otherwise and for a state whose orbitals have no single label.",
+          "title": "Symmetry"
+        },
         "transition_dipole_au": {
           "maxItems": 3,
           "minItems": 3,
@@ -482,6 +495,14 @@
           "title": "Molecule Hash",
           "type": "string"
         },
+        "retries": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ExcitedStatesRetry"
+          },
+          "title": "Retries",
+          "type": "array"
+        },
         "solvation": {
           "anyOf": [
             {
@@ -492,6 +513,20 @@
             }
           ],
           "description": "None: gas phase."
+        },
+        "solver_states": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The approximate states the solver followed in each iteration (core/uvvis.py, davidson_space_inc). Absent from results made before version 0.9.0, whose GPU solver followed only the states computed and could miss some.",
+          "title": "Solver States"
         },
         "states": {
           "items": {
@@ -532,6 +567,52 @@
         "gpu_mode"
       ],
       "title": "ExcitedStates",
+      "type": "object"
+    },
+    "ExcitedStatesRetry": {
+      "additionalProperties": false,
+      "description": "One more run of a spin's excited states after a reported state did not converge\n(runner/excited.py; docs/decisions.md, \"Retrying unconverged excited states\").",
+      "properties": {
+        "converged": {
+          "description": "True when every reported state converged.",
+          "title": "Converged",
+          "type": "boolean"
+        },
+        "max_cycle": {
+          "description": "The Davidson iterations this run allowed.",
+          "minimum": 1,
+          "title": "Max Cycle",
+          "type": "integer"
+        },
+        "spin": {
+          "enum": [
+            "singlet",
+            "triplet"
+          ],
+          "title": "Spin",
+          "type": "string"
+        },
+        "states_computed": {
+          "description": "The roots this run computed.",
+          "minimum": 1,
+          "title": "States Computed",
+          "type": "integer"
+        },
+        "unconverged_states": {
+          "description": "Reported states that still did not converge in this run.",
+          "minimum": 0,
+          "title": "Unconverged States",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "spin",
+        "max_cycle",
+        "states_computed",
+        "unconverged_states",
+        "converged"
+      ],
+      "title": "ExcitedStatesRetry",
       "type": "object"
     },
     "Failure": {
@@ -1575,6 +1656,20 @@
           "maxLength": 4,
           "title": "Chain",
           "type": "string"
+        },
+        "formal_charge": {
+          "anyOf": [
+            {
+              "maximum": 20,
+              "minimum": -20,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Formal Charge"
         },
         "hetero": {
           "default": false,

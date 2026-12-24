@@ -287,6 +287,45 @@ def _uv_vis_sentences(result: Result, display: UvVisDisplay,
     return parts
 
 
+def retry_notes(result: Result) -> list[str]:
+    """One sentence per spin that the UV-Vis step ran again because a reported state did not
+    converge (runner/excited.py, retry_steps), in plain words."""
+    block = result.excited_states
+    if block is None or not block.retries:
+        return []
+    first = result.provenance.settings_uv_vis["max_cycle"].value
+    notes = []
+    for spin in ("singlet", "triplet"):
+        runs = [r for r in block.retries if r.spin == spin]
+        if not runs:
+            continue
+        again = " and then ".join(f"with {r.max_cycle} iterations and {r.states_computed} roots"
+                                  for r in runs)
+        outcome = ("every requested state converged" if runs[-1].converged else
+                   f"{runs[-1].unconverged_states} still did not converge")
+        notes.append(f"The {spin} excited states did not all converge within {first} "
+                     f"iterations, so the workbench ran them again {again}, and {outcome}.")
+    return notes
+
+
+GPU_STATES_MAY_BE_MISSING = (
+    "This spectrum was computed on a GPU by a workbench version before 0.9.0, whose solver could "
+    "leave out states, bright ones included. We have seen this only in symmetric molecules, such "
+    "as benzene. Run the job again to check the spectrum.")
+
+
+def missing_states_note(result: Result) -> list[str]:
+    """The note for a full-response GPU spectrum made before the solver setting of
+    davidson_space_inc, which the block records as solver_states. The Tamm-Dancoff
+    approximation has a solver of its own, which lost no state of benzene in our test
+    (docs/decisions.md, "UV-Vis step: the Davidson solve")."""
+    block = result.excited_states
+    if (block is None or block.device != "gpu" or block.approximation == "tda"
+            or block.solver_states is not None or is_stub(result)):
+        return []
+    return [GPU_STATES_MAY_BE_MISSING]
+
+
 NO_IMAGINARY_AT_GUESS = (
     "The starting structure had no imaginary frequency, so it was not near a saddle point, and "
     "the search climbed along the lowest mode. Check that the result is the transition state "
@@ -328,11 +367,13 @@ def uv_vis_warnings(result: Result) -> list[str]:
     if block is None:
         return []
     method = UV_VIS_METHODS[block.method]
-    out = [f"State {st.index} ({st.wavelength_nm:.0f} nm) has little overlap between the "
+    out = missing_states_note(result)
+    out += [f"State {st.index} ({st.wavelength_nm:.0f} nm) has little overlap between the "
            f"orbitals it moves an electron between (Λ = {st.overlap_lambda:.2f}), which suggests "
            f"charge-transfer character. {method.display} underestimates the energy of such "
            "states; CAM-B3LYP is more reliable for them."
            for st in _low_lambda_states(result)]
+    out += retry_notes(result)
     singlets = [st for st in block.states if st.spin == "singlet"]
     if singlets:
         highest = min(st.wavelength_nm for st in singlets)
@@ -477,6 +518,11 @@ def _group(match: re.Match) -> str:
     return "(" + "; ".join(CITATIONS[k].short for k in keys) + ")"
 
 
+def with_citations(text: str) -> str:
+    """The text with each run of citation tokens written out, as "(Eyring, 1935; Wigner, 1932)"."""
+    return _RUN.sub(_group, text)
+
+
 def methods_paragraph(result: Result, uv_vis_display: UvVisDisplay | None = None,
                       nmr_display: "NmrDisplay | None" = None) -> str:
     """The methods paragraph of ``result``, built from its provenance and from whether it has
@@ -484,8 +530,7 @@ def methods_paragraph(result: Result, uv_vis_display: UvVisDisplay | None = None
     result gets a notice instead, because no calculation was run."""
     if is_stub(result):
         return STAND_IN_PARAGRAPH
-    text = _template(result, uv_vis_display, nmr_display)
-    return _RUN.sub(_group, text)
+    return with_citations(_template(result, uv_vis_display, nmr_display))
 
 
 def citations_for(result: Result, uv_vis_display: UvVisDisplay | None = None,

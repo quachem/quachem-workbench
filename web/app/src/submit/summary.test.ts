@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import methods from "../api/mock/methods.json";
 import type { MethodsOut, TargetOut } from "../api/types";
 import type { Draft } from "./draft";
-import { NO_UV_VIS } from "./jobInput";
+import { NO_NMR, NO_UV_VIS } from "./jobInput";
 import { provisionalTotal, summaryLines } from "./summary";
 
 const LIST = methods as unknown as MethodsOut;
@@ -43,6 +43,20 @@ describe("the summary lines of the New job form", () => {
       .toBe("then UV-Vis: CAM-B3LYP, 20 singlet and triplet states, down to 250 nm, in diethylamine");
   });
 
+  it("describes the NMR step, with and without the conformer search", () => {
+    const nmr = { ...NO_NMR, enabled: true };
+    expect(summaryLines({ ...BASE, nmr }, LIST, TARGETS)[2]).toBe("then NMR shifts: B3LYP/pcSseg-2, at this structure");
+    expect(summaryLines({ ...BASE, nmr: { ...nmr, method: "pbe0", conformerSearch: true } }, LIST, TARGETS)[2])
+      .toBe("then NMR shifts: PBE0/pcSseg-2, averaged over the conformers of each molecule");
+  });
+
+  it("leaves out a UV-Vis or NMR step that the chosen task does not run", () => {
+    const d = { ...BASE, task: "ts" as const, uvVis: { ...NO_UV_VIS, enabled: true }, nmr: { ...NO_NMR, enabled: true } };
+    expect(summaryLines(d, LIST, TARGETS)).toEqual(["water", "Transition state, r2SCAN-3c",
+      "Runs on local, on the GPU when it can run the method, otherwise the CPU"]);
+    expect(provisionalTotal(d, LIST)).toBe(provisionalTotal({ ...BASE, task: "ts" }, LIST));
+  });
+
   it("marks a stand-in target and names a fixed device", () => {
     expect(summaryLines({ ...BASE, target: "stub", device: "cpu" }, LIST, TARGETS)[2])
       .toBe("Runs on stub (stand-in values, no calculation), on the CPU");
@@ -58,5 +72,11 @@ describe("the count of provisional defaults in the summary", () => {
   it("counts the calculation's defaults, and the UV-Vis step's only when it is on", () => {
     expect(provisionalTotal(BASE, LIST)).toBe(11);
     expect(provisionalTotal({ ...BASE, uvVis: { ...NO_UV_VIS, enabled: true } }, LIST)).toBe(17);
+  });
+
+  it("counts the NMR step's defaults when it is on, and not its method once chosen", () => {
+    const every = provisionalTotal({ ...BASE, nmr: { ...NO_NMR, enabled: true } }, LIST);
+    expect(every - provisionalTotal(BASE, LIST)).toBe(Object.values(LIST.nmr_defaults).filter((d) => d.provisional).length);
+    expect(provisionalTotal({ ...BASE, nmr: { ...NO_NMR, enabled: true, method: "pbe0" } }, LIST)).toBe(every - 1);
   });
 });

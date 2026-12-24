@@ -169,6 +169,12 @@ export class EditorClient {
     return this.send("GET", `/sessions/${session}/export`);
   }
 
+  /** Adds a sketched ligand (a MOL block) near the selection: the service turns it into SMILES
+   * and runs the logged ligand command. */
+  addLigand(session: string, molfile: string): Promise<CommandOut> {
+    return this.send("POST", `/sessions/${session}/ligand`, { molfile, source: "mouse" });
+  }
+
   /** One structure of the scene (1-based; the active one when left out) written as a file. */
   writeFile(session: string, format: WriteFormat, structure?: number): Promise<FileOut> {
     const query = new URLSearchParams({ format, ...(structure === undefined ? {} : { structure: String(structure) }) });

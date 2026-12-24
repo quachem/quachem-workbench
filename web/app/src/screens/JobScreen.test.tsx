@@ -80,12 +80,29 @@ describe("a job's history", () => {
 });
 
 describe("the provisional defaults of a UV-Vis job", () => {
-  it("names the UV-Vis step's settings in words that start with UV-Vis", async () => {
+  it("name every UV-Vis setting in plain words", async () => {
     setup("job-acetophenone-uvvis");
     const names = await screen.findByTestId("provisional-names");
-    expect(names.textContent).toMatch(/UV-Vis approximation, UV-Vis basis set, /);
-    expect(names.textContent).toMatch(/UV-Vis PCM Lebedev order/);
+    expect(names.textContent).toContain(
+      "UV-Vis approximation, UV-Vis basis set, UV-Vis excited-state convergence threshold, UV-Vis density fitting, " +
+      "UV-Vis effective core potentials, UV-Vis extra states, UV-Vis integration grid, UV-Vis maximum excited-state iterations, " +
+      "UV-Vis maximum number of states, UV-Vis method, UV-Vis cavity discretisation, UV-Vis cavity Lebedev grid order, UV-Vis cavity radii, " +
+      "UV-Vis SCF convergence threshold, UV-Vis maximum SCF iterations, UV-Vis solvent response, UV-Vis solvent model, UV-Vis spin, UV-Vis number of states.");
     expect(names.textContent).not.toMatch(/uv vis|uv_vis/);
+  });
+
+  it("show no provisional line, and never a raw key, while the plain names are still loading", async () => {
+    const mock = new MockWorkbench({ clock: { now: () => NINE } });
+    const real = mock.methods.bind(mock);
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    vi.spyOn(mock, "methods").mockImplementation(async () => { await gate; return real(); });
+    setup("job-acetophenone-uvvis", mock);
+    await screen.findByRole("heading", { name: /acetophenone/i });
+    expect(screen.queryByTestId("provisional-names")).toBeNull();
+    expect(document.body.textContent).not.toMatch(/uv vis|uv_vis|conv tol/);
+    await act(async () => { release(); await gate; });
+    expect((await screen.findByTestId("provisional-names")).textContent).toContain("UV-Vis method");
   });
 });
 

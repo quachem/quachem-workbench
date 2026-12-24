@@ -33,3 +33,17 @@ describe("previews", () => {
     expect(previewMove(H2, [1], [1, 0, 0])).toEqual([[0, 0, 0], [1, 0, 0.74]]);
   });
 });
+
+
+describe("pivot", () => {
+  it("turns the atoms about their centre, keeping every distance among them and the other atoms in place", async () => {
+    const { previewPivot, moleculeOf } = await import("./preview");
+    const xyz: [number, number, number][] = [[0, 0, 0], [1.5, 0, 0], [1.5, 1.2, 0], [9, 9, 9]];
+    const out = previewPivot(xyz, [0, 1, 2], [0, 0, 1], 90);
+    const d = (p: readonly number[], q: readonly number[]) => Math.hypot(p[0]! - q[0]!, p[1]! - q[1]!, p[2]! - q[2]!);
+    expect(d(out[0]!, out[1]!)).toBeCloseTo(1.5, 9);
+    expect(d(out[1]!, out[2]!)).toBeCloseTo(1.2, 9);
+    expect(out[3]).toEqual([9, 9, 9]);
+    expect(moleculeOf([[0, 1, 1], [1, 2, 1]], 2)).toEqual([0, 1, 2]);
+  });
+});

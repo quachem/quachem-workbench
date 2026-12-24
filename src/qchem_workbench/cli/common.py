@@ -176,7 +176,7 @@ def count_line(shown: int, total: int, offset: int, noun: str) -> str:
 
 
 def folder_path(path: Path, as_json: bool, *, windows: bool = os.name == "nt") -> Path:
-    """The absolute form of a folder the researcher typed. On Windows a path such as
+    r"""The absolute form of a folder the researcher typed. On Windows a path such as
     /qcw/projects has a root but no drive, and resolve() would silently place it on the
     current drive (C:\qcw\projects); it is refused with the drive-letter form to use."""
     if windows:

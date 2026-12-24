@@ -22,7 +22,7 @@ from pathlib import Path
 
 from ..core.annotations import Annotations, Residue
 from ..editor.errors import EditError
-from ..editor.structure import Structure
+from ..editor.structure import Bond, Structure
 from ..structio.common import build, residue_charge
 from ..structio.pdb import read_pdb, write_pdb
 from ..structio.templates import AMINO_ACIDS
@@ -178,8 +178,15 @@ def protonate(s: Structure, ph: float | None = DEFAULT_PH,
                       residue_index=index, residues=residues,
                       b_factors=b_factors if a.b_factors is not None else None, groups=groups,
                       charge=residue_charge(names, index, residues))
+    # Ligands, waters and ions keep their own bonds and bond orders; the distance perception
+    # gives the protein's bonds and any bond between the protein and the rest.
+    protein_count = len(out.elements)
+    position = {old: protein_count + k for k, old in enumerate(others)}
+    kept_bonds = tuple(b for b in structure.bonds if b.a < protein_count or b.b < protein_count)
+    kept_bonds += tuple(Bond(position[b.a], position[b.b], b.order, b.image) for b in s.bonds
+                        if b.a in position and b.b in position)
     structure = s.derive(elements=structure.elements, coordinates=structure.coordinates,
-                         bonds=structure.bonds, charge=structure.charge,
+                         bonds=kept_bonds, charge=structure.charge,
                          annotations=structure.annotations)
     pka = {(p["chain_id"], int(p["res_num"]), p["ins_code"].strip()): float(p["pKa"])
            for p in pkas if p.get("group_type") not in ("N+", "C-")}

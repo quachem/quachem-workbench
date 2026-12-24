@@ -133,3 +133,38 @@ def test_gpu_and_cpu_triplet_excitations_agree_in_iefpcm_ethanol(molecule, metho
     assert gpu.solvation.epsilon == cpu.solvation.epsilon
     assert gpu.solvation.epsilon_optical == cpu.solvation.epsilon_optical
     check_triplets(cpu, gpu)
+
+
+# QUESTDB geometries/xyz/benzene.xyz at the same commit (CC3(Full)/aug-cc-pVTZ).
+BENZENE = Molecule.from_xyz(
+    "C 0.00000000 1.39250263 0.00000000\n"
+    "C -1.20594266 0.69625132 0.00000000\n"
+    "C -1.20594266 -0.69625132 0.00000000\n"
+    "C 0.00000000 -1.39250263 0.00000000\n"
+    "C 1.20594266 -0.69625132 0.00000000\n"
+    "C 1.20594266 0.69625132 0.00000000\n"
+    "H -2.14171592 1.23652026 0.00000000\n"
+    "H -2.14171592 -1.23652026 0.00000000\n"
+    "H 0.00000000 -2.47304053 0.00000000\n"
+    "H 2.14171592 -1.23652026 0.00000000\n"
+    "H 2.14171592 1.23652026 0.00000000\n"
+    "H 0.00000000 2.47304053 0.00000000", name="benzene")
+# The five lowest B3LYP/def2-SVP singlets of BENZENE from a full diagonalisation of PySCF
+# 2.15.1's A and B matrices (eV): 1B2u, 1B1u, the bright 1E1u pair and the first of a dark pair
+# (docs/evidence/2026-12-09-uv-vis-davidson-space, exact.py).
+BENZENE_B3LYP_EV = [5.52472, 6.26971, 7.33247, 7.33247, 7.58572]
+
+
+@pytest.mark.parametrize("device", ["cpu", "gpu"])
+def test_benzene_b3lyp_tddft_finds_the_bright_degenerate_e1u_pair_on_each_device(device):
+    block = one(BENZENE, "b3lyp", "def2-svp", "tddft", None, "singlet", device)
+    assert [s.energy_ev for s in block.states] == pytest.approx(BENZENE_B3LYP_EV, abs=1e-4)
+    assert [s.oscillator_strength for s in block.states[2:4]] == pytest.approx(
+        [0.5926, 0.5926], abs=1e-3)
+
+
+@pytest.mark.parametrize("approximation", ["tddft", "tda"])
+def test_gpu_and_cpu_excitations_of_benzene_agree_in_the_gas_phase(approximation):
+    cpu, gpu = both(BENZENE, "b3lyp", "def2-svp", approximation)
+    report(f"gas benzene b3lyp {approximation}", cpu, gpu)
+    check(cpu, gpu)

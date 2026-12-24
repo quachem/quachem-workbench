@@ -16,6 +16,9 @@
 # - The workbench also stops a UV-Vis step whose ground state is unstable, and found no instability
 #   in this job. The script leaves that check out, with the charge-transfer diagnostic and the
 #   broadened spectrum.
+# - The solver's trial vectors can become linearly dependent, and PySCF then loses states. The
+#   workbench checks for this and carries on without them. The script does not check, so it can
+#   then stop with an error from PySCF, such as "could not broadcast input array".
 # - The script prints the job's value beside each of its own, with the difference. The limits come
 #   from the workbench's tests on small molecules, with the same versions on the same kind of
 #   device. A larger molecule, another version or another device can differ more.
@@ -26,6 +29,7 @@
 
 import numpy as np
 from pyscf import dft, gto, scf
+from pyscf.tdscf import _lr_eig
 
 
 def run_scf(mf):
@@ -94,15 +98,20 @@ EV_NM = 1239.8419843320025  # energy in eV times wavelength in nm
 STATES = 5  # states to report for each spin; set in the job
 # more states to compute, so the solver misses none; the workbench's default, provisional
 EXTRA_STATES = 3
+MAX_CYCLE = 100  # most solver cycles; the workbench's default, provisional
 
 
-def solve_states(mf, singlet, count):
+def solve_states(mf, singlet, count, max_cycle):
     """The energies (hartree), oscillator strengths and convergence of `count` states."""
     td = mf.TDDFT()  # full linear response; the workbench's default, provisional
     td.singlet = singlet
     td.nstates = count
     td.conv_tol = 1e-05  # convergence of the states; the workbench's default, provisional
-    td.max_cycle = 100  # most solver cycles; the workbench's default, provisional
+    td.max_cycle = max_cycle
+    # The solver follows this many states, as in the workbench: 2 times those it computes, and at
+    # least 20. GPU4PySCF from version 1.7.0 follows only those it computes, and can then miss a
+    # state, such as benzene's bright pair.
+    _lr_eig.MAX_SPACE_INC = max(20, 2 * count)
     td.kernel()
     energies = to_numpy(td.e)
     strengths = (to_numpy(td.oscillator_strength(gauge="length")) if singlet
@@ -112,9 +121,10 @@ def solve_states(mf, singlet, count):
     return energies[order], strengths[order], converged[order]
 
 
-def excited_states(mf, singlet):
+def excited_states(mf, singlet, extra_states=EXTRA_STATES, max_cycle=MAX_CYCLE):
     """(energy in eV, oscillator strength) of each reported state, lowest first."""
-    energies, strengths, converged = solve_states(mf, singlet, STATES + EXTRA_STATES)
+    energies, strengths, converged = solve_states(mf, singlet, STATES + extra_states,
+                                                   max_cycle)
     count = min(STATES, len(energies))
     if not converged[:count].all():
         raise SystemExit("Some excited states did not converge.")

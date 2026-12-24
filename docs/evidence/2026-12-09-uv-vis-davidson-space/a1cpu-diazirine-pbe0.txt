@@ -1,0 +1,24 @@
+diazirine pbe0 frozen=0 grid=level3 group=C2v conv=True
+   1   3.9401 eV f=0.0014 B1  HOMO-0->LUMO+0 (B2->A2) w=1.00 <r2>_virt=  10.6
+   2   7.0045 eV f=0.0019 B2  HOMO-0->LUMO+1 (B2->A1) w=0.60 <r2>_virt=  52.9
+   3   7.1919 eV f=0.0000 A2  HOMO-2->LUMO+0 (A1->A2) w=0.99 <r2>_virt=  10.6
+   4   7.2643 eV f=0.0262 B2  HOMO-1->LUMO+0 (B1->A2) w=0.59 <r2>_virt=  10.6
+   5   7.7231 eV f=0.0000 A2  HOMO-0->LUMO+2 (B2->B1) w=0.97 <r2>_virt=  69.7
+   6   7.7536 eV f=0.1095 A1  HOMO-0->LUMO+3 (B2->B2) w=0.98 <r2>_virt=  39.9
+   7   7.8385 eV f=0.0180 B2  HOMO-0->LUMO+4 (B2->A1) w=0.97 <r2>_virt=  52.2
+   8   9.1436 eV f=0.0098 B2  HOMO-0->LUMO+5 (B2->A1) w=0.97 <r2>_virt=  45.8
+   9   9.1438 eV f=0.0274 B1  HOMO-1->LUMO+1 (B1->A1) w=0.98 <r2>_virt=  52.9
+  10   9.4629 eV f=0.0000 A2  HOMO-1->LUMO+3 (B1->B2) w=0.61 <r2>_virt=  39.9
+  11   9.5669 eV f=0.0000 A2  HOMO-0->LUMO+7 (B2->B1) w=0.73 <r2>_virt=  66.4
+diazirine pbe0 frozen=3 grid=ultrafine group=C2v conv=False
+   1   3.9409 eV f=0.0014 B1  HOMO-0->LUMO+0 (B2->A2) w=1.00 <r2>_virt=  10.6
+   2   7.0049 eV f=0.0019 B2  HOMO-0->LUMO+1 (B2->A1) w=0.60 <r2>_virt=  52.9
+   3   7.1934 eV f=0.0000 A2  HOMO-2->LUMO+0 (A1->A2) w=0.99 <r2>_virt=  10.6
+   4   7.2645 eV f=0.0262 B2  HOMO-1->LUMO+0 (B1->A2) w=0.59 <r2>_virt=  10.6
+   5   7.7230 eV f=0.0000 A2  HOMO-0->LUMO+2 (B2->B1) w=0.97 <r2>_virt=  69.7
+   6   7.7538 eV f=0.1096 A1  HOMO-0->LUMO+3 (B2->B2) w=0.98 <r2>_virt=  39.9
+   7   7.8389 eV f=0.0180 B2  HOMO-0->LUMO+4 (B2->A1) w=0.97 <r2>_virt=  52.2
+   8   9.1439 eV f=0.0098 B2  HOMO-0->LUMO+5 (B2->A1) w=0.97 <r2>_virt=  45.8
+   9   9.1441 eV f=0.0273 B1  HOMO-1->LUMO+1 (B1->A1) w=0.98 <r2>_virt=  52.9
+  10   9.4634 eV f=0.0000 A2  HOMO-1->LUMO+3 (B1->B2) w=0.61 <r2>_virt=  39.9
+  11   9.5669 eV f=0.0000 A2  HOMO-0->LUMO+7 (B2->B1) w=0.74 <r2>_virt=  66.4

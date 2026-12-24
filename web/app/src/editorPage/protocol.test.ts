@@ -18,6 +18,8 @@ describe("isEditorMessage", () => {
     [{ type: "qcw:editor-session" }, false],
     [{ type: "qcw:editor-error", message: "the structure has no atoms" }, true],
     [{ type: "qcw:editor-error" }, false],
+    [{ type: "qcw:editor-use-qmmm", setup: "{}" }, true],
+    [{ type: "qcw:editor-use-qmmm" }, false],
     [{ type: "qcw:other" }, false],
     [null, false],
     ["qcw:editor-ready", false],
@@ -56,5 +58,15 @@ describe("scene messages", () => {
     expect(isEditorMessage({ type: "qcw:editor-scene", count: -1 })).toBe(false);
     expect(isEditorMessage({ type: "qcw:editor-use-all", structures: [{ xyz: "1\n\nO 0 0 0\n", name: null, charge: 0 }] })).toBe(true);
     expect(isEditorMessage({ type: "qcw:editor-use-all", structures: [{ name: "x", charge: 0 }] })).toBe(false);
+  });
+});
+
+
+describe("ligand messages", () => {
+  it("accepts a sketched ligand's MOL block and refuses an empty one", async () => {
+    const { isEditorLigandMessage } = await import("./protocol");
+    expect(isEditorLigandMessage({ type: "qcw:editor-ligand", molfile: "x\nM  END\n" })).toBe(true);
+    expect(isEditorLigandMessage({ type: "qcw:editor-ligand", molfile: "" })).toBe(false);
+    expect(isEditorLigandMessage({ type: "qcw:editor-ligand" })).toBe(false);
   });
 });

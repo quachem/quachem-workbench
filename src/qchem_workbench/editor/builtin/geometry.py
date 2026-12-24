@@ -104,3 +104,40 @@ MOVE = CommandSpec(
     "move sele, 0 0 0.5",
     (ArgSpec("atoms", "atoms", "pick atoms or type a selection"),
      ArgSpec("displacement", "vector", "type dx dy dz in Å")), _move)
+
+
+_AXES = {"x": (1.0, 0.0, 0.0), "y": (0.0, 1.0, 0.0), "z": (0.0, 0.0, 1.0)}
+
+
+def axis_value(text: str):
+    """x, y or z, or a direction written as three numbers."""
+    from ..errors import CommandError
+
+    word = text.strip().lower()
+    if word in _AXES:
+        return _AXES[word]
+    try:
+        values = tuple(float(v) for v in word.replace(",", " ").split())
+    except ValueError:
+        values = ()
+    if len(values) != 3:
+        raise CommandError(f'"{text.strip()}" is not an axis: type x, y or z, or three numbers '
+                           "such as 0 0 1")
+    return values
+
+
+def _pivot(state, values):
+    atoms, axis, angle = values
+    s = active_structure(state)
+    turned = g.pivot_atoms(s, atoms, axis_value(axis), angle)
+    return RunResult(with_structure(state, turned),
+                     f"turned {atom_count(len(atoms))} by {angle:.2f}° about their centre")
+
+
+PIVOT = CommandSpec(
+    "pivot", ("piv",), "edit",
+    "Turn atoms as one rigid body about their centre, such as a placed ligand; rotate turns "
+    "about a bond instead.", "pivot <atoms>, <x|y|z or ax ay az>, <degrees>", "pivot ligand, y, 30",
+    (ArgSpec("atoms", "atoms", "pick atoms or type a selection, such as sele or ligand"),
+     ArgSpec("axis", "text", "type x, y or z, or a direction such as 0 0 1"),
+     ArgSpec("angle", "number", "type the angle in degrees")), _pivot)

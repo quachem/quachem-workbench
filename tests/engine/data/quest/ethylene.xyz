@@ -1,0 +1,11 @@
+# From QUESTDB (github.com/pfloos/QUESTDB) at commit dc2ce7b5b26f9763c808cd06d7abd3de06974b6f,
+# geometries/xyz/ethylene.xyz, unchanged below this header. Licensed CC BY-SA 4.0
+# (LICENSE at that commit); Veril et al., WIREs Comput. Mol. Sci. 2021, 11, e1517.
+6
+Ethylene 74-85-1 CC3(Full)/aug-cc-pVTZ
+C  0.00000000 0.66690369 0.00000000
+C  0.00000000 -0.66690369 0.00000000
+H  0.00000000 1.22952147 0.92229027
+H  0.00000000 -1.22952147 0.92229027
+H  0.00000000 1.22952147 -0.92229027
+H  0.00000000 -1.22952147 -0.92229027

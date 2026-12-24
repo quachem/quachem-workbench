@@ -30,7 +30,17 @@ class UvVisRequest(BaseModel):
     max_cycle: int | None = Field(default=None, ge=1)
     grid_level: int | None = Field(default=None, ge=0, le=9)
     solvent: str | None = Field(default=None, min_length=1)
+    validation_symmetry: bool | None = Field(
+        default=None, description="Validation key, used by the validation suite and not "
+        "offered in the interface: true builds the step's molecule with point-group symmetry "
+        "and labels each state with its irreducible representation. The excitation energies "
+        "do not change. On the CPU, PySCF 2.15.1's full TDDFT solver can stop with an error "
+        "when the molecule has symmetry: it does for tetrazine, with a broadcast mismatch in "
+        "pyscf/tdscf/_lr_eig.py. A TDA job of tetrazine with this key runs on the CPU.")
 
+
+VALIDATION_SYMMETRY_SOURCE = ("Validation key: the validation suite asks for state labels "
+                              "(UV-Vis tier B)")
 
 _TD = "PySCF 2.15.1 default"
 UV_VIS_DEFAULTS: dict[str, Default] = {
@@ -170,6 +180,12 @@ def resolve_uv_vis(
             value=solvent.refractive_index ** 2, origin="method", source=SOLVENT_SOURCE,
             provisional=False,
         )
+    # A setting of its own only when a validation job asks for labels, so the resolved settings
+    # of every other job, and the defaults the interface shows, are unchanged.
+    if request.validation_symmetry:
+        settings["validation_symmetry"] = ResolvedSetting(
+            value=True, origin="user", source=VALIDATION_SYMMETRY_SOURCE, provisional=False
+        )
     return settings
 
 
@@ -185,3 +201,32 @@ def uv_vis_defaults() -> dict[str, Default]:
                                "energy axis"),
             "shift_ev": Default(0.0, f"{_DISPLAY_SOURCE}: no shift unless the researcher sets "
                                 "one")}
+
+
+# The fewest Ritz vectors the Davidson solve of a TD calculation follows and expands in each
+# iteration: PySCF 2.15.1's MAX_SPACE_INC (pyscf/tdscf/_lr_eig.py), which the workbench applies
+# on both engines (davidson_space_inc), and which a saved script applies too.
+MIN_SPACE_INC = 20
+SPACE_INC_FACTOR = 2
+
+
+def davidson_space_inc(nstates: int) -> int:
+    """The MAX_SPACE_INC the step gives the engine's Davidson solver for nstates roots: twice the
+    roots, and at least MIN_SPACE_INC. Both engines' solvers follow max(nstates,
+    min(MAX_SPACE_INC, half the vector length)) Ritz vectors (eigh and real_eig in
+    pyscf/tdscf/_lr_eig.py and gpu4pyscf/tdscf/_lr_eig.py). GPU4PySCF 1.9.2 sets MAX_SPACE_INC
+    to None (pyscf/gpu4pyscf pull request 704), so its solver followed only the requested roots,
+    and a root whose Ritz value started above them was never expanded: benzene's bright E1u pair
+    was missing from GPU spectra (docs/evidence/2026-12-09-uv-vis-davidson-space). Twice the
+    roots is a workbench choice, provisional; at ten roots or fewer the value is PySCF's own."""
+    return max(MIN_SPACE_INC, SPACE_INC_FACTOR * nstates)
+
+
+# Provisional: when a reported state does not converge within the step's max_cycle Davidson
+# iterations, the step runs that spin again with RETRY_CYCLE_FACTOR times as many iterations
+# (300 for the default of 100), and if a state still does not converge, once more with
+# RETRY_EXTRA_STATES more roots as well, because a root that will not settle is often close to
+# one just above the computed window. Only the requested states are reported (docs/decisions.md,
+# "Retrying unconverged excited states").
+RETRY_CYCLE_FACTOR = 3
+RETRY_EXTRA_STATES = 5
