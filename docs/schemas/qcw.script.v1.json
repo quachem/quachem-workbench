@@ -28,7 +28,7 @@
       "type": "object"
     },
     "ScriptOut": {
-      "description": "A script job's script, with its input files by size and SHA-256.",
+      "description": "A job's script: a script job's own, with its input files by size and SHA-256, or the\nPySCF script the workbench writes for a finished calculation.",
       "properties": {
         "device": {
           "enum": [
@@ -53,6 +53,15 @@
           "title": "Name",
           "type": "string"
         },
+        "origin": {
+          "description": "submitted: the script the job runs. generated: the plain PySCF script that runs the same calculation as this job, written from the job's result.",
+          "enum": [
+            "submitted",
+            "generated"
+          ],
+          "title": "Origin",
+          "type": "string"
+        },
         "sha256": {
           "title": "Sha256",
           "type": "string"
@@ -62,12 +71,14 @@
           "type": "string"
         },
         "time_limit_minutes": {
+          "description": "The job's time limit; for a generated script, the default of a new script job.",
           "title": "Time Limit Minutes",
           "type": "integer"
         }
       },
       "required": [
         "job_id",
+        "origin",
         "name",
         "text",
         "sha256",
@@ -81,6 +92,18 @@
   },
   "additionalProperties": false,
   "properties": {
+    "path": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Path"
+    },
     "schema": {
       "const": "qcw.script.v1",
       "title": "Schema",

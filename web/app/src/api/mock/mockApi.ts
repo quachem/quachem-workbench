@@ -43,6 +43,10 @@ import { SEED_JOBS, SEED_PROJECTS, SEED_SETS, START } from "./seed";
 export { hillFormula };
 
 const RESULTS = resultsJson as unknown as Record<string, ResultOut>;
+/** Why a job has no PySCF script, as saved_script/__init__.py words it. */
+const STAND_IN_REFUSAL = "the demonstration target wrote stand-in values for this job, and no calculation ran";
+const FAILED_REFUSAL = "the job did not complete, so it has no numbers for a script to repeat";
+const OTHER_ENGINE_REFUSAL = "it combines OpenMM with the workbench's own code for proteins, which a plain PySCF script does not have";
 const DEFAULT_REACTION_CHOICES: ReactionAnnotationsOut = { thermo: "rrho", standard_state: "1atm", wigner: false,
   unit: "kj", updated_at: null };
 const METHODS = methodsJson as unknown as MethodsOut;
@@ -1148,6 +1152,8 @@ export class MockWorkbench implements WorkbenchApi {
     stored.job_id = jobId;
     stored.result.job_id = jobId;
     stored.result.result_id = `r-${jobId}`;
+    // Every result here is a stand-in, which the service does not save as a script (saved_script/).
+    stored.script_refusal = stored.result.status === "completed" ? STAND_IN_REFUSAL : FAILED_REFUSAL;
     // As the service does (api/summary.py): the notes of unvalidated capabilities come last among the warnings.
     stored.summary.warnings = [...stored.summary.warnings, ...job.out.unvalidated.map((u) => u.note)];
     return stored;
@@ -1177,8 +1183,11 @@ export class MockWorkbench implements WorkbenchApi {
     this.ready();
     const job = this.findJob(jobId);
     const script = job.script;
-    if (!script) throw new ApiError(409, `job ${jobId} runs a preset calculation, not a script`);
-    return { job_id: jobId, name: script.name, text: script.text, sha256: script.sha256, device: script.device,
+    if (!script) {
+      const refusal = job.out.kind === "calculation" ? (await this.result(jobId)).script_refusal : OTHER_ENGINE_REFUSAL;
+      throw new ApiError(409, `the workbench cannot save job ${jobId} as a script: ${refusal}`);
+    }
+    return { job_id: jobId, origin: "submitted", name: script.name, text: script.text, sha256: script.sha256, device: script.device,
       time_limit_minutes: script.timeLimitMinutes, inputs: structuredClone(script.inputs) };
   }
 

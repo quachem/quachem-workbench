@@ -88,11 +88,12 @@ The project has verified these steps on Windows 11 with Docker Desktop and an RT
 - Your own PySCF scripts as jobs, written in the New job form or named in a job file, on any target with no network and a read-only job folder, with reported values, output files and full provenance. Every script an agent submits waits for your approval unless you turn that off in the workbench window (docs/guides/script-jobs.md).
 - QM/MM for proteins: prepare a protein from a PDB or mmCIF file (missing atoms, PROPKA protonation, hydrogens and a water layer), then compute a quantum region with DFT in the field of the Amber force field's charges, as a single point or an optimisation, with RCD or Z1 boundary charges. QM/MM is unvalidated (docs/guides/qmmm.md).
 - Exports with a generated methods paragraph, and the provenance of every result.
+- A finished calculation saved as the plain PySCF script that runs it again, to read, change or run as your own script job.
 - A command line with an interactive mode for people and a non-interactive mode (`--actor`, `--no-input` or `--json`) for agents and scripts.
 
 ## Roadmap
 
-- **Planned:** validation of the UV-Vis spectra, saving a job as a PySCF script, the NMR validation tiers, then transition-state searches for reaction barriers, the validation of QM/MM against published results, selecting the quantum region in the 3D editor, plus an installer that needs no source checkout and a chemist's review of every default.
+- **Planned:** validation of the UV-Vis spectra, the NMR validation tiers, then transition-state searches for reaction barriers, the validation of QM/MM against published results, selecting the quantum region in the 3D editor, plus an installer that needs no source checkout and a chemist's review of every default.
 - **Later:** molecular dynamics, docking, other protein calculations and larger molecules, in an order that chemists' feedback will set.
 
 The [roadmap](https://quachem.org/roadmap/) has the details and what has changed on the main branch since the latest release.

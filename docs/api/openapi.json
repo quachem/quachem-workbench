@@ -11137,6 +11137,18 @@
           "result": {
             "$ref": "#/components/schemas/Result"
           },
+          "script_refusal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the workbench cannot save this job as a PySCF script (GET /jobs/{job_id}/script), or null when it can.",
+            "title": "Script Refusal"
+          },
           "summary": {
             "$ref": "#/components/schemas/ResultSummary"
           }
@@ -11144,6 +11156,7 @@
         "required": [
           "job_id",
           "summary",
+          "script_refusal",
           "result"
         ],
         "title": "ResultOut",
@@ -11903,7 +11916,7 @@
         "type": "object"
       },
       "ScriptOut": {
-        "description": "A script job's script, with its input files by size and SHA-256.",
+        "description": "A job's script: a script job's own, with its input files by size and SHA-256, or the\nPySCF script the workbench writes for a finished calculation.",
         "properties": {
           "device": {
             "enum": [
@@ -11928,6 +11941,15 @@
             "title": "Name",
             "type": "string"
           },
+          "origin": {
+            "description": "submitted: the script the job runs. generated: the plain PySCF script that runs the same calculation as this job, written from the job's result.",
+            "enum": [
+              "submitted",
+              "generated"
+            ],
+            "title": "Origin",
+            "type": "string"
+          },
           "sha256": {
             "title": "Sha256",
             "type": "string"
@@ -11937,12 +11959,14 @@
             "type": "string"
           },
           "time_limit_minutes": {
+            "description": "The job's time limit; for a generated script, the default of a new script job.",
             "title": "Time Limit Minutes",
             "type": "integer"
           }
         },
         "required": [
           "job_id",
+          "origin",
           "name",
           "text",
           "sha256",
@@ -22780,7 +22804,7 @@
     },
     "/api/v1/jobs/{job_id}/paper": {
       "get": {
-        "description": "A finished job as one ZIP for a paper: the structure (XYZ), the summary (text), the full\nresult (JSON), the frequencies scaled by the factor the IR tab starts with (CSV), the measured\npeaks saved with it (JSON), the UV-Vis spectrum broadened with the saved width and shift and\nthe excited states (CSV, when the UV-Vis step finished with states), the measured UV-Vis bands\nsaved with it (JSON), METHODS.md with the methods paragraph and its numbered references, and\nREADME.txt, which says what each file holds. For a script job the ZIP holds one folder with\nthe script, its input files, its structure, the output files its result lists, its log, its\nresult (JSON) and README.txt with the label \"Computed by your script\", the job's notes, the\nmethods sentence and a docker run line for the same engine image; an output file is read\nonly while its size and SHA-256 match the result's record, and never through a link. 409 for\na job without a completed result, an output file that is missing or changed, or a ZIP above\n200 MB.",
+        "description": "A finished job as one ZIP for a paper: the structure (XYZ), the summary (text), the full\nresult (JSON), the frequencies scaled by the factor the IR tab starts with (CSV), the measured\npeaks saved with it (JSON), the PySCF script that runs the same calculation when the\nworkbench can write one, the UV-Vis spectrum broadened with the saved width and shift and\nthe excited states (CSV, when the UV-Vis step finished with states), the measured UV-Vis bands\nsaved with it (JSON), METHODS.md with the methods paragraph and its numbered references, and\nREADME.txt, which says what each file holds. For a script job the ZIP holds one folder with\nthe script, its input files, its structure, the output files its result lists, its log, its\nresult (JSON) and README.txt with the label \"Computed by your script\", the job's notes, the\nmethods sentence and a docker run line for the same engine image; an output file is read\nonly while its size and SHA-256 match the result's record, and never through a link. 409 for\na job without a completed result, an output file that is missing or changed, or a ZIP above\n200 MB.",
         "operationId": "job_paper",
         "parameters": [
           {
@@ -24277,7 +24301,7 @@
     },
     "/api/v1/jobs/{job_id}/script": {
       "get": {
-        "description": "A script job's script as the job runs it, with its device, its time limit and its input\nfiles by size and SHA-256. 409 for a calculation.",
+        "description": "A script job's script as the job runs it, with its device, its time limit and its input\nfiles by size and SHA-256 (origin submitted). For a finished calculation, the plain PySCF\nscript that runs the same calculation (origin generated), which a new script job can run.\n409 with the reason for a calculation that has not finished, that failed, or whose numbers\na script would not repeat, such as a QM/MM job.",
         "operationId": "job_script",
         "parameters": [
           {

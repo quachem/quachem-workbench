@@ -46,6 +46,17 @@ The job page shows the reported energies, structures and values, and lists every
 
 Four templates are made from the presets: single point, optimisation, optimisation with frequencies, and UV-Vis. The form lists them, and `qcw scripts templates --json` lists them on the command line; `qcw scripts templates --write single-point --out single_point.py` writes one. Their methods are examples for you to change, not workbench defaults. Each template's header says which checks of the preset job it leaves out.
 
+## Start from a finished job
+
+The workbench can save a finished calculation as the plain PySCF script that runs it again. On the job's page, open the Export tab. Under "PySCF script" you can read the script, download it, or choose "Open as a script job", which opens New job with the script in the editor. From the command line, `qcw jobs script JOB_ID --out run.py` writes it. The download for a paper includes it too.
+
+- Every setting the job used is on its own line, with a comment that says what it is and whether you set it, the workbench did, or the method defines it.
+- The header names the job, the package versions it ran with, the packages the script needs, and anything the script does differently from the job.
+- The script holds the job's structure, so it needs no molecule, and it uses no part of the workbench. You can run it anywhere those packages are installed.
+- It prints its numbers under "=== Results ===". As a script job, they are in the Log tab. Report them with `qcw_script` to see them under Reported values.
+
+The workbench does not save a job that failed, a QM/MM job, a scan with a point that did not converge, or a job whose core potentials plain PySCF cannot load by name. The Export tab and the command give the reason.
+
 ## Limits
 
 - No network inside the container, whatever the target's settings say. A script gets its data as input files.

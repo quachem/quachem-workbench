@@ -173,8 +173,11 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
               approval=(ApprovalWait | None, None)),
     # annotations: the researcher's IR data saved with the job (GET /jobs/{job_id}/ir-annotations),
     # null with annotations_problem saying why when the saved file cannot be read.
+    # script_refusal: why qcw jobs script cannot save the job, or null when it can. A service that
+    # was started before an upgrade does not send it.
     _document("qcw.result.v1", kind=(Literal["calculation"], "calculation"),
               job_id=(str, ...), summary=(dict[str, Any], ...),
+              script_refusal=(str | None, None),
               result=(dict[str, Any], ...), annotations=(IrAnnotations | None, ...),
               annotations_problem=(str | None, None)),
     # A script job's result (GET /jobs/{job_id}/result with kind "script"): result is the
@@ -202,7 +205,8 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
               files=(list[OutputFileOut], ...),
               trust_label=(Literal["Computed by your script"], ...),
               unvalidated_notes=(list[str], ...)),
-    _document("qcw.script.v1", script=(ScriptOut, ...)),
+    # path is the file --out wrote, or null when the script was printed.
+    _document("qcw.script.v1", script=(ScriptOut, ...), path=(str | None, None)),
     _document("qcw.job-script.v1", job_script=(JobScriptOut, ...)),
     # The starter templates; with --write, written names the file the chosen one went to.
     _document("qcw.templates.v1", templates=(list[ScriptTemplateOut], ...),

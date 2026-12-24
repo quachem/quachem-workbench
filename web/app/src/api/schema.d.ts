@@ -889,7 +889,8 @@ export interface paths {
          * Job Paper
          * @description A finished job as one ZIP for a paper: the structure (XYZ), the summary (text), the full
          *     result (JSON), the frequencies scaled by the factor the IR tab starts with (CSV), the measured
-         *     peaks saved with it (JSON), the UV-Vis spectrum broadened with the saved width and shift and
+         *     peaks saved with it (JSON), the PySCF script that runs the same calculation when the
+         *     workbench can write one, the UV-Vis spectrum broadened with the saved width and shift and
          *     the excited states (CSV, when the UV-Vis step finished with states), the measured UV-Vis bands
          *     saved with it (JSON), METHODS.md with the methods paragraph and its numbered references, and
          *     README.txt, which says what each file holds. For a script job the ZIP holds one folder with
@@ -1081,7 +1082,10 @@ export interface paths {
         /**
          * Job Script
          * @description A script job's script as the job runs it, with its device, its time limit and its input
-         *     files by size and SHA-256. 409 for a calculation.
+         *     files by size and SHA-256 (origin submitted). For a finished calculation, the plain PySCF
+         *     script that runs the same calculation (origin generated), which a new script job can run.
+         *     409 with the reason for a calculation that has not finished, that failed, or whose numbers
+         *     a script would not repeat, such as a QM/MM job.
          */
         get: operations["job_script"];
         put?: never;
@@ -6737,6 +6741,11 @@ export interface components {
              */
             kind: "calculation";
             result: components["schemas"]["Result"];
+            /**
+             * Script Refusal
+             * @description Why the workbench cannot save this job as a PySCF script (GET /jobs/{job_id}/script), or null when it can.
+             */
+            script_refusal: string | null;
             summary: components["schemas"]["ResultSummary"];
         };
         /**
@@ -7037,7 +7046,8 @@ export interface components {
         };
         /**
          * ScriptOut
-         * @description A script job's script, with its input files by size and SHA-256.
+         * @description A job's script: a script job's own, with its input files by size and SHA-256, or the
+         *     PySCF script the workbench writes for a finished calculation.
          */
         ScriptOut: {
             /**
@@ -7051,11 +7061,20 @@ export interface components {
             job_id: string;
             /** Name */
             name: string;
+            /**
+             * Origin
+             * @description submitted: the script the job runs. generated: the plain PySCF script that runs the same calculation as this job, written from the job's result.
+             * @enum {string}
+             */
+            origin: "submitted" | "generated";
             /** Sha256 */
             sha256: string;
             /** Text */
             text: string;
-            /** Time Limit Minutes */
+            /**
+             * Time Limit Minutes
+             * @description The job's time limit; for a generated script, the default of a new script job.
+             */
             time_limit_minutes: number;
         };
         /** ScriptProvenance */

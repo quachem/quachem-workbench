@@ -8,9 +8,12 @@ export function handSystemToNewJob(system: ProteinSystem): void {
   handed = system;
 }
 
-/** The system handed to New job, or null; taking it clears it. */
-export function takeHandedSystem(): ProteinSystem | null {
-  const system = handed;
+/** The system handed to New job, or null. Reading it changes nothing: React can start to render New job and
+ *  drop that render, so the form clears the system only once it is on the page. */
+export function handedSystem(): ProteinSystem | null {
+  return handed;
+}
+
+export function clearHandedSystem(): void {
   handed = null;
-  return system;
 }

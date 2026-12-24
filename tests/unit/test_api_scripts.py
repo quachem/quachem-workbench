@@ -383,10 +383,10 @@ def test_a_failed_script_job_has_no_download_for_a_paper(api_env):
 
 # The script ----------------------------------------------------------------------------------
 
-def test_a_calculation_job_has_no_script(api_env):
+def test_a_calculation_that_has_not_finished_has_no_script(api_env):
     job_id = api_env.submit(1)["jobs"][0]["job_id"]
     r = _get(api_env, f"/jobs/{job_id}/script")
-    assert r.status_code == 409 and "calculation" in r.json()["detail"]
+    assert r.status_code == 409 and "has no result" in r.json()["detail"]
 
 
 def test_the_script_of_an_unknown_job_is_404(api_env):

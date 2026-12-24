@@ -627,7 +627,8 @@ EXAMPLES = [
                         "files": [{"path": "plots/scan.csv", "bytes": 4,
                                    "sha256": "f" * 64},
                                   {"path": "script.log", "bytes": 18, "sha256": "e" * 64}]}),
-    ("ScriptOut", {"job_id": JOB["job_id"], "name": "run.py", "text": "print(1)\n",
+    ("ScriptOut", {"job_id": JOB["job_id"], "origin": "submitted", "name": "run.py",
+                   "text": "print(1)\n",
                    "sha256": "c" * 64, "device": "gpu", "time_limit_minutes": 60,
                    "inputs": [{"name": "a.csv", "bytes": 4, "sha256": "d" * 64}]}),
     ("SubmissionOut", {"jobs": [JOB], "set_id": JOB["set_id"],
@@ -770,7 +771,7 @@ def test_a_result_document_is_valid_under_its_published_schema(document, complet
         citations=[{"key": "pyscf-2020", "short": "Sun et al., 2020",
                     "full": "Q. Sun et al., J. Chem. Phys. 153, 024109 (2020)."}],
         stand_in=False, ground_state_kept=False)
-    out = models.ResultOut(job_id=completed_result.job_id, summary=summary,
+    out = models.ResultOut(job_id=completed_result.job_id, summary=summary, script_refusal=None,
                            result=completed_result).model_dump(mode="json")
     assert out["result"]["vibrations"]["is_minimum"] is True
     assert out["summary"]["citations"][0]["short"] == "Sun et al., 2020"
