@@ -16,11 +16,11 @@ import { isStub } from "../chem/stub";
 import { OptimisationSteps } from "../results/OptimisationSteps";
 import { SpectrumView } from "../results/SpectrumView";
 import { UvVisView } from "../results/UvVisView";
-import { TsView } from "../results/TsView";
-import { ScanView } from "../results/ScanView";
 
 // The NMR view loads with its tab, so a job page without shifts does not carry it (NMR plan, interface budget).
 const NmrView = lazy(() => import("../results/NmrView").then((m) => ({ default: m.NmrView })));
+const TsView = lazy(() => import("../results/TsView").then((m) => ({ default: m.TsView })));
+const ScanView = lazy(() => import("../results/ScanView").then((m) => ({ default: m.ScanView })));
 import { ScriptResultView, TrustLabel } from "../results/ScriptResultView";
 import { PreparationResultView, QmmmResultView } from "../results/ProteinResultViews";
 import { ScriptReview } from "../ui/ScriptReview";
@@ -117,9 +117,6 @@ export function JobScreen({ jobId }: { jobId: string }) {
     enabled: j?.state === "finished" && j.result_available && j.kind === "qmmm" });
   const preparation = useQuery({ queryKey: ["result", jobId, "prepare-protein"], queryFn: () => api.preparationResult(jobId),
     enabled: j?.state === "finished" && j.result_available && j.kind === "prepare-protein" });
-  // A transition state in a reaction set has its IRC ends compared on the set's page.
-  const set = useQuery({ queryKey: ["set", j?.set_id], queryFn: () => api.set(j!.set_id!),
-    enabled: !!j?.set_id && j.task === "ts" });
   const cancel = useMutation({ mutationFn: () => api.cancel(jobId) });
   const rerun = useMutation({ mutationFn: () => api.rerun(jobId),
     onSuccess: (out) => void navigate({ to: "/jobs/$jobId", params: { jobId: out.jobs[0]!.job_id } }) });
@@ -208,8 +205,8 @@ export function JobScreen({ jobId }: { jobId: string }) {
             {isStub(out) && <StubNotice />}
             <div role="tabpanel" id={`panel-${shown}`} aria-labelledby={`tab-${shown}`}>
               {shown === "summary" && <><ResultSummaryPanel out={out} onShowMode={out.result.vibrations ? showModes : undefined} /><OptimisationSteps result={out.result} /></>}
-              {shown === "ts" && <TsView out={out} inReactionSet={set.data?.set_kind === "reaction"} />}
-              {shown === "scan" && <ScanView job={j} out={out} />}
+              {shown === "ts" && <Suspense fallback={<p>Loading the transition state...</p>}><TsView job={j} out={out} /></Suspense>}
+              {shown === "scan" && <Suspense fallback={<p>Loading the scan...</p>}><ScanView job={j} out={out} /></Suspense>}
               {shown === "structure" && <StructurePanel job={j} out={out} />}
               {shown === "spectrum" && <SpectrumView job={j} out={out} highlightModes={highlightModes} />}
               {shown === "uvvis" && <UvVisView job={j} out={out} />}

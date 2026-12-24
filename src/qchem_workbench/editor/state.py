@@ -25,6 +25,9 @@ class EditorState:
     active: int = 0
     # 0-based indices into the active structure, ascending.
     selection: tuple[int, ...] = ()
+    # The atoms of the marked reaction coordinate in order, 0-based in the active structure: two for
+    # a distance, three for an angle, four for a dihedral (builtin/reaction.py). None without one.
+    reaction_coordinate: tuple[int, ...] | None = None
 
 
 # A scene holds at most this many structures (docs/decisions.md, "Editor limits").
@@ -63,12 +66,23 @@ def active_structure(state: EditorState) -> Structure:
     return state.entries[state.active].structure
 
 
+def _keeps_atoms(before: Structure, after: Structure) -> bool:
+    """True when every atom of `before` has the same index in `after`: the edit moved atoms,
+    changed elements or added atoms at the end. Deleting atoms renumbers the ones after them."""
+    n = len(before.elements)
+    return len(after.elements) >= n and (
+        tuple(after.elements[:n]) == tuple(before.elements)
+        or tuple(after.coordinates[:n]) == tuple(before.coordinates))
+
+
 def with_structure(state: EditorState, structure: Structure, selection=None) -> EditorState:
     """The state with the active structure replaced. Selected atoms that no longer exist are
-    dropped. A structure whose formula the edit changed is named by its new formula, because the
+    dropped, and an edit that removes or renumbers atoms clears the marked reaction coordinate.
+    A structure whose formula the edit changed is named by its new formula, because the
     name it had (ethanol, say) no longer describes it, unless the researcher chose the name
     (Structure.name_chosen), which is kept."""
-    before = active_structure(state).elements
+    old = active_structure(state)
+    before = old.elements
     if (structure.elements and not structure.name_chosen
             and hill_formula(structure.elements) != hill_formula(before)):
         structure = structure.renamed(hill_formula(structure.elements))
@@ -76,7 +90,9 @@ def with_structure(state: EditorState, structure: Structure, selection=None) -> 
                     for i, e in enumerate(state.entries))
     kept = tuple(i for i in (state.selection if selection is None else selection)
                  if i < len(structure.elements))
-    return replace(state, entries=entries, selection=tuple(sorted(set(kept))))
+    marked = state.reaction_coordinate if _keeps_atoms(old, structure) else None
+    return replace(state, entries=entries, selection=tuple(sorted(set(kept))),
+                   reaction_coordinate=marked)
 
 
 def with_selection(state: EditorState, selection) -> EditorState:

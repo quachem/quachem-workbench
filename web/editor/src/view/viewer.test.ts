@@ -2,6 +2,7 @@
 // three.js itself.
 import * as THREE from "three";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { dashes } from "./instanced";
 import { MoleculeViewer, type Drawing, type ViewState } from "./viewer";
 
 vi.mock("three", async (original) => {
@@ -78,6 +79,22 @@ describe("MoleculeViewer", () => {
     // A sphere, a cylinder and a torus; the atom and bond material, the halo and the ring.
     expect([geometries.size, materials.size]).toEqual([3, 3]);
     viewer.dispose();
+  });
+
+  it("draws a dashed line through the marked atoms, and none without a mark", () => {
+    const viewer = new MoleculeViewer(document.createElement("div"), DRAWING);
+    // Water has one mesh of bonds in the shared cylinder; the dashes are a second one.
+    const cylinders = () => meshes(viewer).filter((m): m is THREE.InstancedMesh => m instanceof THREE.InstancedMesh && m.geometry instanceof THREE.CylinderGeometry).map((m) => m.count);
+    viewer.show(WATER, { focus: null, coordinate: [1, 0, 2] });
+    // Each O-H is 0.9578 Å long: five dashes of 0.12 Å, one every 0.2 Å.
+    expect(cylinders()).toEqual([2, 10]);
+    viewer.show(WATER, { focus: null, coordinate: null });
+    expect(cylinders()).toEqual([2]);
+    viewer.dispose();
+  });
+
+  it("places the dashes from the first point and ends the last one at the second", () => {
+    expect(dashes([[0, 0, 0], [0, 0, 1]], 0.5, 0.25)).toEqual([[[0, 0, 0], [0, 0, 0.5]], [[0, 0, 0.75], [0, 0, 1]]]);
   });
 
   it("test_pick_returns_atom_from_instance_id", () => {

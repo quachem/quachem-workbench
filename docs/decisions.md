@@ -449,6 +449,10 @@ The literal values are in `tests/fixtures/barrier-arithmetic.json`.
 
 A barrier comes only from members at one level of theory: each member's method, basis set, grid level (except between Hartree-Fock jobs, which use no grid) and density fitting must equal the transition state's, and the table names the job and the setting otherwise. The transition state must be a first-order saddle point. The H and G rows appear only when every member has thermochemistry at the same temperature and pressure. A unimolecular direction gives a rate in s⁻¹ with a half-life; a bimolecular direction gives a rate in L mol⁻¹ s⁻¹ only in the 1 mol/L standard state. The table says that the IRC connects the transition state to the reactants and products only when both optimised ends match them by bonding (`core/reaction_sets.py`); without an IRC or a product it says what was not checked.
 
+A reaction set can also be assembled from finished jobs of one project (`POST /sets/reaction/from-jobs`, `qcw sets reaction-create`). The jobs keep the job set they were submitted in, so one job can be in several reaction sets: the set record lists its members, and the index finds them through its `reaction_members` table. The service refuses to make a set that has no barrier, with the reason the barrier table gives.
+
+The browser computes no barrier of its own. The set page shows the service's barrier table in the unit the researcher chooses, and its CSV holds the same rows.
+
 ### NMR step: engine settings
 
 The NMR step runs its own SCF with the job's SCF settings and the step's grid, then the engines' GIAO shielding code: pyscf-properties (`pyscf.prop.nmr`, commit 4eee5a43) on the CPU and GPU4PySCF 1.9.2 (`gpu4pyscf.properties.shielding.eval_shielding`) on the GPU (`runner/nmr.py`). Neither engine reports whether its coupled-perturbed equations converged. pyscf-properties' `solve_mo1` returns the first-order orbitals of `pyscf.scf.cphf.solve` without a convergence flag, with `max_cycle_cphf = 20` and `conv_tol = 1e-9` set on the NMR object, and GPU4PySCF calls `cphf.solve(..., max_cycle=20, tol=1e-10)` with fixed values (read from the engine image's sources on 2026-12-22). The result therefore records `cphf_converged = None` with the settings the engine used, every result with shieldings carries the warning "The engine does not report whether the shielding calculation's coupled-perturbed equations converged.", and the `nmr_not_converged` failure reason is reserved for an engine that reports it. This is a documented limit.
@@ -716,6 +720,10 @@ The smaller side moves, as in ChimeraX's `bond length`, and a bond in a ring is 
 #### Selection language
 
 The editor uses PyMOL's [selection algebra](https://pymolwiki.org/index.php/Selection_Algebra), with a 1-based `index` and weak priority for "by" operators, so `bm. a or b` means `bm. (a or b)`. On a structure with residues, `resn`, `resi` (with ranges and insertion codes), `chain`, `name` and `byres` select by residue; `segi` and `model` are refused, because the editor's structures carry neither.
+
+#### The marked reaction coordinate
+
+`reaction_coordinate` (`rc`) marks two, three or four atoms as a distance, an angle or a dihedral, and `clear_reaction_coordinate` (`rcclear`) removes the mark. The mark changes no structure, so the session neither logs nor undoes it. An edit that removes or renumbers atoms clears it. A scan started from the mark begins at its current value: a distance over the next 1.0 Å in 11 points, an angle from 30° below to 30° above in 13 points, a dihedral through a full turn in 12 points of 30°. These ranges are display defaults chosen for this project and are provisional.
 
 #### Hotkeys
 

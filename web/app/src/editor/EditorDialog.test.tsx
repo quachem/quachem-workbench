@@ -105,6 +105,35 @@ describe("the 3D editor dialog", () => {
       start: { record: OXYGEN, charge: 0 } });
   });
 
+  it("hands the structure over as a transition-state guess when the researcher chooses that", () => {
+    const onUse = vi.fn();
+    withApi(<EditorDialog open={{ structures: [] }} onUse={onUse} onClose={() => {}} />);
+    const frame = screen.getByTitle("3D editor") as HTMLIFrameElement;
+    const post = vi.spyOn(frame.contentWindow!, "postMessage");
+    send(frame.contentWindow, { type: "qcw:editor-session", session_id: "editor-session-1" });
+    act(() => { screen.getByRole("button", { name: "Use as transition-state guess" }).click(); });
+    expect(post.mock.calls.at(-1)).toEqual([{ type: "qcw:editor-export", purpose: "ts-guess" }, location.origin]);
+    send(frame.contentWindow, { type: "qcw:editor-use", molecule: { charge: 0 }, xyz: "1\n\nO 0 0 0\n", log: "", name: null, ...START, purpose: "ts-guess" });
+    expect(onUse.mock.calls[0]![0].purpose).toEqual({ task: "ts" });
+  });
+
+  it("offers a scan only while a coordinate is marked, and hands the coordinate to the form", () => {
+    const onUse = vi.fn();
+    withApi(<EditorDialog open={{ structures: [] }} onUse={onUse} onClose={() => {}} />);
+    const frame = screen.getByTitle("3D editor") as HTMLIFrameElement;
+    send(frame.contentWindow, { type: "qcw:editor-session", session_id: "editor-session-1" });
+    const scan = screen.getByRole("button", { name: "Scan this coordinate" }) as HTMLButtonElement;
+    expect(scan.disabled).toBe(true);
+    const coordinate = { kind: "distance", atoms: [1, 3], value: 1.065 };
+    send(frame.contentWindow, { type: "qcw:editor-coordinate", coordinate });
+    expect(screen.getByText("Marked reaction coordinate: distance 1-3, 1.065 Å.")).toBeTruthy();
+    act(() => { scan.click(); });
+    send(frame.contentWindow, { type: "qcw:editor-use", molecule: { charge: 0 }, xyz: "1\n\nO 0 0 0\n", log: "", name: null, ...START, purpose: "scan", coordinate });
+    expect(onUse.mock.calls[0]![0].purpose).toEqual({ task: "scan", coordinate });
+    send(frame.contentWindow, { type: "qcw:editor-coordinate", coordinate: null });
+    expect(scan.disabled).toBe(true);
+  });
+
   it("hands the charge the researcher set in the editor to the form", () => {
     const onUse = vi.fn();
     withApi(<EditorDialog open={{ structures: [] }} onUse={onUse} onClose={() => {}} />);

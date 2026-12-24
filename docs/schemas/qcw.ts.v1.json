@@ -188,6 +188,24 @@
       "title": "OptimisationStep",
       "type": "object"
     },
+    "ReactionSetRef": {
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "set_id": {
+          "title": "Set Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "set_id",
+        "name"
+      ],
+      "title": "ReactionSetRef",
+      "type": "object"
+    },
     "TsOut": {
       "description": "A ts job's saddle point, its search and its IRC.",
       "properties": {
@@ -247,6 +265,14 @@
           "description": "Why the structure is not a transition state.",
           "title": "Message"
         },
+        "reaction_sets": {
+          "description": "The reaction sets the job belongs to, whose barrier tables compare its IRC ends.",
+          "items": {
+            "$ref": "#/$defs/ReactionSetRef"
+          },
+          "title": "Reaction Sets",
+          "type": "array"
+        },
         "standalone_note": {
           "anyOf": [
             {
@@ -292,7 +318,8 @@
         "trajectory",
         "converged",
         "irc",
-        "standalone_note"
+        "standalone_note",
+        "reaction_sets"
       ],
       "title": "TsOut",
       "type": "object"

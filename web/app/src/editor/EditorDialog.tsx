@@ -14,12 +14,13 @@
 // discarded, the dialog closes the sessions with a keepalive request; when the browser keeps the
 // page in its back-forward cache, the sessions stay open, so the editor works again when the
 // researcher comes back.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { EditorSessionIn } from "@qcw/editor";
 import { Hint } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
 import { useApi } from "../app/api-context";
-import { isEditorMessage, type EditorExportMessage, type EditorLigandMessage, type EditorOpenMessage, type SceneStructure, type StructureRecord } from "../editorPage/protocol";
+import { isEditorMessage, type EditorExportMessage, type EditorLigandMessage, type EditorOpenMessage, type MarkedCoordinate, type SceneStructure, type StructureRecord } from "../editorPage/protocol";
+import type { Purpose } from "../submit/handoff";
 import { SketchDialog } from "../submit/SketchDialog";
 import { Marking } from "../ui/Badges";
 import { Dialog } from "../ui/Dialog";
@@ -35,6 +36,8 @@ export interface EditedStructure {
   start: { record: StructureRecord; charge: number };
   /** True when the structure holds a metal, so the form shows "Metals are unvalidated. Please check your work." */
   hasMetal?: boolean;
+  /** What the structure is for, when the researcher chose Use as transition-state guess or Scan this coordinate. */
+  purpose?: Purpose;
 }
 
 const LOAD_TIMEOUT_MS = 15_000;
@@ -54,6 +57,7 @@ export function EditorDialog({ open, onUse, onUseAll, onUseSetup, onClose }: { o
    *  the setup file (QmmmSetup JSON) of the region chosen with qmregion. */
   onUseSetup?: (setup: string) => void; onClose: () => void }) {
   const api = useApi();
+  const markId = useId();
   const frame = useRef<HTMLIFrameElement>(null);
   // What the dialog opens, as it was when the dialog opened; a host that renders a new object
   // with the same content does not open another session.
@@ -67,6 +71,8 @@ export function EditorDialog({ open, onUse, onUseAll, onUseSetup, onClose }: { o
   const [showing, setShowing] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [sceneCount, setSceneCount] = useState(1);
+  // The reaction coordinate marked in the editor, which Scan this coordinate hands over.
+  const [marked, setMarked] = useState<MarkedCoordinate | null>(null);
   const [sketching, setSketching] = useState(false);
   // A sketched ligand goes to the editor, which adds it near the selection.
   const sendLigand = (molfile: string) => {
@@ -85,7 +91,7 @@ export function EditorDialog({ open, onUse, onUseAll, onUseSetup, onClose }: { o
     exportTimer.current = null;
   };
   useEffect(() => stopExportTimer, []);
-  const exportStructure = (what: "structure" | "all" | "qmmm" = "structure") => {
+  const exportStructure = (what: "structure" | "all" | "qmmm" | "ts-guess" | "scan" = "structure") => {
     const own = frame.current?.contentWindow;
     if (!own) return;
     setProblem(null);
@@ -98,7 +104,7 @@ export function EditorDialog({ open, onUse, onUseAll, onUseSetup, onClose }: { o
       setExporting(false);
       setProblem(what === "qmmm" ? EXPORT_TIMEOUT_MESSAGE.replaceAll("structure", "quantum region") : EXPORT_TIMEOUT_MESSAGE);
     }, EXPORT_TIMEOUT_MS);
-    const message: EditorExportMessage = { type: "qcw:editor-export", ...(what === "all" ? { all: true } : what === "qmmm" ? { qmmm: true } : {}) };
+    const message: EditorExportMessage = { type: "qcw:editor-export", ...(what === "all" ? { all: true } : what === "qmmm" ? { qmmm: true } : what === "structure" ? {} : { purpose: what }) };
     own.postMessage(message, location.origin);
   };
   useEffect(() => {
@@ -162,6 +168,8 @@ export function EditorDialog({ open, onUse, onUseAll, onUseSetup, onClose }: { o
         setShowing(true);
       } else if (data.type === "qcw:editor-scene") {
         setSceneCount(data.count);
+      } else if (data.type === "qcw:editor-coordinate") {
+        setMarked(data.coordinate);
       } else if (data.type === "qcw:editor-use-all") {
         if (!exportPending.current) return;
         exportPending.current = false;
@@ -188,7 +196,9 @@ export function EditorDialog({ open, onUse, onUseAll, onUseSetup, onClose }: { o
         setExporting(false);
         setProblem(null);
         onUse?.({ xyz: data.xyz, log: data.log, name: data.name, charge: data.molecule.charge ?? 0,
-          start: { record: data.start, charge: data.start_charge }, ...(data.has_metal ? { hasMetal: true } : {}) });
+          start: { record: data.start, charge: data.start_charge }, ...(data.has_metal ? { hasMetal: true } : {}),
+          ...(data.purpose === "ts-guess" ? { purpose: { task: "ts" } } : data.purpose === "scan" && data.coordinate
+            ? { purpose: { task: "scan", coordinate: data.coordinate } } : {}) });
       }
     };
     window.addEventListener("message", listen);
@@ -208,6 +218,11 @@ export function EditorDialog({ open, onUse, onUseAll, onUseSetup, onClose }: { o
         {onUseSetup
           ? <Button type="button" disabled={!showing || exporting} onClick={() => exportStructure("qmmm")}>Use this quantum region</Button>
           : <Button type="button" disabled={!showing || exporting} onClick={() => exportStructure()}>Use this structure</Button>}
+        {!onUseSetup && <>
+          <Button type="button" variant="outline" disabled={!showing || exporting} onClick={() => exportStructure("ts-guess")}>Use as transition-state guess</Button>
+          <Button type="button" variant="outline" disabled={!showing || exporting || !marked} aria-describedby={markId}
+            title={marked ? undefined : "Mark the coordinate with the reaction_coordinate command first."} onClick={() => exportStructure("scan")}>Scan this coordinate</Button>
+        </>}
         {onUseAll && sceneCount > 1 && (
           <Button type="button" variant="outline" disabled={!showing || exporting} onClick={() => exportStructure("all")}>Use all {sceneCount} structures</Button>
         )}
@@ -221,6 +236,9 @@ export function EditorDialog({ open, onUse, onUseAll, onUseSetup, onClose }: { o
           in the job's provenance. Type help in the editor's command line for the list of commands.</Hint>}
         <iframe ref={frame} title="3D editor" src="editor.html"
           className="block h-[70vh] w-full rounded-md border border-input bg-surface group-data-[maximised=true]/editor:h-auto group-data-[maximised=true]/editor:min-h-0 group-data-[maximised=true]/editor:flex-1" />
+        {!onUseSetup && <Hint id={markId} className="mt-2" role="status">{marked
+          ? `Marked reaction coordinate: ${marked.kind} ${marked.atoms.join("-")}, ${marked.kind === "distance" ? `${marked.value.toFixed(3)} Å` : `${marked.value.toFixed(1)}°`}.`
+          : <>To scan a bond length, angle or dihedral, mark its atoms with <code>reaction_coordinate</code>, for example <code className="whitespace-nowrap">rc 1, 3</code>.</>}</Hint>}
         {!ready && !problem && <p role="status" className="mt-2">Loading the 3D editor...</p>}
         {ready && !showing && !problem && <p role="status" className="mt-2">Opening the structure...</p>}
         {problem && <Marking as="p" tone="warning" role="alert">{problem}</Marking>}

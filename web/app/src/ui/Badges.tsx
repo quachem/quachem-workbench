@@ -34,7 +34,7 @@ export function StatusBadge({ tone, title, icon, children, "data-testid": testId
 }) {
   return (
     <Badge data-tone={tone} data-testid={testId} title={title}
-      className={cn("h-[22px] gap-1.5 rounded-full border-transparent px-2.5 text-xs font-medium ring-1 ring-current/15 ring-inset", toneVariants({ tone }))}>
+      className={cn("h-[22px] gap-1.5 rounded-full border-transparent max-sm:h-auto max-sm:rounded-xl max-sm:min-h-[22px] max-sm:shrink max-sm:whitespace-normal px-2.5 text-xs font-medium ring-1 ring-current/15 ring-inset", toneVariants({ tone }))}>
       {icon ?? <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />}{children}
     </Badge>
   );

@@ -31,7 +31,7 @@ test("edit water in the 3D editor from New job, use it, and run it with its edit
   expect(((await xyz.inputValue()).match(/^ *(O|H) /gm) ?? []).length).toBe(3);
   await expect(page.getByText("Edited in the 3D editor (1 command).")).toBeVisible();
 
-  await expect(page.getByRole("combobox", { name: "Target", exact: true })).toHaveValue("stub");
+  await expect(page.getByRole("combobox", { name: "Target", exact: true })).toContainText("stub");
   await page.getByRole("button", { name: "Submit" }).click();
   await expect(page.getByRole("heading", { name: "edited water" })).toBeVisible();
   await expect(page.getByTestId("state-badge").filter({ hasText: "Finished" })).toBeVisible({ timeout: 60_000 });
@@ -40,6 +40,30 @@ test("edit water in the 3D editor from New job, use it, and run it with its edit
   await expect(page.getByTestId("edit-log")).toContainText("distance 1, 2, 1.0");
   await expect(page.getByTestId("edit-start")).toContainText('"elements": ["O","H","H"]');
   await expect(page.getByText(/qcw edit run start\.json --replay edits\.log/)).toBeVisible();
+});
+
+test("mark a reaction coordinate in the 3D editor and scan it from New job", async ({ page }) => {
+  await page.goto(signInLink("/#/submit"));
+  await page.getByRole("textbox", { name: "SMILES" }).fill("C#N");
+  // The scan's fields are open with their starting values before the editor hands over a coordinate.
+  await page.getByText("Relaxed scan", { exact: true }).click();
+  await page.getByRole("button", { name: "Open in the 3D editor" }).click();
+  const editor = page.frameLocator("iframe[title='3D editor']");
+  await expect(editor.getByTestId("status")).toContainText("3 atoms", { timeout: 60_000 });
+  const dialog = page.getByRole("dialog", { name: "Edit in 3D" });
+  await expect(dialog.getByRole("button", { name: "Scan this coordinate" })).toBeDisabled();
+  const line = editor.getByTestId("command-input");
+  await line.fill("distance 1, 3, 1.1");
+  await line.press("Enter");
+  await line.fill("rc 1, 3");
+  await line.press("Enter");
+  await expect(editor.getByTestId("output")).toContainText("reaction coordinate: distance 1-3, 1.1000 Å");
+  await expect(dialog.getByText("Marked reaction coordinate: distance 1-3, 1.100 Å.")).toBeVisible();
+  await dialog.getByRole("button", { name: "Scan this coordinate" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: "Atoms of scan coordinate 1" })).toHaveValue("1 3");
+  await expect(page.getByRole("spinbutton", { name: "Start of scan coordinate 1" })).toHaveValue("1.1");
+  await expect(page.getByRole("spinbutton", { name: "End of scan coordinate 1" })).toHaveValue("2.1");
 });
 
 test("open and close the 3D editor 33 times in a row without a 503 from the service", async ({ page }) => {

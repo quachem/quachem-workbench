@@ -26,10 +26,10 @@ export function guessBonds(elements: readonly string[], xyz: readonly Vec3[]): [
 }
 
 /** Rotate points about the view's y axis by `yaw` and then its x axis by `pitch` (radians),
- * about their centroid. */
-export function rotate(xyz: readonly Vec3[], yaw: number, pitch: number): Vec3[] {
-  const n = xyz.length || 1;
-  const c = xyz.reduce((a, p) => [a[0] + p[0] / n, a[1] + p[1] / n, a[2] + p[2] / n], [0, 0, 0]);
+ * about the centroid of `about`, by default their own. */
+export function rotate(xyz: readonly Vec3[], yaw: number, pitch: number, about: readonly Vec3[] = xyz): Vec3[] {
+  const n = about.length || 1;
+  const c = about.reduce((a, p) => [a[0] + p[0] / n, a[1] + p[1] / n, a[2] + p[2] / n], [0, 0, 0]);
   const [cy, sy, cp, sp] = [Math.cos(yaw), Math.sin(yaw), Math.cos(pitch), Math.sin(pitch)];
   return xyz.map(([x0, y0, z0]) => {
     const [x, y, z] = [x0 - c[0]!, y0 - c[1]!, z0 - c[2]!];
@@ -40,9 +40,10 @@ export function rotate(xyz: readonly Vec3[], yaw: number, pitch: number): Vec3[]
 }
 
 /** Screen positions for points, fitted with a margin into a square of `size` pixels;
- * the screen's y axis points down. */
-export function project(xyz: readonly Vec3[], size: number, margin = 40): { x: number; y: number; depth: number }[] {
-  const extent = Math.max(1, ...xyz.map(([x, y]) => Math.max(Math.abs(x), Math.abs(y))));
+ * the screen's y axis points down. `fit` names other points to fit, so that a moving structure
+ * keeps one scale. */
+export function project(xyz: readonly Vec3[], size: number, margin = 40, fit: readonly Vec3[] = xyz): { x: number; y: number; depth: number }[] {
+  const extent = Math.max(1, ...fit.map(([x, y]) => Math.max(Math.abs(x), Math.abs(y))));
   const scale = (size / 2 - margin) / extent;
   return xyz.map(([x, y, z]) => ({ x: size / 2 + x * scale, y: size / 2 - y * scale, depth: z }));
 }

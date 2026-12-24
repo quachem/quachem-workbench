@@ -181,7 +181,8 @@ def _conformers(state, values):
     lines = [f"{len(search.conformers)} conformers added as structures {first + 1} to "
              f"{len(entries)}, lowest {search.force_field} energy first"]
     lines += list(search.warnings)
-    return RunResult(replace(state, entries=entries, active=first, selection=()),
+    return RunResult(replace(state, entries=entries, active=first, selection=(),
+                             reaction_coordinate=None),
                      "\n".join(lines))
 
 

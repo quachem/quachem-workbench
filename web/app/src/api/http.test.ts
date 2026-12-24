@@ -79,6 +79,10 @@ const CALLS: Record<Operation, (api: WorkbenchApi) => Promise<unknown>> = {
   jobNmrExport: (a) => a.jobNmrExport("j", "C", "csv"), jobNmrAnnotations: (a) => a.jobNmrAnnotations("j"),
   saveJobNmrAnnotations: (a) => a.saveJobNmrAnnotations("j", { reference: "auto", nucleus_view: "H", base_updated_at: null }),
   submitNmrSet: (a) => a.submitNmrSet({ project: "p", name: "n", input_toml: "x", conformer_search: true, target: "local", files: {}, after: [], priority: 0 }), setNmr: (a) => a.setNmr("s"),
+  tsDetails: (a) => a.tsDetails("j"), modeFile: (a) => a.modeFile("j"), ircFile: (a) => a.ircFile("j", "csv"),
+  scanDetails: (a) => a.scanDetails("j"), scanFile: (a) => a.scanFile("j"),
+  submitReactionSet: (a) => a.submitReactionSet({ project: "p", name: "n", input_toml: "x", target: "local", files: {}, after: [], priority: 0 }),
+  reactionSetFromJobs: (a) => a.reactionSetFromJobs({ project: "p", name: "n", members: [] }),
   setNmrAnnotations: (a) => a.setNmrAnnotations("s"), saveSetNmrAnnotations: (a) => a.saveSetNmrAnnotations("s", { reference: "auto" }),
 };
 

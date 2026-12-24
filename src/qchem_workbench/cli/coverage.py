@@ -37,6 +37,7 @@ CLI_FOR = {
     "GET /api/v1/jobs/{job_id}/scan-csv": "qcw jobs scan",
     "POST /api/v1/jobs/{job_id}/ts-from-scan": "qcw jobs scan-guess",
     "POST /api/v1/sets/reaction": "qcw sets reaction-submit",
+    "POST /api/v1/sets/reaction/from-jobs": "qcw sets reaction-create",
     "GET /api/v1/sets/{set_id}/reaction": "qcw sets barrier",
     "GET /api/v1/sets/{set_id}/reaction-annotations": "qcw sets reaction-choices",
     "PUT /api/v1/sets/{set_id}/reaction-annotations": "qcw sets reaction-choices",

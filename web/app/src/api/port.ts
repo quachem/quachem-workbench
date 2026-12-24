@@ -8,7 +8,7 @@ import type { ClusterSettings, ClusterSetupIn, ClusterSetupOut, ClusterTestIn, C
   JobScriptOut, QmmmResultOut, PreparationResultOut, ProteinSystem, QmmmCheckIn, QmmmCheckOut,
   NmrShiftsMatchOut, NmrAnnotationsOut, NmrAnnotationsIn, NmrReferenceOut, NmrSetAverage,
   NmrSetAnnotationsOut, NmrSetAnnotationsIn, NmrSetIn, NmrSetSubmissionOut,
-  BarrierTable, ReactionAnnotationsIn, ReactionAnnotationsOut, TsFromScanIn,
+  BarrierTable, ReactionAnnotationsIn, ReactionAnnotationsOut, TsFromScanIn, TsOut, ScanOut, ReactionSetIn, ReactionFromJobsIn,
 } from "./types";
 
 export interface JobQuery {
@@ -190,6 +190,18 @@ export interface WorkbenchApi {
   rerun(jobId: string, target?: string): Promise<SubmissionOut>;
   /** Submit a transition-state search from a point of a finished scan (its guess when point is null), at the scan's level. */
   tsFromScan(jobId: string, body: TsFromScanIn): Promise<SubmissionOut>;
+  /** A transition-state job's saddle point, its IRC energies relative to it, and the reaction sets that hold the job. */
+  tsDetails(jobId: string): Promise<TsOut>;
+  /** The imaginary mode as an XYZ animation, and the IRC path as CSV or XYZ, the files qcw jobs mode and qcw jobs irc write. */
+  modeFile(jobId: string, index?: number): Promise<Blob>;
+  ircFile(jobId: string, format: "csv" | "xyz"): Promise<Blob>;
+  /** A relaxed scan's points with their energies relative to the lowest converged point, and the same as a CSV file. */
+  scanDetails(jobId: string): Promise<ScanOut>;
+  scanFile(jobId: string): Promise<Blob>;
+  /** Submit a reaction set from one job input whose molecules have roles. */
+  submitReactionSet(body: ReactionSetIn): Promise<SubmissionOut>;
+  /** Assemble a reaction set from finished jobs, which do not run again. */
+  reactionSetFromJobs(body: ReactionFromJobsIn): Promise<SetOut>;
   /** A reaction set's barrier table; the choices saved with the set unless the query names others. */
   reactionTable(setId: string, choices?: Partial<ReactionAnnotationsIn>): Promise<BarrierTable>;
   /** The display choices saved with a reaction set, or the defaults. */
@@ -363,6 +375,13 @@ export const OPERATIONS: Record<Operation, { method: Method; path: string; statu
   reschedule: { method: "post", path: "/api/v1/jobs/{job_id}/reschedule", status: 200 },
   rerun: { method: "post", path: "/api/v1/jobs/{job_id}/rerun", status: 201 },
   tsFromScan: { method: "post", path: "/api/v1/jobs/{job_id}/ts-from-scan", status: 201 },
+  tsDetails: { method: "get", path: "/api/v1/jobs/{job_id}/ts", status: 200 },
+  modeFile: { method: "get", path: "/api/v1/jobs/{job_id}/mode", status: 200 },
+  ircFile: { method: "get", path: "/api/v1/jobs/{job_id}/irc", status: 200 },
+  scanDetails: { method: "get", path: "/api/v1/jobs/{job_id}/scan", status: 200 },
+  scanFile: { method: "get", path: "/api/v1/jobs/{job_id}/scan-csv", status: 200 },
+  submitReactionSet: { method: "post", path: "/api/v1/sets/reaction", status: 201 },
+  reactionSetFromJobs: { method: "post", path: "/api/v1/sets/reaction/from-jobs", status: 201 },
   reactionTable: { method: "get", path: "/api/v1/sets/{set_id}/reaction", status: 200 },
   reactionAnnotations: { method: "get", path: "/api/v1/sets/{set_id}/reaction-annotations", status: 200 },
   saveReactionAnnotations: { method: "put", path: "/api/v1/sets/{set_id}/reaction-annotations", status: 200 },
@@ -436,12 +455,6 @@ export const NOT_USED: Record<string, string> = {
   "get /api/v1/projects/{project}/archive": "the interface downloads through a single-use link (archive-link); this route streams the same archive to the command line, which sends its token",
   "get /api/v1/jobs/{job_id}/paper": "the interface downloads through a single-use link (paper-link); this route sends the same ZIP to the command line, which sends its token",
   "get /api/v1/sets/{set_id}/paper": "the interface downloads through a single-use link (paper-link); this route sends the same ZIP to the command line, which sends its token",
-  "get /api/v1/jobs/{job_id}/ts": "the Transition state tab reads the result itself (results/TsView.tsx); this route serves the command line (qcw jobs ts)",
-  "get /api/v1/jobs/{job_id}/mode": "the Transition state tab animates the mode in the browser (chem/reaction.ts, modeFrame); this route serves an XYZ animation to the command line (qcw jobs mode)",
-  "get /api/v1/jobs/{job_id}/irc": "the Transition state tab draws the IRC from the result; this route serves the IRC files to the command line (qcw jobs irc)",
-  "get /api/v1/jobs/{job_id}/scan": "the Scan tab reads the result itself (results/ScanView.tsx); this route serves the command line (qcw jobs scan)",
-  "get /api/v1/jobs/{job_id}/scan-csv": "the scan CSV serves the command line (qcw jobs scan --csv)",
-  "post /api/v1/sets/reaction": "reaction sets are submitted from a job file with roles (qcw sets reaction-submit); the New job form submits single jobs",
   "get /api/v1/jobs/{job_id}/spectrum": "the interface writes its spectrum files in the browser from the result and the saved settings (chem/export.ts for the IR spectrum, chem/uvvisExport.ts for the UV-Vis spectrum and states, which tests/fixtures/uvvis-export.json keeps identical to the service's files); this route serves the same spectra to the command line (qcw jobs spectrum)",
   "get /api/v1/downloads/archive": "a browser follows this link itself, with the single-use token the link carries, so no call of the interface reaches it",
   "get /api/v1/events": "subscribe() reads it as Server-Sent Events; its data is a JobOut or, for event: target, a TargetOut, for event: project, a ProjectOut",

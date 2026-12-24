@@ -3,6 +3,7 @@
 import { Maximize2, Minimize2, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Button } from "@/components/ui/button";
+import { PopoverContainer } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 
 export interface DialogProps {
@@ -30,6 +31,7 @@ const WIDTH = { sm: "w-[min(92vw,520px)]", md: "w-[min(94vw,760px)]", lg: "w-[mi
 export function Dialog({ title, onClose, children, actions, maximisable, resizable, size = "md", className,
   initialFocus, describeBody, titleRef, titleFocusable }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
+  const [element, setElement] = useState<HTMLDialogElement | null>(null);
   const titleId = useId();
   const bodyId = useId();
   const [maximised, setMaximised] = useState(false);
@@ -39,6 +41,7 @@ export function Dialog({ title, onClose, children, actions, maximisable, resizab
   const cleaning = useRef(false);
   useEffect(() => {
     const d = ref.current;
+    setElement(d);
     cleaning.current = false;
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     if (d && !d.open) d.showModal();
@@ -67,7 +70,8 @@ export function Dialog({ title, onClose, children, actions, maximisable, resizab
         <Button type="button" variant="ghost" size="icon" aria-label="Close" title="Close" onClick={close}>
           <X aria-hidden="true" /></Button>
       </div>
-      <div id={bodyId} className="min-h-0 flex-1">{children}</div>
+      {/* A resizable dialog scrolls when its content is taller than it, so its buttons never cover the content. */}
+      <div id={bodyId} className={resizable && !maximised ? "flex-[1_0_auto]" : "min-h-0 flex-1"}><PopoverContainer value={element}>{children}</PopoverContainer></div>
       {actions && <div className="mt-3 flex flex-wrap gap-2">{typeof actions === "function" ? actions(close) : actions}</div>}
     </dialog>
   );

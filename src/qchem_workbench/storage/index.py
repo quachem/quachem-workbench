@@ -13,16 +13,18 @@ from pathlib import Path
 from ..jobs.model import JobSpec, JobState, JobStatus
 from .records import JobSetRecord, ProjectRecord
 
-# Version 2 added the search column and version 3 the kind column (calculation or script). An
-# index of another version is rebuilt from the folders.
-SCHEMA_VERSION = "3"
-_TABLES = ("meta", "projects", "sets", "jobs")
+# Version 2 added the search column, version 3 the kind column (calculation or script) and version
+# 4 the reaction_members table. An index of another version is rebuilt from the folders.
+SCHEMA_VERSION = "4"
+_TABLES = ("meta", "projects", "sets", "reaction_members", "jobs")
 _SCHEMA = """
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE projects (project_id TEXT PRIMARY KEY, name TEXT NOT NULL, path TEXT NOT NULL,
                        record_json TEXT NOT NULL);
 CREATE TABLE sets (set_id TEXT PRIMARY KEY, project_id TEXT NOT NULL, created_at TEXT NOT NULL,
                    record_json TEXT NOT NULL);
+CREATE TABLE reaction_members (set_id TEXT NOT NULL, job_id TEXT NOT NULL,
+                               PRIMARY KEY (set_id, job_id));
 CREATE TABLE jobs (job_id TEXT PRIMARY KEY, project_id TEXT NOT NULL, set_id TEXT,
                    target TEXT NOT NULL, state TEXT NOT NULL, created_at TEXT NOT NULL,
                    position REAL NOT NULL, search TEXT NOT NULL, kind TEXT NOT NULL,
@@ -30,6 +32,7 @@ CREATE TABLE jobs (job_id TEXT PRIMARY KEY, project_id TEXT NOT NULL, set_id TEX
 CREATE INDEX jobs_by_project ON jobs (project_id, created_at);
 CREATE INDEX jobs_by_state ON jobs (state, target);
 CREATE INDEX jobs_by_set ON jobs (set_id);
+CREATE INDEX reaction_members_by_job ON reaction_members (job_id);
 """
 
 
@@ -152,6 +155,13 @@ class Index:
         self._db.execute("INSERT OR REPLACE INTO sets VALUES (?, ?, ?, ?)",
                          (record.set_id, record.project_id, record.created_at.isoformat(),
                           record.model_dump_json()))
+        # A reaction set can be assembled from jobs that already exist, whose own records name
+        # no set or another one, so its members are found here (docs/decisions.md, "Reaction
+        # sets"). The jobs of every other set name it themselves.
+        self._db.execute("DELETE FROM reaction_members WHERE set_id = ?", (record.set_id,))
+        if record.kind == "reaction":
+            self._db.executemany("INSERT INTO reaction_members VALUES (?, ?)",
+                                 [(record.set_id, job_id) for job_id in record.job_ids])
 
     def upsert_job(self, spec: JobSpec, status: JobStatus) -> None:
         self._db.execute("INSERT OR REPLACE INTO jobs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -186,8 +196,11 @@ class Index:
         if q:
             where.append("search LIKE ? ESCAPE '\\'")
             args.append(like_pattern(q))
-        for column, value in (("project_id", project_id), ("set_id", set_id),
-                              ("target", target), ("kind", kind)):
+        if set_id is not None:
+            where.append("(set_id = ? OR job_id IN "
+                         "(SELECT job_id FROM reaction_members WHERE set_id = ?))")
+            args += [set_id, set_id]
+        for column, value in (("project_id", project_id), ("target", target), ("kind", kind)):
             if value is not None:
                 where.append(f"{column} = ?")
                 args.append(value)
@@ -226,10 +239,16 @@ class Index:
                                         kind)
         return self._db.execute(f"SELECT COUNT(*) FROM jobs{where}", args).fetchone()[0]
 
-    # One entry per job outside a set and one per set with at least one matching job.
+    # One entry per job outside a set and one per set with at least one matching job. The second
+    # part adds the reaction sets assembled from jobs that belong to no set or to another one;
+    # those jobs keep their own entries too.
     _ENTRY_KEYS = ("SELECT CASE WHEN set_id IS NULL THEN 'job' ELSE 'set' END AS entry, "
                    "COALESCE(set_id, job_id) AS key, MAX(created_at) AS at, "
-                   "MAX(position) AS pos FROM jobs{where} GROUP BY entry, key")
+                   "MAX(position) AS pos FROM jobs{where} GROUP BY entry, key "
+                   "UNION ALL SELECT 'set', s.set_id, s.created_at, 0 FROM sets s "
+                   "WHERE s.set_id IN (SELECT m.set_id FROM reaction_members m "
+                   "WHERE m.job_id IN (SELECT job_id FROM jobs{where})) "
+                   "AND NOT EXISTS (SELECT 1 FROM jobs own WHERE own.set_id = s.set_id)")
 
     def entries(self, project_id: str | None = None, states: Iterable[JobState] | None = None,
                 q: str | None = None, limit: int | None = None,
@@ -241,14 +260,14 @@ class Index:
         where, args = self._job_filters(project_id, None, states, None, q)
         sql = (self._ENTRY_KEYS.format(where=where)
                + " ORDER BY at DESC, pos ASC, key DESC LIMIT ? OFFSET ?")
-        args += [-1 if limit is None else limit, offset]
+        args = args * 2 + [-1 if limit is None else limit, offset]
         return [(kind, key) for kind, key, _, _ in self._db.execute(sql, args).fetchall()]
 
     def entry_count(self, project_id: str | None = None,
                     states: Iterable[JobState] | None = None, q: str | None = None) -> int:
         where, args = self._job_filters(project_id, None, states, None, q)
         sql = f"SELECT COUNT(*) FROM ({self._ENTRY_KEYS.format(where=where)})"
-        return self._db.execute(sql, args).fetchone()[0]
+        return self._db.execute(sql, args * 2).fetchone()[0]
 
     def set_facts(self, set_ids: Iterable[str]) -> dict[str, "SetFacts"]:
         """For each given set: how many of its jobs are in each state, how many finished
@@ -261,23 +280,27 @@ class Index:
         if not ids:
             return facts
         marks = ", ".join("?" * len(ids))
+        members = ("(SELECT set_id AS of_set, job_id AS member FROM jobs "
+                   f"WHERE set_id IN ({marks}) UNION SELECT set_id, job_id "
+                   f"FROM reaction_members WHERE set_id IN ({marks})) "
+                   "JOIN jobs ON jobs.job_id = member")
         for set_id, state, count, not_minimum in self._db.execute(
-                "SELECT set_id, state, COUNT(*), SUM(CASE WHEN state = 'finished' AND "
+                "SELECT of_set, state, COUNT(*), SUM(CASE WHEN state = 'finished' AND "
                 "json_extract(status_json, '$.outcome') = 'completed' AND "
                 "json_extract(status_json, '$.is_minimum') = 0 AND NOT ("
                 "COALESCE(json_extract(spec_json, '$.calculation.task'), '') = 'ts' AND "
                 "COALESCE(json_extract(status_json, '$.imaginary_count'), 0) = 1) "
                 "THEN 1 ELSE 0 END) "
-                f"FROM jobs WHERE set_id IN ({marks}) GROUP BY set_id, state", ids):
+                f"FROM {members} GROUP BY of_set, state", ids + ids):
             facts[set_id].state_counts[state] = count
             facts[set_id].not_minimum += not_minimum
         for set_id, target, kind, task, method, basis, uv_vis in self._db.execute(
-                "SELECT DISTINCT set_id, target, kind, "
+                "SELECT DISTINCT of_set, target, kind, "
                 "json_extract(spec_json, '$.calculation.task'), "
                 "json_extract(spec_json, '$.calculation.settings.method.value'), "
                 "json_extract(spec_json, '$.calculation.settings.basis.value'), "
                 "json_extract(spec_json, '$.calculation.uv_vis') "
-                f"FROM jobs WHERE set_id IN ({marks}) ORDER BY set_id, position", ids):
+                f"FROM {members} ORDER BY of_set, position", ids + ids):
             fact = facts[set_id]
             if target not in fact.targets:
                 fact.targets.append(target)
@@ -304,6 +327,13 @@ class Index:
         row = self._db.execute("SELECT record_json FROM sets WHERE set_id = ?",
                                (set_id,)).fetchone()
         return JobSetRecord.model_validate_json(row[0]) if row else None
+
+    def reaction_sets_of(self, job_id: str) -> list[JobSetRecord]:
+        """The reaction sets that hold the job, oldest first."""
+        rows = self._db.execute(
+            "SELECT record_json FROM sets WHERE set_id IN (SELECT set_id FROM reaction_members "
+            "WHERE job_id = ?) ORDER BY created_at, set_id", (job_id,)).fetchall()
+        return [JobSetRecord.model_validate_json(r[0]) for r in rows]
 
     def set_names(self, set_ids: Iterable[str]) -> dict[str, str]:
         ids = list(set_ids)

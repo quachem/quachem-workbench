@@ -87,3 +87,27 @@ def test_a_ts_search_from_the_scan_guess_runs_at_the_scans_level(scan_job):
     assert (spec.calculation.task, spec.calculation.value("method"),
             spec.calculation.value("basis")) == ("ts", "hf", "def2-svp")
     assert spec.name == "water, transition-state search from point 3"
+
+
+STAND_IN = ("STAND-IN DATA: no calculation was run; these values must not be reported as "
+            "results.")
+
+
+def _from_stub_engine(result):
+    provenance = result.provenance.model_copy(update={"engine_versions": {"stub-engine": "1"}})
+    return result.model_copy(update={"provenance": provenance})
+
+
+def test_every_transition_state_file_of_a_stand_in_result_carries_the_stand_in_label(api_env):
+    job_id = _finished(api_env, _from_stub_engine(ts_result(irc=True, thermochemistry=True)))
+    assert _get(api_env, f"/jobs/{job_id}/irc?format=csv").text.splitlines()[0] == f"# {STAND_IN}"
+    for path, frames in (("irc?format=xyz", None), ("mode", 20)):
+        comments = _get(api_env, f"/jobs/{job_id}/{path}").text.splitlines()[1::5]
+        assert all(c.startswith(f"{STAND_IN} ") for c in comments), path
+        assert frames is None or len(comments) == frames
+
+
+def test_the_files_of_a_real_result_carry_no_stand_in_label(ts_job):
+    env, job_id = ts_job
+    assert "STAND-IN" not in _get(env, f"/jobs/{job_id}/irc?format=csv").text
+    assert "STAND-IN" not in _get(env, f"/jobs/{job_id}/mode").text
