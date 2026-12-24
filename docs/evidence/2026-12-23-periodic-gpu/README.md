@@ -4,6 +4,8 @@
 
 The GPU cases ran on 2026-12-23 at commit 53ec458 on an RTX 3070 with half of its memory, each as its own run. The versions in the output are PySCF 2.15.1, Python 3.12.3 and NumPy 2.2.6. The largest differences:
 
+**These runs used PySCF's own plane-wave cutoff.** The default cutoffs of silicon, nitrogen and other elements have since been lowered (`docs/evidence/2026-12-23-periodic-meshes`), so the reference files and every case have to run again before a method is enabled.
+
 | Case | Energy (hartree/atom) | Forces (hartree/bohr) | Stress (hartree/bohr³) | Bands or gap (eV) | Time (s) | Result |
 |---|---|---|---|---|---|---|
 | Tolerance, semilocal | 1e-6 | 1e-5 | 1e-6 | 1e-3 | | |
@@ -13,7 +15,7 @@ The GPU cases ran on 2026-12-23 at commit 53ec458 on an RTX 3070 with half of it
 | urea | | | | | | not run |
 | Tolerance, hybrid | 1e-4 | | | 1e-2 | | |
 | silicon-pbe0 | 1.8e-5 | | | 1.8e-6 | 51 | pass |
-| silicon-hse06 | | | | | | not run |
+| silicon-hse06 | 1.8e-5 | | | 6.6e-6 | 75 | pass |
 | sic-hse06 | | | | | | not run |
 | sic-pbe0 | | | | | | not run |
 
