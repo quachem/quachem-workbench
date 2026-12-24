@@ -91,7 +91,7 @@ describe("the cluster software of a target", () => {
     const { api, target } = await connected();
     show(api, target);
     expect((screen.getByRole("radio", { name: /Use the cluster's packages\./ }) as HTMLInputElement).checked).toBe(true);
-    expect(SETUP_CHOICES[1].hint).toBe("This downloads uv, its own Python and the engine's PySCF 2.15.1 from github.com and pypi.org into ~/quachem. You need it for r²SCAN-3c, ωB97X-3c and UV-Vis when the cluster has PySCF 2.14.");
+    expect(SETUP_CHOICES[1].hint).toBe("This downloads uv, its own Python and the engine's PySCF 2.15.1 from github.com and pypi.org into ~/quachem. You need it for r²SCAN-3c, ωB97X-3c, UV-Vis and NMR shifts when the cluster has PySCF 2.14.");
   });
 
   it("saves the uv choice with the rest of the remote settings", async () => {

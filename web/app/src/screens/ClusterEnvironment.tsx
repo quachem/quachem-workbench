@@ -21,7 +21,7 @@ export const SETUP_CHOICES = [
   { value: "cluster", label: "Use the cluster's packages.",
     hint: "PySCF comes from the cluster's own modules or wheel collection. Most clusters expect this." },
   { value: "uv", label: "Use uv and the engine's packages.",
-    hint: "This downloads uv, its own Python and the engine's PySCF 2.15.1 from github.com and pypi.org into ~/quachem. You need it for r²SCAN-3c, ωB97X-3c and UV-Vis when the cluster has PySCF 2.14." },
+    hint: "This downloads uv, its own Python and the engine's PySCF 2.15.1 from github.com and pypi.org into ~/quachem. You need it for r²SCAN-3c, ωB97X-3c, UV-Vis and NMR shifts when the cluster has PySCF 2.14." },
 ] as const;
 
 /** The four steps of "How Quachem runs on your cluster", as the docs page states them. */
