@@ -76,11 +76,25 @@ function EditorPage() {
     }
   }, [client]);
 
+  const useQuantumRegion = useCallback(async () => {
+    const current = state.current;
+    if (!current || busy.current) return;
+    busy.current = true;
+    try {
+      post({ type: "qcw:editor-use-qmmm", setup: (await client.writeFile(current.session_id, "qmmm")).text });
+    } catch (error) {
+      post({ type: "qcw:editor-error",
+        message: `The quantum region cannot be used: ${error instanceof Error ? error.message : String(error)}` });
+    } finally {
+      busy.current = false;
+    }
+  }, [client]);
+
   useEffect(() => {
     const listen = (event: MessageEvent) => {
       if (event.origin !== location.origin || event.source !== window.parent) return;
       if (isEditorOpenMessage(event.data)) setOpen({ session_id: event.data.session_id });
-      else if (isEditorExportMessage(event.data)) void (event.data.all ? useAll() : use());
+      else if (isEditorExportMessage(event.data)) void (event.data.qmmm ? useQuantumRegion() : event.data.all ? useAll() : use());
       else if (isEditorLigandMessage(event.data)) {
         const molfile = event.data.molfile;
         setLigand((previous) => ({ molfile, id: (previous?.id ?? 0) + 1 }));
@@ -89,7 +103,7 @@ function EditorPage() {
     window.addEventListener("message", listen);
     if (framed) post({ type: "qcw:editor-ready" });
     return () => window.removeEventListener("message", listen);
-  }, [use, useAll]);
+  }, [use, useAll, useQuantumRegion]);
 
   // Each session the page shows is reported once, which also tells the dialog that Use this
   // structure can export it.

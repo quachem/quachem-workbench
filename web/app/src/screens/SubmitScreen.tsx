@@ -163,11 +163,25 @@ export function SubmitScreen({ project }: { project?: string }) {
   const kindSwitch = (
     <SegmentedControl label="What the job is for" name="job-kind" className="mb-3" value={protein}
       options={[{ value: false, label: "Molecules" }, { value: true, label: "Protein (QM/MM)" }]} onChange={setProtein} />);
+  const projectField = (
+    <Field label="Project" className="max-w-md">
+      <SelectBox value={chosen} onValueChange={(value) => {
+        if (value === NEW_PROJECT) setAddingProject(true);
+        else setD({ ...d, project: value, after: [] });
+      }}>
+        {(projects.data ?? []).map((p) => <SelectBoxItem key={p.project_id} value={p.project_id}>{p.name}</SelectBoxItem>)}
+        <SelectSeparator />
+        <SelectBoxItem value={NEW_PROJECT}>New project…</SelectBoxItem>
+      </SelectBox></Field>);
+  // Outside the forms, so that the dialog's own form never submits the job.
+  const newProject = addingProject && <NewProjectDialog onClose={() => setAddingProject(false)}
+    onCreated={(p) => { setD((cur) => ({ ...cur, project: p.project_id, after: [] })); setAddingProject(false); }} />;
   if (protein) {
     return (<>
       <h1 className="mb-3">New job</h1>
       {kindSwitch}
-      <ProteinJobForm project={chosen} handed={system} />
+      <ProteinJobForm project={chosen} projectField={projectField} handed={system} />
+      {newProject}
     </>);
   }
   return (
@@ -180,15 +194,7 @@ export function SubmitScreen({ project }: { project?: string }) {
         <div className="flex min-w-0 flex-col gap-4">
           <Section n={1} title="Molecules" id="submit-molecules">
             {script && <Hint className="mt-0 mb-2">Optional for a script: each molecule becomes one job, and the script reads its structure.</Hint>}
-            <Field label="Project" className="max-w-md">
-              <SelectBox value={chosen} onValueChange={(value) => {
-                if (value === NEW_PROJECT) setAddingProject(true);
-                else setD({ ...d, project: value, after: [] });
-              }}>
-                {(projects.data ?? []).map((p) => <SelectBoxItem key={p.project_id} value={p.project_id}>{p.name}</SelectBoxItem>)}
-                <SelectSeparator />
-                <SelectBoxItem value={NEW_PROJECT}>New project…</SelectBoxItem>
-              </SelectBox></Field>
+            {projectField}
             <SegmentedControl label="How to enter the molecules" name="molecule-mode" className="my-2" value={listMode}
               options={[{ value: false, label: "One molecule per row" }, { value: true, label: "List of molecules" }]}
               onChange={(list) => {
@@ -306,9 +312,7 @@ export function SubmitScreen({ project }: { project?: string }) {
         </Panel>
       </div>
     </form>
-    {/* Outside the form, so that the dialog's own form never submits the job. */}
-    {addingProject && <NewProjectDialog onClose={() => setAddingProject(false)}
-      onCreated={(p) => { setD((cur) => ({ ...cur, project: p.project_id, after: [] })); setAddingProject(false); }} />}
+    {newProject}
     {addingTarget && <AddTargetDialog onClose={() => setAddingTarget(false)} onAdded={(name) => setD((cur) => ({ ...cur, target: name }))} />}
     </>
   );

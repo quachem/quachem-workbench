@@ -18,6 +18,8 @@ describe("isEditorMessage", () => {
     [{ type: "qcw:editor-session" }, false],
     [{ type: "qcw:editor-error", message: "the structure has no atoms" }, true],
     [{ type: "qcw:editor-error" }, false],
+    [{ type: "qcw:editor-use-qmmm", setup: "{}" }, true],
+    [{ type: "qcw:editor-use-qmmm" }, false],
     [{ type: "qcw:other" }, false],
     [null, false],
     ["qcw:editor-ready", false],

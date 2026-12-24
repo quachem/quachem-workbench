@@ -231,6 +231,10 @@ export function MoleculeSources({ m, position = 1, onChange, onReplace, lookupRe
         return;
       }
     }
+    if (/\.(system|qmmm)\.json$/i.test(file.name)) {
+      setFileProblem(`${file.name} belongs to a QM/MM job. Choose Protein (QM/MM) at the top of the form, then QM/MM, and add it there.`);
+      return;
+    }
     const format = formatOf(file.name);
     if (format === null) {
       setFileProblem(`${file.name}: the workbench reads XYZ, MOL, SDF, PDB, mmCIF, CIF, POSCAR and extended XYZ files.`);

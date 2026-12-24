@@ -77,6 +77,24 @@ describe("the 3D editor dialog", () => {
     expect(onUseAll).toHaveBeenCalledWith(structures);
   });
 
+  it("asks the frame for the QM/MM setup of a protein system and hands it to the form, or shows why there is none", () => {
+    const onUseSetup = vi.fn();
+    withApi(<EditorDialog open={{ structures: [] }} onUseSetup={onUseSetup} onClose={() => {}} />);
+    const frame = screen.getByTitle("3D editor") as HTMLIFrameElement;
+    const post = vi.spyOn(frame.contentWindow!, "postMessage");
+    send(frame.contentWindow, { type: "qcw:editor-session", session_id: "editor-session-1" });
+    expect(screen.queryByRole("button", { name: "Use this structure" })).toBeNull();
+    const use = screen.getByRole("button", { name: "Use this quantum region" }) as HTMLButtonElement;
+    act(() => { use.click(); });
+    expect(post.mock.calls.at(-1)).toEqual([{ type: "qcw:editor-export", qmmm: true }, location.origin]);
+    const none = "The quantum region cannot be used: the structure has no quantum region; select one with qmregion";
+    send(frame.contentWindow, { type: "qcw:editor-error", message: none });
+    expect(screen.getByRole("alert").textContent).toBe(none);
+    act(() => { use.click(); });
+    send(frame.contentWindow, { type: "qcw:editor-use-qmmm", setup: "{\"schema_version\": 1}" });
+    expect(onUseSetup).toHaveBeenCalledWith("{\"schema_version\": 1}");
+  });
+
   it("hands the edited structure, its log and its starting structure to the form when the editor says use", () => {
     const onUse = vi.fn();
     withApi(<EditorDialog open={{ structures: [] }} onUse={onUse} onClose={() => {}} />);

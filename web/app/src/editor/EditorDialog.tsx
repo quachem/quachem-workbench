@@ -47,9 +47,12 @@ const EXPORT_TIMEOUT_MESSAGE = "The 3D editor did not hand the structure over wi
 
 export { editedOrigin, logCommands } from "./editLog";
 
-export function EditorDialog({ open, onUse, onUseAll, onClose }: { open: EditorSessionIn; onUse: (m: EditedStructure) => void;
+export function EditorDialog({ open, onUse, onUseAll, onUseSetup, onClose }: { open: EditorSessionIn; onUse?: (m: EditedStructure) => void;
   /** When given, the dialog offers Use all structures for a scene of several, which hands every structure over. */
-  onUseAll?: (structures: SceneStructure[]) => void; onClose: () => void }) {
+  onUseAll?: (structures: SceneStructure[]) => void;
+  /** For a QM/MM protein system: the dialog offers Use this quantum region in place of Use this structure, and hands over
+   *  the setup file (QmmmSetup JSON) of the region chosen with qmregion. */
+  onUseSetup?: (setup: string) => void; onClose: () => void }) {
   const api = useApi();
   const frame = useRef<HTMLIFrameElement>(null);
   // What the dialog opens, as it was when the dialog opened; a host that renders a new object
@@ -82,7 +85,7 @@ export function EditorDialog({ open, onUse, onUseAll, onClose }: { open: EditorS
     exportTimer.current = null;
   };
   useEffect(() => stopExportTimer, []);
-  const exportStructure = (all = false) => {
+  const exportStructure = (what: "structure" | "all" | "qmmm" = "structure") => {
     const own = frame.current?.contentWindow;
     if (!own) return;
     setProblem(null);
@@ -93,9 +96,9 @@ export function EditorDialog({ open, onUse, onUseAll, onClose }: { open: EditorS
       exportTimer.current = null;
       exportPending.current = false;
       setExporting(false);
-      setProblem(EXPORT_TIMEOUT_MESSAGE);
+      setProblem(what === "qmmm" ? EXPORT_TIMEOUT_MESSAGE.replaceAll("structure", "quantum region") : EXPORT_TIMEOUT_MESSAGE);
     }, EXPORT_TIMEOUT_MS);
-    const message: EditorExportMessage = all ? { type: "qcw:editor-export", all: true } : { type: "qcw:editor-export" };
+    const message: EditorExportMessage = { type: "qcw:editor-export", ...(what === "all" ? { all: true } : what === "qmmm" ? { qmmm: true } : {}) };
     own.postMessage(message, location.origin);
   };
   useEffect(() => {
@@ -166,6 +169,13 @@ export function EditorDialog({ open, onUse, onUseAll, onClose }: { open: EditorS
         setExporting(false);
         setProblem(null);
         onUseAll?.(data.structures);
+      } else if (data.type === "qcw:editor-use-qmmm") {
+        if (!exportPending.current) return;
+        exportPending.current = false;
+        stopExportTimer();
+        setExporting(false);
+        setProblem(null);
+        onUseSetup?.(data.setup);
       } else if (data.type === "qcw:editor-error") {
         exportPending.current = false;
         stopExportTimer();
@@ -177,13 +187,13 @@ export function EditorDialog({ open, onUse, onUseAll, onClose }: { open: EditorS
         stopExportTimer();
         setExporting(false);
         setProblem(null);
-        onUse({ xyz: data.xyz, log: data.log, name: data.name, charge: data.molecule.charge ?? 0,
+        onUse?.({ xyz: data.xyz, log: data.log, name: data.name, charge: data.molecule.charge ?? 0,
           start: { record: data.start, charge: data.start_charge }, ...(data.has_metal ? { hasMetal: true } : {}) });
       }
     };
     window.addEventListener("message", listen);
     return () => window.removeEventListener("message", listen);
-  }, [onUse, onUseAll]);
+  }, [onUse, onUseAll, onUseSetup]);
   useEffect(() => {
     loadTimer.current = setTimeout(() => {
       loadTimer.current = null;
@@ -192,19 +202,23 @@ export function EditorDialog({ open, onUse, onUseAll, onClose }: { open: EditorS
     return stopLoadTimer;
   }, []);
   return (
-    <Dialog title="Edit in 3D" size="lg" maximisable resizable className="group/editor" initialFocus={frame}
+    <Dialog title={onUseSetup ? "Choose the quantum region" : "Edit in 3D"} size="lg" maximisable resizable className="group/editor" initialFocus={frame}
       onClose={() => { stopLoadTimer(); onClose(); }}
       actions={(close) => <>
-        <Button type="button" disabled={!showing || exporting} onClick={() => exportStructure()}>Use this structure</Button>
+        {onUseSetup
+          ? <Button type="button" disabled={!showing || exporting} onClick={() => exportStructure("qmmm")}>Use this quantum region</Button>
+          : <Button type="button" disabled={!showing || exporting} onClick={() => exportStructure()}>Use this structure</Button>}
         {onUseAll && sceneCount > 1 && (
-          <Button type="button" variant="outline" disabled={!showing || exporting} onClick={() => exportStructure(true)}>Use all {sceneCount} structures</Button>
+          <Button type="button" variant="outline" disabled={!showing || exporting} onClick={() => exportStructure("all")}>Use all {sceneCount} structures</Button>
         )}
-        <Button type="button" variant="outline" disabled={!showing} onClick={() => setSketching(true)}>Sketch a ligand</Button>
+        {!onUseSetup && <Button type="button" variant="outline" disabled={!showing} onClick={() => setSketching(true)}>Sketch a ligand</Button>}
         <Button type="button" variant="outline" onClick={() => close()}>Cancel</Button>
       </>}>
       <div className="flex h-full flex-col">
-        <Hint className="mb-2">The workbench service applies each edit, keeps a log of the commands, and stores the log
-          in the job's provenance. Type help in the editor's command line for the list of commands.</Hint>
+        {onUseSetup ? <Hint className="mb-2">Select atoms and type <code>qmregion sele</code>, or type a selection, for example{" "}
+          <code>qmregion (byres within 4 of resi 57) and sidechain</code>. The editor lists the bonds the region cuts, or says why a job
+          could not run it. Then choose Use this quantum region.</Hint> : <Hint className="mb-2">The workbench service applies each edit, keeps a log of the commands, and stores the log
+          in the job's provenance. Type help in the editor's command line for the list of commands.</Hint>}
         <iframe ref={frame} title="3D editor" src="editor.html"
           className="block h-[70vh] w-full rounded-md border border-input bg-surface group-data-[maximised=true]/editor:h-auto group-data-[maximised=true]/editor:min-h-0 group-data-[maximised=true]/editor:flex-1" />
         {!ready && !problem && <p role="status" className="mt-2">Loading the 3D editor...</p>}
