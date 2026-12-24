@@ -54,6 +54,7 @@ from .editor_models import (
     FileOut,
     InputIn,
     InputOut,
+    LigandIn,
     PreviewOut,
     ProblemOut,
     ReplayIn,
@@ -284,6 +285,24 @@ def run_editor_command(session_id: str, body: CommandIn, ctx: Ctx, who: Who) -> 
     handle = _handle(ctx, session_id)
     with handle.lock:
         outcome = handle.session.run(body.line, body.source, route=who.route, actor=who.actor)
+        return CommandOut(ok=outcome.ok, line=outcome.line, kind=outcome.kind,
+                          message=outcome.message, error=outcome.error,
+                          action=action_out(outcome.action), state=state_out(handle))
+
+
+@router.post("/sessions/{session_id}/ligand", response_model=CommandOut,
+             responses=errors(403, 404))
+def add_sketched_ligand(session_id: str, body: LigandIn, ctx: Ctx, who: Who) -> CommandOut:
+    """Adds a sketched ligand: RDKit turns the MOL block into SMILES, and the session runs the
+    logged line `ligand <SMILES>`, which places it near the selection, so a replayed log needs no
+    sketch. A sketch RDKit cannot read is 422 with the reason."""
+    from ..chem.ligand import smiles_from_molblock
+
+    smiles = smiles_from_molblock(body.molfile)
+    handle = _handle(ctx, session_id)
+    with handle.lock:
+        outcome = handle.session.run(f"ligand {smiles}", body.source, route=who.route,
+                                     actor=who.actor)
         return CommandOut(ok=outcome.ok, line=outcome.line, kind=outcome.kind,
                           message=outcome.message, error=outcome.error,
                           action=action_out(outcome.action), state=state_out(handle))

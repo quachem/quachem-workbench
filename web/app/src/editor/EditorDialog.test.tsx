@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import { StrictMode, type ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { MockWorkbench } from "../api/mock/mockApi";
@@ -44,6 +44,24 @@ function chooseUse(frame: HTMLIFrameElement) {
 const settle = () => act(async () => { await Promise.resolve(); });
 
 describe("the 3D editor dialog", () => {
+  it("hands a ligand sketched from the dialog to the editor frame", () => {
+    withApi(<EditorDialog open={{ structures: [] }} onUse={() => {}} onClose={() => {}} />);
+    const frame = screen.getByTitle("3D editor") as HTMLIFrameElement;
+    const post = vi.spyOn(frame.contentWindow!, "postMessage");
+    const sketch = screen.getByRole("button", { name: "Sketch a ligand" }) as HTMLButtonElement;
+    expect(sketch.disabled).toBe(true);
+    send(frame.contentWindow, { type: "qcw:editor-session", session_id: "editor-session-1" });
+    act(() => { sketch.click(); });
+    const sketcher = screen.getByTitle("2D sketcher") as HTMLIFrameElement;
+    send(sketcher.contentWindow, { type: "qcw:ready" });
+    const dialog = sketcher.closest("dialog")!;
+    act(() => { within(dialog as HTMLElement).getByRole("button", { name: "Use this structure" }).click(); });
+    const molfile = "\n  Ketcher\n\n  1  0  0  0  0  0  0  0  0  0999 V2000\n    0.0000    0.0000    0.0000 C   0  0\nM  END\n";
+    send(sketcher.contentWindow, { type: "qcw:molfile", molfile }, "null");
+    expect(post.mock.calls.at(-1)).toEqual([{ type: "qcw:editor-ligand", molfile }, location.origin]);
+    expect(screen.queryByTitle("2D sketcher")).toBeNull();
+  });
+
   it("offers Use all structures for a scene of several and hands every structure to the form", () => {
     const onUseAll = vi.fn();
     withApi(<EditorDialog open={{ structures: [] }} onUse={() => {}} onUseAll={onUseAll} onClose={() => {}} />);

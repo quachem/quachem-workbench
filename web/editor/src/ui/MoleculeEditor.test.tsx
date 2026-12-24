@@ -51,6 +51,9 @@ vi.mock("../view/viewer", () => ({
     colourScheme(...args: unknown[]) {
       viewer.calls.push(["colourScheme", ...args]);
     }
+    screenAxis(axis: string) {
+      return axis === "y" ? [0, 1, 0] : axis === "x" ? [1, 0, 0] : [0, 0, 1];
+    }
     orbit() {}
     zoom() {}
     dispose() {}
@@ -101,6 +104,7 @@ function fakeClient() {
     cancel: vi.fn(async () => reply({ feedback: [{ kind: "message", text: "angle cancelled" }] })),
     complete: vi.fn(async () => ({ completions: [] })),
     state: vi.fn(async () => H2),
+    addLigand: vi.fn(async () => outcome({ line: "ligand CO", message: "added CO as 6 atoms near the selection, in the group ligand; no close contacts" })),
   };
 }
 
@@ -630,5 +634,45 @@ describe("the editor's keys and toolbar", () => {
     client.open.mockResolvedValueOnce({ ...H2, notes: ["1 alternate location dropped; the editor keeps the location with the highest occupancy"] });
     await mount();
     expect(screen.getByTestId("output").textContent).toContain("1 alternate location dropped");
+  });
+
+  it("adds a typed SMILES as a ligand with the ligand command", async () => {
+    await mount();
+    fireEvent.change(screen.getByTestId("ligand-smiles"), { target: { value: " c1ccccc1O " } });
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    await waitFor(() => expect(client.command).toHaveBeenCalledWith(SID, "ligand c1ccccc1O", "mouse"));
+  });
+
+  it("adds a ligand the host sketched once, and shows the service's answer", async () => {
+    const sketch = { molfile: "x\nM  END\n", id: 1 };
+    const { rerender } = render(<MoleculeEditor client={client as unknown as EditorClient} open={{}} sketchedLigand={sketch} />);
+    await opened("2 atoms");
+    await waitFor(() => expect(client.addLigand).toHaveBeenCalledWith(SID, "x\nM  END\n"));
+    expect(await screen.findByText(/added CO as 6 atoms near the selection/)).toBeTruthy();
+    rerender(<MoleculeEditor client={client as unknown as EditorClient} open={{}} sketchedLigand={sketch} />);
+    expect(client.addLigand).toHaveBeenCalledTimes(1);
+  });
+
+  it("turns the selection by 15 degrees with Alt and an arrow key, as a pivot command", async () => {
+    client.open.mockResolvedValueOnce({ ...H2, selection: [0, 1] });
+    client.command.mockImplementation(async (_s: string, line: string) => outcome({ line, state: { ...H2, selection: [0, 1] } }));
+    render(<MoleculeEditor client={client as unknown as EditorClient} open={{}} />);
+    await opened("2 atoms");
+    const view = screen.getByTestId("viewer");
+    await act(async () => { fireEvent.keyDown(view, { key: "ArrowRight", altKey: true }); });
+    await act(async () => { fireEvent.keyDown(view, { key: "ArrowUp", altKey: true }); });
+    expect(client.command.mock.calls.slice(-2).map(([, line, source]) => [line, source])).toEqual([
+      ["pivot sele, 0 1 0, 15", "hotkey"], ["pivot sele, 1 0 0, -15", "hotkey"]]);
+  });
+
+  it("turns an atom's molecule with an Alt-drag, previewing the turn and sending one pivot", async () => {
+    await mount();
+    const view = screen.getByTestId("viewer");
+    fireEvent.pointerDown(view, { clientX: 100, clientY: 100, button: 0, altKey: true });
+    fireEvent.pointerMove(view, { clientX: 160, clientY: 100 });
+    expect(viewer.previews.at(-1)).not.toBeNull();
+    await act(async () => { fireEvent.pointerUp(view, { clientX: 160, clientY: 100, button: 0 }); });
+    const [, line, source] = client.command.mock.calls.at(-1)!;
+    expect([line, source]).toEqual(["pivot bm. index 1, 0 60 0, 30.00", "mouse"]);
   });
 });
