@@ -33,7 +33,7 @@ from ..core.basis import (
     search_basis_names,
 )
 from ..core.calculation import resolve
-from ..core.defaults import DEFAULTS, FORM_SETTINGS
+from ..core.defaults import DEFAULTS, FORM_SETTINGS, SETTING_LABEL
 from ..core.errors import InputError, SettingError
 from ..core.inputfile import parse_job_input
 from ..core.methods import (
@@ -172,6 +172,9 @@ class MethodsOut(BaseModel):
         "shift_ev, each with its source."))
     uv_vis_labels: dict[str, str] = Field(description=(
         "The plain name of each UV-Vis step setting, by its name without the uv_vis. prefix."))
+    setting_labels: dict[str, str] = Field(description=(
+        "The plain name of each setting outside the UV-Vis and NMR steps, "
+        "crystal settings included."))
     solvents: list[SolventOut] = Field(description=(
         "The solvents a UV-Vis step can name, with the constants of the solvent model."))
     nmr_methods: list[NmrMethodOut] = Field(description=(
@@ -256,6 +259,7 @@ def methods_out() -> MethodsOut:
                                             provisional=d.provisional)
                          for k, d in uv_vis_defaults().items()},
         uv_vis_labels=dict(UV_VIS_SETTING_LABEL),
+        setting_labels=dict(SETTING_LABEL),
         solvents=[SolventOut(name=s.name, epsilon=s.epsilon,
                              refractive_index=s.refractive_index) for s in all_solvents()],
         nmr_methods=[NmrMethodOut(name=m.name, display=m.display, default_basis=m.default_basis,

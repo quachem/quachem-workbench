@@ -9,6 +9,7 @@ from .builtin.fragment import FRAGMENT
 from .builtin.geometry import ANGLE, DIHEDRAL, DISTANCE, MOVE, PIVOT, ROTATE
 from .builtin.groups import GROUP
 from .builtin.interface import interface_commands
+from .builtin.reaction import REACTION_COMMANDS
 from .builtin.scene import SCENE
 from .builtin.view import VIEW_COMMANDS
 from .commands import Registry
@@ -32,7 +33,7 @@ STRUCTURE_COMMANDS = (SELECT, DELETE, UNDO, REDO, ADD, ELEMENT, BOND, UNBOND, CH
 def default_registry() -> Registry:
     registry = Registry(STRUCTURE_COMMANDS + CHEMISTRY_COMMANDS + CRYSTAL_COMMANDS
                         + BIOCHEM_COMMANDS + (CONFORMERS,))
-    for spec in interface_commands(lambda: registry) + VIEW_COMMANDS:
+    for spec in interface_commands(lambda: registry) + VIEW_COMMANDS + REACTION_COMMANDS:
         registry.add(spec)
     registry.add(help_command(lambda: registry))
     return registry

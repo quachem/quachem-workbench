@@ -21,6 +21,9 @@ const SMALL: PeriodicSummaryOut["size"] = { pw_mesh: [41, 41, 41], set_by: "Si",
 const LARGE: PeriodicSummaryOut["size"] = { pw_mesh: [99, 99, 99], set_by: "Mg", gpu_pw_mesh: [169, 169, 169], memory_gb: 4.9, single_point_hours: 5.8,
   warning: "If the target has no usable GPU, this job runs on the CPU. Mg needs a dense plane-wave mesh, 99 × 99 × 99 points in this cell. On the CPU the job needs at least 5 GB of memory by the workbench's estimate, and a single point takes roughly 6 hours on 8 threads. A relaxation takes about that long for each step." };
 
+/** What a CPU job with a large plane-wave mesh records (runner/periodic/scf.py, WHOLE_MESH_CORRECTION). */
+const LARGE_FITTING = { density_fitting: "multigrid", density_fitting_correction: "The functions of every atom use the whole mesh (R_RATIO_SUBLOOP = 0), because PySCF's smaller boxes around atoms cut off part of the density in cells whose lattice vectors are not at right angles." };
+
 /** The jobs of a [periodic] job input, or null when it has no such table. */
 export function readPeriodicTable(text: string, files: Record<string, string>): PeriodicTable | null {
   if (!/^\[periodic\]/m.test(text)) return null;
@@ -65,7 +68,8 @@ export function standInPeriodicResult(jobId: string, job: PeriodicSummaryOut, at
     citations: [], result: { ...r, result_id: `r-${jobId}`, job_id: jobId, bands: job.bands ? r.bands : null,
       band_gap_step: job.band_gap_display ? r.band_gap_step : null, relaxation_trajectory: job.task === "single-point" ? [] : r.relaxation_trajectory,
       relaxation_converged: job.task === "single-point" ? null : true,
-      provenance: { ...r.provenance, task: job.task, kmesh: job.kmesh, target, started_at: at, finished_at: at } } };
+      provenance: { ...r.provenance, ...(job.size.pw_mesh[0]! >= 63 ? LARGE_FITTING : {}), pw_mesh: job.size.pw_mesh,
+        settings_band_gap: job.band_gap_display ? r.provenance.settings_band_gap : null, task: job.task, kmesh: job.kmesh, target, started_at: at, finished_at: at } } };
 }
 
 export function standInCrystal(format: string): string {

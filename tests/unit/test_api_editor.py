@@ -532,3 +532,30 @@ def test_a_sketch_rdkit_cannot_read_is_refused_with_422(api_env):
                             json={"molfile": "not a molfile"}, headers=api_env.auth())
     assert (r.status_code, r.json()["detail"]) == (
         422, "RDKit cannot read the sketch; draw the molecule again")
+
+
+def test_the_state_reports_the_marked_reaction_coordinate_with_its_value_after_an_edit(api_env):
+    browser = api_env.browser()
+    sid = open_water(api_env, browser, headers={})["session_id"]
+
+    def marked(line):
+        return browser.post(f"/api/v1/editor/sessions/{sid}/commands",
+                            json={"line": line}).json()["state"]["reaction_coordinate"]
+
+    assert marked("select 1") is None
+    assert marked("rc 1, 2")["atoms"] == [1, 2]
+    assert marked("distance 1, 2, 1.25") == {"kind": "distance", "atoms": [1, 2], "value": 1.25}
+
+
+def test_a_marked_dihedral_whose_atoms_an_edit_puts_in_line_is_reported_as_no_coordinate(api_env):
+    browser = api_env.browser()
+    peroxide = "4\n\nH 0 1 0\nO 0 0 0\nO 1.4 0 0\nH 1.4 0 1\n"
+    sid = browser.post("/api/v1/editor/sessions",
+                       json={"file": {"name": "h2o2.xyz", "text": peroxide}}).json()["session_id"]
+
+    def marked(line):
+        return browser.post(f"/api/v1/editor/sessions/{sid}/commands",
+                            json={"line": line}).json()["state"]["reaction_coordinate"]
+
+    assert marked("rc 1, 2, 3, 4")["kind"] == "dihedral"
+    assert marked("angle 1, 2, 3, 180") is None

@@ -96,6 +96,15 @@ def list_job_entries(ctx: Ctx, who: Who,
             members[out.set_id].append(out)
     records = ctx.storage.job_sets(set_ids)
     facts = ctx.storage.set_facts(set_ids)
+    # The jobs of an assembled reaction set name no set or another one, so with a filter its
+    # matching members are read by their IDs, in one pass for every such set on the page.
+    assembled = [r for r in records.values() if r.kind == "reaction" and not members[r.set_id]]
+    if assembled and filtered:
+        ids = {job_id for r in assembled for job_id in r.job_ids}
+        found = {o.job_id: o for o in job_outs(ctx.manager.views(job_ids=ids, **filters),
+                                               ctx.storage)}
+        for r in assembled:
+            members[r.set_id] = [found[i] for i in r.job_ids if i in found]
     items = []
     for kind, key in keys:
         if kind == "job":

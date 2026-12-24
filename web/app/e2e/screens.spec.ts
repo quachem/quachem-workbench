@@ -82,6 +82,28 @@ for (const theme of ["light", "dark"]) {
       await page.setViewportSize({ width: 1440, height: 900 });
     };
     await page.goto("/#/targets");
+    const address = page.getByRole("form", { name: "Set up a cluster from its address" });
+    await address.getByRole("textbox", { name: "Name", exact: true }).fill("node3");
+    await address.getByRole("textbox", { name: "Address", exact: true }).fill("node3.example.org");
+    await address.getByRole("textbox", { name: "Your user name there", exact: true }).fill("alex");
+    await shot("targets-cluster-address");
+    await address.getByRole("button", { name: "Connect and look" }).click();
+    const setup = page.getByRole("region", { name: "Set up node3" });
+    await setup.getByRole("button", { name: "Stop setting up this cluster" }).waitFor();
+    await page.evaluate(async () => {
+      const mock = window.__qcwMock!;
+      for (const answer of [{ accept_host_key: true }, { responses: ["demo"] }, { responses: ["1"] }]) {
+        await mock.answerPrompt((await mock.authPrompts()).find((p) => p.target === "node3")!.prompt_id, answer);
+      }
+    });
+    await setup.getByRole("combobox", { name: "Account to charge" }).click();
+    await page.getByRole("option", { name: "def-lee" }).click();
+    await setup.getByRole("button", { name: "Show the test job" }).click();
+    await setup.getByRole("button", { name: "Submit the test job" }).waitFor();
+    await shot("targets-cluster-setup");
+    await setup.getByRole("button", { name: "Stop setting up this cluster" }).click();
+
+    await page.getByRole("radio", { name: /enter the settings myself/ }).check();
     const form = page.getByRole("form", { name: "Add a remote target" });
     await form.getByRole("textbox", { name: "Name", exact: true }).fill("node2");
     await form.getByRole("textbox", { name: "Host", exact: true }).fill("node2.example.org");

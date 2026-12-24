@@ -10,14 +10,17 @@ import type { WorkbenchApi } from "../api/port";
 import { SpectrumView } from "../results/SpectrumView";
 import { mockUvVisJob, renderUvVis } from "../results/UvVisView.test";
 import { mockNmrJob, renderNmr } from "../results/NmrView.test";
+import { renderTs } from "../results/TsView.test";
 import { PROVISIONAL_COLUMNS, Ranking } from "../sets/Ranking";
+import { barriersCsv } from "../sets/reaction";
 import { LastChecked, StateBadge, StateConfirmation } from "../ui/Badges";
 import { downloadText } from "../ui/download";
 
 vi.mock("../ui/download", () => ({ downloadText: vi.fn() }));
 import { MockWorkbench } from "../api/mock/mockApi";
+import reactionsJson from "../api/mock/reactions.json";
 import results from "../api/mock/results.json";
-import type { JobOut, ResultOut } from "../api/types";
+import type { BarrierTable, JobOut, ResultOut } from "../api/types";
 import { frequenciesCsv, frequenciesJcamp, moleculeXyz, resultSummaryText, setEnergiesCsv } from "../chem/export";
 import { compareIsomers } from "../api/mock/isomers";
 import { DISPLAY_DEFAULTS_SOURCE, scaleModes } from "../chem/spectrum";
@@ -35,6 +38,7 @@ import { SetScreen } from "../screens/SetScreen";
 import { ScriptResultView } from "../results/ScriptResultView";
 
 const RESULTS = results as unknown as Record<string, ResultOut>;
+const reactions = reactionsJson as unknown as Record<string, BarrierTable>;
 const job = (id: string) => ({ job_id: id, name: id, task: "opt-freq", method: "r2scan-3c",
   basis: "def2-mtzvpp", provisional_defaults: ["method"] }) as JobOut;
 const clock = () => ({ t: Date.parse("2026-11-24T09:00:00Z"), now() { return this.t; } });
@@ -200,6 +204,7 @@ describe("invariants", () => {
     expect(frequenciesCsv(scaleModes([1000], [1], 1), 1, 10, true).split("\n")[0]).toBe(`# ${STAND_IN}`);
     expect(frequenciesJcamp("c", scaleModes([1000], [1], 1), 1, true).split("\n")).toContain(`$$ ${STAND_IN}`);
     expect(setEnergiesCsv([], true).split("\n").slice(0, 2)).toEqual([`# ${STAND_IN}`, "# Relative energies; gas-phase values"]);
+    expect(barriersCsv(reactions["rrho/1atm/false"]!, true).split("\n")[0]).toBe(`# ${STAND_IN}`);
     expect(moleculeXyz(RESULTS["job-water"]!.result.final_molecule!, "c", true).split("\n")[1]).toBe(`${STAND_IN} c`);
   });
 
@@ -437,6 +442,18 @@ describe("invariants: script jobs", () => {
     expect(screen.queryByText("Which isomer is most stable?")).toBeNull();
     expect(screen.queryByText("Relative energies")).toBeNull();
     expect(comparison).not.toHaveBeenCalled();
+  });
+});
+
+describe("invariants: transition states", () => {
+  it("a structure is never called a transition state or a first-order saddle point unless it is a first-order saddle point", async () => {
+    for (const stationary_point of ["higher-order saddle", "minimum", "not stationary", null] as const) {
+      await renderTs({ stationary_point, message: null });
+      const heading = (await screen.findAllByRole("heading", { level: 2 }))[0]!;
+      expect(heading.textContent, String(stationary_point)).not.toMatch(/transition state|first-order/i);
+      expect(screen.getByRole("alert"), String(stationary_point)).toBeTruthy();
+      cleanup();
+    }
   });
 });
 

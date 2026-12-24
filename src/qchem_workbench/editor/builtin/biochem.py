@@ -135,7 +135,9 @@ def _cluster(state, values):
                "Jobs do not hold that group still yet, so an optimisation moves every atom")
     if region.has_metal:
         message += "\n" + qmregion.METAL_NOTE
-    return RunResult(replace(state, entries=entries, active=count, selection=()), message)
+    return RunResult(replace(state, entries=entries, active=count, selection=(),
+                             reaction_coordinate=None),
+                     message)
 
 
 def _ligand(state, values):

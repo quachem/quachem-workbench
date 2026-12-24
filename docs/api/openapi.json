@@ -1428,6 +1428,475 @@
         "title": "Citation",
         "type": "object"
       },
+      "ClusterSettings": {
+        "additionalProperties": false,
+        "description": "The settings a researcher can change in a proposal. A field that is left out keeps the\nproposed value; null for partition, account, qos, memory or gpu_type sends no such option.",
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_.+-]{1,64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account"
+          },
+          "cpus_per_job": {
+            "anyOf": [
+              {
+                "maximum": 1024.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cpus Per Job"
+          },
+          "gpu_type": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_.+-]{1,64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gpu Type"
+          },
+          "gpus_per_job": {
+            "anyOf": [
+              {
+                "maximum": 8.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gpus Per Job"
+          },
+          "max_concurrent": {
+            "anyOf": [
+              {
+                "maximum": 64.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Concurrent"
+          },
+          "mem_per_job": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{1,7}[KMGT]?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mem Per Job"
+          },
+          "partition": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_.+-]{1,64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partition"
+          },
+          "qos": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_.+-]{1,64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qos"
+          },
+          "remote_root": {
+            "anyOf": [
+              {
+                "maxLength": 1024,
+                "pattern": "^/(?:[A-Za-z0-9_.+-]+/)*[A-Za-z0-9_.+-]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remote Root"
+          },
+          "setup": {
+            "anyOf": [
+              {
+                "pattern": "^(cluster|uv)$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setup"
+          },
+          "time_limit": {
+            "anyOf": [
+              {
+                "pattern": "^(?:\\d{1,3}-\\d{1,2}(?::\\d{2}){0,2}|\\d{1,5}(?::\\d{2}){0,2})$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time Limit"
+          }
+        },
+        "title": "ClusterSettings",
+        "type": "object"
+      },
+      "ClusterSetupIn": {
+        "additionalProperties": false,
+        "description": "The address and the login of a Slurm cluster to set up.",
+        "properties": {
+          "host": {
+            "pattern": "^(?:[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?|[0-9A-Fa-f:]{2,39})$",
+            "title": "Host",
+            "type": "string"
+          },
+          "identity_file": {
+            "anyOf": [
+              {
+                "maxLength": 4096,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Identity File"
+          },
+          "name": {
+            "description": "The name of the target that the setup becomes.",
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[a-z0-9][a-z0-9_-]*$",
+            "title": "Name",
+            "type": "string"
+          },
+          "port": {
+            "default": 22,
+            "maximum": 65535.0,
+            "minimum": 1.0,
+            "title": "Port",
+            "type": "integer"
+          },
+          "use_agent": {
+            "default": true,
+            "title": "Use Agent",
+            "type": "boolean"
+          },
+          "use_ssh_config": {
+            "default": true,
+            "title": "Use Ssh Config",
+            "type": "boolean"
+          },
+          "username": {
+            "pattern": "^[A-Za-z_][A-Za-z0-9_.-]{0,63}$",
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "host",
+          "username"
+        ],
+        "title": "ClusterSetupIn",
+        "type": "object"
+      },
+      "ClusterSetupMessage": {
+        "description": "An \"event: cluster-setup\" message, sent when the login, the checks or the test job of a\ncluster setup changes. Its data line holds a ClusterSetupOut as JSON.",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ClusterSetupOut"
+          },
+          "event": {
+            "const": "cluster-setup",
+            "title": "Event",
+            "type": "string"
+          },
+          "id": {
+            "description": "The event ID, '<epoch>:<sequence>', as for job messages.",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event",
+          "id",
+          "data"
+        ],
+        "title": "ClusterSetupMessage",
+        "type": "object"
+      },
+      "ClusterSetupOut": {
+        "description": "A Slurm cluster that is being set up from its address. It is not a target and takes no\njobs until its settings are accepted.",
+        "properties": {
+          "checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "checking": {
+            "title": "Checking",
+            "type": "boolean"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/SetupCheckOut"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "connection": {
+            "$ref": "#/components/schemas/ConnectionOut"
+          },
+          "host": {
+            "title": "Host",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "port": {
+            "title": "Port",
+            "type": "integer"
+          },
+          "proposal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SetupProposalOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null until the checks have ended."
+          },
+          "report": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A text for the cluster's support when something is missing or Slurm refused the test job. It names no user, host, home folder or address.",
+            "title": "Report"
+          },
+          "test": {
+            "$ref": "#/components/schemas/ClusterTestOut"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "host",
+          "port",
+          "username",
+          "connection",
+          "checking",
+          "checked_at",
+          "checks",
+          "proposal",
+          "test",
+          "report"
+        ],
+        "title": "ClusterSetupOut",
+        "type": "object"
+      },
+      "ClusterTestIn": {
+        "additionalProperties": false,
+        "properties": {
+          "script_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Script Sha256",
+            "type": "string"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/ClusterSettings",
+            "default": {}
+          }
+        },
+        "required": [
+          "script_sha256"
+        ],
+        "title": "ClusterTestIn",
+        "type": "object"
+      },
+      "ClusterTestOut": {
+        "description": "The short test job of a cluster setup.",
+        "properties": {
+          "alternative": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SettingAlternativeOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The settings to try next after a refusal; null when nothing else was found."
+          },
+          "findings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "next_check_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the workbench next asks about the job, at most every two minutes.",
+            "title": "Next Check At"
+          },
+          "slurm_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slurm Id"
+          },
+          "slurm_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Slurm's own words after a refusal or a failure.",
+            "title": "Slurm Message"
+          },
+          "state": {
+            "enum": [
+              "none",
+              "waiting",
+              "running",
+              "passed",
+              "failed",
+              "refused"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "submitted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted At"
+          }
+        },
+        "required": [
+          "state",
+          "message",
+          "slurm_id",
+          "slurm_message",
+          "alternative",
+          "findings",
+          "missing",
+          "submitted_at",
+          "next_check_at"
+        ],
+        "title": "ClusterTestOut",
+        "type": "object"
+      },
+      "ClusterTestScriptOut": {
+        "properties": {
+          "folder": {
+            "description": "The folder on the cluster that the job writes to.",
+            "title": "Folder",
+            "type": "string"
+          },
+          "script": {
+            "title": "Script",
+            "type": "string"
+          },
+          "sha256": {
+            "description": "Sent back to submit exactly this script.",
+            "title": "Sha256",
+            "type": "string"
+          }
+        },
+        "required": [
+          "script",
+          "sha256",
+          "folder"
+        ],
+        "title": "ClusterTestScriptOut",
+        "type": "object"
+      },
       "CommandIn": {
         "additionalProperties": false,
         "properties": {
@@ -2409,6 +2878,16 @@
             "title": "Notes",
             "type": "array"
           },
+          "reaction_coordinate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReactionCoordinateOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "revision": {
             "title": "Revision",
             "type": "integer"
@@ -3220,6 +3699,7 @@
         "description": "One Server-Sent Events message. Each message is the lines \"id: <id>\" (job, target and\nprogress messages), \"event: <event>\" and \"data: <data as compact JSON>\", followed by a\nblank line. The stream also sends \": keep-alive\" comment lines, which carry no message.",
         "discriminator": {
           "mapping": {
+            "cluster-setup": "#/components/schemas/ClusterSetupMessage",
             "job": "#/components/schemas/JobMessage",
             "progress": "#/components/schemas/ProgressMessage",
             "project": "#/components/schemas/ProjectMessage",
@@ -3234,6 +3714,9 @@
           },
           {
             "$ref": "#/components/schemas/TargetMessage"
+          },
+          {
+            "$ref": "#/components/schemas/ClusterSetupMessage"
           },
           {
             "$ref": "#/components/schemas/ProgressMessage"
@@ -6428,6 +6911,14 @@
             "title": "Nmr Refused",
             "type": "array"
           },
+          "setting_labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The plain name of each setting outside the UV-Vis and NMR steps, crystal settings included.",
+            "title": "Setting Labels",
+            "type": "object"
+          },
           "solvents": {
             "description": "The solvents a UV-Vis step can name, with the constants of the solvent model.",
             "items": {
@@ -6480,6 +6971,7 @@
           "uv_vis_refused",
           "uv_vis_defaults",
           "uv_vis_labels",
+          "setting_labels",
           "solvents",
           "nmr_methods",
           "nmr_refused",
@@ -11792,6 +12284,108 @@
         "title": "ReactionAnnotationsOut",
         "type": "object"
       },
+      "ReactionCoordinateOut": {
+        "description": "The reaction coordinate marked in the active structure, with its value now.",
+        "properties": {
+          "atoms": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Atoms",
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "distance",
+              "angle",
+              "dihedral"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "kind",
+          "atoms",
+          "value"
+        ],
+        "title": "ReactionCoordinateOut",
+        "type": "object"
+      },
+      "ReactionFromJobsIn": {
+        "additionalProperties": false,
+        "properties": {
+          "members": {
+            "description": "Finished jobs of the project with their roles; count is the stoichiometric count.",
+            "items": {
+              "$ref": "#/components/schemas/ReactionMember"
+            },
+            "maxItems": 20,
+            "minItems": 2,
+            "title": "Members",
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "project": {
+            "description": "The project's name or ID.",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Project",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project",
+          "name",
+          "members"
+        ],
+        "title": "ReactionFromJobsIn",
+        "type": "object"
+      },
+      "ReactionMember": {
+        "additionalProperties": false,
+        "description": "One job of a reaction set and its role in the reaction.",
+        "properties": {
+          "count": {
+            "default": 1,
+            "description": "Stoichiometric count, for example 2 for a dimerisation.",
+            "maximum": 4.0,
+            "minimum": 1.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "reactant",
+              "product",
+              "ts",
+              "reactant-complex",
+              "product-complex"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id",
+          "role"
+        ],
+        "title": "ReactionMember",
+        "type": "object"
+      },
       "ReactionSetIn": {
         "additionalProperties": false,
         "properties": {
@@ -11823,6 +12417,19 @@
             "title": "Name",
             "type": "string"
           },
+          "not_before": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The earliest start, with a time zone; as soon as possible when left out.",
+            "title": "Not Before"
+          },
           "priority": {
             "default": 0,
             "maximum": 1000.0,
@@ -11851,6 +12458,24 @@
           "input_toml"
         ],
         "title": "ReactionSetIn",
+        "type": "object"
+      },
+      "ReactionSetRef": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "set_id": {
+            "title": "Set Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "set_id",
+          "name"
+        ],
+        "title": "ReactionSetRef",
         "type": "object"
       },
       "RebuildOut": {
@@ -14733,6 +15358,138 @@
         "title": "SetSummaryOut",
         "type": "object"
       },
+      "SettingAlternativeOut": {
+        "properties": {
+          "changes": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Changes",
+            "type": "object"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "changes"
+        ],
+        "title": "SettingAlternativeOut",
+        "type": "object"
+      },
+      "SettingOptionOut": {
+        "properties": {
+          "also": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "description": "Other settings that go with this option, such as the partition that has the GPUs.",
+            "title": "Also",
+            "type": "object"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "value",
+          "label",
+          "also"
+        ],
+        "title": "SettingOptionOut",
+        "type": "object"
+      },
+      "SettingOut": {
+        "description": "A proposed setting.",
+        "properties": {
+          "key": {
+            "description": "The field of ClusterSettings that changes it.",
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "needs_choice": {
+            "description": "True when what the workbench found does not decide the setting, so the researcher chooses.",
+            "title": "Needs Choice",
+            "type": "boolean"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/SettingOptionOut"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "value",
+          "reason",
+          "needs_choice",
+          "options"
+        ],
+        "title": "SettingOut",
+        "type": "object"
+      },
       "Settings": {
         "additionalProperties": false,
         "properties": {
@@ -14898,6 +15655,94 @@
           }
         },
         "title": "SettingsPatch",
+        "type": "object"
+      },
+      "SetupCheckOut": {
+        "description": "One of the things the workbench looks for on the login node.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "optional": {
+            "description": "True when the proposal does not need the answer.",
+            "title": "Optional",
+            "type": "boolean"
+          },
+          "reason": {
+            "description": "Why commands gave no answer; empty when the first one did.",
+            "title": "Reason",
+            "type": "string"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The command that answered.",
+            "title": "Source"
+          },
+          "state": {
+            "enum": [
+              "waiting",
+              "running",
+              "known",
+              "unknown"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "optional",
+          "state",
+          "source",
+          "reason"
+        ],
+        "title": "SetupCheckOut",
+        "type": "object"
+      },
+      "SetupProposalOut": {
+        "properties": {
+          "missing": {
+            "description": "What the cluster lacks for jobs to run.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "settings": {
+            "items": {
+              "$ref": "#/components/schemas/SettingOut"
+            },
+            "title": "Settings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "settings",
+          "missing",
+          "notes"
+        ],
+        "title": "SetupProposalOut",
         "type": "object"
       },
       "SlabOrigin": {
@@ -17408,6 +18253,14 @@
             "description": "Why the structure is not a transition state.",
             "title": "Message"
           },
+          "reaction_sets": {
+            "description": "The reaction sets the job belongs to, whose barrier tables compare its IRC ends.",
+            "items": {
+              "$ref": "#/components/schemas/ReactionSetRef"
+            },
+            "title": "Reaction Sets",
+            "type": "array"
+          },
           "standalone_note": {
             "anyOf": [
               {
@@ -17453,7 +18306,8 @@
           "trajectory",
           "converged",
           "irc",
-          "standalone_note"
+          "standalone_note",
+          "reaction_sets"
         ],
         "title": "TsOut",
         "type": "object"
@@ -19676,6 +20530,1581 @@
         "summary": "Check Basis Set"
       }
     },
+    "/api/v1/cluster-setups": {
+      "get": {
+        "description": "The clusters that are being set up. They are kept in memory until they are accepted or\ncancelled, or the service stops.",
+        "operationId": "list_cluster_setups",
+        "parameters": [
+          {
+            "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+            "in": "header",
+            "name": "X-QCW-Session-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+              "title": "X-Qcw-Session-Key"
+            }
+          },
+          {
+            "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+            "in": "header",
+            "name": "X-QCW-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+              "maxLength": 100,
+              "pattern": "^[ -~]{1,100}$",
+              "title": "X-Qcw-Actor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ClusterSetupOut"
+                  },
+                  "title": "Response List Cluster Setups",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request carries no valid credential."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "List Cluster Setups"
+      },
+      "post": {
+        "description": "Start to set up a Slurm cluster from its address, and open its login in the background.\nThe login's prompts wait in the workbench window (GET /auth/prompts). After the sign-in the\nworkbench runs read-only commands on the login node and proposes settings. A setup takes no\njobs. 409 when a target or another setup has the name.",
+        "operationId": "start_cluster_setup",
+        "parameters": [
+          {
+            "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+            "in": "header",
+            "name": "X-QCW-Session-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+              "title": "X-Qcw-Session-Key"
+            }
+          },
+          {
+            "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+            "in": "header",
+            "name": "X-QCW-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+              "maxLength": 100,
+              "pattern": "^[ -~]{1,100}$",
+              "title": "X-Qcw-Actor"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClusterSetupIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClusterSetupOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request carries no valid credential."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request is refused: a browser change without this service's Origin, or an operation the credential may not perform."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The operation is not possible in the current state, or the project already exists."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request, its job input, a structure or a setting is not valid."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Start Cluster Setup"
+      }
+    },
+    "/api/v1/cluster-setups/{name}": {
+      "delete": {
+        "description": "End a cluster setup and close its login. A test job that Slurm holds ends by itself.",
+        "operationId": "cancel_cluster_setup",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+            "in": "header",
+            "name": "X-QCW-Session-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+              "title": "X-Qcw-Session-Key"
+            }
+          },
+          {
+            "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+            "in": "header",
+            "name": "X-QCW-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+              "maxLength": 100,
+              "pattern": "^[ -~]{1,100}$",
+              "title": "X-Qcw-Actor"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request carries no valid credential."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request is refused: a browser change without this service's Origin, or an operation the credential may not perform."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "A project, job, job set, target or editor session named in the request does not exist."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use."
+          },
+          "507": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The storage holding the project is full."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Cancel Cluster Setup"
+      },
+      "get": {
+        "description": "A cluster setup: its login, its checks, the proposed settings and the test job.",
+        "operationId": "show_cluster_setup",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+            "in": "header",
+            "name": "X-QCW-Session-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+              "title": "X-Qcw-Session-Key"
+            }
+          },
+          {
+            "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+            "in": "header",
+            "name": "X-QCW-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+              "maxLength": 100,
+              "pattern": "^[ -~]{1,100}$",
+              "title": "X-Qcw-Actor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClusterSetupOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request carries no valid credential."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "A project, job, job set, target or editor session named in the request does not exist."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Show Cluster Setup"
+      }
+    },
+    "/api/v1/cluster-setups/{name}/accept": {
+      "post": {
+        "description": "Make the setup a Slurm target with the proposed settings and the changes in the body. The\nlogin stays open for the target. 422 while a setting needs a choice.",
+        "operationId": "accept_cluster_setup",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+            "in": "header",
+            "name": "X-QCW-Session-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+              "title": "X-Qcw-Session-Key"
+            }
+          },
+          {
+            "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+            "in": "header",
+            "name": "X-QCW-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+              "maxLength": 100,
+              "pattern": "^[ -~]{1,100}$",
+              "title": "X-Qcw-Actor"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClusterSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TargetOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request carries no valid credential."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request is refused: a browser change without this service's Origin, or an operation the credential may not perform."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "A project, job, job set, target or editor session named in the request does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The operation is not possible in the current state, or the project already exists."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request, its job input, a structure or a setting is not valid."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use."
+          },
+          "507": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The storage holding the project is full."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Accept Cluster Setup"
+      }
+    },
+    "/api/v1/cluster-setups/{name}/check": {
+      "post": {
+        "description": "Run the read-only checks again over the login, in the background. 409 while they run,\nand 503 while the login is closed.",
+        "operationId": "check_cluster_setup",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+            "in": "header",
+            "name": "X-QCW-Session-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+              "title": "X-Qcw-Session-Key"
+            }
+          },
+          {
+            "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+            "in": "header",
+            "name": "X-QCW-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+              "maxLength": 100,
+              "pattern": "^[ -~]{1,100}$",
+              "title": "X-Qcw-Actor"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClusterSetupOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request carries no valid credential."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request is refused: a browser change without this service's Origin, or an operation the credential may not perform."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "A project, job, job set, target or editor session named in the request does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The operation is not possible in the current state, or the project already exists."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Check Cluster Setup"
+      }
+    },
+    "/api/v1/cluster-setups/{name}/connect": {
+      "post": {
+        "description": "Open the setup's login again, for example after a refused password. The checks run again\nwhen it opens.",
+        "operationId": "connect_cluster_setup",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+            "in": "header",
+            "name": "X-QCW-Session-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+              "title": "X-Qcw-Session-Key"
+            }
+          },
+          {
+            "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+            "in": "header",
+            "name": "X-QCW-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+              "maxLength": 100,
+              "pattern": "^[ -~]{1,100}$",
+              "title": "X-Qcw-Actor"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClusterSetupOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request carries no valid credential."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request is refused: a browser change without this service's Origin, or an operation the credential may not perform."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "A project, job, job set, target or editor session named in the request does not exist."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Connect Cluster Setup"
+      }
+    },
+    "/api/v1/cluster-setups/{name}/proposal": {
+      "post": {
+        "description": "The proposal when some settings are chosen: the time limit, size and GPUs follow the\nchosen account and partition. It changes nothing and sends nothing to the cluster.",
+        "operationId": "propose_cluster_settings",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+            "in": "header",
+            "name": "X-QCW-Session-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+              "title": "X-Qcw-Session-Key"
+            }
+          },
+          {
+            "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+            "in": "header",
+            "name": "X-QCW-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+              "maxLength": 100,
+              "pattern": "^[ -~]{1,100}$",
+              "title": "X-Qcw-Actor"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClusterSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupProposalOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request carries no valid credential."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request is refused: a browser change without this service's Origin, or an operation the credential may not perform."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "A project, job, job set, target or editor session named in the request does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The operation is not possible in the current state, or the project already exists."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request, its job input, a structure or a setting is not valid."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Propose Cluster Settings"
+      }
+    },
+    "/api/v1/cluster-setups/{name}/test": {
+      "post": {
+        "description": "Submit the short test job that was shown. script_sha256 is the sha256 of the script from\ntest-script; 409 when these settings give another script, and while a test job is under\nway. Slurm's refusal is in test, with the next settings to try.",
+        "operationId": "submit_cluster_test",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+            "in": "header",
+            "name": "X-QCW-Session-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+              "title": "X-Qcw-Session-Key"
+            }
+          },
+          {
+            "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+            "in": "header",
+            "name": "X-QCW-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+              "maxLength": 100,
+              "pattern": "^[ -~]{1,100}$",
+              "title": "X-Qcw-Actor"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClusterTestIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClusterSetupOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request carries no valid credential."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request is refused: a browser change without this service's Origin, or an operation the credential may not perform."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "A project, job, job set, target or editor session named in the request does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The operation is not possible in the current state, or the project already exists."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request, its job input, a structure or a setting is not valid."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Submit Cluster Test"
+      }
+    },
+    "/api/v1/cluster-setups/{name}/test-script": {
+      "post": {
+        "description": "The short test job's script for these settings. It submits nothing. 422 while a setting\nneeds a choice.",
+        "operationId": "cluster_test_script",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+            "in": "header",
+            "name": "X-QCW-Session-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+              "title": "X-Qcw-Session-Key"
+            }
+          },
+          {
+            "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+            "in": "header",
+            "name": "X-QCW-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+              "maxLength": 100,
+              "pattern": "^[ -~]{1,100}$",
+              "title": "X-Qcw-Actor"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClusterSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClusterTestScriptOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request carries no valid credential."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request is refused: a browser change without this service's Origin, or an operation the credential may not perform."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "A project, job, job set, target or editor session named in the request does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The operation is not possible in the current state, or the project already exists."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request, its job input, a structure or a setting is not valid."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Cluster Test Script"
+      }
+    },
     "/api/v1/downloads/archive": {
       "get": {
         "description": "Fetch an archive with a single-use token, as a browser does when it follows the link from\nPOST /projects/{project}/archive-link, POST /jobs/{job_id}/paper-link or\nPOST /sets/{set_id}/paper-link. The token is not a session: it opens this one\ndownload and is gone, whether or not the download succeeds. 401 for a token that is unknown,\nused or older than 60 seconds.",
@@ -21748,7 +24177,7 @@
     },
     "/api/v1/events": {
       "get": {
-        "description": "Job and target changes as Server-Sent Events: each job event's data is a JobOut, and\neach target event's data is a TargetOut, sent when a target's availability, connection,\nlogin prompts, polling or engine image changes. A target event carries the number of\nwaiting prompts, never their text.",
+        "description": "Job and target changes as Server-Sent Events: each job event's data is a JobOut, and\neach target event's data is a TargetOut, sent when a target's availability, connection,\nlogin prompts, polling or engine image changes. A cluster-setup event does the same for a\ncluster that is being set up. Both carry the number of waiting prompts, never their\ntext.",
         "operationId": "events",
         "parameters": [
           {
@@ -31184,6 +33613,183 @@
           }
         ],
         "summary": "Submit Reaction Set"
+      }
+    },
+    "/api/v1/sets/reaction/from-jobs": {
+      "post": {
+        "description": "Assemble a reaction set from jobs of the project that have finished. The jobs do not run\nagain, and they keep the job sets they already belong to. 404 for a job that is not in the\nproject; 409 when a job has not finished or when no barrier can be computed from the jobs,\nwith the reason the barrier table gives (different levels of theory, a structure that is not\na first-order saddle point); 422 when the roles do not make a reaction.",
+        "operationId": "reaction_set_from_jobs",
+        "parameters": [
+          {
+            "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+            "in": "header",
+            "name": "X-QCW-Session-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+              "title": "X-Qcw-Session-Key"
+            }
+          },
+          {
+            "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+            "in": "header",
+            "name": "X-QCW-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+              "maxLength": 100,
+              "pattern": "^[ -~]{1,100}$",
+              "title": "X-Qcw-Actor"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReactionFromJobsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request carries no valid credential."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request is refused: a browser change without this service's Origin, or an operation the credential may not perform."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "A project, job, job set, target or editor session named in the request does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The operation is not possible in the current state, or the project already exists."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request, its job input, a structure or a setting is not valid."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use."
+          },
+          "507": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The storage holding the project is full."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Reaction Set From Jobs"
       }
     },
     "/api/v1/sets/{set_id}": {

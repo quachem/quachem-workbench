@@ -4,7 +4,7 @@
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { ApiError, type LiveEvent, type WorkbenchApi } from "../api/port";
-import type { JobEntry, JobOut, TargetOut } from "../api/types";
+import type { ClusterSetupOut, JobEntry, JobOut, TargetOut } from "../api/types";
 import type { ServiceLink } from "./connection";
 
 export interface LinkSnapshot {
@@ -63,6 +63,13 @@ export function applyEvent(event: LiveEvent, client: QueryClient, store: LinkSto
     });
     void client.invalidateQueries({ queryKey: ["service"] });
     // A target event follows every change of a remote login, so its prompts are read again.
+    void client.invalidateQueries({ queryKey: ["auth-prompts"] });
+    return;
+  }
+  if (event.kind === "cluster-setup") {
+    client.setQueryData<ClusterSetupOut[]>(["cluster-setups"], (cached) => cached &&
+      [...cached.filter((s) => s.name !== event.setup.name), event.setup].sort((a, b) => a.name.localeCompare(b.name)));
+    void client.invalidateQueries({ queryKey: ["cluster-setups"] });
     void client.invalidateQueries({ queryKey: ["auth-prompts"] });
     return;
   }

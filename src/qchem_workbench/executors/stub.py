@@ -280,10 +280,11 @@ def _stub_path_blocks(bundle: JobBundle, energy: float, rng: random.Random) -> d
 
     molecule, calc = bundle.molecule, bundle.calculation
     if calc.task is Task.TS:
-        steps = tuple(OptimisationStep(step=i, energy_hartree=energy - 0.002 / i,
-                                       max_gradient_hartree_per_bohr=0.02 / i,
-                                       rms_gradient_hartree_per_bohr=0.01 / i)
-                      for i in (1, 2, 3))
+        # The last step is below the default convergence limits, as in a search that converged.
+        steps = tuple(OptimisationStep(step=k + 1, energy_hartree=energy - 0.002 * 1e-4 ** k,
+                                       max_gradient_hartree_per_bohr=0.02 * 0.1 ** k,
+                                       rms_gradient_hartree_per_bohr=0.01 * 0.1 ** k)
+                      for k in range(3))
         search = TsSearch(guess_molecule_hash=molecule.content_hash, guess_imaginary_count=1,
                           guess_lowest_frequencies_cm1=(-900.0, 300.0, 450.0), converged=True,
                           restarts=0, trajectory=steps, hessian_route="file")

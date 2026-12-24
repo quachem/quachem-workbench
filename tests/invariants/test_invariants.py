@@ -2267,3 +2267,71 @@ def test_a_saved_script_never_names_the_target_the_actor_or_a_path(water):
                 text = save_as_script("water", water, result).text
                 assert "private" not in text
                 assert not re.search(r"[A-Za-z]:\\\\|/(?:home|project|scratch|users)/", text, re.I)
+
+
+# Setting up a cluster from its address (docs/decisions.md) ------------------------------------
+
+def _look_without(failing):
+    """The proposal for the recorded cluster when every command of the checks in `failing`
+    fails."""
+    import shlex
+
+    from remote_fakes import discovery_answers, discovery_reply
+
+    from qchem_workbench.remote.discovery import CHECKS, run_check
+    from qchem_workbench.remote.proposal import propose
+
+    answers = {k: v for k, v in discovery_answers("slurm-26.05").items()
+               if k.split("/")[0] not in failing}
+    found = {c.id: run_check(c, lambda command, seconds: discovery_reply(
+        answers, shlex.split(command)[2])) for c in CHECKS}
+    return found, propose(found)
+
+
+def test_a_check_that_fails_never_stops_the_look_at_a_cluster():
+    from qchem_workbench.remote.discovery import CHECKS
+
+    whole, _ = _look_without(())
+    ids = [c.id for c in CHECKS]
+    for failing in ids:
+        found, proposal = _look_without((failing,))
+        assert found[failing].state == "unknown" and found[failing].reason
+        assert {k: v for k, v in found.items() if k != failing} == {
+            k: v for k, v in whole.items() if k != failing}
+        assert all(s.reason for s in proposal.settings)
+    _, proposal = _look_without(ids)
+    assert all(s.reason for s in proposal.settings)
+
+
+def test_a_request_with_an_actor_label_never_uses_or_ends_a_cluster_setup(api_setup):
+    from conftest import open_setup, setup_body
+
+    env, cluster = api_setup
+    agent, base = env.auth("agent-1"), "/api/v1/cluster-setups"
+    assert env.client.post(base, json=setup_body(cluster), headers=agent).status_code == 403
+    assert env.ctx.remote.hub.broker.pending() == []
+    open_setup(env, cluster)
+    sent = len(cluster.commands())
+    script = env.client.post(f"{base}/hpc/test-script", json={}, headers=agent).json()
+    for method, path, body in (
+            ("POST", "/connect", None), ("POST", "/check", None), ("POST", "/accept", {}),
+            ("POST", "/test", {"script_sha256": script["sha256"]}), ("DELETE", "", None)):
+        r = env.client.request(method, f"{base}/hpc{path}", json=body, headers=agent)
+        assert r.status_code == 403, path
+    assert len(cluster.commands()) == sent and cluster.submitted == []
+    assert "hpc" in env.ctx.remote.setups and "hpc" not in env.ctx.manager.targets
+
+
+def test_a_cluster_test_job_is_never_submitted_with_a_script_the_researcher_did_not_see(
+        api_setup):
+    from conftest import open_setup
+
+    env, cluster = api_setup
+    browser, _ = open_setup(env, cluster)
+    base = "/api/v1/cluster-setups/hpc"
+    shown = browser.post(f"{base}/test-script", json={}).json()
+    r = browser.post(f"{base}/test", json={"settings": {"account": None},
+                                           "script_sha256": shown["sha256"]})
+    assert r.status_code == 409 and cluster.submitted == []
+    r = browser.post(f"{base}/test", json={"script_sha256": shown["sha256"]})
+    assert r.status_code == 202 and cluster.submitted == [shown["script"]]

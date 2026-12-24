@@ -1,11 +1,12 @@
 // The new-job form's state, checked before it is sent. The service checks everything again;
 // these checks give the researcher feedback before a round trip.
-import type { FragmentOut, NmrSetIn, StructureRecord, SubmissionIn } from "../api/types";
+import type { FragmentOut, NmrSetIn, ReactionRole, ReactionSetIn, StructureRecord, SubmissionIn } from "../api/types";
 import { logCommands } from "../editor/editLog";
 import { fileSize } from "../format/size";
 import { utf8Length } from "./base64";
+import type { Purpose } from "./handoff";
 import { buildJobInput, buildScriptInput, DEFAULT_SCAN, DEFAULT_TS, type EditRecord, type MoleculeEntry, type NmrChoice,
-  type ScanChoice, type ScriptDraft, type Task, type TsChoice, type UvVisChoice } from "./jobInput";
+  scanOfMark, type ScanChoice, type ScriptDraft, type Task, type TsChoice, type UvVisChoice } from "./jobInput";
 
 export interface DraftMolecule {
   name: string;
@@ -25,6 +26,9 @@ export interface DraftMolecule {
    *  service checks it against the structure. Typing over the structure, bringing in another one
    *  or switching between SMILES and XYZ drops it; changing the charge keeps it. */
   edit?: EditRecord;
+  /** Its part in a reaction, once the researcher has chosen one (rolesOf gives the others theirs), and its count as typed. */
+  role?: ReactionRole;
+  count?: string;
 }
 
 export interface Draft {
@@ -40,9 +44,10 @@ export interface Draft {
   ts?: TsChoice;
   scan?: ScanChoice;
   nmr?: NmrChoice;
-  /** A preset calculation (task, method, basis and the UV-Vis step), or the researcher's own script. A draft
+  /** A preset calculation (task, method, basis and the UV-Vis step), a reaction barrier (the molecules
+   *  with roles, submitted as one reaction set), or the researcher's own script. A draft
    *  without a mode is a preset. */
-  mode?: "preset" | "script";
+  mode?: "preset" | "reaction" | "script";
   /** The script, kept while the researcher switches between the two modes. */
   script?: ScriptDraft;
   target: string;
@@ -184,6 +189,51 @@ export function xyzAtomCount(text: string): number {
     .length;
 }
 
+/** The part each molecule plays: the one chosen, and otherwise the first is a reactant, the next the transition-state guess
+ *  when no molecule has that part, and the rest products. */
+export function rolesOf(molecules: readonly Pick<DraftMolecule, "role">[]): ReactionRole[] {
+  const taken = new Set(molecules.map((m) => m.role));
+  return molecules.map((m) => {
+    const role = m.role ?? (!taken.has("reactant") ? "reactant" : !taken.has("ts") ? "ts" : "product");
+    taken.add(role);
+    return role;
+  });
+}
+
+/** The draft once molecule `i` came with a purpose. In a reaction barrier a transition-state guess takes that role, and the
+ *  molecule that had it takes molecule i's; otherwise the purpose sets the task, and a marked coordinate the scan. */
+export function withPurpose(d: Draft, i: number, purpose: Purpose | null | undefined): Draft {
+  if (!purpose) return d;
+  if (purpose.task === "scan") return { ...d, mode: "preset", task: "scan", scan: scanOfMark(purpose.coordinate) };
+  if (d.mode !== "reaction") return { ...d, mode: "preset", task: "ts" };
+  const roles = rolesOf(d.molecules);
+  return { ...d, molecules: d.molecules.map((m, j) => ({ ...m, role: j === i ? "ts" as const : roles[j] === "ts" ? roles[i]! : roles[j]! })) };
+}
+
+/** What keeps the molecules from being a reaction. */
+export function reactionProblems(molecules: readonly DraftMolecule[]): string[] {
+  const roles = rolesOf(molecules);
+  const count = (role: ReactionRole) => roles.filter((r) => r === role).length;
+  const problems: string[] = [];
+  if (count("ts") !== 1) problems.push("A reaction needs exactly one transition-state guess. Add it in section 1 and give it that role.");
+  if (count("reactant") === 0) problems.push("A reaction needs at least one reactant.");
+  if (count("reactant-complex") > 1 || count("product-complex") > 1) problems.push("A reaction takes at most one reactant complex and one product complex.");
+  molecules.forEach((m, i) => {
+    if (!/^[1-9]\d*$/.test((m.count ?? "1").trim())) problems.push(`Molecule ${i + 1}: the count must be a whole number, 1 or more.`);
+  });
+  return problems;
+}
+
+/** The scan's atoms that a molecule given as coordinates does not have, in the service's words (core/ts_settings.py). */
+export function scanAtomProblems(scan: ScanChoice, molecules: readonly DraftMolecule[]): string[] {
+  const highest = Math.max(...scan.coordinates.flatMap((c) => c.atoms).filter((a) => Number.isInteger(a)), 0);
+  return molecules.flatMap((m, i) => {
+    const n = m.kind === "xyz" ? xyzAtomCount(m.text) : 0;
+    if (n === 0 || highest <= n) return [];
+    return [`${molecules.length > 1 ? `Molecule ${i + 1}: atom` : "Atom"} ${highest} is not in this molecule, which has ${n} atoms.`];
+  });
+}
+
 export function draftProblems(d: Draft): string[] {
   const problems: string[] = [];
   const script = d.mode === "script";
@@ -208,7 +258,8 @@ export function draftProblems(d: Draft): string[] {
     }
   });
   const uv = d.uvVis;
-  if (!script && d.task === "scan") problems.push(...scanProblems(d.scan ?? DEFAULT_SCAN));
+  if (!script && d.task === "scan") problems.push(...scanProblems(d.scan ?? DEFAULT_SCAN), ...scanAtomProblems(d.scan ?? DEFAULT_SCAN, d.molecules));
+  if (d.mode === "reaction") problems.push(...reactionProblems(d.molecules));
   if (script) problems.push(...scriptProblems(d.script ?? emptyScript()));
   else if (uv?.enabled) {
     if (uv.states !== null && !(Number.isInteger(uv.states) && uv.states >= 1 && uv.states <= 50)) {
@@ -259,11 +310,27 @@ export function toNmrSetSubmission(d: Draft): NmrSetIn | null {
     after: s.after ?? [], priority: s.priority ?? 0 };
 }
 
+const entry = (m: DraftMolecule): MoleculeEntry => ({ name: m.name.trim(),
+  source: m.kind === "smiles" ? { kind: "smiles", smiles: m.text } : { kind: "xyz", xyz: m.text },
+  charge: m.charge.trim() === "" ? null : Number(m.charge), edit: m.edit });
+
+/** The reaction set a draft submits in the Reaction barrier mode (POST /api/v1/sets/reaction); null otherwise. */
+export function toReactionSubmission(d: Draft): ReactionSetIn | null {
+  if (d.mode !== "reaction") return null;
+  const roles = rolesOf(d.molecules);
+  const names = (role: ReactionRole) => d.molecules.filter((_, i) => roles[i] === role).map((m) => m.name.trim()).join(" + ");
+  const products = names("product");
+  const molecules = d.molecules.map((m, i) => ({ ...entry(m), role: roles[i]!,
+    count: roles[i] === "reactant" || roles[i] === "product" ? Number(m.count ?? "1") : 1 }));
+  return { project: d.project, name: d.setName.trim() || `${names("reactant")}${products ? ` to ${products}` : ", barrier"}`.slice(0, 200),
+    input_toml: buildJobInput({ task: null, method: d.method, basis: d.basis, ...(d.device === "auto" ? {} : { device: d.device }) }, molecules,
+      undefined, undefined, { ts: d.ts ?? DEFAULT_TS }),
+    files: {}, target: d.target, not_before: d.startAt, after: d.after, priority: Number(d.priority) };
+}
+
 export function toSubmission(d: Draft): SubmissionIn {
   const script = d.mode === "script";
-  const molecules: MoleculeEntry[] = (script ? scriptMolecules(d.molecules) : d.molecules).map((m) => ({ name: m.name.trim(),
-    source: m.kind === "smiles" ? { kind: "smiles", smiles: m.text } : { kind: "xyz", xyz: m.text },
-    charge: m.charge.trim() === "" ? null : Number(m.charge), edit: m.edit }));
+  const molecules = (script ? scriptMolecules(d.molecules) : d.molecules).map(entry);
   if (script) {
     // The script's device is in its [script] table, so the body names none.
     const { inputToml, scriptFiles } = buildScriptInput(d.script ?? emptyScript(), molecules);

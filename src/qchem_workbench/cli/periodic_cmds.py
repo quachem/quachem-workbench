@@ -12,9 +12,9 @@ from .documents import document
 periodic_app = typer.Typer(no_args_is_help=True, help="Check job files for crystals and slabs.")
 
 
-@periodic_app.command("check", help="Read a job file with a [periodic] table as qcw submit would, "
-                      "and print each job it gives with its cell and k-mesh. Exits 3 when the "
-                      "file is refused. Example: qcw periodic check silicon.toml")
+@periodic_app.command("check", help="Read a job file with a \\[periodic] table as qcw submit "
+                      "would, and print each job it gives with its cell and k-mesh. Exits 3 when "
+                      "the file is refused. Example: qcw periodic check silicon.toml")
 def check(input_file: Annotated[Path, typer.Argument(help="The job file")],
           target: Annotated[str, typer.Option(help="Compare each job's size with the memory "
                                               "this target gives a job")] = "local",

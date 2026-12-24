@@ -219,6 +219,185 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cluster-setups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Cluster Setups
+         * @description The clusters that are being set up. They are kept in memory until they are accepted or
+         *     cancelled, or the service stops.
+         */
+        get: operations["list_cluster_setups"];
+        put?: never;
+        /**
+         * Start Cluster Setup
+         * @description Start to set up a Slurm cluster from its address, and open its login in the background.
+         *     The login's prompts wait in the workbench window (GET /auth/prompts). After the sign-in the
+         *     workbench runs read-only commands on the login node and proposes settings. A setup takes no
+         *     jobs. 409 when a target or another setup has the name.
+         */
+        post: operations["start_cluster_setup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cluster-setups/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Show Cluster Setup
+         * @description A cluster setup: its login, its checks, the proposed settings and the test job.
+         */
+        get: operations["show_cluster_setup"];
+        put?: never;
+        post?: never;
+        /**
+         * Cancel Cluster Setup
+         * @description End a cluster setup and close its login. A test job that Slurm holds ends by itself.
+         */
+        delete: operations["cancel_cluster_setup"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cluster-setups/{name}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept Cluster Setup
+         * @description Make the setup a Slurm target with the proposed settings and the changes in the body. The
+         *     login stays open for the target. 422 while a setting needs a choice.
+         */
+        post: operations["accept_cluster_setup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cluster-setups/{name}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Cluster Setup
+         * @description Run the read-only checks again over the login, in the background. 409 while they run,
+         *     and 503 while the login is closed.
+         */
+        post: operations["check_cluster_setup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cluster-setups/{name}/connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Connect Cluster Setup
+         * @description Open the setup's login again, for example after a refused password. The checks run again
+         *     when it opens.
+         */
+        post: operations["connect_cluster_setup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cluster-setups/{name}/proposal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Propose Cluster Settings
+         * @description The proposal when some settings are chosen: the time limit, size and GPUs follow the
+         *     chosen account and partition. It changes nothing and sends nothing to the cluster.
+         */
+        post: operations["propose_cluster_settings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cluster-setups/{name}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit Cluster Test
+         * @description Submit the short test job that was shown. script_sha256 is the sha256 of the script from
+         *     test-script; 409 when these settings give another script, and while a test job is under
+         *     way. Slurm's refusal is in test, with the next settings to try.
+         */
+        post: operations["submit_cluster_test"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cluster-setups/{name}/test-script": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cluster Test Script
+         * @description The short test job's script for these settings. It submits nothing. 422 while a setting
+         *     needs a choice.
+         */
+        post: operations["cluster_test_script"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/downloads/archive": {
         parameters: {
             query?: never;
@@ -517,8 +696,9 @@ export interface paths {
          * Events
          * @description Job and target changes as Server-Sent Events: each job event's data is a JobOut, and
          *     each target event's data is a TargetOut, sent when a target's availability, connection,
-         *     login prompts, polling or engine image changes. A target event carries the number of
-         *     waiting prompts, never their text.
+         *     login prompts, polling or engine image changes. A cluster-setup event does the same for a
+         *     cluster that is being set up. Both carry the number of waiting prompts, never their
+         *     text.
          */
         get: operations["events"];
         put?: never;
@@ -641,6 +821,28 @@ export interface paths {
         put?: never;
         /** Cancel Job */
         post: operations["cancel_job"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}/crystal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Job Crystal
+         * @description The final structure of a finished periodic job as a file. A failed relaxation gives the
+         *     last structure it reached. 409 for other jobs, a job that has not finished, or a result
+         *     without a structure.
+         */
+        get: operations["job_crystal"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1018,7 +1220,8 @@ export interface paths {
          *     with its summary, and its provenance carries the molecule's history in the 3D editor from
          *     the job's record (provenance.edit), which the result file does not hold. A script job's
          *     result (kind script) carries the trust label "Computed by your script". A QM/MM job's result
-         *     has kind qmmm. 409 before the job has finished.
+         *     has kind qmmm, and a crystal's or slab's has kind periodic, with its labels. 409 before the
+         *     job has finished.
          */
         get: operations["job_result"];
         put?: never;
@@ -1132,7 +1335,7 @@ export interface paths {
          *     otherwise the factor and width the IR tab starts with. Each file states its width, shift or
          *     factor in its header. 404 when the result has no finished excited states (for uv-vis), for
          *     example because its UV-Vis step failed, or no frequencies (for ir); 409 when the job has no
-         *     result.
+         *     result, or for bands and dos when it is not a periodic job.
          */
         get: operations["job_spectrum"];
         put?: never;
@@ -1343,6 +1546,28 @@ export interface paths {
          *     refused with 422.
          */
         post: operations["prepare"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/periodic/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Periodic Check
+         * @description Read a job input with a [periodic] table as a submission would, and return each job it
+         *     gives with every resolved setting and its k-mesh, or the reason it is refused. The request
+         *     changes nothing.
+         */
+        post: operations["periodic_check"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1620,6 +1845,30 @@ export interface paths {
          *     without a role.
          */
         post: operations["submit_reaction_set"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sets/reaction/from-jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reaction Set From Jobs
+         * @description Assemble a reaction set from jobs of the project that have finished. The jobs do not run
+         *     again, and they keep the job sets they already belong to. 404 for a job that is not in the
+         *     project; 409 when a job has not finished or when no barrier can be computed from the jobs,
+         *     with the reason the barrier table gives (different levels of theory, a structure that is not
+         *     a first-order saddle point); 422 when the roles do not make a reaction.
+         */
+        post: operations["reaction_set_from_jobs"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2347,6 +2596,19 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** AdsorptionEnergy */
+        AdsorptionEnergy: {
+            /** Adsorbate Hartree */
+            adsorbate_hartree: number;
+            /** Combined Hartree */
+            combined_hartree: number;
+            /** Ev */
+            ev: number;
+            /** Kj Per Mol */
+            kj_per_mol: number;
+            /** Slab Hartree */
+            slab_hartree: number;
+        };
         /** ApprovalLimits */
         ApprovalLimits: {
             /**
@@ -2668,6 +2930,73 @@ export interface components {
              */
             wavelength_nm: number;
         };
+        /**
+         * BandEdges
+         * @description The band edges on the SCF's k-mesh, with their k-points in fractional coordinates of the
+         *     reciprocal lattice.
+         */
+        BandEdges: {
+            /** Cbm Ev */
+            cbm_ev: number;
+            /** Cbm Kpoint */
+            cbm_kpoint: [
+                number,
+                number,
+                number
+            ];
+            /** Direct */
+            direct: boolean;
+            /** Gap Ev */
+            gap_ev: number;
+            /** Vbm Ev */
+            vbm_ev: number;
+            /** Vbm Kpoint */
+            vbm_kpoint: [
+                number,
+                number,
+                number
+            ];
+        };
+        /**
+         * BandGapStep
+         * @description The hybrid single point at the final structure.
+         */
+        BandGapStep: {
+            band_edges: components["schemas"]["BandEdges"];
+            /** Density Fitting */
+            density_fitting: string;
+            /**
+             * Device
+             * @enum {string}
+             */
+            device: "cpu" | "gpu";
+            /** Device Reason */
+            device_reason: string;
+            dos?: components["schemas"]["Dos"] | null;
+            /** Energy Hartree */
+            energy_hartree: number;
+            /** Method */
+            method: string;
+            /** Settings */
+            settings: {
+                [key: string]: components["schemas"]["ResolvedSetting"];
+            };
+        };
+        /**
+         * BandPath
+         * @description Band energies along the standard path of the lattice. energies_ev has one row per
+         *     k-point; label_positions are distances along the path.
+         */
+        BandPath: {
+            /** Distances */
+            distances: number[];
+            /** Energies Ev */
+            energies_ev: number[][];
+            /** Label Positions */
+            label_positions: number[];
+            /** Labels */
+            labels: string[];
+        };
         /** BarrierTable */
         BarrierTable: {
             choices: components["schemas"]["Choices"];
@@ -2881,6 +3210,170 @@ export interface components {
             /** Short */
             short: string;
         };
+        /**
+         * ClusterSettings
+         * @description The settings a researcher can change in a proposal. A field that is left out keeps the
+         *     proposed value; null for partition, account, qos, memory or gpu_type sends no such option.
+         */
+        ClusterSettings: {
+            /** Account */
+            account?: string | null;
+            /** Cpus Per Job */
+            cpus_per_job?: number | null;
+            /** Gpu Type */
+            gpu_type?: string | null;
+            /** Gpus Per Job */
+            gpus_per_job?: number | null;
+            /** Max Concurrent */
+            max_concurrent?: number | null;
+            /** Mem Per Job */
+            mem_per_job?: string | null;
+            /** Partition */
+            partition?: string | null;
+            /** Qos */
+            qos?: string | null;
+            /** Remote Root */
+            remote_root?: string | null;
+            /** Setup */
+            setup?: string | null;
+            /** Time Limit */
+            time_limit?: string | null;
+        };
+        /**
+         * ClusterSetupIn
+         * @description The address and the login of a Slurm cluster to set up.
+         */
+        ClusterSetupIn: {
+            /** Host */
+            host: string;
+            /** Identity File */
+            identity_file?: string | null;
+            /**
+             * Name
+             * @description The name of the target that the setup becomes.
+             */
+            name: string;
+            /**
+             * Port
+             * @default 22
+             */
+            port: number;
+            /**
+             * Use Agent
+             * @default true
+             */
+            use_agent: boolean;
+            /**
+             * Use Ssh Config
+             * @default true
+             */
+            use_ssh_config: boolean;
+            /** Username */
+            username: string;
+        };
+        /**
+         * ClusterSetupMessage
+         * @description An "event: cluster-setup" message, sent when the login, the checks or the test job of a
+         *     cluster setup changes. Its data line holds a ClusterSetupOut as JSON.
+         */
+        ClusterSetupMessage: {
+            data: components["schemas"]["ClusterSetupOut"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            event: "cluster-setup";
+            /**
+             * Id
+             * @description The event ID, '<epoch>:<sequence>', as for job messages.
+             */
+            id: string;
+        };
+        /**
+         * ClusterSetupOut
+         * @description A Slurm cluster that is being set up from its address. It is not a target and takes no
+         *     jobs until its settings are accepted.
+         */
+        ClusterSetupOut: {
+            /** Checked At */
+            checked_at: string | null;
+            /** Checking */
+            checking: boolean;
+            /** Checks */
+            checks: components["schemas"]["SetupCheckOut"][];
+            connection: components["schemas"]["ConnectionOut"];
+            /** Host */
+            host: string;
+            /** Name */
+            name: string;
+            /** Port */
+            port: number;
+            /** @description Null until the checks have ended. */
+            proposal: components["schemas"]["SetupProposalOut"] | null;
+            /**
+             * Report
+             * @description A text for the cluster's support when something is missing or Slurm refused the test job. It names no user, host, home folder or address.
+             */
+            report: string | null;
+            test: components["schemas"]["ClusterTestOut"];
+            /** Username */
+            username: string;
+        };
+        /** ClusterTestIn */
+        ClusterTestIn: {
+            /** Script Sha256 */
+            script_sha256: string;
+            /** @default {} */
+            settings: components["schemas"]["ClusterSettings"];
+        };
+        /**
+         * ClusterTestOut
+         * @description The short test job of a cluster setup.
+         */
+        ClusterTestOut: {
+            /** @description The settings to try next after a refusal; null when nothing else was found. */
+            alternative: components["schemas"]["SettingAlternativeOut"] | null;
+            /** Findings */
+            findings: string[];
+            /** Message */
+            message: string;
+            /** Missing */
+            missing: string[];
+            /**
+             * Next Check At
+             * @description When the workbench next asks about the job, at most every two minutes.
+             */
+            next_check_at: string | null;
+            /** Slurm Id */
+            slurm_id: string | null;
+            /**
+             * Slurm Message
+             * @description Slurm's own words after a refusal or a failure.
+             */
+            slurm_message: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "none" | "waiting" | "running" | "passed" | "failed" | "refused";
+            /** Submitted At */
+            submitted_at: string | null;
+        };
+        /** ClusterTestScriptOut */
+        ClusterTestScriptOut: {
+            /**
+             * Folder
+             * @description The folder on the cluster that the job writes to.
+             */
+            folder: string;
+            /** Script */
+            script: string;
+            /**
+             * Sha256
+             * @description Sent back to submit exactly this script.
+             */
+            sha256: string;
+        };
         /** CommandIn */
         CommandIn: {
             /** Line */
@@ -2945,7 +3438,7 @@ export interface components {
             citations: components["schemas"]["Citation"][];
             /**
              * Gas Phase
-             * @description The phase statement of a gas-phase set; null for a QM/MM set, whose comparison is in qmmm.
+             * @description The phase statement of a gas-phase set; null for a QM/MM or periodic set, whose comparison is in qmmm or periodic.
              */
             gas_phase: "All results are gas-phase values." | null;
             /** Groups */
@@ -2955,6 +3448,8 @@ export interface components {
              * @description The methods text of the set's completed results: one paragraph per level of theory, each naming its molecules, separated by a blank line; null before any job of the set has a completed result.
              */
             methods_paragraph: string | null;
+            /** @description A periodic set's comparison: polymorph energies per formula unit, or an adsorption energy, or the reason there is none; null for other sets. */
+            periodic?: components["schemas"]["PeriodicComparison"] | null;
             /** @description A QM/MM set's comparison: one group per partition hash, each job's total energy relative to the lowest of its group in kJ/mol, labelled one structure each; null for other sets. */
             qmmm?: components["schemas"]["QmmmComparison"] | null;
             /**
@@ -3157,6 +3652,23 @@ export interface components {
              */
             role: "reactant" | "product" | "ts" | "reactant-complex" | "product-complex";
         };
+        /**
+         * Dos
+         * @description The density of states in states per eV and cell, both spins, on the same energy scale as
+         *     the band edges.
+         */
+        Dos: {
+            /** Broadening Ev */
+            broadening_ev: number;
+            /** Energies Ev */
+            energies_ev: number[];
+            /** Per Element */
+            per_element: {
+                [key: string]: number[];
+            };
+            /** Total */
+            total: number[];
+        };
         /** EditHistory */
         EditHistory: {
             /** End Charge */
@@ -3208,6 +3720,7 @@ export interface components {
             log_lines: number;
             /** Notes */
             notes?: string[];
+            reaction_coordinate?: components["schemas"]["ReactionCoordinateOut"] | null;
             /** Revision */
             revision: number;
             /** Selection */
@@ -3539,7 +4052,7 @@ export interface components {
          *     progress messages), "event: <event>" and "data: <data as compact JSON>", followed by a
          *     blank line. The stream also sends ": keep-alive" comment lines, which carry no message.
          */
-        EventMessage: components["schemas"]["JobMessage"] | components["schemas"]["TargetMessage"] | components["schemas"]["ProgressMessage"] | components["schemas"]["ProjectMessage"] | components["schemas"]["ResyncMessage"];
+        EventMessage: components["schemas"]["JobMessage"] | components["schemas"]["TargetMessage"] | components["schemas"]["ClusterSetupMessage"] | components["schemas"]["ProgressMessage"] | components["schemas"]["ProjectMessage"] | components["schemas"]["ResyncMessage"];
         /** ExcitedState */
         ExcitedState: {
             /** Converged */
@@ -3699,7 +4212,7 @@ export interface components {
              * Reason
              * @enum {string}
              */
-            reason: "scf_not_converged" | "optimisation_not_converged" | "gpu_out_of_memory" | "device_unavailable" | "gpu_unavailable" | "engine_error" | "engine_crashed" | "engine_patch_record_invalid" | "excited_states_not_converged" | "ground_state_unstable" | "engine_version_unsupported" | "qmmm_setup_invalid" | "ts_search_not_converged" | "scan_not_converged" | "nmr_not_converged";
+            reason: "scf_not_converged" | "optimisation_not_converged" | "gpu_out_of_memory" | "device_unavailable" | "gpu_unavailable" | "engine_error" | "engine_crashed" | "engine_patch_record_invalid" | "excited_states_not_converged" | "ground_state_unstable" | "engine_version_unsupported" | "qmmm_setup_invalid" | "ts_search_not_converged" | "scan_not_converged" | "nmr_not_converged" | "relaxation_not_converged" | "looks_metallic" | "linear_dependence" | "slab_dipole" | "not_enough_memory";
             /**
              * Suggestions
              * @default []
@@ -4431,10 +4944,10 @@ export interface components {
             job_id: string;
             /**
              * Kind
-             * @description calculation: a calculation the workbench sets up (task, method and basis). script: the researcher's own PySCF script (script), whose task, method, basis and method_display are null. qmmm: a QM/MM calculation on a protein system, whose task, method and basis are its quantum region's and which has no molecule. prepare-protein: a protein preparation, whose task, method and basis are null.
+             * @description calculation: a calculation the workbench sets up (task, method and basis). script: the researcher's own PySCF script (script), whose task, method, basis and method_display are null. qmmm: a QM/MM calculation on a protein system, whose task, method and basis are its quantum region's and which has no molecule. prepare-protein: a protein preparation, whose task, method and basis are null. periodic: a calculation on a crystal or slab (periodic), whose task is null.
              * @enum {string}
              */
-            kind: "calculation" | "script" | "qmmm" | "prepare-protein";
+            kind: "calculation" | "script" | "qmmm" | "prepare-protein" | "periodic";
             /**
              * Last Confirmed At
              * Format: date-time
@@ -4458,7 +4971,9 @@ export interface components {
              * Outcome Reason
              * @description For a finished job whose outcome is "failed": the reason in the result's own failure, for example gpu_unavailable when CUDA refused the GPU before the calculation started, or script_exited_with_error for a script job. Null otherwise, and when the result cannot be read.
              */
-            outcome_reason?: ("scf_not_converged" | "optimisation_not_converged" | "gpu_out_of_memory" | "device_unavailable" | "gpu_unavailable" | "engine_error" | "engine_crashed" | "engine_patch_record_invalid" | "excited_states_not_converged" | "ground_state_unstable" | "engine_version_unsupported" | "qmmm_setup_invalid" | "ts_search_not_converged" | "scan_not_converged" | "nmr_not_converged") | ("script_exited_with_error" | "script_time_limit" | "script_wrote_reserved_file" | "script_not_started" | "device_unavailable" | "gpu_unavailable" | "engine_patch_record_invalid") | null;
+            outcome_reason?: ("scf_not_converged" | "optimisation_not_converged" | "gpu_out_of_memory" | "device_unavailable" | "gpu_unavailable" | "engine_error" | "engine_crashed" | "engine_patch_record_invalid" | "excited_states_not_converged" | "ground_state_unstable" | "engine_version_unsupported" | "qmmm_setup_invalid" | "ts_search_not_converged" | "scan_not_converged" | "nmr_not_converged" | "relaxation_not_converged" | "looks_metallic" | "linear_dependence" | "slab_dipole" | "not_enough_memory") | ("script_exited_with_error" | "script_time_limit" | "script_wrote_reserved_file" | "script_not_started" | "device_unavailable" | "gpu_unavailable" | "engine_patch_record_invalid") | null;
+            /** @description The crystal and settings of a periodic job; null for other jobs. */
+            periodic?: components["schemas"]["PeriodicSummaryOut"] | null;
             /** Position */
             position: number;
             /** Priority */
@@ -4566,6 +5081,23 @@ export interface components {
              * Format: date-time
              */
             scheduled_for: string;
+        };
+        /** LatticeParameters */
+        LatticeParameters: {
+            /** A Angstrom */
+            a_angstrom: number;
+            /** Alpha Degrees */
+            alpha_degrees: number;
+            /** B Angstrom */
+            b_angstrom: number;
+            /** Beta Degrees */
+            beta_degrees: number;
+            /** C Angstrom */
+            c_angstrom: number;
+            /** Gamma Degrees */
+            gamma_degrees: number;
+            /** Volume Angstrom3 */
+            volume_angstrom3: number;
         };
         /**
          * Ligand
@@ -4766,6 +5298,13 @@ export interface components {
              * @description Ground-state methods the NMR step refuses, each with the reason.
              */
             nmr_refused: components["schemas"]["UvVisRefusedOut"][];
+            /**
+             * Setting Labels
+             * @description The plain name of each setting outside the UV-Vis and NMR steps, crystal settings included.
+             */
+            setting_labels: {
+                [key: string]: string;
+            };
             /**
              * Solvents
              * @description The solvents a UV-Vis step can name, with the constants of the solvent model.
@@ -5383,6 +5922,469 @@ export interface components {
              */
             wavenumber: number;
         };
+        /**
+         * PeriodicCheckIn
+         * @description A job input with a [periodic] table and the crystal files it names.
+         */
+        PeriodicCheckIn: {
+            /** Input Toml */
+            input_toml: string;
+            /**
+             * Script Files
+             * @description A script job's script and input files, each keyed by the file name the [script] table gives (file and inputs) and sent as base64 text: at most 21 files, the script up to 256 KiB and the inputs up to 10 MiB together. Names are 1 to 100 letters, digits, '.', '_' or '-', starting with a letter or digit.
+             */
+            script_files?: {
+                [key: string]: string;
+            };
+            /**
+             * Target
+             * @description The target the jobs would run on, so that each job's size can be compared with the memory it gives a job.
+             */
+            target?: string | null;
+        };
+        /** PeriodicCheckOut */
+        PeriodicCheckOut: {
+            /**
+             * Jobs
+             * @description The jobs a submission would create, in order; empty when it would be refused.
+             */
+            jobs: components["schemas"]["PeriodicSummaryOut"][];
+            /**
+             * Problem
+             * @description Why a submission would be refused, or null.
+             */
+            problem: string | null;
+        };
+        /**
+         * PeriodicComparison
+         * @description The comparison of a periodic set: one of polymorphs and adsorption, or the reason there
+         *     is none yet.
+         */
+        PeriodicComparison: {
+            adsorption?: components["schemas"]["AdsorptionEnergy"] | null;
+            /**
+             * Left Out
+             * @default []
+             */
+            left_out: string[];
+            polymorphs?: components["schemas"]["PolymorphTable"] | null;
+            /** Reason */
+            reason?: string | null;
+        };
+        /** PeriodicProvenance */
+        PeriodicProvenance: {
+            /** Actor */
+            actor: string | null;
+            /** Ase Version */
+            ase_version?: string | null;
+            /** Auxiliary Basis */
+            auxiliary_basis?: string | null;
+            /** Basis */
+            basis: string;
+            /**
+             * Density Fitting
+             * @description The density fitting of the SCF: FFTDF, multigrid or GDF. On the CPU the forces and the stress use FFTDF after a multigrid SCF.
+             */
+            density_fitting?: string | null;
+            /**
+             * Density Fitting Correction
+             * @description What the workbench changed in the engine's density fitting, and why; null for nothing.
+             */
+            density_fitting_correction?: string | null;
+            /** Device */
+            device: ("cpu" | "gpu") | null;
+            /** Device Reason */
+            device_reason?: string | null;
+            /** Device Warning */
+            device_warning?: string | null;
+            /** Dropped Basis Functions */
+            dropped_basis_functions?: number | null;
+            /**
+             * Engine Patches
+             * @default []
+             */
+            engine_patches: components["schemas"]["EnginePatch"][];
+            /** Engine Variant */
+            engine_variant?: string | null;
+            /** Engine Versions */
+            engine_versions: {
+                [key: string]: string;
+            };
+            environment?: components["schemas"]["EngineEnvironment"] | null;
+            /**
+             * Finished At
+             * Format: date-time
+             */
+            finished_at: string;
+            gpu?: components["schemas"]["GpuInfo"] | null;
+            gpu_memory?: components["schemas"]["GpuMemoryUse"] | null;
+            /** Gpu Mode */
+            gpu_mode?: ("normal" | "synchronous") | null;
+            image?: components["schemas"]["EngineImage"] | null;
+            /** Kmesh */
+            kmesh: [
+                number,
+                number,
+                number
+            ];
+            memory?: components["schemas"]["EngineMemory"] | null;
+            /** Pseudopotential */
+            pseudopotential: string;
+            /** Pw Mesh */
+            pw_mesh?: [
+                number,
+                number,
+                number
+            ] | null;
+            /**
+             * Route
+             * @enum {string}
+             */
+            route: "cli" | "interface";
+            /** Settings */
+            settings: {
+                [key: string]: components["schemas"]["ResolvedSetting"];
+            };
+            /** Settings Band Gap */
+            settings_band_gap?: {
+                [key: string]: components["schemas"]["ResolvedSetting"];
+            } | null;
+            /** Smearing */
+            smearing?: string | null;
+            /** Spglib Version */
+            spglib_version?: string | null;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Structure Hash */
+            structure_hash: string;
+            /** Target */
+            target: string;
+            task: components["schemas"]["PeriodicTask"];
+            /** Workbench Version */
+            workbench_version: string;
+        };
+        /** PeriodicResult */
+        PeriodicResult: {
+            band_edges?: components["schemas"]["BandEdges"] | null;
+            band_gap_step?: components["schemas"]["BandGapStep"] | null;
+            bands?: components["schemas"]["BandPath"] | null;
+            /** Density G Per Cm3 */
+            density_g_per_cm3?: number | null;
+            /** Dispersion Hartree */
+            dispersion_hartree?: number | null;
+            dos?: components["schemas"]["Dos"] | null;
+            /**
+             * Energy Hartree
+             * @description The energy per cell with its dispersion term; with smearing, the free energy E - TS.
+             */
+            energy_hartree?: number | null;
+            /** Energy Per Atom Ev */
+            energy_per_atom_ev?: number | null;
+            /** Energy Per Formula Unit Kj Mol */
+            energy_per_formula_unit_kj_mol?: number | null;
+            /** Energy Zero Width Hartree */
+            energy_zero_width_hartree?: number | null;
+            failure?: components["schemas"]["Failure"] | null;
+            /** Fermi Level Ev */
+            fermi_level_ev?: number | null;
+            final_structure?: components["schemas"]["PeriodicStructure"] | null;
+            /** Forces Ev Per Angstrom */
+            forces_ev_per_angstrom?: [
+                number,
+                number,
+                number
+            ][] | null;
+            /** Job Id */
+            job_id: string;
+            /**
+             * Kind
+             * @default periodic
+             * @constant
+             */
+            kind: "periodic";
+            /**
+             * Kpoint Weights
+             * @default []
+             */
+            kpoint_weights: number[];
+            /**
+             * Kpoints
+             * @default []
+             */
+            kpoints: [
+                number,
+                number,
+                number
+            ][];
+            lattice?: components["schemas"]["LatticeParameters"] | null;
+            /** Mulliken Charges */
+            mulliken_charges?: number[] | null;
+            /**
+             * Phase
+             * @enum {string}
+             */
+            phase: "periodic-solid" | "periodic-slab";
+            provenance: components["schemas"]["PeriodicProvenance"];
+            /** Relaxation Converged */
+            relaxation_converged?: boolean | null;
+            /**
+             * Relaxation Trajectory
+             * @default []
+             */
+            relaxation_trajectory: components["schemas"]["RelaxationStep"][];
+            /** Result Id */
+            result_id: string;
+            /** Scf Converged */
+            scf_converged?: boolean | null;
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+            space_group_final?: components["schemas"]["SpaceGroup"] | null;
+            space_group_initial?: components["schemas"]["SpaceGroup"] | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "completed" | "failed";
+            /** Stress Gpa */
+            stress_gpa?: [
+                [
+                    number,
+                    number,
+                    number
+                ],
+                [
+                    number,
+                    number,
+                    number
+                ],
+                [
+                    number,
+                    number,
+                    number
+                ]
+            ] | null;
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings: string[];
+        };
+        /**
+         * PeriodicResultOut
+         * @description A periodic job's result: the energy, the structure, the band edges and densities of states
+         *     of a crystal or slab, with the labels and the methods paragraph that go with it.
+         */
+        PeriodicResultOut: {
+            /** Citations */
+            citations: components["schemas"]["Citation"][];
+            /** Job Id */
+            job_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "periodic";
+            /**
+             * Labels
+             * @description The sentences that go with the result wherever it is shown, first "Periodic solid" or "Periodic slab".
+             */
+            labels: string[];
+            /**
+             * Methods Paragraph
+             * @description Null for a failed result.
+             */
+            methods_paragraph: string | null;
+            result: components["schemas"]["PeriodicResult"];
+            /**
+             * Unvalidated Notes
+             * @description The notes of the job's unvalidated capabilities, such as "Periodic DFT is unvalidated. Please check your work." (docs/validation-status.md).
+             */
+            unvalidated_notes: string[];
+        };
+        /**
+         * PeriodicSizeOut
+         * @description The size of a periodic job, which the workbench knows before the job runs.
+         */
+        PeriodicSizeOut: {
+            /**
+             * Gpu Pw Mesh
+             * @description The mesh when the job runs on the GPU, which uses the mesh of the forces for everything. Null when it is the CPU's, or when the job cannot run on the GPU.
+             */
+            gpu_pw_mesh: [
+                number,
+                number,
+                number
+            ] | null;
+            /**
+             * Memory Gb
+             * @description The least memory the job needs on the CPU, by the workbench's estimate.
+             */
+            memory_gb: number;
+            /**
+             * Pw Mesh
+             * @description The plane-wave mesh of the starting cell on the CPU.
+             */
+            pw_mesh: [
+                number,
+                number,
+                number
+            ];
+            /**
+             * Set By
+             * @description The element whose basis functions need the densest mesh, so it sets the cell's.
+             */
+            set_by: string;
+            /**
+             * Single Point Hours
+             * @description A rough time for one SCF with its forces and stress on 8 CPU threads, from a few measured crystals. A relaxation takes about this long for each step.
+             */
+            single_point_hours: number;
+            /**
+             * Warning
+             * @description What to consider before the job runs on the CPU: too little memory on the target, or many hours. For a job that may get a GPU it says so first, because the numbers are for the CPU. Null for a job that fits, and for one that its target gives a GPU.
+             */
+            warning: string | null;
+        };
+        /**
+         * PeriodicStructure
+         * @description An immutable crystal or slab that a periodic job can compute.
+         */
+        PeriodicStructure: {
+            /**
+             * Charge
+             * @default 0
+             */
+            charge: number;
+            /** Coordinates Angstrom */
+            coordinates_angstrom: [
+                number,
+                number,
+                number
+            ][];
+            /** Elements */
+            elements: string[];
+            /**
+             * Fixed Atoms
+             * @default []
+             */
+            fixed_atoms: number[];
+            /** Lattice Vectors Angstrom */
+            lattice_vectors_angstrom: [
+                [
+                    number,
+                    number,
+                    number
+                ],
+                [
+                    number,
+                    number,
+                    number
+                ],
+                [
+                    number,
+                    number,
+                    number
+                ]
+            ];
+            /**
+             * Multiplicity
+             * @default 1
+             */
+            multiplicity: number;
+            /** Name */
+            name?: string | null;
+            origin?: components["schemas"]["StructureOrigin"] | null;
+            /** Parent Hash */
+            parent_hash?: string | null;
+            /**
+             * Periodic
+             * @default [
+             *       true,
+             *       true,
+             *       true
+             *     ]
+             */
+            periodic: [
+                boolean,
+                boolean,
+                boolean
+            ];
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+        };
+        /**
+         * PeriodicSummaryOut
+         * @description What a periodic job computes: its crystal or slab and its resolved settings.
+         */
+        PeriodicSummaryOut: {
+            /** Atoms */
+            atoms: number;
+            /**
+             * Band Gap Display
+             * @description The band-gap step's method and mesh, such as "HSE06, 4 × 4 × 4 k-mesh"; null without the step.
+             */
+            band_gap_display: string | null;
+            /** Bands */
+            bands: boolean;
+            /** Fixed Atoms */
+            fixed_atoms: number;
+            /**
+             * Formula
+             * @description The formula of the whole cell, in Hill order.
+             */
+            formula: string;
+            /** Kmesh */
+            kmesh: [
+                number,
+                number,
+                number
+            ];
+            /**
+             * Kmesh Capped
+             * @description True when the k-point density asked for more than 12 points along a direction and the mesh was limited to 12.
+             */
+            kmesh_capped: boolean;
+            lattice: components["schemas"]["LatticeParameters"];
+            /** Method Display */
+            method_display: string;
+            /** Name */
+            name: string | null;
+            /** Reduced Formula */
+            reduced_formula: string;
+            /**
+             * Role
+             * @description The job's part in an adsorption energy; null outside one.
+             */
+            role: ("combined" | "slab" | "adsorbate") | null;
+            /** Settings */
+            settings: {
+                [key: string]: components["schemas"]["ResolvedSetting"];
+            };
+            /** Settings Band Gap */
+            settings_band_gap: {
+                [key: string]: components["schemas"]["ResolvedSetting"];
+            } | null;
+            size: components["schemas"]["PeriodicSizeOut"];
+            /** Slab */
+            slab: boolean;
+            task: components["schemas"]["PeriodicTask"];
+        };
+        /**
+         * PeriodicTask
+         * @enum {string}
+         */
+        PeriodicTask: "single-point" | "relax-atoms" | "relax-cell";
         /** PkaEntry */
         PkaEntry: {
             /** Chain */
@@ -5400,6 +6402,28 @@ export interface components {
             source: "propka" | "researcher";
             /** State */
             state: string;
+        };
+        /** PolymorphRow */
+        PolymorphRow: {
+            /** Energy Hartree */
+            energy_hartree: number;
+            /** Formula Units */
+            formula_units: number;
+            /** Name */
+            name: string;
+            /** Relative Kj Per Mol */
+            relative_kj_per_mol: number;
+            /** Space Group */
+            space_group: string | null;
+            /** Volume Per Formula Unit Angstrom3 */
+            volume_per_formula_unit_angstrom3: number;
+        };
+        /** PolymorphTable */
+        PolymorphTable: {
+            /** Formula */
+            formula: string;
+            /** Rows */
+            rows: components["schemas"]["PolymorphRow"][];
         };
         /** PreparationProvenance */
         PreparationProvenance: {
@@ -5721,10 +6745,10 @@ export interface components {
             rms_gradient_hartree_per_bohr: number | null;
             /**
              * Stage
-             * @description scf: the SCF on the starting structure. optimisation: the geometry optimisation; without a step, its first SCF and gradient are under way. final_scf: the SCF on the optimised structure. hessian: the Hessian of a frequency calculation. ir_intensities: the dipole derivatives that give the IR intensities. excited_states: the UV-Vis step's SCF and excited states. script: a script job's script is running. ts_hessian: the Hessian at a transition-state guess. ts_search: the transition-state search, with steps like an optimisation. irc: the reaction path from the saddle point in both directions. irc_ends: the optimisations of the path's two ends. scan: a relaxed scan.
+             * @description scf: the SCF on the starting structure. optimisation: the geometry optimisation; without a step, its first SCF and gradient are under way. final_scf: the SCF on the optimised structure. hessian: the Hessian of a frequency calculation. ir_intensities: the dipole derivatives that give the IR intensities. excited_states: the UV-Vis step's SCF and excited states. script: a script job's script is running. ts_hessian: the Hessian at a transition-state guess. ts_search: the transition-state search, with steps like an optimisation. irc: the reaction path from the saddle point in both directions. irc_ends: the optimisations of the path's two ends. scan: a relaxed scan. relaxation: the relaxation of a crystal or slab, with steps like an optimisation. bands: its band structure. band_gap_step: its hybrid single point.
              * @enum {string}
              */
-            stage: "scf" | "optimisation" | "final_scf" | "hessian" | "ir_intensities" | "excited_states" | "nmr" | "script" | "ts_hessian" | "ts_search" | "irc" | "irc_ends" | "scan";
+            stage: "scf" | "optimisation" | "final_scf" | "hessian" | "ir_intensities" | "excited_states" | "nmr" | "script" | "ts_hessian" | "ts_search" | "irc" | "irc_ends" | "scan" | "relaxation" | "bands" | "band_gap_step";
             /**
              * Stage Count
              * @description How many stages the job runs: 1 for a single point, 2 for an optimisation, 3 for a frequency calculation and 4 for an optimisation then frequencies, and 1 more when the job has a UV-Vis step, whose excited_states stage runs last. A script job has 1 stage, script.
@@ -6375,6 +7399,55 @@ export interface components {
             /** Wigner */
             wigner: boolean;
         };
+        /**
+         * ReactionCoordinateOut
+         * @description The reaction coordinate marked in the active structure, with its value now.
+         */
+        ReactionCoordinateOut: {
+            /** Atoms */
+            atoms: number[];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "distance" | "angle" | "dihedral";
+            /** Value */
+            value: number;
+        };
+        /** ReactionFromJobsIn */
+        ReactionFromJobsIn: {
+            /**
+             * Members
+             * @description Finished jobs of the project with their roles; count is the stoichiometric count.
+             */
+            members: components["schemas"]["ReactionMember"][];
+            /** Name */
+            name: string;
+            /**
+             * Project
+             * @description The project's name or ID.
+             */
+            project: string;
+        };
+        /**
+         * ReactionMember
+         * @description One job of a reaction set and its role in the reaction.
+         */
+        ReactionMember: {
+            /**
+             * Count
+             * @description Stoichiometric count, for example 2 for a dimerisation.
+             * @default 1
+             */
+            count: number;
+            /** Job Id */
+            job_id: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "reactant" | "product" | "ts" | "reactant-complex" | "product-complex";
+        };
         /** ReactionSetIn */
         ReactionSetIn: {
             /** After */
@@ -6394,6 +7467,11 @@ export interface components {
             /** Name */
             name: string;
             /**
+             * Not Before
+             * @description The earliest start, with a time zone; as soon as possible when left out.
+             */
+            not_before?: string | null;
+            /**
              * Priority
              * @default 0
              */
@@ -6408,6 +7486,13 @@ export interface components {
              * @default local
              */
             target: string;
+        };
+        /** ReactionSetRef */
+        ReactionSetRef: {
+            /** Name */
+            name: string;
+            /** Set Id */
+            set_id: string;
         };
         /** RebuildOut */
         RebuildOut: {
@@ -6436,6 +7521,10 @@ export interface components {
              * @enum {string}
              */
             kind: "regression" | "published";
+            /** Loo Rmsd Ppm */
+            loo_rmsd_ppm?: number | null;
+            /** N */
+            n?: number | null;
             /**
              * Nucleus
              * @enum {string}
@@ -6452,6 +7541,18 @@ export interface components {
             slope: number;
             /** Source */
             source: string;
+        };
+        /** RelaxationStep */
+        RelaxationStep: {
+            /** Energy Hartree */
+            energy_hartree: number;
+            lattice: components["schemas"]["LatticeParameters"];
+            /** Max Force Ev Per Angstrom */
+            max_force_ev_per_angstrom: number;
+            /** Max Stress Gpa */
+            max_stress_gpa: number | null;
+            /** Step */
+            step: number;
         };
         /** RemoteConfig */
         RemoteConfig: {
@@ -7475,7 +8576,7 @@ export interface components {
              * @description script when the set's jobs run a script, which has no energy comparison; calculation otherwise.
              * @enum {string}
              */
-            kind: "calculation" | "script" | "qmmm" | "prepare-protein";
+            kind: "calculation" | "script" | "qmmm" | "prepare-protein" | "periodic";
             /** Name */
             name: string;
             /** Project Id */
@@ -7534,7 +8635,7 @@ export interface components {
              * @description script when the set's jobs run a script, which has no energy comparison; calculation otherwise.
              * @enum {string}
              */
-            kind: "calculation" | "script" | "qmmm" | "prepare-protein";
+            kind: "calculation" | "script" | "qmmm" | "prepare-protein" | "periodic";
             /**
              * Members
              * @description With a state filter or a search: the set's jobs that match, in the order of their submission. Null without either, so the listing stays small; GET /sets/{set_id} gives every job of the set.
@@ -7564,6 +8665,53 @@ export interface components {
              */
             targets: string[];
         };
+        /** SettingAlternativeOut */
+        SettingAlternativeOut: {
+            /** Changes */
+            changes: {
+                [key: string]: string | number | null;
+            };
+            /** Text */
+            text: string;
+        };
+        /** SettingOptionOut */
+        SettingOptionOut: {
+            /**
+             * Also
+             * @description Other settings that go with this option, such as the partition that has the GPUs.
+             */
+            also: {
+                [key: string]: string | number | null;
+            };
+            /** Label */
+            label: string;
+            /** Value */
+            value: string | number | null;
+        };
+        /**
+         * SettingOut
+         * @description A proposed setting.
+         */
+        SettingOut: {
+            /**
+             * Key
+             * @description The field of ClusterSettings that changes it.
+             */
+            key: string;
+            /** Label */
+            label: string;
+            /**
+             * Needs Choice
+             * @description True when what the workbench found does not decide the setting, so the researcher chooses.
+             */
+            needs_choice: boolean;
+            /** Options */
+            options: components["schemas"]["SettingOptionOut"][];
+            /** Reason */
+            reason: string;
+            /** Value */
+            value: string | number | null;
+        };
         /** Settings */
         Settings: {
             /**
@@ -7582,7 +8730,7 @@ export interface components {
             approval: components["schemas"]["ApprovalLimits"];
             /**
              * Engine Image
-             * @default qcw-engine:0.9.0
+             * @default qcw-engine:0.10.0
              */
             engine_image: string;
             /**
@@ -7644,6 +8792,61 @@ export interface components {
             projects_root?: string | null;
             /** Start Mode */
             start_mode?: ("none" | "login" | "boot") | null;
+        };
+        /**
+         * SetupCheckOut
+         * @description One of the things the workbench looks for on the login node.
+         */
+        SetupCheckOut: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /**
+             * Optional
+             * @description True when the proposal does not need the answer.
+             */
+            optional: boolean;
+            /**
+             * Reason
+             * @description Why commands gave no answer; empty when the first one did.
+             */
+            reason: string;
+            /**
+             * Source
+             * @description The command that answered.
+             */
+            source: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "waiting" | "running" | "known" | "unknown";
+        };
+        /** SetupProposalOut */
+        SetupProposalOut: {
+            /**
+             * Missing
+             * @description What the cluster lacks for jobs to run.
+             */
+            missing: string[];
+            /** Notes */
+            notes: string[];
+            /** Settings */
+            settings: components["schemas"]["SettingOut"][];
+        };
+        /** SlabOrigin */
+        SlabOrigin: {
+            /** Layers */
+            layers: number;
+            /** Miller */
+            miller: [
+                number,
+                number,
+                number
+            ];
+            /** Vacuum Angstrom */
+            vacuum_angstrom: number;
         };
         /** SlurmConfig */
         SlurmConfig: {
@@ -7736,6 +8939,13 @@ export interface components {
              * @description Refractive index n; the optical dielectric constant is n².
              */
             refractive_index: number;
+        };
+        /** SpaceGroup */
+        SpaceGroup: {
+            /** Number */
+            number: number;
+            /** Symbol */
+            symbol: string;
         };
         /** SpectrumMatchIn */
         SpectrumMatchIn: {
@@ -7972,6 +9182,30 @@ export interface components {
              * @enum {integer}
              */
             schema_version: 1 | 2;
+        };
+        /**
+         * StructureOrigin
+         * @description Where the structure came from. Informational; not part of the content hash.
+         */
+        StructureOrigin: {
+            slab?: components["schemas"]["SlabOrigin"] | null;
+            /**
+             * Source Format
+             * @enum {string}
+             */
+            source_format: "cif" | "poscar" | "extxyz" | "built";
+            /** Source Name */
+            source_name?: string | null;
+            /** Source Sha256 */
+            source_sha256?: string | null;
+            /** Source Space Group */
+            source_space_group?: string | null;
+            /** Supercell Matrix */
+            supercell_matrix?: [
+                number,
+                number,
+                number
+            ][] | null;
         };
         /** StructureOut */
         StructureOut: {
@@ -8502,6 +9736,11 @@ export interface components {
              * @description Why the structure is not a transition state.
              */
             message: string | null;
+            /**
+             * Reaction Sets
+             * @description The reaction sets the job belongs to, whose barrier tables compare its IRC ends.
+             */
+            reaction_sets: components["schemas"]["ReactionSetRef"][];
             /** Standalone Note */
             standalone_note: string | null;
             /**
@@ -9755,6 +10994,1001 @@ export interface operations {
             };
             /** @description The request is refused: a browser change without this service's Origin, or an operation the credential may not perform. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request, its job input, a structure or a setting is not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    list_cluster_setups: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClusterSetupOut"][];
+                };
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    start_cluster_setup: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClusterSetupIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClusterSetupOut"];
+                };
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request is refused: a browser change without this service's Origin, or an operation the credential may not perform. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The operation is not possible in the current state, or the project already exists. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request, its job input, a structure or a setting is not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    show_cluster_setup: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClusterSetupOut"];
+                };
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description A project, job, job set, target or editor session named in the request does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    cancel_cluster_setup: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request is refused: a browser change without this service's Origin, or an operation the credential may not perform. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description A project, job, job set, target or editor session named in the request does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The storage holding the project is full. */
+            507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    accept_cluster_setup: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClusterSettings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TargetOut"];
+                };
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request is refused: a browser change without this service's Origin, or an operation the credential may not perform. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description A project, job, job set, target or editor session named in the request does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The operation is not possible in the current state, or the project already exists. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request, its job input, a structure or a setting is not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The storage holding the project is full. */
+            507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    check_cluster_setup: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClusterSetupOut"];
+                };
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request is refused: a browser change without this service's Origin, or an operation the credential may not perform. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description A project, job, job set, target or editor session named in the request does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The operation is not possible in the current state, or the project already exists. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    connect_cluster_setup: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClusterSetupOut"];
+                };
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request is refused: a browser change without this service's Origin, or an operation the credential may not perform. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description A project, job, job set, target or editor session named in the request does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    propose_cluster_settings: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClusterSettings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupProposalOut"];
+                };
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request is refused: a browser change without this service's Origin, or an operation the credential may not perform. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description A project, job, job set, target or editor session named in the request does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The operation is not possible in the current state, or the project already exists. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request, its job input, a structure or a setting is not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    submit_cluster_test: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClusterTestIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClusterSetupOut"];
+                };
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request is refused: a browser change without this service's Origin, or an operation the credential may not perform. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description A project, job, job set, target or editor session named in the request does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The operation is not possible in the current state, or the project already exists. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request, its job input, a structure or a setting is not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    cluster_test_script: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClusterSettings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClusterTestScriptOut"];
+                };
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request is refused: a browser change without this service's Origin, or an operation the credential may not perform. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description A project, job, job set, target or editor session named in the request does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The operation is not possible in the current state, or the project already exists. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11688,6 +13922,108 @@ export interface operations {
             };
         };
     };
+    job_crystal: {
+        parameters: {
+            query?: {
+                /** @description cif: a P 1 CIF with every atom of the cell. poscar: a VASP 5 POSCAR, whose fixed atoms have F F F. extxyz: extended XYZ with the lattice. */
+                format?: "cif" | "poscar" | "extxyz";
+            };
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The structure as a CIF, POSCAR or extended XYZ file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description A project, job, job set, target or editor session named in the request does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The operation is not possible in the current state, or the project already exists. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request, its job input, a structure or a setting is not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
     job_files: {
         parameters: {
             query?: never;
@@ -13563,7 +15899,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ResultOut"] | components["schemas"]["ScriptResultOut"] | components["schemas"]["QmmmResultOut"] | components["schemas"]["PreparationResultOut"];
+                    "application/json": components["schemas"]["ResultOut"] | components["schemas"]["ScriptResultOut"] | components["schemas"]["QmmmResultOut"] | components["schemas"]["PreparationResultOut"] | components["schemas"]["PeriodicResultOut"];
                 };
             };
             /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
@@ -14013,8 +16349,8 @@ export interface operations {
     job_spectrum: {
         parameters: {
             query: {
-                /** @description uv-vis: the broadened UV-Vis spectrum, molar absorption coefficient in L mol-1 cm-1 from 190 to 800 nm; ir: the broadened IR spectrum from 400 to 4000 cm-1. */
-                kind: "uv-vis" | "ir";
+                /** @description uv-vis: the broadened UV-Vis spectrum, molar absorption coefficient in L mol-1 cm-1 from 190 to 800 nm; ir: the broadened IR spectrum from 400 to 4000 cm-1; bands: a periodic job's band structure, in eV relative to the valence-band maximum; dos: its density of states, total and per element. bands and dos are csv only. */
+                kind: "uv-vis" | "ir" | "bands" | "dos";
                 /** @description csv for text/csv, jcamp for JCAMP-DX (chemical/x-jcamp-dx). */
                 format?: "csv" | "jcamp";
             };
@@ -15010,6 +17346,98 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PreparedOut"];
+                };
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request is refused: a browser change without this service's Origin, or an operation the credential may not perform. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request, its job input, a structure or a setting is not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    periodic_check: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PeriodicCheckIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeriodicCheckOut"];
                 };
             };
             /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
@@ -16496,6 +18924,125 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SubmissionOut"];
+                };
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request is refused: a browser change without this service's Origin, or an operation the credential may not perform. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description A project, job, job set, target or editor session named in the request does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The operation is not possible in the current state, or the project already exists. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request, its job input, a structure or a setting is not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The storage holding the project is full. */
+            507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    reaction_set_from_jobs: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReactionFromJobsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetOut"];
                 };
             };
             /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */

@@ -149,6 +149,8 @@ A remote target needs the researcher's own login. Each target's `connection.summ
 
 You cannot start a login. `qcw targets connect` and `qcw targets automation check` refuse to run with an actor label, because a login may put a password or Duo prompt in front of the researcher, and the service refuses such a request too. When a target is not connected, tell the researcher and let them connect.
 
+You can read a cluster that the researcher is setting up from its address with `qcw targets discover list --json` and `qcw targets discover show hpc --json`, and explain the proposed settings. Starting, checking, testing, accepting and cancelling a setup are refused with an actor label, because they use the researcher's login.
+
 Because you set an actor label, your jobs and your requests (cancels, priority changes and new start times) never use a cluster's automation host, which the Alliance does not allow for AI agents ("They are not suitable for usage of AI agents"). They start and are checked only while the researcher's login is open. Until then a cancel you ask for waits and takes effect when the researcher connects, and a priority or start time change is refused with exit code 2; try it again once the target is `connected`. You also cannot create an automation key, change a target's remote settings or put an engine image on a target. Until then a queued job waits with the hold `interactive_login`, and a running job shows its last known state, with `confirmed_current` false and `unconfirmed_reason` saying why. A dropped connection never marks a job as failed.
 
 Jobs on cluster targets also wait for the researcher's approval in the workbench window.

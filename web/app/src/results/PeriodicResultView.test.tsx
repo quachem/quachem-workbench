@@ -11,7 +11,7 @@ import { LiveProvider } from "../live/LiveProvider";
 import { JobPage } from "../screens/JobScreen";
 import { SetScreen } from "../screens/SetScreen";
 import { CrystalJobForm } from "../submit/CrystalJobForm";
-import { bandLines, gapText, pathTicks, shiftedDos } from "./periodic";
+import { bandLines, gapText, labelRows, pathTicks, shiftedDos } from "./periodic";
 
 function clocked() {
   const clock = { t: Date.parse("2026-12-23T09:00:00Z"), now() { return this.t; } };
@@ -43,6 +43,9 @@ const BANDS: BandPath = { labels: ["G", "X", "U", "K"], label_positions: [0, 1, 
 describe("what the views derive from a periodic result", () => {
   it("places a tick for each special point at its distance and joins the two sides of a jump", () => {
     expect(pathTicks(BANDS)).toEqual([{ at: 0, label: "Γ" }, { at: 1, label: "X|U" }, { at: 1.5, label: "K" }]);
+  });
+  it("moves a path label one row down when it would touch the label before it", () => {
+    expect(labelRows([{ x: 60, label: "Γ" }, { x: 300, label: "K|U" }, { x: 312, label: "X" }, { x: 340, label: "L" }])).toEqual([0, 0, 1, 0]);
   });
   it("gives each band relative to the valence-band maximum and tells valence from conduction", () => {
     const [valence, conduction] = bandLines(BANDS, 6.4);

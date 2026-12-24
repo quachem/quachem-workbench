@@ -218,6 +218,7 @@
         "notes": [
           "No fitted regression applies to this level for 1H yet, so its shifts are taken against TMS computed at the same level.",
           "No fitted regression applies to this level for 13C yet, so its shifts are taken against TMS computed at the same level.",
+          "In the workbench's comparison with the measured shifts of DELTA50, 13C shifts taken directly against TMS were 5 to 9 ppm off on average, depending on the method, so treat them as rough.",
           "These are gas-phase shifts. Measured shifts depend on the solvent, which these values do not include."
         ],
         "phase": "gas",
@@ -653,6 +654,7 @@
         "notes": [
           "1H shifts are taken against TMS computed at the same level.",
           "13C shifts are taken against TMS computed at the same level.",
+          "In the workbench's comparison with the measured shifts of DELTA50, 13C shifts taken directly against TMS were 5 to 9 ppm off on average, depending on the method, so treat them as rough.",
           "These are gas-phase shifts. Measured shifts depend on the solvent, which these values do not include."
         ],
         "phase": "gas",

@@ -1370,46 +1370,60 @@ def create_target(body: TargetConfig, ctx: Ctx, who: Who) -> TargetOut:
     if body.kind in ("ssh", "slurm") and ctx.remote is None:
         raise EngineUnavailable("remote targets are not available in this service")
     with ctx.targets_lock:
-        if body.name in ctx.manager.targets:
-            raise InvalidOperation(f"a target named {body.name!r} already exists")
-        if body.remote is not None:
-            # A folder left by an earlier target of this name (its removal could not delete
-            # it) holds that target's key and image records; the new target starts clean.
-            _remove_target_data(ctx, body.name, strict=True)
-        executor = build_executor(body, ctx.settings.load().engine_image,
-                                  hub=ctx.remote.hub if ctx.remote else None,
-                                  bundle_dir_of=ctx.storage.bundle_dir)
-        # The target, its line in targets.json and, for a Slurm target, its place in the
-        # approval limits are added together: a failure of any step undoes the others.
-        existed = ctx.home.targets.exists()
-        previous = load_targets(ctx.home.targets)
-        added = False
+        add_target(ctx, who, body)
+    return _target_out(ctx, body.name)
+
+
+def add_target(ctx: ApiContext, who: Caller, body: TargetConfig, *, keep_login: bool = False
+               ) -> None:
+    """Add a target to the manager, targets.json and, for a Slurm target, the approval limits,
+    and record it. keep_login: the hub holds an open login of this name from a cluster setup
+    (api/cluster_setups.py), which the target takes over and a failure leaves open. The
+    caller holds ctx.targets_lock."""
+    if body.name in ctx.manager.targets:
+        raise InvalidOperation(f"a target named {body.name!r} already exists")
+    if ctx.remote is not None and ctx.remote.setups is not None and (
+            body.name in ctx.remote.setups):
+        # The name's login belongs to the setup, so only accepting the setup hands it over.
+        raise InvalidOperation(f"a cluster named {body.name!r} is being set up; accept or "
+                               "cancel that setup first")
+    if body.remote is not None and not keep_login:
+        # A folder left by an earlier target of this name (its removal could not delete
+        # it) holds that target's key and image records; the new target starts clean.
+        _remove_target_data(ctx, body.name, strict=True)
+    executor = build_executor(body, ctx.settings.load().engine_image,
+                              hub=ctx.remote.hub if ctx.remote else None,
+                              bundle_dir_of=ctx.storage.bundle_dir)
+    # The target, its line in targets.json and, for a Slurm target, its place in the
+    # approval limits are added together: a failure of any step undoes the others.
+    existed = ctx.home.targets.exists()
+    previous = load_targets(ctx.home.targets)
+    added = False
+    try:
+        save_targets(ctx.home.targets, {**previous, body.name: body})
+        ctx.manager.add_target(body, executor)
+        added = True
+        if body.kind == "slurm":
+            limits = ctx.settings.load().approval
+            if body.name not in limits.targets_requiring_approval:
+                ctx.settings.update(approval=limits.model_copy(update={
+                    "targets_requiring_approval": (*limits.targets_requiring_approval,
+                                                   body.name)}))
+    except BaseException:
+        if added:
+            ctx.manager.remove_target(body.name)
         try:
-            save_targets(ctx.home.targets, {**previous, body.name: body})
-            ctx.manager.add_target(body, executor)
-            added = True
-            if body.kind == "slurm":
-                limits = ctx.settings.load().approval
-                if body.name not in limits.targets_requiring_approval:
-                    ctx.settings.update(approval=limits.model_copy(update={
-                        "targets_requiring_approval": (*limits.targets_requiring_approval,
-                                                       body.name)}))
-        except BaseException:
-            if added:
-                ctx.manager.remove_target(body.name)
-            try:
-                if existed:
-                    save_targets(ctx.home.targets, previous)
-                else:
-                    ctx.home.targets.unlink(missing_ok=True)
-            except OSError:
-                log.exception("targets.json could not be put back after a failed creation")
-            if ctx.remote is not None and body.remote is not None:
-                ctx.remote.hub.remove(body.name)
-            raise
+            if existed:
+                save_targets(ctx.home.targets, previous)
+            else:
+                ctx.home.targets.unlink(missing_ok=True)
+        except OSError:
+            log.exception("targets.json could not be put back after a failed creation")
+        if ctx.remote is not None and body.remote is not None and not keep_login:
+            ctx.remote.hub.remove(body.name)
+        raise
     record_change(ctx.home.changes, route=who.route, actor=who.actor, kind="target",
                   data={"name": body.name, "created": body.model_dump(mode="json")})
-    return _target_out(ctx, body.name)
 
 
 @router.delete("/targets/{name}", status_code=204,
@@ -1934,8 +1948,9 @@ async def events(request: Request, ctx: Ctx, who: Who,
                  max_events: Annotated[int | None, Query(ge=1)] = None) -> StreamingResponse:
     """Job and target changes as Server-Sent Events: each job event's data is a JobOut, and
     each target event's data is a TargetOut, sent when a target's availability, connection,
-    login prompts, polling or engine image changes. A target event carries the number of
-    waiting prompts, never their text."""
+    login prompts, polling or engine image changes. A cluster-setup event does the same for a
+    cluster that is being set up. Both carry the number of waiting prompts, never their
+    text."""
     return EventStreamResponse(
         stream(ctx.bus, last_event_id, is_disconnected=request.is_disconnected,
                max_events=max_events),
@@ -2081,7 +2096,8 @@ def publish_jobs(ctx: ApiContext) -> None:
 
 class TargetEvents:
     """Publishes an "event: target" message whenever a remote target's connection, prompts,
-    polling or engine image changes, and sends a desktop notification when a new login prompt
+    polling or engine image changes, and "event: cluster-setup" for a cluster that is being set
+    up, and sends a desktop notification when a new login prompt
     appears.
 
     The hub and the prompt broker call notify() from the SSH loop thread, often while a session
@@ -2133,10 +2149,17 @@ class TargetEvents:
     def _publish(self, names: set[str]) -> None:
         for name in sorted(names):
             try:
-                if name not in self.ctx.manager.targets:
+                remote = self.ctx.remote
+                if name in self.ctx.manager.targets:
+                    self.ctx.bus.publish("target", _target_out(self.ctx, name).model_dump(
+                        mode="json"))
+                elif remote is not None and remote.setups is not None and name in remote.setups:
+                    from .cluster_setups import setup_out  # that module imports this one
+
+                    self.ctx.bus.publish("cluster-setup", setup_out(self.ctx, name).model_dump(
+                        mode="json"))
+                else:
                     continue
-                self.ctx.bus.publish("target", _target_out(self.ctx, name).model_dump(
-                    mode="json"))
                 self._alert(name)
             except Exception:
                 log.exception("the change of target %s could not be published", name)
@@ -2154,7 +2177,7 @@ class TargetEvents:
         if not new or alert is None:
             return
         self._alerted.update(p.prompt_id for p in new)
-        host = self.ctx.manager.targets[name].remote.host
+        host = remote.hub.config(name).remote.host
         # The notification names the target and its host, never the prompt's text.
         alert(f"Login needed for {name}",
               f"The workbench window asks for your answer to log in to {host}.")
@@ -2269,6 +2292,7 @@ def create_app(ctx: ApiContext | None) -> FastAPI:
     app.include_router(pages_router)
     from .admin import add_handlers as add_admin_handlers
     from .admin import router as admin_router
+    from .cluster_setups import router as cluster_setups_router
     from .molecules import add_handlers as add_molecule_handlers
     from .molecules import router as molecules_router
     from .nmr import router as nmr_router
@@ -2285,6 +2309,7 @@ def create_app(ctx: ApiContext | None) -> FastAPI:
     app.include_router(sets_router)
     app.include_router(results_router)
     app.include_router(ts_router)
+    app.include_router(cluster_setups_router)
     app.include_router(reactions_router)
     app.include_router(nmr_router)
     app.include_router(periodic_router)

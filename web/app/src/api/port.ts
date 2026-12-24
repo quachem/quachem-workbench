@@ -1,6 +1,6 @@
 // The one interface every screen uses to reach the workbench. Two adapters implement it:
 // http.ts talks to the service, and mock/mockApi.ts simulates it for development and tests.
-import type {
+import type { ClusterSettings, ClusterSetupIn, ClusterSetupOut, ClusterTestIn, ClusterTestScriptOut, SetupProposalOut,
   ApprovalLimits, ApproveIn, ScriptSwitchesOut, EntryPage, ErrorOut, HealthOut, JobOut, JobPage, ArchiveLinkOut, PaperLinkOut, JobState, MethodsOut, BasisListOut, BasisCheckOut, MoveIn, NameLookupOut, FetchedFileOut, PrepareIn, PreparedOut, EditorSessionIn, EditorStateOut, CheckOut, DepictIn, DepictOut,
   ProjectIn, ProjectOut, ProjectPatch, RebuildOut, RegisterIn, ResultOut, ScaleFactorsOut, IrAnnotations, IrAnnotationsIn, UvVisAnnotations, UvVisAnnotationsIn, StartMode, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, StartModeOut, ServiceOut, SetOut, SetPage, Settings, SettingsPatch, SubmissionIn,
   ProgressOut, SubmissionOut, TargetOut, TargetPatch, AuthAnswerIn, AuthPromptOut, AutomationKeyIn, AutomationSetupOut, ImageBuildIn,
@@ -8,7 +8,7 @@ import type {
   JobScriptOut, QmmmResultOut, PreparationResultOut, ProteinSystem, QmmmCheckIn, QmmmCheckOut, PeriodicResultOut, PeriodicCheckIn, PeriodicCheckOut,
   NmrShiftsMatchOut, NmrAnnotationsOut, NmrAnnotationsIn, NmrReferenceOut, NmrSetAverage,
   NmrSetAnnotationsOut, NmrSetAnnotationsIn, NmrSetIn, NmrSetSubmissionOut,
-  BarrierTable, ReactionAnnotationsIn, ReactionAnnotationsOut, TsFromScanIn,
+  BarrierTable, ReactionAnnotationsIn, ReactionAnnotationsOut, TsFromScanIn, TsOut, ScanOut, ReactionSetIn, ReactionFromJobsIn,
 } from "./types";
 
 export interface JobQuery {
@@ -42,6 +42,8 @@ export type LinkState = "open" | "retrying" | "signed-out";
 export type LiveEvent =
   | { kind: "job"; id: string; job: JobOut }
   | { kind: "target"; id: string; target: TargetOut }
+  /** The login, checks or test job of a cluster that is being set up changed. */
+  | { kind: "cluster-setup"; id: string; setup: ClusterSetupOut }
   /** A project was renamed; its jobs and job sets carry the new name when read again. */
   | { kind: "project"; id: string; project: ProjectOut }
   /** A running job's latest progress; the service sends no job event with it. */
@@ -196,6 +198,18 @@ export interface WorkbenchApi {
   rerun(jobId: string, target?: string): Promise<SubmissionOut>;
   /** Submit a transition-state search from a point of a finished scan (its guess when point is null), at the scan's level. */
   tsFromScan(jobId: string, body: TsFromScanIn): Promise<SubmissionOut>;
+  /** A transition-state job's saddle point, its IRC energies relative to it, and the reaction sets that hold the job. */
+  tsDetails(jobId: string): Promise<TsOut>;
+  /** The imaginary mode as an XYZ animation, and the IRC path as CSV or XYZ, the files qcw jobs mode and qcw jobs irc write. */
+  modeFile(jobId: string, index?: number): Promise<Blob>;
+  ircFile(jobId: string, format: "csv" | "xyz"): Promise<Blob>;
+  /** A relaxed scan's points with their energies relative to the lowest converged point, and the same as a CSV file. */
+  scanDetails(jobId: string): Promise<ScanOut>;
+  scanFile(jobId: string): Promise<Blob>;
+  /** Submit a reaction set from one job input whose molecules have roles. */
+  submitReactionSet(body: ReactionSetIn): Promise<SubmissionOut>;
+  /** Assemble a reaction set from finished jobs, which do not run again. */
+  reactionSetFromJobs(body: ReactionFromJobsIn): Promise<SetOut>;
   /** A reaction set's barrier table; the choices saved with the set unless the query names others. */
   reactionTable(setId: string, choices?: Partial<ReactionAnnotationsIn>): Promise<BarrierTable>;
   /** The display choices saved with a reaction set, or the defaults. */
@@ -231,6 +245,22 @@ export interface WorkbenchApi {
   checkEnvironment(name: string): Promise<TargetOut>;
   /** Run the proposed setup commands of ~/quachem/env over the login, in the background. */
   setupEnvironment(name: string): Promise<TargetOut>;
+  /** The Slurm clusters that are being set up from their address. */
+  clusterSetups(): Promise<ClusterSetupOut[]>;
+  /** Start to set up a cluster and open its login; its prompts wait in authPrompts. */
+  startClusterSetup(body: ClusterSetupIn): Promise<ClusterSetupOut>;
+  cancelClusterSetup(name: string): Promise<void>;
+  connectClusterSetup(name: string): Promise<ClusterSetupOut>;
+  /** Run the read-only checks again. */
+  checkClusterSetup(name: string): Promise<ClusterSetupOut>;
+  /** The proposal that follows from the chosen account and partition. */
+  proposeClusterSettings(name: string, settings: ClusterSettings): Promise<SetupProposalOut>;
+  /** The short test job's script; nothing is submitted. */
+  clusterTestScript(name: string, settings: ClusterSettings): Promise<ClusterTestScriptOut>;
+  /** Submit the test job whose script the researcher saw, by its sha256. */
+  submitClusterTest(name: string, body: ClusterTestIn): Promise<ClusterSetupOut>;
+  /** Save the cluster as a target; its login stays open. */
+  acceptClusterSetup(name: string, settings: ClusterSettings): Promise<TargetOut>;
   settings(): Promise<Settings>;
   patchSettings(body: SettingsPatch): Promise<Settings>;
   setApprovalLimits(body: ApprovalLimits): Promise<Settings>;
@@ -357,6 +387,13 @@ export const OPERATIONS: Record<Operation, { method: Method; path: string; statu
   reschedule: { method: "post", path: "/api/v1/jobs/{job_id}/reschedule", status: 200 },
   rerun: { method: "post", path: "/api/v1/jobs/{job_id}/rerun", status: 201 },
   tsFromScan: { method: "post", path: "/api/v1/jobs/{job_id}/ts-from-scan", status: 201 },
+  tsDetails: { method: "get", path: "/api/v1/jobs/{job_id}/ts", status: 200 },
+  modeFile: { method: "get", path: "/api/v1/jobs/{job_id}/mode", status: 200 },
+  ircFile: { method: "get", path: "/api/v1/jobs/{job_id}/irc", status: 200 },
+  scanDetails: { method: "get", path: "/api/v1/jobs/{job_id}/scan", status: 200 },
+  scanFile: { method: "get", path: "/api/v1/jobs/{job_id}/scan-csv", status: 200 },
+  submitReactionSet: { method: "post", path: "/api/v1/sets/reaction", status: 201 },
+  reactionSetFromJobs: { method: "post", path: "/api/v1/sets/reaction/from-jobs", status: 201 },
   reactionTable: { method: "get", path: "/api/v1/sets/{set_id}/reaction", status: 200 },
   reactionAnnotations: { method: "get", path: "/api/v1/sets/{set_id}/reaction-annotations", status: 200 },
   saveReactionAnnotations: { method: "put", path: "/api/v1/sets/{set_id}/reaction-annotations", status: 200 },
@@ -383,6 +420,15 @@ export const OPERATIONS: Record<Operation, { method: Method; path: string; statu
   cancelImageBuild: { method: "post", path: "/api/v1/targets/{name}/image/cancel", status: 202 },
   checkEnvironment: { method: "post", path: "/api/v1/targets/{name}/environment/check", status: 200 },
   setupEnvironment: { method: "post", path: "/api/v1/targets/{name}/environment/setup", status: 202 },
+  clusterSetups: { method: "get", path: "/api/v1/cluster-setups", status: 200 },
+  startClusterSetup: { method: "post", path: "/api/v1/cluster-setups", status: 201 },
+  cancelClusterSetup: { method: "delete", path: "/api/v1/cluster-setups/{name}", status: 204 },
+  connectClusterSetup: { method: "post", path: "/api/v1/cluster-setups/{name}/connect", status: 202 },
+  checkClusterSetup: { method: "post", path: "/api/v1/cluster-setups/{name}/check", status: 202 },
+  proposeClusterSettings: { method: "post", path: "/api/v1/cluster-setups/{name}/proposal", status: 200 },
+  clusterTestScript: { method: "post", path: "/api/v1/cluster-setups/{name}/test-script", status: 200 },
+  submitClusterTest: { method: "post", path: "/api/v1/cluster-setups/{name}/test", status: 202 },
+  acceptClusterSetup: { method: "post", path: "/api/v1/cluster-setups/{name}/accept", status: 201 },
   settings: { method: "get", path: "/api/v1/settings", status: 200 },
   patchSettings: { method: "patch", path: "/api/v1/settings", status: 200 },
   setApprovalLimits: { method: "put", path: "/api/v1/settings/approval", status: 200 },
@@ -421,14 +467,10 @@ export const NOT_USED: Record<string, string> = {
   "get /api/v1/projects/{project}/archive": "the interface downloads through a single-use link (archive-link); this route streams the same archive to the command line, which sends its token",
   "get /api/v1/jobs/{job_id}/paper": "the interface downloads through a single-use link (paper-link); this route sends the same ZIP to the command line, which sends its token",
   "get /api/v1/sets/{set_id}/paper": "the interface downloads through a single-use link (paper-link); this route sends the same ZIP to the command line, which sends its token",
-  "get /api/v1/jobs/{job_id}/ts": "the Transition state tab reads the result itself (results/TsView.tsx); this route serves the command line (qcw jobs ts)",
-  "get /api/v1/jobs/{job_id}/mode": "the Transition state tab animates the mode in the browser (chem/reaction.ts, modeFrame); this route serves an XYZ animation to the command line (qcw jobs mode)",
-  "get /api/v1/jobs/{job_id}/irc": "the Transition state tab draws the IRC from the result; this route serves the IRC files to the command line (qcw jobs irc)",
-  "get /api/v1/jobs/{job_id}/scan": "the Scan tab reads the result itself (results/ScanView.tsx); this route serves the command line (qcw jobs scan)",
-  "get /api/v1/jobs/{job_id}/scan-csv": "the scan CSV serves the command line (qcw jobs scan --csv)",
-  "post /api/v1/sets/reaction": "reaction sets are submitted from a job file with roles (qcw sets reaction-submit); the New job form submits single jobs",
+  "get /api/v1/jobs/{job_id}/spectrum": "the interface writes its spectrum files in the browser from the result and the saved settings (chem/export.ts for the IR spectrum, chem/uvvisExport.ts for the UV-Vis spectrum and states, which tests/fixtures/uvvis-export.json keeps identical to the service's files); this route serves the same spectra to the command line (qcw jobs spectrum)",
   "get /api/v1/downloads/archive": "a browser follows this link itself, with the single-use token the link carries, so no call of the interface reaches it",
   "get /api/v1/events": "subscribe() reads it as Server-Sent Events; its data is a JobOut or, for event: target, a TargetOut, for event: project, a ProjectOut",
+  "get /api/v1/cluster-setups/{name}": "the interface reads every setup with GET /cluster-setups; this route serves the command line (qcw targets discover show)",
   "get /api/v1/editor/vocabulary": "the 3D editor (@qcw/editor) calls the editor routes through its own client",
   "get /api/v1/editor/sessions/{session_id}": "the 3D editor (@qcw/editor) calls the editor routes through its own client",
   "post /api/v1/editor/sessions/{session_id}/commands": "the 3D editor (@qcw/editor) calls the editor routes through its own client",

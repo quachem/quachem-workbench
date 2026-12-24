@@ -18,6 +18,18 @@ export function pathTicks(bands: BandPath): { at: number; label: string }[] {
   return out;
 }
 
+/** The row, 0 or 1, of each tick label: a label that would touch the one before it goes one row down.
+ *  A character of a label is taken as 7 pixels wide. */
+export function labelRows(ticks: { x: number; label: string }[]): number[] {
+  const ends = [-Infinity, -Infinity];
+  return ticks.map(({ x, label }) => {
+    const half = (label.length * 7) / 2;
+    const row = x - half >= ends[0]! + 4 ? 0 : 1;
+    ends[row] = x + half;
+    return row;
+  });
+}
+
 /** Each band as its energies along the path in eV relative to the valence-band maximum, and
  *  whether it is occupied. */
 export function bandLines(bands: BandPath, vbm: number): { energies: number[]; occupied: boolean }[] {

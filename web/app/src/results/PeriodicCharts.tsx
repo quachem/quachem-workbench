@@ -6,7 +6,7 @@ import { Hint } from "@/components/app/layout";
 import { Input } from "@/components/ui/input";
 import type { BandPath, Dos } from "../api/types";
 import { niceTicks, niceTop, tickLabel, useMeasuredWidth } from "../ui/chart";
-import { bandLines, pathTicks, shiftedDos } from "./periodic";
+import { bandLines, labelRows, pathTicks, shiftedDos } from "./periodic";
 
 const H = 380;
 const PAD = { left: 60, right: 16, top: 14, bottom: 46 };
@@ -79,6 +79,7 @@ export function BandsChart({ bands, vbm, method }: { bands: BandPath; vbm: numbe
   const ticks = pathTicks(bands);
   const end = bands.distances[bands.distances.length - 1] ?? 1;
   const sx = (d: number) => PAD.left + (d / (end || 1)) * (W - PAD.left - PAD.right);
+  const rows = labelRows(ticks.map((t) => ({ x: sx(t.at), label: t.label })));
   const sy = (e: number) => PAD.top + ((range.to - e) / (range.to - range.from)) * (H - PAD.top - PAD.bottom);
   const at = (i: number) => {
     const energies = lines.map((l) => ({ e: l.energies[i]!, occupied: l.occupied }));
@@ -99,9 +100,9 @@ export function BandsChart({ bands, vbm, method }: { bands: BandPath; vbm: numbe
           {niceTicks(range.from, range.to, 8).map((t) => (
             <g key={t}><line className="grid" x1={PAD.left} x2={W - PAD.right} y1={sy(t)} y2={sy(t)} />
               <text className="tick" x={PAD.left - 7} y={sy(t) + 4} textAnchor="end">{minus(tickLabel(t))}</text></g>))}
-          {ticks.map((t) => (
+          {ticks.map((t, i) => (
             <g key={t.at} data-testid="path-tick"><line className="axis" x1={sx(t.at)} x2={sx(t.at)} y1={PAD.top} y2={H - PAD.bottom} />
-              <text className="tick" x={sx(t.at)} y={H - PAD.bottom + 18} textAnchor="middle">{t.label}</text></g>))}
+              <text className="tick" x={sx(t.at)} y={H - PAD.bottom + 18 + 14 * rows[i]!} textAnchor="middle">{t.label}</text></g>))}
           <g clipPath={`url(#${clip})`}>
             {lines.map((l, n) => (
               <polyline key={n} className={`line ${l.occupied ? "series-0" : "conduction"}`}
@@ -161,7 +162,7 @@ export function DosChart({ dos, vbm, method }: { dos: Dos; vbm: number; method: 
       <p className="mt-1 flex flex-wrap gap-4 text-xs text-muted-foreground">
         {curves.map((c) => <LegendLine key={c.name} className={c.className}>{c.name}</LegendLine>)}
         {d.elements.length > SHOWN_ELEMENTS && <span>The CSV file holds all {d.elements.length} elements.</span>}
-        <span>Gaussian broadening of {dos.broadening_ev} eV; element shares by Mulliken projection.</span></p>
+        <span>Gaussian broadening of {dos.broadening_ev} eV{curves.length > 1 ? "; element shares by Mulliken projection" : ""}.</span></p>
     </div>
   );
 }

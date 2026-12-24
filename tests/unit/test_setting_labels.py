@@ -30,3 +30,16 @@ def test_the_mock_service_names_each_uv_vis_setting_as_the_service_does():
     assert data["uv_vis_labels"] == UV_VIS_SETTING_LABEL
     assert {k: d["label"] for k, d in data["uv_vis_defaults"].items()} == {
         k: uv_vis_setting_label(k) for k in data["uv_vis_defaults"]}
+
+
+def test_the_mock_service_names_each_crystal_setting_as_the_service_does():
+    import json
+    from pathlib import Path
+
+    from qchem_workbench.api.molecules import methods_out
+
+    root = Path(__file__).resolve().parents[2]
+    mock = root / "web" / "app" / "src" / "api" / "mock" / "methods.json"
+    labels = methods_out().setting_labels
+    assert json.loads(mock.read_text("utf-8"))["setting_labels"] == labels
+    assert labels["dos_broadening_ev"] == "density of states broadening"

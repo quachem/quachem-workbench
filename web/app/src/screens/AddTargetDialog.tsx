@@ -5,22 +5,26 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Facts } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
-import type { AuthAnswerIn } from "../api/types";
+import type { AuthAnswerIn, TargetOut } from "../api/types";
 import { useApi } from "../app/api-context";
 import { PromptList } from "../live/LoginPrompts";
 import { useClaimPrompts } from "../live/prompt-host";
 import { ErrorNote, Marking } from "../ui/Badges";
 import { Dialog } from "../ui/Dialog";
-import { AddRemoteTarget, AutomationSection } from "./RemoteTargets";
+import { AddTarget } from "./AddTarget";
+import { ClusterSetupPanel } from "./ClusterSetup";
+import { AutomationSection } from "./RemoteTargets";
 
 export function AddTargetDialog({ onClose, onAdded }: { onClose: () => void; onAdded: (name: string) => void }) {
   const [added, setAdded] = useState<string | null>(null);
+  const [setup, setSetup] = useState<string | null>(null);  // a cluster whose settings the workbench finds
+  const saved = (t: TargetOut) => { setAdded(t.name); onAdded(t.name); };
   return (
     <Dialog title="Add a target" onClose={onClose} size="lg"
       actions={added ? (close) => <Button type="button" onClick={close}>Done</Button> : undefined}>
-      {added === null
-        ? <AddRemoteTarget framed onSaved={(t) => { setAdded(t.name); onAdded(t.name); }} />
-        : <ConnectStep name={added} />}
+      {added !== null ? <ConnectStep name={added} />
+        : setup !== null ? <ClusterSetupPanel framed name={setup} onSaved={saved} onStopped={() => setSetup(null)} />
+          : <AddTarget framed onStarted={setSetup} onSaved={saved} />}
     </Dialog>
   );
 }

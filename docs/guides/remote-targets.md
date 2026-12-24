@@ -18,6 +18,8 @@ A workstation is a Linux machine with Docker or Apptainer, which runs one detach
 
 ## Add a cluster
 
+If you do not know your cluster's settings, let the workbench find them: `qcw targets discover start hpc --host hpc.example.org --user you` ([Set up a cluster from its address](cluster-software.md#set-up-a-cluster-from-its-address)). The rest of this section sets them by hand.
+
 A cluster target is a Slurm cluster. By default its jobs run with the cluster's own Python and PySCF modules, as ordinary sbatch jobs with no container ([How Quachem runs on your cluster](cluster-software.md)):
 
 `qcw targets add-slurm hpc --host hpc.example.org --user clg_x --root /home/clg_x/scratch/qcw --partition compute`

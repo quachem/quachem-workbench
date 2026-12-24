@@ -78,11 +78,12 @@ export function plainSetting(key: string, labels: SettingLabels = {}): string {
   return key.startsWith("uv_vis.") ? `UV-Vis ${wordsOfKey(key.slice("uv_vis.".length))}` : wordsOfKey(key);
 }
 
-/** The service's names for every setting (GET /api/v1/methods): the ground-state defaults by key, and
+/** The service's names for every setting (GET /api/v1/methods): the ground-state and crystal settings by key, and
  *  the UV-Vis step's by "uv_vis.<key>", as a job lists them among its provisional defaults. `uv_vis_labels`
  *  also names the settings a UV-Vis step records that are not defaults of their own, such as its SCF settings. */
-export function settingLabels(list: Pick<MethodsOut, "defaults" | "uv_vis_defaults"> & Partial<Pick<MethodsOut, "uv_vis_labels">>): SettingLabels {
+export function settingLabels(list: Pick<MethodsOut, "defaults" | "uv_vis_defaults"> & Partial<Pick<MethodsOut, "uv_vis_labels" | "setting_labels">>): SettingLabels {
   return Object.fromEntries([
+    ...Object.entries(list.setting_labels ?? {}),
     ...list.defaults.map((d) => [d.key, d.label] as const),
     ...Object.entries(list.uv_vis_defaults).map(([k, d]) => [`uv_vis.${k}`, d.label] as const),
     ...Object.entries(list.uv_vis_labels ?? {}).map(([k, label]) => [`uv_vis.${k}`, label] as const),

@@ -177,9 +177,9 @@ def nmr_reference(job_id: Annotated[str, typer.Argument(help="Job ID")],
 
 # NMR sets -------------------------------------------------------------------------------------
 
-@sets_app.command("nmr-submit", help="Submit an NMR set from a job file with [calculation.nmr]: "
+@sets_app.command("nmr-submit", help="Submit an NMR set from a job file with \\[calculation.nmr]: "
                   "with a conformer search (the default), one job per conformer RDKit keeps for "
-                  "each [[molecule]]; without one, each [[molecule]] is a conformer of the "
+                  "each [\\[molecule]]; without one, each [\\[molecule]] is a conformer of the "
                   "candidate it names. --dry-run runs the search on this computer and prints the "
                   "conformers without submitting. Example: qcw sets nmr-submit menthol.toml "
                   "--project Terpenes")

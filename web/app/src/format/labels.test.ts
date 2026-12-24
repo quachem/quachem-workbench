@@ -64,6 +64,12 @@ describe("the readable name of a setting", () => {
     expect(plainSetting("uv_vis.scf_conv_tol", all)).toBe("UV-Vis SCF convergence threshold");
   });
 
+  it("names a crystal setting by the label the service sends", () => {
+    const all = settingLabels(methods as unknown as MethodsOut);
+    expect(plainSetting("dos_broadening_ev", all)).toBe("density of states broadening");
+    expect(plainSetting("stress_threshold_gpa", all)).toBe("stress threshold");
+  });
+
   it("writes the job page's line with readable names", () => {
     expect(provisionalLine(["grid_level", "uv_vis.approximation"], labels))
       .toBe("Provisional defaults, pending a chemist's review: integration grid, UV-Vis approximation.");

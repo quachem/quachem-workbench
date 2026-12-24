@@ -1,0 +1,30 @@
+@@ slurm/scontrol exit 0
+ClusterName             = hpc
+SLURM_VERSION           = 24.11.6
+@@ accounts/sacctmgr exit 0
+hpc|def-lee||normal|normal|||
+hpc|rrg-lee||normal,long|normal|||6:00:00
+other|def-other||normal||||
+@@ partitions/sinfo exit 0
+cpu*|up|12:00:00|40|64|256000|(null)|(null)|mixed
+gpu|up|3-00:00:00|8|48|512000|gpu:a100:4(S:0-1)|(null)|idle
+gpu|up|3-00:00:00|2|48|512000|gpu:nvidia_h100_80gb_hbm3_1g.10gb:8|(null)|mixed
+lee|up|7-00:00:00|4|64|1024000|(null)|(null)|idle
+debug|down|1:00:00|1|16|64000|(null)|(null)|idle
+@@ partition_rules/scontrol exit 0
+PartitionName=cpu AllowGroups=ALL AllowAccounts=ALL Default=YES MaxTime=12:00:00 RootOnly=NO State=UP TotalCPUs=2560 TotalNodes=40 TRES=cpu=2560,mem=10240000M,node=40
+PartitionName=gpu AllowGroups=ALL AllowAccounts=ALL Default=NO MaxTime=3-00:00:00 RootOnly=NO State=UP TotalCPUs=480 TotalNodes=10 TRES=cpu=480,mem=5120000M,node=10,gres/gpu=48,gres/gpu:a100=32
+PartitionName=lee AllowGroups=ALL AllowAccounts=rrg-lee Default=NO MaxTime=7-00:00:00 RootOnly=NO State=UP TotalCPUs=256 TotalNodes=4 TRES=cpu=256,mem=4096000M,node=4
+PartitionName=debug AllowGroups=ALL AllowAccounts=ALL Default=NO MaxTime=01:00:00 RootOnly=NO State=DOWN TotalCPUs=16 TotalNodes=1 TRES=cpu=16,mem=64000M,node=1
+@@ qos/sacctmgr exit 0
+normal|
+long|7-00:00:00
+@@ groups/id exit 0
+clg_test lee
+@@ folders/all exit 0
+folder=home|/home/clg_test|yes|yes|/home/clg_test|41943040
+folder=$SCRATCH|/scratch/clg_test|yes|yes|/lustre/scratch/clg_test|20971520000
+folder=scratch|/home/clg_test/scratch|yes|yes|/lustre/scratch/clg_test|20971520000
+folder=project|/home/clg_test/projects/def-lee|yes|yes|/project/12345|1048576000
+@@ containers/srun exit 0
+pyxis=no

@@ -83,7 +83,7 @@
         "stationary_point": "minimum"
       }
     ],
-    "methods_sentences": "Barriers were computed from the electronic energies and Gibbs energies at 298.15 K of the structures in this set, with Gibbs energies in the 1 mol/L standard state. The intrinsic reaction coordinate was followed in both directions {cite:gonzalez-schlegel}, and its end points were optimised and found to correspond to the reactant and product. Vibrational entropies use the quasi-RRHO treatment of Grimme {cite:grimme-qrrho} with a 100 cm\u207b\u00b9 cut-off. Rate constants were estimated from transition-state theory {cite:eyring}. All values refer to the gas phase.",
+    "methods_sentences": "Barriers were computed from the electronic energies and Gibbs energies at 298.15 K of the structures in this set, with Gibbs energies in the 1 mol/L standard state. The intrinsic reaction coordinate was followed in both directions (Gonzalez and Schlegel, 1990), and its end points were optimised and found to correspond to the reactant and product. Vibrational entropies use the quasi-RRHO treatment of Grimme (Grimme, 2012) with a 100 cm\u207b\u00b9 cut-off. Rate constants were estimated from transition-state theory (Eyring, 1935). All values refer to the gas phase.",
     "notes": [
       "Tunnelling and recrossing are neglected (transmission coefficient 1).",
       "Gibbs energies refer to the 1 mol/L standard state at 298.15 K."
@@ -231,7 +231,7 @@
         "stationary_point": "minimum"
       }
     ],
-    "methods_sentences": "Barriers were computed from the electronic energies and Gibbs energies at 298.15 K of the structures in this set, with Gibbs energies in the 1 mol/L standard state. The intrinsic reaction coordinate was followed in both directions {cite:gonzalez-schlegel}, and its end points were optimised and found to correspond to the reactant and product. Vibrational entropies use the quasi-RRHO treatment of Grimme {cite:grimme-qrrho} with a 100 cm\u207b\u00b9 cut-off. Rate constants were estimated from transition-state theory {cite:eyring} with the Wigner tunnelling correction {cite:wigner}. All values refer to the gas phase.",
+    "methods_sentences": "Barriers were computed from the electronic energies and Gibbs energies at 298.15 K of the structures in this set, with Gibbs energies in the 1 mol/L standard state. The intrinsic reaction coordinate was followed in both directions (Gonzalez and Schlegel, 1990), and its end points were optimised and found to correspond to the reactant and product. Vibrational entropies use the quasi-RRHO treatment of Grimme (Grimme, 2012) with a 100 cm\u207b\u00b9 cut-off. Rate constants were estimated from transition-state theory (Eyring, 1935) with the Wigner tunnelling correction (Wigner, 1932). All values refer to the gas phase.",
     "notes": [
       "Tunnelling is included only through the Wigner correction (\u03ba = 2.76), and recrossing is neglected.",
       "Gibbs energies refer to the 1 mol/L standard state at 298.15 K."
@@ -379,7 +379,7 @@
         "stationary_point": "minimum"
       }
     ],
-    "methods_sentences": "Barriers were computed from the electronic energies and Gibbs energies at 298.15 K of the structures in this set. The intrinsic reaction coordinate was followed in both directions {cite:gonzalez-schlegel}, and its end points were optimised and found to correspond to the reactant and product. Vibrational entropies use the quasi-RRHO treatment of Grimme {cite:grimme-qrrho} with a 100 cm\u207b\u00b9 cut-off. Rate constants were estimated from transition-state theory {cite:eyring}. All values refer to the gas phase.",
+    "methods_sentences": "Barriers were computed from the electronic energies and Gibbs energies at 298.15 K of the structures in this set. The intrinsic reaction coordinate was followed in both directions (Gonzalez and Schlegel, 1990), and its end points were optimised and found to correspond to the reactant and product. Vibrational entropies use the quasi-RRHO treatment of Grimme (Grimme, 2012) with a 100 cm\u207b\u00b9 cut-off. Rate constants were estimated from transition-state theory (Eyring, 1935). All values refer to the gas phase.",
     "notes": [
       "Tunnelling and recrossing are neglected (transmission coefficient 1).",
       "Gibbs energies refer to the 1 atm standard state at 298.15 K."
@@ -527,7 +527,7 @@
         "stationary_point": "minimum"
       }
     ],
-    "methods_sentences": "Barriers were computed from the electronic energies and Gibbs energies at 298.15 K of the structures in this set. The intrinsic reaction coordinate was followed in both directions {cite:gonzalez-schlegel}, and its end points were optimised and found to correspond to the reactant and product. Vibrational entropies use the quasi-RRHO treatment of Grimme {cite:grimme-qrrho} with a 100 cm\u207b\u00b9 cut-off. Rate constants were estimated from transition-state theory {cite:eyring} with the Wigner tunnelling correction {cite:wigner}. All values refer to the gas phase.",
+    "methods_sentences": "Barriers were computed from the electronic energies and Gibbs energies at 298.15 K of the structures in this set. The intrinsic reaction coordinate was followed in both directions (Gonzalez and Schlegel, 1990), and its end points were optimised and found to correspond to the reactant and product. Vibrational entropies use the quasi-RRHO treatment of Grimme (Grimme, 2012) with a 100 cm\u207b\u00b9 cut-off. Rate constants were estimated from transition-state theory (Eyring, 1935) with the Wigner tunnelling correction (Wigner, 1932). All values refer to the gas phase.",
     "notes": [
       "Tunnelling is included only through the Wigner correction (\u03ba = 2.76), and recrossing is neglected.",
       "Gibbs energies refer to the 1 atm standard state at 298.15 K."
@@ -675,7 +675,7 @@
         "stationary_point": "minimum"
       }
     ],
-    "methods_sentences": "Barriers were computed from the electronic energies and Gibbs energies at 298.15 K of the structures in this set, with Gibbs energies in the 1 mol/L standard state. The intrinsic reaction coordinate was followed in both directions {cite:gonzalez-schlegel}, and its end points were optimised and found to correspond to the reactant and product. Rate constants were estimated from transition-state theory {cite:eyring}. All values refer to the gas phase.",
+    "methods_sentences": "Barriers were computed from the electronic energies and Gibbs energies at 298.15 K of the structures in this set, with Gibbs energies in the 1 mol/L standard state. The intrinsic reaction coordinate was followed in both directions (Gonzalez and Schlegel, 1990), and its end points were optimised and found to correspond to the reactant and product. Rate constants were estimated from transition-state theory (Eyring, 1935). All values refer to the gas phase.",
     "notes": [
       "Tunnelling and recrossing are neglected (transmission coefficient 1).",
       "Gibbs energies refer to the 1 mol/L standard state at 298.15 K."
@@ -823,7 +823,7 @@
         "stationary_point": "minimum"
       }
     ],
-    "methods_sentences": "Barriers were computed from the electronic energies and Gibbs energies at 298.15 K of the structures in this set, with Gibbs energies in the 1 mol/L standard state. The intrinsic reaction coordinate was followed in both directions {cite:gonzalez-schlegel}, and its end points were optimised and found to correspond to the reactant and product. Rate constants were estimated from transition-state theory {cite:eyring} with the Wigner tunnelling correction {cite:wigner}. All values refer to the gas phase.",
+    "methods_sentences": "Barriers were computed from the electronic energies and Gibbs energies at 298.15 K of the structures in this set, with Gibbs energies in the 1 mol/L standard state. The intrinsic reaction coordinate was followed in both directions (Gonzalez and Schlegel, 1990), and its end points were optimised and found to correspond to the reactant and product. Rate constants were estimated from transition-state theory (Eyring, 1935) with the Wigner tunnelling correction (Wigner, 1932). All values refer to the gas phase.",
     "notes": [
       "Tunnelling is included only through the Wigner correction (\u03ba = 2.76), and recrossing is neglected.",
       "Gibbs energies refer to the 1 mol/L standard state at 298.15 K."
@@ -971,7 +971,7 @@
         "stationary_point": "minimum"
       }
     ],
-    "methods_sentences": "Barriers were computed from the electronic energies and Gibbs energies at 298.15 K of the structures in this set. The intrinsic reaction coordinate was followed in both directions {cite:gonzalez-schlegel}, and its end points were optimised and found to correspond to the reactant and product. Rate constants were estimated from transition-state theory {cite:eyring}. All values refer to the gas phase.",
+    "methods_sentences": "Barriers were computed from the electronic energies and Gibbs energies at 298.15 K of the structures in this set. The intrinsic reaction coordinate was followed in both directions (Gonzalez and Schlegel, 1990), and its end points were optimised and found to correspond to the reactant and product. Rate constants were estimated from transition-state theory (Eyring, 1935). All values refer to the gas phase.",
     "notes": [
       "Tunnelling and recrossing are neglected (transmission coefficient 1).",
       "Gibbs energies refer to the 1 atm standard state at 298.15 K."
@@ -1119,7 +1119,7 @@
         "stationary_point": "minimum"
       }
     ],
-    "methods_sentences": "Barriers were computed from the electronic energies and Gibbs energies at 298.15 K of the structures in this set. The intrinsic reaction coordinate was followed in both directions {cite:gonzalez-schlegel}, and its end points were optimised and found to correspond to the reactant and product. Rate constants were estimated from transition-state theory {cite:eyring} with the Wigner tunnelling correction {cite:wigner}. All values refer to the gas phase.",
+    "methods_sentences": "Barriers were computed from the electronic energies and Gibbs energies at 298.15 K of the structures in this set. The intrinsic reaction coordinate was followed in both directions (Gonzalez and Schlegel, 1990), and its end points were optimised and found to correspond to the reactant and product. Rate constants were estimated from transition-state theory (Eyring, 1935) with the Wigner tunnelling correction (Wigner, 1932). All values refer to the gas phase.",
     "notes": [
       "Tunnelling is included only through the Wigner correction (\u03ba = 2.76), and recrossing is neglected.",
       "Gibbs energies refer to the 1 atm standard state at 298.15 K."

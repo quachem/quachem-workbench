@@ -10,7 +10,7 @@ import { ApiError, DISK_FULL_MESSAGE, REASON_MESSAGE, ServiceUnreachable } from 
 import type { EntryQuery, JobQuery, LinkState, SetQuery, LiveEvent, WorkbenchApi } from "./port";
 import type { paths } from "./schema";
 import { readSse } from "./sse";
-import type {
+import type { ClusterSettings, ClusterSetupIn, ClusterSetupOut, ClusterTestIn, ClusterTestScriptOut, SetupProposalOut,
   ApprovalLimits, ApproveIn, ScriptSwitchesOut, ArchiveLinkOut, PaperLinkOut, EntryPage, ErrorOut, HealthOut, JobOut, JobPage, MethodsOut, BasisListOut, BasisCheckOut, MoveIn, NameLookupOut, FetchedFileOut, PrepareIn, PreparedOut, EditorSessionIn, EditorStateOut, CheckOut, DepictIn, DepictOut, ProjectIn, ProjectPatch,
   ProjectOut, RebuildOut, RegisterIn, ResultOut, ScaleFactorsOut, IrAnnotations, IrAnnotationsIn, UvVisAnnotations, UvVisAnnotationsIn, StartMode, StartModeOut, ServiceOut, SetOut, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, SetPage, Settings, SettingsPatch, SubmissionIn, SubmissionOut, TargetOut,
   ProgressOut, TargetPatch, AuthAnswerIn, AuthPromptOut, AutomationKeyIn, AutomationSetupOut, ImageBuildIn, TargetConfig, UnvalidatedCheckIn, UnvalidatedCheckOut,
@@ -18,7 +18,7 @@ import type {
   QmmmResultOut, PreparationResultOut, ProteinSystem, QmmmCheckIn, QmmmCheckOut, PeriodicResultOut, PeriodicCheckIn, PeriodicCheckOut,
   NmrShiftsMatchOut, NmrAnnotationsOut, NmrAnnotationsIn, NmrReferenceOut, NmrSetAverage, NmrSetAnnotationsOut,
   NmrSetAnnotationsIn, NmrSetIn, NmrSetSubmissionOut,
-  BarrierTable, ReactionAnnotationsIn, ReactionAnnotationsOut, TsFromScanIn,
+  BarrierTable, ReactionAnnotationsIn, ReactionAnnotationsOut, TsFromScanIn, TsOut, ScanOut, ReactionSetIn, ReactionFromJobsIn,
 } from "./types";
 
 export const SESSION_KEY_STORAGE = "qcwSessionKey";
@@ -278,6 +278,27 @@ export class HttpWorkbench implements WorkbenchApi {
   tsFromScan(job_id: string, body: TsFromScanIn): Promise<SubmissionOut> {
     return this.call(() => this.client.POST("/api/v1/jobs/{job_id}/ts-from-scan", { params: { path: { job_id } }, body }));
   }
+  tsDetails(job_id: string): Promise<TsOut> {
+    return this.call(() => this.client.GET("/api/v1/jobs/{job_id}/ts", { params: { path: { job_id } } }));
+  }
+  modeFile(job_id: string, index = 0): Promise<Blob> {
+    return this.call(() => this.client.GET("/api/v1/jobs/{job_id}/mode", { params: { path: { job_id }, query: { index } }, parseAs: "blob" }));
+  }
+  ircFile(job_id: string, format: "csv" | "xyz"): Promise<Blob> {
+    return this.call(() => this.client.GET("/api/v1/jobs/{job_id}/irc", { params: { path: { job_id }, query: { format } }, parseAs: "blob" }));
+  }
+  scanDetails(job_id: string): Promise<ScanOut> {
+    return this.call(() => this.client.GET("/api/v1/jobs/{job_id}/scan", { params: { path: { job_id } } }));
+  }
+  scanFile(job_id: string): Promise<Blob> {
+    return this.call(() => this.client.GET("/api/v1/jobs/{job_id}/scan-csv", { params: { path: { job_id } }, parseAs: "blob" }));
+  }
+  submitReactionSet(body: ReactionSetIn): Promise<SubmissionOut> {
+    return this.call(() => this.client.POST("/api/v1/sets/reaction", { body }));
+  }
+  reactionSetFromJobs(body: ReactionFromJobsIn): Promise<SetOut> {
+    return this.call(() => this.client.POST("/api/v1/sets/reaction/from-jobs", { body }));
+  }
   reactionTable(set_id: string, choices: Partial<ReactionAnnotationsIn> = {}): Promise<BarrierTable> {
     const { thermo, standard_state, wigner } = choices;
     return this.call(() => this.client.GET("/api/v1/sets/{set_id}/reaction",
@@ -357,6 +378,31 @@ export class HttpWorkbench implements WorkbenchApi {
   }
   setupEnvironment(name: string): Promise<TargetOut> {
     return this.call(() => this.client.POST("/api/v1/targets/{name}/environment/setup", { params: { path: { name } } }));
+  }
+  clusterSetups(): Promise<ClusterSetupOut[]> { return this.call(() => this.client.GET("/api/v1/cluster-setups")); }
+  startClusterSetup(body: ClusterSetupIn): Promise<ClusterSetupOut> {
+    return this.call(() => this.client.POST("/api/v1/cluster-setups", { body }));
+  }
+  async cancelClusterSetup(name: string): Promise<void> {
+    await this.call(() => this.client.DELETE("/api/v1/cluster-setups/{name}", { params: { path: { name } } }));
+  }
+  connectClusterSetup(name: string): Promise<ClusterSetupOut> {
+    return this.call(() => this.client.POST("/api/v1/cluster-setups/{name}/connect", { params: { path: { name } } }));
+  }
+  checkClusterSetup(name: string): Promise<ClusterSetupOut> {
+    return this.call(() => this.client.POST("/api/v1/cluster-setups/{name}/check", { params: { path: { name } } }));
+  }
+  proposeClusterSettings(name: string, body: ClusterSettings): Promise<SetupProposalOut> {
+    return this.call(() => this.client.POST("/api/v1/cluster-setups/{name}/proposal", { params: { path: { name } }, body }));
+  }
+  clusterTestScript(name: string, body: ClusterSettings): Promise<ClusterTestScriptOut> {
+    return this.call(() => this.client.POST("/api/v1/cluster-setups/{name}/test-script", { params: { path: { name } }, body }));
+  }
+  submitClusterTest(name: string, body: ClusterTestIn): Promise<ClusterSetupOut> {
+    return this.call(() => this.client.POST("/api/v1/cluster-setups/{name}/test", { params: { path: { name } }, body }));
+  }
+  acceptClusterSetup(name: string, body: ClusterSettings): Promise<TargetOut> {
+    return this.call(() => this.client.POST("/api/v1/cluster-setups/{name}/accept", { params: { path: { name } }, body }));
   }
   settings(): Promise<Settings> { return this.call(() => this.client.GET("/api/v1/settings")); }
   patchSettings(body: SettingsPatch): Promise<Settings> {
@@ -488,6 +534,9 @@ export class HttpWorkbench implements WorkbenchApi {
               if (m.event === "target") {
                 if (m.id !== null) lastId = m.id;
                 listener({ kind: "target", id: m.id ?? "", target: JSON.parse(m.data) as TargetOut });
+              } else if (m.event === "cluster-setup") {
+                if (m.id !== null) lastId = m.id;
+                listener({ kind: "cluster-setup", id: m.id ?? "", setup: JSON.parse(m.data) as ClusterSetupOut });
               } else if (m.event === "job") {
                 if (m.id !== null) lastId = m.id;
                 listener({ kind: "job", id: m.id ?? "", job: JSON.parse(m.data) as JobOut });

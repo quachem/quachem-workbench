@@ -39,8 +39,10 @@ export const atomName = (elements: readonly string[], i: number) => `${elements[
  * to read; a screen that shows a thumbnail states the formula beside it. With `numbered`, each atom
  * shows its element and 1-based number; `highlight` rings the atoms it holds (0-based) and the
  * caption names them; with `onAtomClick`, each atom is a button that reports its 0-based index.
+ * `fit` names the points the view is centred on and scaled to, for a structure that moves.
  */
-export function StructureSlot({ molecule, label, size = SIZE, numbered = false, highlight, onAtomClick, lattice }: {
+export function StructureSlot({ molecule, label, size = SIZE, numbered = false, highlight, onAtomClick, lattice, fit }: {
+  fit?: readonly Vec3[];
   molecule: Molecule; label: string; size?: number; numbered?: boolean; highlight?: ReadonlySet<number>;
   onAtomClick?: (atom: number) => void;
   /** The lattice vectors in ångström: the unit cell is drawn as an outline about the atoms. */
@@ -54,9 +56,9 @@ export function StructureSlot({ molecule, label, size = SIZE, numbered = false, 
   const bonds = useMemo(() => (molecule.bonds && molecule.bonds.length > 0
     ? molecule.bonds.map((b) => [b[0], b[1]] as [number, number])
     : guessBonds(molecule.elements, xyz)), [molecule, xyz]);
-  // The atoms and the cell's corners share one frame, centred on all of them.
+  // The atoms and the cell's corners share one frame, centred on all of them, or on the points of `fit`.
   const framed = useMemo(() => withCell(xyz, lattice), [xyz, lattice]);
-  const placed = project(rotate(framed, view.yaw, view.pitch), SIZE);
+  const placed = project(rotate(framed, view.yaw, view.pitch, fit), SIZE, undefined, fit && rotate(fit, view.yaw, view.pitch));
   const points = placed.slice(0, xyz.length);
   const corners = placed.slice(xyz.length);
   const order = points.map((_, i) => i).sort((a, b) => points[a]!.depth - points[b]!.depth);

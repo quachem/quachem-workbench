@@ -4,9 +4,25 @@ Each release has one entry, newest first, written from its GitHub release notes.
 
 ## Unreleased
 
-### What changed
+### Set up a cluster from its address
 
-**Crystals and slabs (periodic DFT)**
+- You can set up a Slurm cluster from its address. Enter the address and your user name, sign in, and the workbench proposes the account, partition, folder, time limit, memory and GPUs, with a reason for each. You can change any of them before you save the cluster.
+- The workbench looks at the cluster with commands that only read. When one gives no answer, it tries another way and goes on.
+- You can try the settings with a short test job (1 CPU, 2 minutes). You see its script first, and the workbench submits it only when you press the button.
+- When something is missing, the workbench writes a short text that you can send to the cluster's support. It leaves out your user name, home folder and addresses.
+- On the command line, use `qcw targets discover start hpc --host hpc.example.org --user you`.
+
+### Transition states and barriers in the browser
+
+- You can compute a barrier from jobs that have already finished: choose "Compute a barrier from finished jobs" on the project page, or run `qcw sets reaction-create`.
+- The New job form has a "Reaction barrier" mode. You give each molecule a role, and the app submits the reactants, the products and the transition-state guess as one set.
+- In the 3D editor, `rc 1, 3` marks a reaction coordinate. "Scan this coordinate" and "Use as transition-state guess" fill in the New job form.
+- The Transition state tab shows the search, the imaginary mode's motion and the reaction path with its ends. The Scan tab shows one- and two-coordinate scans, and starts a search from the point you choose. The IR tab can show the motion of any vibration.
+- The set page shows each molecule's state, the energy diagram and the barrier table with a CSV download, or says why there is no barrier.
+- Downloaded reaction paths, scans and vibration animations now say so when they hold stand-in values from the demonstration target.
+- Transition-state searches and relaxed scans are unvalidated. Please check your work.
+
+### Crystals and slabs (periodic DFT)
 
 - You can compute a crystal or a slab from a CIF, POSCAR or extended XYZ file, from the 3D editor or from a job file: its energy, band gap and density of states, its relaxed atoms or cell, its band structure, and an optional HSE06 or PBE0 band gap. The default is PBE-D3(BJ) with GTH pseudopotentials (provisional). Guide: `docs/guides/crystals.md`. Example: `examples/silicon.toml`. Tests, on the CPU: `tests/engine/test_engine_periodic_scf.py`, `test_engine_periodic_forces.py`, `test_engine_periodic_relax.py`, `test_engine_periodic_bands.py`, `test_engine_periodic_run.py`.
 - Job sets compare polymorphs, and one slab with an adsorbate gives an adsorption energy. Tests: `tests/unit/test_periodic_sets.py`, `tests/unit/test_api_periodic.py`.
@@ -14,7 +30,7 @@ Each release has one entry, newest first, written from its GitHub release notes.
 - Crystals of nonmetals (without helium and neon), lithium, magnesium, aluminium and zinc run on the GPU when the target has one. It gives the CPU's results in fourteen test cases. Tests: `tests/engine/test_engine_periodic_gpu.py`, `tests/unit/test_periodic_gpu.py`.
 - Commands: `qcw periodic check`, `qcw jobs crystal`, and `qcw jobs spectrum --kind bands` or `dos`.
 
-**Fixes**
+### Fixes
 
 - `qcw run` reports finished QM/MM and preparation jobs, and a project's archive writes the methods paragraphs of QM/MM results.
 - The New job form for proteins no longer starts on a target that computes stand-in values.

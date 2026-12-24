@@ -21,17 +21,27 @@
 // - for a QM/MM protein system the interface sends "qcw:editor-export" with qmmm set (Use this
 //   quantum region), and the editor answers "qcw:editor-use-qmmm" with the setup file the service
 //   wrote for the qm group, or "qcw:editor-error" with the reason there is none.
+// - the editor sends "qcw:editor-coordinate" when the marked reaction coordinate changes, so the
+//   dialog can offer Scan this coordinate;
+// - the interface sends "qcw:editor-export" with a purpose when the researcher chooses Use as
+//   transition-state guess ("ts-guess") or Scan this coordinate ("scan"), and the editor's
+//   "qcw:editor-use" repeats it, with the marked coordinate for a scan.
 // The editor page takes a message only from its parent window with the page's own origin, and the
 // interface takes one only from the frame's window with the same origin.
-import type { ExportOut } from "@qcw/editor";
+import type { EditorStateOut, ExportOut } from "@qcw/editor";
 
 export type Molecule = NonNullable<ExportOut["molecule"]>;
 /** A structure as a molecule record with its bonds and bond orders and its exact coordinates. */
 export type StructureRecord = ExportOut["start"];
 
+/** What the researcher wants the edited structure for, when it is more than a new molecule. */
+export type UsePurpose = "ts-guess" | "scan";
+/** The reaction coordinate marked in the editor: 1-based atoms, and its value in Å or degrees. */
+export type MarkedCoordinate = NonNullable<EditorStateOut["reaction_coordinate"]>;
+
 export type EditorOpenMessage = { type: "qcw:editor-open"; session_id: string };
 /** The interface's request to export the structure the editor shows, sent by Use this structure. */
-export type EditorExportMessage = { type: "qcw:editor-export"; all?: boolean; qmmm?: boolean };
+export type EditorExportMessage = { type: "qcw:editor-export"; all?: boolean; qmmm?: boolean; purpose?: UsePurpose };
 /** The interface's sketched ligand, sent by Sketch a ligand, which the editor adds near the selection. */
 export type EditorLigandMessage = { type: "qcw:editor-ligand"; molfile: string };
 /** One structure of the scene as Use all structures hands it over. */
@@ -41,8 +51,9 @@ export type EditorMessage =
   | { type: "qcw:editor-ready" }
   | { type: "qcw:editor-session"; session_id: string }
   | { type: "qcw:editor-use"; molecule: Molecule; xyz: string; log: string; name: string | null; start: StructureRecord; start_charge: number;
-      has_metal?: boolean }
+      has_metal?: boolean; purpose?: UsePurpose; coordinate?: MarkedCoordinate }
   | { type: "qcw:editor-use-crystal"; record: StructureRecord; name: string | null }
+  | { type: "qcw:editor-coordinate"; coordinate: MarkedCoordinate | null }
   | { type: "qcw:editor-scene"; count: number }
   | { type: "qcw:editor-use-all"; structures: SceneStructure[] }
   | { type: "qcw:editor-use-qmmm"; setup: string }
@@ -60,6 +71,17 @@ function isRecord(data: unknown): data is StructureRecord {
   return Array.isArray(d.elements) && Array.isArray(d.coordinates_angstrom);
 }
 
+const COORDINATE_ATOMS: Record<string, number> = { distance: 2, angle: 3, dihedral: 4 };
+
+/** True for a marked coordinate with a finite value and as many 1-based atoms as its kind takes. */
+function isCoordinate(data: unknown): data is MarkedCoordinate {
+  if (typeof data !== "object" || data === null) return false;
+  const d = data as Loose & object;
+  return typeof d.kind === "string" && Object.hasOwn(COORDINATE_ATOMS, d.kind) && Number.isFinite(d.value)
+    && Array.isArray(d.atoms) && d.atoms.length === COORDINATE_ATOMS[d.kind]
+    && d.atoms.every((a: unknown) => Number.isInteger(a) && (a as number) >= 1);
+}
+
 /** True for a message the editor page sends to the interface, with every field of its type. */
 export function isEditorMessage(data: unknown): data is EditorMessage {
   if (typeof data !== "object" || data === null) return false;
@@ -72,7 +94,10 @@ export function isEditorMessage(data: unknown): data is EditorMessage {
     case "qcw:editor-use":
       return typeof d.molecule === "object" && d.molecule !== null && typeof d.xyz === "string"
         && typeof d.log === "string" && (d.name === null || typeof d.name === "string")
-        && isRecord(d.start) && Number.isInteger(d.start_charge);
+        && isRecord(d.start) && Number.isInteger(d.start_charge)
+        && (d.purpose === undefined || d.purpose === "ts-guess" || (d.purpose === "scan" && isCoordinate(d.coordinate)));
+    case "qcw:editor-coordinate":
+      return d.coordinate === null || isCoordinate(d.coordinate);
     case "qcw:editor-use-crystal":
       return isRecord(d.record) && Array.isArray((d.record as Loose & object).lattice) && (d.name === null || typeof d.name === "string");
     case "qcw:editor-use-qmmm":

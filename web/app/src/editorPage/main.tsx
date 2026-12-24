@@ -14,7 +14,7 @@ import { StrictMode, useCallback, useEffect, useMemo, useRef, useState } from "r
 import { createRoot } from "react-dom/client";
 import "../styles/tokens.css";
 import "./editorPage.css";
-import { isEditorExportMessage, isEditorLigandMessage, isEditorOpenMessage, type EditorMessage, type StructureRecord } from "./protocol";
+import { isEditorExportMessage, isEditorLigandMessage, isEditorOpenMessage, type EditorMessage, type StructureRecord, type UsePurpose } from "./protocol";
 import { editorTransport, signedIn } from "./transport";
 
 const framed = window.parent !== window;
@@ -54,14 +54,23 @@ function EditorPage() {
     }
   }, [client]);
 
-  const use = useCallback(async () => {
+  const use = useCallback(async (purpose?: UsePurpose) => {
     const current = state.current;
     if (!current || busy.current) return;
     busy.current = true;
     try {
+      const coordinate = current.reaction_coordinate ?? undefined;
+      if (purpose === "scan" && !coordinate) {
+        post({ type: "qcw:editor-error", message: "No reaction coordinate is marked, so there is nothing to scan. Mark one with reaction_coordinate, for example rc 1, 3." });
+        return;
+      }
       const exported = await client.exportSession(current.session_id);
       const active = exported.structures[exported.active];
       if (active?.lattice) {
+        if (purpose) {
+          post({ type: "qcw:editor-error", message: "Scans and transition-state searches do not work for crystals and slabs yet. Use this structure without a reaction coordinate." });
+          return;
+        }
         // A crystal goes to a periodic job as its record, which keeps the lattice and the groups.
         const file = await client.writeFile(current.session_id, "json");
         post({ type: "qcw:editor-use-crystal", record: JSON.parse(file.text) as StructureRecord, name: active.name ?? null });
@@ -73,7 +82,8 @@ function EditorPage() {
         return;
       }
       post({ type: "qcw:editor-use", molecule: exported.molecule, xyz: exported.xyz, log: exported.log, name: active?.name ?? null,
-        start: exported.start, start_charge: exported.start_charge, has_metal: active?.has_metal ?? false });
+        start: exported.start, start_charge: exported.start_charge, has_metal: active?.has_metal ?? false,
+        ...(purpose ? { purpose } : {}), ...(purpose === "scan" ? { coordinate } : {}) });
     } catch (error) {
       post({ type: "qcw:editor-error",
         message: `The workbench service could not export the structure: ${error instanceof Error ? error.message : String(error)}` });
@@ -100,7 +110,7 @@ function EditorPage() {
     const listen = (event: MessageEvent) => {
       if (event.origin !== location.origin || event.source !== window.parent) return;
       if (isEditorOpenMessage(event.data)) setOpen({ session_id: event.data.session_id });
-      else if (isEditorExportMessage(event.data)) void (event.data.qmmm ? useQuantumRegion() : event.data.all ? useAll() : use());
+      else if (isEditorExportMessage(event.data)) void (event.data.qmmm ? useQuantumRegion() : event.data.all ? useAll() : use(event.data.purpose));
       else if (isEditorLigandMessage(event.data)) {
         const molfile = event.data.molfile;
         setLigand((previous) => ({ molfile, id: (previous?.id ?? 0) + 1 }));
@@ -116,6 +126,8 @@ function EditorPage() {
   const onChange = useCallback((next: EditorStateOut) => {
     if (state.current?.session_id !== next.session_id) post({ type: "qcw:editor-session", session_id: next.session_id });
     if (state.current?.structures.length !== next.structures.length) post({ type: "qcw:editor-scene", count: next.structures.length });
+    const mark = next.reaction_coordinate ?? null;
+    if (JSON.stringify(mark) !== JSON.stringify(state.current?.reaction_coordinate ?? null)) post({ type: "qcw:editor-coordinate", coordinate: mark });
     state.current = next;
   }, []);
 

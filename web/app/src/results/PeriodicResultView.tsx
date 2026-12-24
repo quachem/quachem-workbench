@@ -98,7 +98,7 @@ function Structure({ job, structure }: { job: JobOut; structure: PeriodicStructu
   const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
   return (
-    <div className="grid grid-cols-[repeat(auto-fit,minmax(340px,1fr))] gap-4">
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(340px,100%),1fr))] gap-4">
       <div>
         <StructureSlot molecule={{ elements: structure.elements, coordinates_angstrom: structure.coordinates_angstrom } as Molecule}
           lattice={structure.lattice_vectors_angstrom} label={`Unit cell of ${job.name}`} />
@@ -168,7 +168,7 @@ function Settings({ title, settings, labels }: { title: string; settings: Record
   return (<><h2 className="mt-4">{title}</h2>
     <TableScroll><table className="rows"><thead><tr><th>Setting</th><th>Value</th><th>Origin</th><th>Source</th></tr></thead>
       <tbody>{Object.entries(settings).sort(([a], [b]) => a.localeCompare(b)).map(([key, s]) => (
-        <tr key={key}><td>{plainSetting(key, labels)}</td><td className="mono break-all">{JSON.stringify(s.value)}</td>
+        <tr key={key}><td>{plainSetting(key, labels)}</td><td className="mono break-words">{JSON.stringify(s.value)}</td>
           <td>{ORIGIN[s.origin]}{s.provisional ? ", provisional" : ""}</td><td>{s.source}</td></tr>))}</tbody></table></TableScroll></>);
 }
 

@@ -26,7 +26,8 @@ ArgKind = Literal[
 #   repeat later edits, and undo does not step through it.
 # - "history" is undo and redo; logged, and handled by the session.
 # - "info" reports something (measurements, help); not logged.
-# - "interface" acts on the editor window (tools, hotkeys, the view); not logged, and refused on
+# - "interface" acts on the editor window (tools, hotkeys, the view, the marked reaction
+#   coordinate); not logged, and refused on
 #   the command line, which has no window.
 CommandKind = Literal["edit", "select", "history", "info", "interface"]
 

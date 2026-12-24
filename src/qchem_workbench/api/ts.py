@@ -16,6 +16,7 @@ from ..core.ts_exports import NoPath, irc_csv, irc_xyz, mode_frames, scan_csv
 from ..core.units import HARTREE_TO_KJ_PER_MOL
 from ..jobs.manager import InvalidOperation
 from ..storage.base import NotFound
+from ..storage.paper import marked_stand_in
 from .app import Ctx, Who, _checked_id, _submit, errors, finished_result
 from .models import MAX_TARGET_NAME_CHARS, SubmissionOut
 
@@ -52,6 +53,11 @@ class IrcOut(BaseModel):
     problem: str | None
 
 
+class ReactionSetRef(BaseModel):
+    set_id: str
+    name: str
+
+
 class TsOut(BaseModel):
     """A ts job's saddle point, its search and its IRC."""
 
@@ -65,6 +71,8 @@ class TsOut(BaseModel):
     converged: bool | None
     irc: IrcOut | None
     standalone_note: str | None
+    reaction_sets: list[ReactionSetRef] = Field(description=(
+        "The reaction sets the job belongs to, whose barrier tables compare its IRC ends."))
 
 
 class ScanPointOut(BaseModel):
@@ -108,18 +116,7 @@ def _ts_result(ctx, job_id: str) -> Result:
     return result
 
 
-def _in_reaction_set(ctx, job_id: str) -> bool:
-    """Whether the job belongs to a reaction set, whose page compares its IRC ends."""
-    set_id = ctx.storage.spec(job_id).set_id
-    if set_id is None:
-        return False
-    try:
-        return ctx.storage.job_set(set_id).kind == "reaction"
-    except NotFound:  # the job set's file is gone
-        return False
-
-
-def ts_out(result: Result, *, in_reaction_set: bool = False) -> TsOut:
+def ts_out(result: Result, *, reaction_sets: tuple[ReactionSetRef, ...] = ()) -> TsOut:
     vib, search, irc = result.vibrations, result.ts_search, result.irc
     irc_out = None
     if irc is not None:
@@ -150,7 +147,8 @@ def ts_out(result: Result, *, in_reaction_set: bool = False) -> TsOut:
         guess_imaginary_count=search.guess_imaginary_count if search is not None else None,
         trajectory=list(search.trajectory) if search is not None else [],
         converged=search.converged if search is not None else None,
-        irc=irc_out, standalone_note=None if in_reaction_set else STANDALONE_NOTE)
+        irc=irc_out, standalone_note=None if reaction_sets else STANDALONE_NOTE,
+        reaction_sets=list(reaction_sets))
 
 
 @router.get("/jobs/{job_id}/ts", response_model=TsOut, responses=errors(404, 409))
@@ -160,7 +158,9 @@ def job_ts(job_id: str, ctx: Ctx, who: Who) -> TsOut:
     not a transition-state search; 409 when it has no result."""
     job_id = _checked_id(job_id, "job")
     result = _ts_result(ctx, job_id)
-    return ts_out(result, in_reaction_set=_in_reaction_set(ctx, job_id))
+    return ts_out(result, reaction_sets=tuple(
+        ReactionSetRef(set_id=s.set_id, name=s.name)
+        for s in ctx.storage.reaction_sets_of(job_id)))
 
 
 TEXT_RESPONSE = {200: {"description": "The file's text.",
@@ -188,6 +188,7 @@ def job_mode(job_id: str, ctx: Ctx, who: Who,
         text = mode_frames(result.final_molecule, vib.normal_modes[index], frames, index=index)
     except NoPath as exc:
         raise NotFound(str(exc)) from exc
+    text = marked_stand_in(text, result, "xyz")
     return Response(content=text.encode("utf-8"), media_type="text/plain; charset=utf-8")
 
 
@@ -203,6 +204,7 @@ def job_irc(job_id: str, ctx: Ctx, who: Who,
         text = irc_csv(result) if format == "csv" else irc_xyz(result)
     except NoPath as exc:
         raise NotFound(f"job {job_id}: {exc}") from exc
+    text = marked_stand_in(text, result, format)
     media = "text/csv" if format == "csv" else "text/plain"
     return Response(content=text.encode("utf-8"), media_type=f"{media}; charset=utf-8")
 
@@ -242,7 +244,8 @@ def job_scan(job_id: str, ctx: Ctx, who: Who) -> ScanOut:
             responses={**errors(404, 409), **TEXT_RESPONSE})
 def job_scan_csv(job_id: str, ctx: Ctx, who: Who) -> Response:
     """A scan job's points as CSV, in grid order. 404 for a job without a scan."""
-    text = scan_csv(_scan_result(ctx, _checked_id(job_id, "job")))
+    result = _scan_result(ctx, _checked_id(job_id, "job"))
+    text = marked_stand_in(scan_csv(result), result, "csv")
     return Response(content=text.encode("utf-8"), media_type="text/csv; charset=utf-8")
 
 

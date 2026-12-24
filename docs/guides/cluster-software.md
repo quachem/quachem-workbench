@@ -7,7 +7,26 @@ Quachem Workbench runs jobs on a Slurm cluster with the cluster's own Python and
 3. For each job it writes an ordinary Slurm script, submits it with `sbatch`, and reads the results back when the job ends. You can open the script from the job page.
 4. Every result records the cluster's modules and package versions.
 
-## Set up a cluster target
+## Set up a cluster from its address
+
+On the Targets page, choose **Slurm cluster: find the settings for me**, then enter a name, the cluster's address and your user name. After you sign in, the workbench looks at the login node with commands that only read, and proposes the settings with a reason for each. Change what you like, then choose **Save this cluster**. If you have several accounts, the workbench asks which one to charge.
+
+**Show the test job** shows the script of a short job (1 CPU, 2 minutes). The workbench submits it only when you choose **Submit the test job**. It shows whether a job runs with these settings, which Python and PySCF the compute node has, whether the node reaches the internet, and its GPU. If Slurm refuses the job, you see Slurm's message and the next settings to try.
+
+When something is missing, the workbench writes a text that you can send to the cluster's support.
+
+On the command line:
+
+```sh
+qcw targets discover start hpc --host hpc.example.org --user you --wait 300
+qcw targets discover test hpc --show
+qcw targets discover test hpc
+qcw targets discover accept hpc
+```
+
+`accept`, `test` and `show` take options such as `--account` and `--partition` for the settings you change. A setup is kept until you save or cancel it, or the workbench service stops.
+
+## Set up a cluster target yourself
 
 Add the target on the targets page, or with the command line:
 

@@ -449,6 +449,10 @@ The literal values are in `tests/fixtures/barrier-arithmetic.json`.
 
 A barrier comes only from members at one level of theory: each member's method, basis set, grid level (except between Hartree-Fock jobs, which use no grid) and density fitting must equal the transition state's, and the table names the job and the setting otherwise. The transition state must be a first-order saddle point. The H and G rows appear only when every member has thermochemistry at the same temperature and pressure. A unimolecular direction gives a rate in s⁻¹ with a half-life; a bimolecular direction gives a rate in L mol⁻¹ s⁻¹ only in the 1 mol/L standard state. The table says that the IRC connects the transition state to the reactants and products only when both optimised ends match them by bonding (`core/reaction_sets.py`); without an IRC or a product it says what was not checked.
 
+A reaction set can also be assembled from finished jobs of one project (`POST /sets/reaction/from-jobs`, `qcw sets reaction-create`). The jobs keep the job set they were submitted in, so one job can be in several reaction sets: the set record lists its members, and the index finds them through its `reaction_members` table. The service refuses to make a set that has no barrier, with the reason the barrier table gives.
+
+The browser computes no barrier of its own. The set page shows the service's barrier table in the unit the researcher chooses, and its CSV holds the same rows.
+
 ### NMR step: engine settings
 
 The NMR step runs its own SCF with the job's SCF settings and the step's grid, then the engines' GIAO shielding code: pyscf-properties (`pyscf.prop.nmr`, commit 4eee5a43) on the CPU and GPU4PySCF 1.9.2 (`gpu4pyscf.properties.shielding.eval_shielding`) on the GPU (`runner/nmr.py`). Neither engine reports whether its coupled-perturbed equations converged. pyscf-properties' `solve_mo1` returns the first-order orbitals of `pyscf.scf.cphf.solve` without a convergence flag, with `max_cycle_cphf = 20` and `conv_tol = 1e-9` set on the NMR object, and GPU4PySCF calls `cphf.solve(..., max_cycle=20, tol=1e-10)` with fixed values (read from the engine image's sources on 2026-12-22). The result therefore records `cphf_converged = None` with the settings the engine used, every result with shieldings carries the warning "The engine does not report whether the shielding calculation's coupled-perturbed equations converged.", and the `nmr_not_converged` failure reason is reserved for an engine that reports it. This is a documented limit.
@@ -477,6 +481,19 @@ The service keeps TMS reference jobs in a project named "NMR references", which 
 An NMR set holds one or more candidate structures, each with one or more conformers, as one job set whose record (version 2) names each job's candidate and conformer (`storage/records.py`, `NmrSetInfo`). A conformer set is the one-candidate case. With a conformer search, the service searches each candidate's conformers with RDKit and submits one job per kept conformer; without one, each molecule of the job file is a conformer of the candidate it names, and molecules that share a name must have the same atoms in the same order and the same bonds. The average (`core/nmr_sets.py`) leaves out conformers without a completed result, takes the rest in order of electronic energy, drops a conformer that optimised to the same structure as a lower one (heavy-atom RMSD below 0.125 Å and energies within 0.2092 kJ/mol), and weights the others by Gibbs energies when every one has thermochemistry and is a minimum, and by electronic energies otherwise. The shieldings are averaged atom by atom and grouped at the lowest conformer's structure. Candidates are ranked by the mean absolute difference between their group shifts and the measured shifts of the set, by 13C when 13C shifts were measured and by 1H otherwise. The DP4 method (Smith and Goodman 2010) is not applied, because its error distributions were fitted at other levels of theory. All of these rules are provisional.
 
 ## Design choices with non-obvious reasons
+
+### Setting up a cluster from its address
+
+A researcher gives an address and a user name, signs in, and accepts settings that the workbench proposes with one sentence of reason each. The design is in `docs/superpowers/specs/2026-12-24-cluster-discovery-design.md`.
+
+- **A setup is not a target.** `remote/cluster_setup.py` keeps it in memory, the connection hub holds its login, and the job manager does not know it, so it can take no job. Accepting it creates an ordinary Slurm target, which takes over the open login.
+- **The checks** (`remote/discovery.py`) are a fixed list of commands that only read. Each check has its own time limit and alternatives. A check that finds nothing records "unknown" with the reason, and the next one runs.
+- **The proposal** (`remote/proposal.py`) comes from fixed rules; no AI model takes part. When the evidence does not decide a setting, the researcher chooses. With several accounts none is preselected, because the choice decides who is charged.
+- **GPUs.** GPU4PySCF needs compute capability 7.0. `remote/gpu_models.py` maps the names clusters give their GPUs to NVIDIA's published capabilities ([current](https://developer.nvidia.com/cuda-gpus) and [legacy](https://developer.nvidia.com/cuda-legacy-gpus) lists, read 2026-12-24). An older, unknown or non-NVIDIA model gives CPU jobs with the reason.
+- **The test job** (`remote/cluster_test.py`) asks for 1 CPU, 2 minutes and 500 MB. The request that submits it carries the SHA-256 of the script the researcher saw, and the service refuses another script. Slurm first reads the full settings with `sbatch --test-only`, which submits nothing. The job is checked through the target's poll gate, at most every two minutes.
+- **Agents** can read a setup, its proposal and its test script. A request with an actor label cannot start, connect, check, test, accept or cancel one, and nobody can add a target with the name of an open setup, which would take over its login.
+- **The support report** (`remote/support_report.py`) replaces the user name, the host, the home folder and IP addresses.
+- **Provisional values:** a folder needs 5 GB free, and a job asks for at most 90% of a node's memory.
 
 ### Executor layer built on asyncssh
 
@@ -703,6 +720,10 @@ The smaller side moves, as in ChimeraX's `bond length`, and a bond in a ring is 
 #### Selection language
 
 The editor uses PyMOL's [selection algebra](https://pymolwiki.org/index.php/Selection_Algebra), with a 1-based `index` and weak priority for "by" operators, so `bm. a or b` means `bm. (a or b)`. On a structure with residues, `resn`, `resi` (with ranges and insertion codes), `chain`, `name` and `byres` select by residue; `segi` and `model` are refused, because the editor's structures carry neither.
+
+#### The marked reaction coordinate
+
+`reaction_coordinate` (`rc`) marks two, three or four atoms as a distance, an angle or a dihedral, and `clear_reaction_coordinate` (`rcclear`) removes the mark. The mark changes no structure, so the session neither logs nor undoes it. An edit that removes or renumbers atoms clears it. A scan started from the mark begins at its current value: a distance over the next 1.0 Å in 11 points, an angle from 30° below to 30° above in 13 points, a dihedral through a full turn in 12 points of 30°. These ranges are display defaults chosen for this project and are provisional.
 
 #### Hotkeys
 
