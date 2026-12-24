@@ -2,11 +2,13 @@
 
 Each release has one entry, newest first, written from its GitHub release notes. The steps for a release are in [RELEASING.md](RELEASING.md).
 
-## Unreleased
+## 0.9.2 (early preview)
+
+Quachem Workbench 0.9.2 makes predicted 13C NMR shifts much more accurate at the four methods we checked. It uses the same engine image as 0.9.0. Update with `uv tool upgrade quachem`. [Release notes on GitHub](https://github.com/quachem/quachem-workbench/releases/tag/v0.9.2).
 
 ### Please check 13C NMR shifts from 0.9.0 and 0.9.1
 
-**In 0.9.0 and 0.9.1, NMR shifts were always taken directly against TMS computed at the same level, with no error size. Compared with the measured shifts of the DELTA50 set, those 13C shifts were 5 to 9 ppm off on average, depending on the method. If you relied on 13C shifts from these versions, look at them again.**
+**In 0.9.0 and 0.9.1, NMR shifts were by default taken directly against TMS computed at the same level, with no error size. Compared with the measured shifts of the DELTA50 set, those 13C shifts were 5 to 9 ppm off on average, depending on the method. If you relied on 13C shifts from these versions, look at them again.**
 
 - At the four levels we checked, the app now converts shieldings with a line fitted to DELTA50's measured shifts: r2SCAN-3c structures with B3LYP/pcSseg-2 (the default), B3LYP/pcSseg-1, PBE0/pcSseg-2 or CAM-B3LYP/pcSseg-2. The leave-one-out RMSD is 0.12 to 0.14 ppm for 1H and 1.8 to 2.1 ppm for 13C, measured on the 50 molecules the line was fitted to. The fitted line is provisional.
 - Stored jobs at those levels show new shifts, because the conversion is applied when a job is opened. The NMR tab, `qcw jobs nmr-shifts`, the CSV and JCAMP-DX downloads and the methods paragraph say which conversion produced the numbers, and give the fitted line's error. The conversion menu still offers TMS.
