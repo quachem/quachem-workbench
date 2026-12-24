@@ -22,7 +22,9 @@ import { ErrorNote, StateBadge, StatusBadge } from "../ui/Badges";
 import { CONNECTION_ICON } from "../ui/icons";
 import { Pager } from "../ui/Pager";
 import { RowTable } from "../ui/RowTable";
-import { AddRemoteTarget, GuardWarning, RemotePanel } from "./RemoteTargets";
+import { AddTarget } from "./AddTarget";
+import { ClusterSetupPanel } from "./ClusterSetup";
+import { GuardWarning, RemotePanel } from "./RemoteTargets";
 
 /** What a queued job waits for, in words: its holds' messages, or its state when nothing holds it. */
 export function waitsFor(job: JobOut): string {
@@ -152,6 +154,7 @@ export function TargetsScreen() {
   const api = useApi();
   const targets = useQuery({ queryKey: ["targets"], queryFn: () => api.targets() });
   const service = useQuery({ queryKey: ["service"], queryFn: () => api.service() });
+  const setups = useQuery({ queryKey: ["cluster-setups"], queryFn: () => api.clusterSetups() });
   return (
     <>
       <Panel aria-labelledby="service-title">
@@ -167,7 +170,8 @@ export function TargetsScreen() {
         <ErrorNote error={targets.error ?? service.error} />
       </Panel>
       {(targets.data ?? []).map((t) => <TargetPanel key={t.name} t={t} />)}
-      <AddRemoteTarget />
+      {(setups.data ?? []).map((s) => <ClusterSetupPanel key={s.name} name={s.name} />)}
+      <AddTarget />
     </>
   );
 }

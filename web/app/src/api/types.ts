@@ -105,6 +105,14 @@ export type AutomationSetupOut = Schemas["AutomationSetupOut"];
 export type ImageBuildIn = Schemas["ImageBuildIn"];
 export type ImageStateOut = Schemas["ImageStateOut"];
 export type EnvironmentOut = Schemas["EnvironmentOut"];
+export type ClusterSetupIn = Schemas["ClusterSetupIn"];
+export type ClusterSetupOut = Schemas["ClusterSetupOut"];
+export type ClusterSettings = Schemas["ClusterSettings"];
+export type ClusterTestIn = Schemas["ClusterTestIn"];
+export type ClusterTestOut = Schemas["ClusterTestOut"];
+export type ClusterTestScriptOut = Schemas["ClusterTestScriptOut"];
+export type SetupProposalOut = Schemas["SetupProposalOut"];
+export type SettingOut = Schemas["SettingOut"];
 export type EnvironmentSetupOut = Schemas["EnvironmentSetupOut"];
 export type JobScriptOut = Schemas["JobScriptOut"];
 export type EngineEnvironment = Schemas["EngineEnvironment"];
@@ -154,5 +162,5 @@ export const REQUIRED_SCHEMAS = [
   "ProteinSystem", "QmmmSetup", "QmmmCheckIn", "QmmmCheckOut", "QmmmComparison",
   "EngineEnvironment", "NmrShiftsMatchOut", "GroupShift", "AtomShift", "MatchOut", "NmrAnnotationsOut", "NmrAnnotationsIn",
   "NmrReferenceOut", "NmrSetAverage", "CandidateAverage", "NmrSetAnnotationsOut", "NmrSetAnnotationsIn", "NmrSetIn",
-  "NmrSetSubmissionOut",
+  "NmrSetSubmissionOut", "ClusterSetupIn", "ClusterSetupOut", "ClusterSettings", "ClusterTestIn", "ClusterTestOut", "ClusterTestScriptOut", "SetupProposalOut", "SettingOut", "ClusterSetupMessage",
 ] as const;

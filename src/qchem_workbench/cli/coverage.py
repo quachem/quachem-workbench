@@ -107,6 +107,16 @@ CLI_FOR = {
     "POST /api/v1/targets/{name}/environment/check": "qcw targets check-env",
     "POST /api/v1/targets/{name}/environment/setup": "qcw targets setup-env",
     "GET /api/v1/jobs/{job_id}/job-script": "qcw jobs job-script",
+    "GET /api/v1/cluster-setups": "qcw targets discover list",
+    "POST /api/v1/cluster-setups": "qcw targets discover start",
+    "GET /api/v1/cluster-setups/{name}": "qcw targets discover show",
+    "DELETE /api/v1/cluster-setups/{name}": "qcw targets discover cancel",
+    "POST /api/v1/cluster-setups/{name}/connect": "qcw targets discover connect",
+    "POST /api/v1/cluster-setups/{name}/check": "qcw targets discover check",
+    "POST /api/v1/cluster-setups/{name}/proposal": "qcw targets discover show",
+    "POST /api/v1/cluster-setups/{name}/test-script": "qcw targets discover test",
+    "POST /api/v1/cluster-setups/{name}/test": "qcw targets discover test",
+    "POST /api/v1/cluster-setups/{name}/accept": "qcw targets discover accept",
 }
 
 # Spec section 4: jobs above the approval limits wait for the researcher's approval in the

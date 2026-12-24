@@ -1,0 +1,19 @@
+@@ slurm/scontrol exit 0
+AccountingStorageEnforce = none
+AccountingStorageType   = accounting_storage/slurmdbd
+ClusterName             = qcwtest
+SelectType              = select/cons_tres
+SelectTypeParameters    = CR_CORE
+SLURM_VERSION           = 23.11.4
+@@ accounts/sacctmgr exit 0
+qcwtest|qcw||normal||||
+@@ partitions/sinfo exit 0
+compute*|up|infinite|1|4|2000|(null)|(null)|idle
+@@ partition_rules/scontrol exit 0
+PartitionName=compute AllowGroups=ALL AllowAccounts=ALL AllowQos=ALL Default=YES DefaultTime=NONE MaxTime=UNLIMITED RootOnly=NO State=UP TotalCPUs=4 TotalNodes=1 DefMemPerNode=UNLIMITED MaxMemPerNode=UNLIMITED TRES=cpu=4,mem=2000M,node=1,billing=4
+@@ groups/id exit 0
+clg_test
+@@ folders/all exit 0
+folder=home|/home/clg_test|yes|yes|/home/clg_test|104857600
+@@ containers/srun exit 0
+pyxis=no

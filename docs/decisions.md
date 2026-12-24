@@ -478,6 +478,19 @@ An NMR set holds one or more candidate structures, each with one or more conform
 
 ## Design choices with non-obvious reasons
 
+### Setting up a cluster from its address
+
+A researcher gives an address and a user name, signs in, and accepts settings that the workbench proposes with one sentence of reason each. The design is in `docs/superpowers/specs/2026-12-24-cluster-discovery-design.md`.
+
+- **A setup is not a target.** `remote/cluster_setup.py` keeps it in memory, the connection hub holds its login, and the job manager does not know it, so it can take no job. Accepting it creates an ordinary Slurm target, which takes over the open login.
+- **The checks** (`remote/discovery.py`) are a fixed list of commands that only read. Each check has its own time limit and alternatives. A check that finds nothing records "unknown" with the reason, and the next one runs.
+- **The proposal** (`remote/proposal.py`) comes from fixed rules; no AI model takes part. When the evidence does not decide a setting, the researcher chooses. With several accounts none is preselected, because the choice decides who is charged.
+- **GPUs.** GPU4PySCF needs compute capability 7.0. `remote/gpu_models.py` maps the names clusters give their GPUs to NVIDIA's published capabilities ([current](https://developer.nvidia.com/cuda-gpus) and [legacy](https://developer.nvidia.com/cuda-legacy-gpus) lists, read 2026-12-24). An older, unknown or non-NVIDIA model gives CPU jobs with the reason.
+- **The test job** (`remote/cluster_test.py`) asks for 1 CPU, 2 minutes and 500 MB. The request that submits it carries the SHA-256 of the script the researcher saw, and the service refuses another script. Slurm first reads the full settings with `sbatch --test-only`, which submits nothing. The job is checked through the target's poll gate, at most every two minutes.
+- **Agents** can read a setup, its proposal and its test script. A request with an actor label cannot start, connect, check, test, accept or cancel one, and nobody can add a target with the name of an open setup, which would take over its login.
+- **The support report** (`remote/support_report.py`) replaces the user name, the host, the home folder and IP addresses.
+- **Provisional values:** a folder needs 5 GB free, and a job asks for at most 90% of a node's memory.
+
 ### Executor layer built on asyncssh
 
 The workbench builds its own executors on asyncssh, which runs on all three systems, multiplexes channels and lets the app answer Duo prompts. PSI/J cannot submit remotely, AiiDA needs PostgreSQL and RabbitMQ and cannot answer an interactive prompt, Parsl removed SSH channels, and ControlMaster does not work on native Windows ([Win32-OpenSSH#405](https://github.com/PowerShell/Win32-OpenSSH/issues/405)).

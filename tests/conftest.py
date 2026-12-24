@@ -961,6 +961,51 @@ def api_remote(api_env, tmp_path):
     fake.stop()
 
 
+@pytest.fixture
+def api_setup(api_remote):
+    """api_remote with cluster setups, whose test jobs a test checks itself."""
+    from qchem_workbench.remote.cluster_setup import ClusterSetupService
+    from qchem_workbench.remote.environment import EnvironmentService
+
+    env, fake = api_remote
+    remote = env.ctx.remote
+    remote.environments = EnvironmentService(remote.hub, clock=env.clock)
+    remote.setups = ClusterSetupService(remote.hub, remote.environments, clock=env.clock,
+                                        watch=False)
+    return env, fake
+
+
+def setup_body(cluster, **fields):
+    """The POST /api/v1/cluster-setups body for the fake cluster."""
+    remote = slurm_target(cluster).remote
+    return {"name": "hpc", "host": remote.host, "port": remote.port,
+            "username": remote.username, "identity_file": remote.identity_file,
+            "use_agent": remote.use_agent, "use_ssh_config": remote.use_ssh_config, **fields}
+
+
+def open_setup(env, cluster):
+    """Start a setup of the fake cluster in the window, sign in, and wait for its checks.
+    Returns the browser client and the setup."""
+    import time as _time
+
+    from remote_fakes import DUO_PROMPT, PASSCODE, PASSWORD
+
+    answers = {"Password: ": PASSWORD, DUO_PROMPT: PASSCODE}
+    browser = env.browser()
+    assert browser.post("/api/v1/cluster-setups", json=setup_body(cluster)).status_code == 201
+    deadline = _time.monotonic() + 30
+    while _time.monotonic() < deadline:
+        for prompt in browser.get("/api/v1/auth/prompts").json():
+            body = ({"accept_host_key": True} if prompt["kind"] == "host_key" else
+                    {"responses": [answers[f["text"]] for f in prompt["fields"]]})
+            browser.post(f"/api/v1/auth/prompts/{prompt['prompt_id']}/answer", json=body)
+        setup = browser.get("/api/v1/cluster-setups/hpc").json()
+        if setup["proposal"] is not None:
+            return browser, setup
+        _time.sleep(0.02)
+    raise AssertionError("the checks did not end")
+
+
 def hpc_body(cluster, **fields):
     """The POST /api/v1/targets body of a Slurm target on the fake cluster, with the stub
     engine unless fields say otherwise."""

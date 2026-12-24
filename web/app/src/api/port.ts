@@ -1,6 +1,6 @@
 // The one interface every screen uses to reach the workbench. Two adapters implement it:
 // http.ts talks to the service, and mock/mockApi.ts simulates it for development and tests.
-import type {
+import type { ClusterSettings, ClusterSetupIn, ClusterSetupOut, ClusterTestIn, ClusterTestScriptOut, SetupProposalOut,
   ApprovalLimits, ApproveIn, ScriptSwitchesOut, EntryPage, ErrorOut, HealthOut, JobOut, JobPage, ArchiveLinkOut, PaperLinkOut, JobState, MethodsOut, BasisListOut, BasisCheckOut, MoveIn, NameLookupOut, FetchedFileOut, PrepareIn, PreparedOut, EditorSessionIn, EditorStateOut, CheckOut, DepictIn, DepictOut,
   ProjectIn, ProjectOut, ProjectPatch, RebuildOut, RegisterIn, ResultOut, ScaleFactorsOut, IrAnnotations, IrAnnotationsIn, UvVisAnnotations, UvVisAnnotationsIn, StartMode, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, StartModeOut, ServiceOut, SetOut, SetPage, Settings, SettingsPatch, SubmissionIn,
   ProgressOut, SubmissionOut, TargetOut, TargetPatch, AuthAnswerIn, AuthPromptOut, AutomationKeyIn, AutomationSetupOut, ImageBuildIn,
@@ -42,6 +42,8 @@ export type LinkState = "open" | "retrying" | "signed-out";
 export type LiveEvent =
   | { kind: "job"; id: string; job: JobOut }
   | { kind: "target"; id: string; target: TargetOut }
+  /** The login, checks or test job of a cluster that is being set up changed. */
+  | { kind: "cluster-setup"; id: string; setup: ClusterSetupOut }
   /** A project was renamed; its jobs and job sets carry the new name when read again. */
   | { kind: "project"; id: string; project: ProjectOut }
   /** A running job's latest progress; the service sends no job event with it. */
@@ -223,6 +225,22 @@ export interface WorkbenchApi {
   checkEnvironment(name: string): Promise<TargetOut>;
   /** Run the proposed setup commands of ~/quachem/env over the login, in the background. */
   setupEnvironment(name: string): Promise<TargetOut>;
+  /** The Slurm clusters that are being set up from their address. */
+  clusterSetups(): Promise<ClusterSetupOut[]>;
+  /** Start to set up a cluster and open its login; its prompts wait in authPrompts. */
+  startClusterSetup(body: ClusterSetupIn): Promise<ClusterSetupOut>;
+  cancelClusterSetup(name: string): Promise<void>;
+  connectClusterSetup(name: string): Promise<ClusterSetupOut>;
+  /** Run the read-only checks again. */
+  checkClusterSetup(name: string): Promise<ClusterSetupOut>;
+  /** The proposal that follows from the chosen account and partition. */
+  proposeClusterSettings(name: string, settings: ClusterSettings): Promise<SetupProposalOut>;
+  /** The short test job's script; nothing is submitted. */
+  clusterTestScript(name: string, settings: ClusterSettings): Promise<ClusterTestScriptOut>;
+  /** Submit the test job whose script the researcher saw, by its sha256. */
+  submitClusterTest(name: string, body: ClusterTestIn): Promise<ClusterSetupOut>;
+  /** Save the cluster as a target; its login stays open. */
+  acceptClusterSetup(name: string, settings: ClusterSettings): Promise<TargetOut>;
   settings(): Promise<Settings>;
   patchSettings(body: SettingsPatch): Promise<Settings>;
   setApprovalLimits(body: ApprovalLimits): Promise<Settings>;
@@ -371,6 +389,15 @@ export const OPERATIONS: Record<Operation, { method: Method; path: string; statu
   cancelImageBuild: { method: "post", path: "/api/v1/targets/{name}/image/cancel", status: 202 },
   checkEnvironment: { method: "post", path: "/api/v1/targets/{name}/environment/check", status: 200 },
   setupEnvironment: { method: "post", path: "/api/v1/targets/{name}/environment/setup", status: 202 },
+  clusterSetups: { method: "get", path: "/api/v1/cluster-setups", status: 200 },
+  startClusterSetup: { method: "post", path: "/api/v1/cluster-setups", status: 201 },
+  cancelClusterSetup: { method: "delete", path: "/api/v1/cluster-setups/{name}", status: 204 },
+  connectClusterSetup: { method: "post", path: "/api/v1/cluster-setups/{name}/connect", status: 202 },
+  checkClusterSetup: { method: "post", path: "/api/v1/cluster-setups/{name}/check", status: 202 },
+  proposeClusterSettings: { method: "post", path: "/api/v1/cluster-setups/{name}/proposal", status: 200 },
+  clusterTestScript: { method: "post", path: "/api/v1/cluster-setups/{name}/test-script", status: 200 },
+  submitClusterTest: { method: "post", path: "/api/v1/cluster-setups/{name}/test", status: 202 },
+  acceptClusterSetup: { method: "post", path: "/api/v1/cluster-setups/{name}/accept", status: 201 },
   settings: { method: "get", path: "/api/v1/settings", status: 200 },
   patchSettings: { method: "patch", path: "/api/v1/settings", status: 200 },
   setApprovalLimits: { method: "put", path: "/api/v1/settings/approval", status: 200 },
@@ -418,6 +445,7 @@ export const NOT_USED: Record<string, string> = {
   "get /api/v1/jobs/{job_id}/spectrum": "the interface writes its spectrum files in the browser from the result and the saved settings (chem/export.ts for the IR spectrum, chem/uvvisExport.ts for the UV-Vis spectrum and states, which tests/fixtures/uvvis-export.json keeps identical to the service's files); this route serves the same spectra to the command line (qcw jobs spectrum)",
   "get /api/v1/downloads/archive": "a browser follows this link itself, with the single-use token the link carries, so no call of the interface reaches it",
   "get /api/v1/events": "subscribe() reads it as Server-Sent Events; its data is a JobOut or, for event: target, a TargetOut, for event: project, a ProjectOut",
+  "get /api/v1/cluster-setups/{name}": "the interface reads every setup with GET /cluster-setups; this route serves the command line (qcw targets discover show)",
   "get /api/v1/editor/vocabulary": "the 3D editor (@qcw/editor) calls the editor routes through its own client",
   "get /api/v1/editor/sessions/{session_id}": "the 3D editor (@qcw/editor) calls the editor routes through its own client",
   "post /api/v1/editor/sessions/{session_id}/commands": "the 3D editor (@qcw/editor) calls the editor routes through its own client",

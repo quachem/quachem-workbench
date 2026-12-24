@@ -32,12 +32,14 @@ export function useWaitingPrompts(enabled = true) {
   const client = useQueryClient();
   const claimed = useClaimedTargets();
   const targets = useQuery({ queryKey: ["targets"], queryFn: () => api.targets(), enabled });
-  const waiting = enabled && (targets.data ?? []).some((t) => (t.connection?.waiting_prompts ?? 0) > 0);
+  const setups = useQuery({ queryKey: ["cluster-setups"], queryFn: () => api.clusterSetups(), enabled });
+  const waiting = enabled && [...(targets.data ?? []), ...(setups.data ?? [])].some((t) => (t.connection?.waiting_prompts ?? 0) > 0);
   const prompts = useQuery({ queryKey: ["auth-prompts"], queryFn: () => api.authPrompts(),
     enabled: waiting, refetchInterval: waiting ? 2000 : false });
   const done = () => {
     void client.invalidateQueries({ queryKey: ["auth-prompts"] });
     void client.invalidateQueries({ queryKey: ["targets"] });
+    void client.invalidateQueries({ queryKey: ["cluster-setups"] });
   };
   const answer = useMutation({ mutationFn: (v: { id: string; body: AuthAnswerIn }) => api.answerPrompt(v.id, v.body),
     onSettled: done });

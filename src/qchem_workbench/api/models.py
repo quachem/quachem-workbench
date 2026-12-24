@@ -60,7 +60,15 @@ from ..jobs.approval import ApprovalLimits as ApprovalLimits  # re-exported for 
 from ..jobs.manager import Confirmation, JobView
 from ..jobs.model import Approval, JobFailure, JobState, LateStart, Outcome, Route, StateEntry
 from ..jobs.scheduler import HoldCode
-from ..jobs.targets import LOCAL_IMAGE_PATTERN, RemoteConfig, TargetConfig
+from ..jobs.targets import (
+    HOST_PATTERN,
+    LOCAL_IMAGE_PATTERN,
+    TARGET_NAME_PATTERN,
+    USERNAME_PATTERN,
+    RemoteConfig,
+    TargetConfig,
+)
+from ..remote.proposal import ClusterSettings
 from ..service.policy import AgentApprovalState, ScriptJobsState
 from ..service.settings import NotificationSettings
 from ..service.settings import Settings as Settings  # re-exported for the contract tests
@@ -1213,6 +1221,115 @@ class TargetOut(BaseModel):
         "other target."))
 
 
+SettingValue = str | int | None
+
+
+class ClusterSetupIn(BaseModel):
+    """The address and the login of a Slurm cluster to set up."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=64, pattern=TARGET_NAME_PATTERN,
+                      description="The name of the target that the setup becomes.")
+    host: str = Field(pattern=HOST_PATTERN)
+    port: int = Field(default=22, ge=1, le=65535)
+    username: str = Field(pattern=USERNAME_PATTERN)
+    identity_file: str | None = Field(default=None, min_length=1, max_length=4096)
+    use_agent: bool = True
+    use_ssh_config: bool = True
+
+
+class SetupCheckOut(BaseModel):
+    """One of the things the workbench looks for on the login node."""
+
+    id: str
+    label: str
+    optional: bool = Field(description="True when the proposal does not need the answer.")
+    state: Literal["waiting", "running", "known", "unknown"]
+    source: str | None = Field(description="The command that answered.")
+    reason: str = Field(description="Why commands gave no answer; empty when the first one did.")
+
+
+class SettingOptionOut(BaseModel):
+    value: SettingValue
+    label: str
+    also: dict[str, SettingValue] = Field(description=(
+        "Other settings that go with this option, such as the partition that has the GPUs."))
+
+
+class SettingOut(BaseModel):
+    """A proposed setting."""
+
+    key: str = Field(description="The field of ClusterSettings that changes it.")
+    label: str
+    value: SettingValue
+    reason: str
+    needs_choice: bool = Field(description=(
+        "True when what the workbench found does not decide the setting, so the researcher "
+        "chooses."))
+    options: list[SettingOptionOut]
+
+
+class SetupProposalOut(BaseModel):
+    settings: list[SettingOut]
+    missing: list[str] = Field(description="What the cluster lacks for jobs to run.")
+    notes: list[str]
+
+
+class SettingAlternativeOut(BaseModel):
+    text: str
+    changes: dict[str, SettingValue]
+
+
+class ClusterTestOut(BaseModel):
+    """The short test job of a cluster setup."""
+
+    state: Literal["none", "waiting", "running", "passed", "failed", "refused"]
+    message: str
+    slurm_id: str | None
+    slurm_message: str | None = Field(description="Slurm's own words after a refusal or a "
+                                                  "failure.")
+    alternative: SettingAlternativeOut | None = Field(description=(
+        "The settings to try next after a refusal; null when nothing else was found."))
+    findings: list[str]
+    missing: list[str]
+    submitted_at: datetime | None
+    next_check_at: datetime | None = Field(description=(
+        "When the workbench next asks about the job, at most every two minutes."))
+
+
+class ClusterSetupOut(BaseModel):
+    """A Slurm cluster that is being set up from its address. It is not a target and takes no
+    jobs until its settings are accepted."""
+
+    name: str
+    host: str
+    port: int
+    username: str
+    connection: ConnectionOut
+    checking: bool
+    checked_at: datetime | None
+    checks: list[SetupCheckOut]
+    proposal: SetupProposalOut | None = Field(description="Null until the checks have ended.")
+    test: ClusterTestOut
+    report: str | None = Field(description=(
+        "A text for the cluster's support when something is missing or Slurm refused the test "
+        "job. It names no user, host, home folder or address."))
+
+
+class ClusterTestScriptOut(BaseModel):
+    script: str
+    sha256: str = Field(description="Sent back to submit exactly this script.")
+    folder: str = Field(description="The folder on the cluster that the job writes to.")
+
+
+class ClusterTestIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    settings: ClusterSettings = ClusterSettings()
+    script_sha256: str = Field(pattern="^[0-9a-f]{64}$")
+
+
 class TargetPatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -1374,6 +1491,15 @@ class TargetMessage(BaseModel):
     data: TargetOut
 
 
+class ClusterSetupMessage(BaseModel):
+    """An "event: cluster-setup" message, sent when the login, the checks or the test job of a
+    cluster setup changes. Its data line holds a ClusterSetupOut as JSON."""
+
+    event: Literal["cluster-setup"]
+    id: str = Field(description="The event ID, '<epoch>:<sequence>', as for job messages.")
+    data: ClusterSetupOut
+
+
 class ProgressData(BaseModel):
     """The data of a "progress" message."""
 
@@ -1410,8 +1536,8 @@ class ResyncMessage(BaseModel):
     data: ResyncData
 
 
-class EventMessage(RootModel[Annotated[JobMessage | TargetMessage | ProgressMessage
-                                       | ProjectMessage | ResyncMessage,
+class EventMessage(RootModel[Annotated[JobMessage | TargetMessage | ClusterSetupMessage
+                                       | ProgressMessage | ProjectMessage | ResyncMessage,
                                        Field(discriminator="event")]]):
     """One Server-Sent Events message. Each message is the lines "id: <id>" (job, target and
     progress messages), "event: <event>" and "data: <data as compact JSON>", followed by a

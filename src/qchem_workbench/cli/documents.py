@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field, create_model
 from ..api.editor_models import CommandInfo, StructureOut
 from ..api.models import (
     AutomationSetupOut,
+    ClusterSetupOut,
     ComparisonOut,
     JobEntry,
     JobOut,
@@ -259,6 +260,11 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
     _document("qcw.targets.v1", targets=(list[TargetOut], ...)),
     _document("qcw.target.v1", target=(TargetOut, ...)),
     _document("qcw.target-removed.v1", name=(str, ...)),
+    # A cluster that is being set up from its address (cli/discover_cmds.py), and the script of
+    # its short test job.
+    _document("qcw.cluster-setup.v1", setup=(ClusterSetupOut, ...)),
+    _document("qcw.cluster-setups.v1", setups=(list[ClusterSetupOut], ...)),
+    _document("qcw.test-script.v1", script=(str, ...), sha256=(str, ...), folder=(str, ...)),
     _document("qcw.automation.v1", automation=(AutomationSetupOut, ...)),
     _document("qcw.settings.v1", settings=(Settings, ...)),
     _document("qcw.approvals.v1", jobs=(list[JobOut], ...), approve_in=(str, ...)),

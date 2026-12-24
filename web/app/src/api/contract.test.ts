@@ -247,6 +247,28 @@ describe("the mock API answers as the contract says", () => {
       return api.checkEnvironment("cluster-real");
     },
     setupEnvironment: () => api.setupEnvironment("cluster-real"),
+    clusterSetups: () => api.clusterSetups(),
+    startClusterSetup: () => api.startClusterSetup({ name: "new", host: "new.example.org", port: 22, username: "alex", use_agent: true, use_ssh_config: true }),
+    connectClusterSetup: async () => {
+      const out = await api.connectClusterSetup("new");
+      for (const answer of [{ accept_host_key: true }, { responses: ["demo"] }, { responses: ["1"] }]) {
+        const prompt = (await api.authPrompts()).find((p) => p.target === "new");
+        if (prompt) await api.answerPrompt(prompt.prompt_id, answer);
+      }
+      return out;
+    },
+    checkClusterSetup: () => api.checkClusterSetup("new"),
+    proposeClusterSettings: () => api.proposeClusterSettings("new", { partition: "gpu" }),
+    clusterTestScript: () => api.clusterTestScript("new", { account: "def-lee" }),
+    submitClusterTest: async () => {
+      const { sha256 } = await api.clusterTestScript("new", { account: "def-lee" });
+      return api.submitClusterTest("new", { settings: { account: "def-lee" }, script_sha256: sha256 });
+    },
+    acceptClusterSetup: () => api.acceptClusterSetup("new", { account: "def-lee" }),
+    cancelClusterSetup: async () => {
+      await api.startClusterSetup({ name: "spare-cluster", host: "spare.example.org", port: 22, username: "alex", use_agent: true, use_ssh_config: true });
+      return api.cancelClusterSetup("spare-cluster");
+    },
     remoteJobScript: async () => {
       const out = await api.submit({ project: "prj-thesis", input_toml:
         '[calculation]\ntask = "single-point"\n\n[[molecule]]\nname = "water"\nsmiles = "O"\n',
