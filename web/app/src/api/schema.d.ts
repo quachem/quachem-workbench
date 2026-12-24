@@ -6436,6 +6436,10 @@ export interface components {
              * @enum {string}
              */
             kind: "regression" | "published";
+            /** Loo Rmsd Ppm */
+            loo_rmsd_ppm?: number | null;
+            /** N */
+            n?: number | null;
             /**
              * Nucleus
              * @enum {string}

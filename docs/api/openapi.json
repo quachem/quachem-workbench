@@ -10196,6 +10196,28 @@
             "title": "Kind",
             "type": "string"
           },
+          "loo_rmsd_ppm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loo Rmsd Ppm"
+          },
+          "n": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "N"
+          },
           "nucleus": {
             "enum": [
               "H",

@@ -1,0 +1,306 @@
+{
+  "schema": "qcw.nmr-regressions.v1",
+  "report": "docs/evidence/2026-12-24-nmr-delta50/report.md",
+  "image_digest": "environment:annotated-types=0.8.0,argcomplete=3.8.0,ase=3.30.0,attrs=26.1.0,basis_set_exchange=0.12,contourpy=1.4.0,cycler=0.12.1,fonttools=4.69.1,geometric=1.1.1,h5py=3.16.0,hatchling=1.33.0,iniconfig=2.3.1,jsonschema=4.26.0,jsonschema-specifications=2025.9.1,kiwisolver=1.5.1,matplotlib=3.11.2,networkx=3.7,numpy=2.2.6,packaging=26.4,pathspec=1.1.1,pillow=13.0.0,pluggy=1.7.0,pydantic=2.14.4,pydantic_core=2.50.5,pygments=2.21.0,pyparsing=3.3.3,pyscf=2.15.1,pyscf-dispersion=1.7.0,pyscf-properties=0.1.0,pytest=9.2.0,python-dateutil=4.0.0,referencing=0.37.0,regex=2026.11.19,rpds-py=2026.9.1,scipy=1.18.1,setuptools=84.2.1,six=1.17.0,spglib=2.8.0,tomlkit=0.15.3,trove-classifiers=2026.9.21.13,typing-inspection=0.4.5,typing_extensions=4.16.0,tzdata=2026.6,unidecode=1.4.0",
+  "workbench_version": "0.8.0",
+  "profile": "workstation",
+  "provisional": true,
+  "regressions": [
+    {
+      "level": {
+        "geometry_method": "r2scan-3c",
+        "geometry_basis": "def2-mtzvpp",
+        "geometry_grid_level": 3,
+        "nmr_method": "b3lyp",
+        "nmr_basis": "pcsseg-2",
+        "nmr_grid_level": 3,
+        "engine_versions": [
+          [
+            "basis-set-exchange",
+            "0.12"
+          ],
+          [
+            "pyscf",
+            "2.15.1"
+          ],
+          [
+            "pyscf-properties",
+            "0.1.0"
+          ]
+        ],
+        "engine_commits": [
+          [
+            "pyscf-properties",
+            "4eee5a430fb47eca5962f36fdcaf75c2b87e7ede"
+          ]
+        ]
+      },
+      "nucleus": "H",
+      "slope": -1.040537020519006,
+      "intercept": 31.683172647975336,
+      "rmsd_ppm": 0.12794501252154206,
+      "loo_rmsd_ppm": 0.13013260204806035,
+      "probe_rmsd_ppm": null,
+      "n": 114
+    },
+    {
+      "level": {
+        "geometry_method": "r2scan-3c",
+        "geometry_basis": "def2-mtzvpp",
+        "geometry_grid_level": 3,
+        "nmr_method": "b3lyp",
+        "nmr_basis": "pcsseg-2",
+        "nmr_grid_level": 3,
+        "engine_versions": [
+          [
+            "basis-set-exchange",
+            "0.12"
+          ],
+          [
+            "pyscf",
+            "2.15.1"
+          ],
+          [
+            "pyscf-properties",
+            "0.1.0"
+          ]
+        ],
+        "engine_commits": [
+          [
+            "pyscf-properties",
+            "4eee5a430fb47eca5962f36fdcaf75c2b87e7ede"
+          ]
+        ]
+      },
+      "nucleus": "C",
+      "slope": -1.0571208051823946,
+      "intercept": 177.7182636219933,
+      "rmsd_ppm": 2.0392494833441295,
+      "loo_rmsd_ppm": 2.0718081421713106,
+      "probe_rmsd_ppm": null,
+      "n": 143
+    },
+    {
+      "level": {
+        "geometry_method": "r2scan-3c",
+        "geometry_basis": "def2-mtzvpp",
+        "geometry_grid_level": 3,
+        "nmr_method": "b3lyp",
+        "nmr_basis": "pcsseg-1",
+        "nmr_grid_level": 3,
+        "engine_versions": [
+          [
+            "basis-set-exchange",
+            "0.12"
+          ],
+          [
+            "pyscf",
+            "2.15.1"
+          ],
+          [
+            "pyscf-properties",
+            "0.1.0"
+          ]
+        ],
+        "engine_commits": [
+          [
+            "pyscf-properties",
+            "4eee5a430fb47eca5962f36fdcaf75c2b87e7ede"
+          ]
+        ]
+      },
+      "nucleus": "H",
+      "slope": -1.0225035223443273,
+      "intercept": 31.712621154350384,
+      "rmsd_ppm": 0.14019409260471777,
+      "loo_rmsd_ppm": 0.14248490189464064,
+      "probe_rmsd_ppm": null,
+      "n": 114
+    },
+    {
+      "level": {
+        "geometry_method": "r2scan-3c",
+        "geometry_basis": "def2-mtzvpp",
+        "geometry_grid_level": 3,
+        "nmr_method": "b3lyp",
+        "nmr_basis": "pcsseg-1",
+        "nmr_grid_level": 3,
+        "engine_versions": [
+          [
+            "basis-set-exchange",
+            "0.12"
+          ],
+          [
+            "pyscf",
+            "2.15.1"
+          ],
+          [
+            "pyscf-properties",
+            "0.1.0"
+          ]
+        ],
+        "engine_commits": [
+          [
+            "pyscf-properties",
+            "4eee5a430fb47eca5962f36fdcaf75c2b87e7ede"
+          ]
+        ]
+      },
+      "nucleus": "C",
+      "slope": -1.0258360219673306,
+      "intercept": 177.79149106818295,
+      "rmsd_ppm": 2.0315640404637736,
+      "loo_rmsd_ppm": 2.068796450633057,
+      "probe_rmsd_ppm": null,
+      "n": 143
+    },
+    {
+      "level": {
+        "geometry_method": "r2scan-3c",
+        "geometry_basis": "def2-mtzvpp",
+        "geometry_grid_level": 3,
+        "nmr_method": "pbe0",
+        "nmr_basis": "pcsseg-2",
+        "nmr_grid_level": 3,
+        "engine_versions": [
+          [
+            "basis-set-exchange",
+            "0.12"
+          ],
+          [
+            "pyscf",
+            "2.15.1"
+          ],
+          [
+            "pyscf-properties",
+            "0.1.0"
+          ]
+        ],
+        "engine_commits": [
+          [
+            "pyscf-properties",
+            "4eee5a430fb47eca5962f36fdcaf75c2b87e7ede"
+          ]
+        ]
+      },
+      "nucleus": "H",
+      "slope": -1.0590893340834997,
+      "intercept": 31.602659740665892,
+      "rmsd_ppm": 0.1297721226274447,
+      "loo_rmsd_ppm": 0.13187812185196404,
+      "probe_rmsd_ppm": null,
+      "n": 114
+    },
+    {
+      "level": {
+        "geometry_method": "r2scan-3c",
+        "geometry_basis": "def2-mtzvpp",
+        "geometry_grid_level": 3,
+        "nmr_method": "pbe0",
+        "nmr_basis": "pcsseg-2",
+        "nmr_grid_level": 3,
+        "engine_versions": [
+          [
+            "basis-set-exchange",
+            "0.12"
+          ],
+          [
+            "pyscf",
+            "2.15.1"
+          ],
+          [
+            "pyscf-properties",
+            "0.1.0"
+          ]
+        ],
+        "engine_commits": [
+          [
+            "pyscf-properties",
+            "4eee5a430fb47eca5962f36fdcaf75c2b87e7ede"
+          ]
+        ]
+      },
+      "nucleus": "C",
+      "slope": -1.0595636994721398,
+      "intercept": 183.29948772846296,
+      "rmsd_ppm": 1.7978825696337866,
+      "loo_rmsd_ppm": 1.8307512216271953,
+      "probe_rmsd_ppm": null,
+      "n": 143
+    },
+    {
+      "level": {
+        "geometry_method": "r2scan-3c",
+        "geometry_basis": "def2-mtzvpp",
+        "geometry_grid_level": 3,
+        "nmr_method": "cam-b3lyp",
+        "nmr_basis": "pcsseg-2",
+        "nmr_grid_level": 3,
+        "engine_versions": [
+          [
+            "basis-set-exchange",
+            "0.12"
+          ],
+          [
+            "pyscf",
+            "2.15.1"
+          ],
+          [
+            "pyscf-properties",
+            "0.1.0"
+          ]
+        ],
+        "engine_commits": [
+          [
+            "pyscf-properties",
+            "4eee5a430fb47eca5962f36fdcaf75c2b87e7ede"
+          ]
+        ]
+      },
+      "nucleus": "H",
+      "slope": -1.0546998186164556,
+      "intercept": 31.672850241679207,
+      "rmsd_ppm": 0.12103850712993183,
+      "loo_rmsd_ppm": 0.12306505484006716,
+      "probe_rmsd_ppm": null,
+      "n": 114
+    },
+    {
+      "level": {
+        "geometry_method": "r2scan-3c",
+        "geometry_basis": "def2-mtzvpp",
+        "geometry_grid_level": 3,
+        "nmr_method": "cam-b3lyp",
+        "nmr_basis": "pcsseg-2",
+        "nmr_grid_level": 3,
+        "engine_versions": [
+          [
+            "basis-set-exchange",
+            "0.12"
+          ],
+          [
+            "pyscf",
+            "2.15.1"
+          ],
+          [
+            "pyscf-properties",
+            "0.1.0"
+          ]
+        ],
+        "engine_commits": [
+          [
+            "pyscf-properties",
+            "4eee5a430fb47eca5962f36fdcaf75c2b87e7ede"
+          ]
+        ]
+      },
+      "nucleus": "C",
+      "slope": -1.087474519683145,
+      "intercept": 182.49831378100743,
+      "rmsd_ppm": 1.8023144304484302,
+      "loo_rmsd_ppm": 1.8360700526182352,
+      "probe_rmsd_ppm": null,
+      "n": 143
+    }
+  ]
+}

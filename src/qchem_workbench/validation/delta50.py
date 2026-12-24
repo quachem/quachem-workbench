@@ -19,6 +19,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from ..core.bundle import engine_key
 from ..core.nmr import fit_shielding_regression
 from ..core.nmr_level import TMS_SMILES, level_of_result
 from .jobs import JobOutcome, JobSpec, job_problems
@@ -489,7 +490,8 @@ def run_nmr_c(run: Callable[[JobSpec], JobOutcome], compounds: list[Delta50Compo
                 values = [v for e, v in zip(elements, tms_iso, strict=True) if e == nucleus]
                 tms_ref[nucleus] = sum(values) / len(values)
             level_records.append({"level": level.label(),
-                                  "nmr_level": level_of_result(tms.result).model_dump()})
+                                  "nmr_level": level_of_result(tms.result).model_dump(),
+                                  "engine": engine_key(tms.result.provenance)})
         else:
             left_out.append({"compound": "tms", "level": level.label(), "reason": tms_iso})
         points = {"H": [], "C": []}  # (set, compound, measured, shielding)
@@ -639,6 +641,10 @@ def regression_document(results: dict, report_path: str) -> dict:
                     "loo_rmsd_ppm": r["loo_rmsd_ppm"], "probe_rmsd_ppm": r.get("probe_rmsd_ppm"),
                     "n": r["n"]}
                    for r in section["rows"] if "problem" not in r and r["level"] in levels]
-    return {"schema": SCHEMA, "report": report_path, "image_digest": results["image_digest"],
+    # The engine the tier C jobs ran on: results gathered from several engines (tier A0's GPU
+    # jobs ran in the image) name them all in image_digest.
+    engines = {r["engine"] for r in section["nmr_levels"] if r.get("engine")}
+    digest = engines.pop() if len(engines) == 1 else results["image_digest"]
+    return {"schema": SCHEMA, "report": report_path, "image_digest": digest,
             "workbench_version": results.get("environment", {}).get("workbench_version"),
             "profile": results["profile"], "provisional": True, "regressions": regressions}

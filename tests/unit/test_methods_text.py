@@ -649,7 +649,7 @@ def _regression_display():
     h = RegressionConversion(kind="regression", nucleus="H", slope=-1.05, intercept=31.9,
                              rmsd_ppm=0.1, source="fit")
     c = RegressionConversion(kind="regression", nucleus="C", slope=-1.02, intercept=186.0,
-                             rmsd_ppm=2.0, source="fit")
+                             rmsd_ppm=2.0, source="fit", loo_rmsd_ppm=2.07, n=143)
     return NmrDisplay(conversions={"H": h, "C": c})
 
 
@@ -667,6 +667,11 @@ def test_the_nmr_sentence_names_b3lyp_pcsseg_2_giao_and_the_tms_conversion():
 def test_a_regression_conversion_states_its_slope_intercept_and_delta50():
     text = methods_paragraph(_nmr_result(), nmr_display=_regression_display())
     assert "δ = (σ − 31.90)/(−1.0500) for 1H" in text and "DELTA50" in text
+
+
+def test_a_fitted_line_with_a_recorded_error_states_it_in_the_methods_paragraph():
+    text = methods_paragraph(_nmr_result(), nmr_display=_regression_display())
+    assert "(leave-one-out RMSD 2.07 ppm over 143 shifts)." in text
 
 
 def test_without_a_conversion_the_paragraph_points_to_the_shift_table():

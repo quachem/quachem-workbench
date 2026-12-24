@@ -294,8 +294,8 @@ value_ppm = 2.96
 # opposite the oxygen (dihedral O2-C1-N3-C4 180 degrees), but NOE experiments in DMF assign the
 # downfield methyl (36 ppm) to the one opposite the carbonyl oxygen (Quintanilla-Licea et al.,
 # Molecules 2002, 7, 662, doi:10.3390/70800662, and the earlier work it cites), as DMAc's SI
-# coordinates also have it. C4 is
-# therefore the methyl on the oxygen's side (docs/decisions.md, "DELTA50 transcription").
+# coordinates also have it. C4 is therefore the methyl on the oxygen's side
+# (docs/decisions.md, "NMR references and their programs").
 [[compound.cis]]
 atom = 4
 partner = 5

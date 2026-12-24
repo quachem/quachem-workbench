@@ -101,3 +101,60 @@ def test_a_published_id_that_does_not_match_the_level_is_refused(tmp_path):
                 regressions_path=tmp_path / "none.json",
             published_path=tmp_path / "none.toml",
         )
+
+
+def _image_acetone():
+    """acetone_result as a 0.9 engine image records it: the level's package versions and the
+    pyscf-properties commit of container/engine/requirements.lock."""
+    result = acetone_result()
+    prov = result.provenance.model_copy(update={
+        "engine_versions": {"pyscf": "2.15.1", "basis-set-exchange": "0.12",
+                            "pyscf-properties": "0.1.0"},
+        "engine_commits": {"pyscf-properties": "4eee5a430fb47eca5962f36fdcaf75c2b87e7ede"}})
+    return result.model_copy(update={"provenance": prov})
+
+
+def test_the_shipped_fitted_lines_convert_the_default_level_and_state_their_error():
+    from qchem_workbench.core.nmr_shifts import choose_conversions
+
+    conv, notes = choose_conversions(_image_acetone(), policy="auto", tms=tms())
+    assert (conv["H"].kind, conv["C"].kind) == ("regression", "regression")
+    assert (conv["C"].slope, conv["C"].n) == (pytest.approx(-1.0571, abs=1e-4), 143)
+    assert notes[1].startswith("13C shifts use the workbench's line fitted to the measured shifts "
+                               "of DELTA50 (Cohen et al., Molecules 2023), with a leave-one-out "
+                               "RMSD of 2.07 ppm over its 143 shifts.")
+
+
+def test_13c_shifts_against_tms_carry_the_warning_of_the_delta50_comparison(tmp_path):
+    from qchem_workbench.core.nmr_shifts import TMS_13C_WARNING, choose_conversions
+
+    conv, notes = choose_conversions(acetone_result(), policy="auto", tms=tms(),
+                                     regressions_path=tmp_path / "none.json",
+                                     published_path=tmp_path / "none.toml")
+    assert conv["C"] == tms() and TMS_13C_WARNING in notes
+    assert "5 to 9 ppm off on average" in TMS_13C_WARNING
+    assert sum(TMS_13C_WARNING == n for n in notes) == 1  # for 13C only
+
+
+def test_choosing_tms_at_a_fitted_level_still_warns_about_13c():
+    from qchem_workbench.core.nmr_shifts import TMS_13C_WARNING, choose_conversions
+
+    conv, notes = choose_conversions(_image_acetone(), policy="tms", tms=tms())
+    assert conv["C"] == tms() and TMS_13C_WARNING in notes
+
+
+def test_the_export_sentence_gives_the_fitted_lines_error_and_the_tms_warning():
+    from qchem_workbench.core.nmr_shifts import (
+        TMS_13C_WARNING,
+        choose_conversions,
+        conversion_sentence,
+    )
+
+    conv, _ = choose_conversions(_image_acetone(), policy="auto", tms=tms())
+    fitted = shifts_for(_image_acetone(), conv, equivalence_groups(ACETONE).groups, job_id="J1")
+    assert "(leave-one-out RMSD 2.07 ppm over the 143 shifts it was fitted to)" in (
+        conversion_sentence(fitted, "C"))
+    against_tms = shifts_for(acetone_result(), {"H": tms(), "C": tms()},
+                             equivalence_groups(ACETONE).groups, job_id="J1")
+    assert conversion_sentence(against_tms, "C").endswith(TMS_13C_WARNING)
+    assert TMS_13C_WARNING not in conversion_sentence(against_tms, "H")
