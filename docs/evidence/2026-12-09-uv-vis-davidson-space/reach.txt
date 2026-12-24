@@ -8,6 +8,10 @@ benzene-states D6h: reference (eV, f) 5.525(0.000) 6.270(0.000) 7.332(0.593) 7.3
 benzene-default D6h: reference (eV, f) 5.511(0.000) 6.199(0.000) 7.175(0.604) 7.175(0.604) 7.777(0.000) 7.777(0.000) 7.941(0.000) 8.027(0.011) 8.047(0.000) 8.047(0.000) 8.507(0.022) 8.743(0.000) 8.743(0.000)
   13 computed, 10 reported, all converged: none missing
   322 s
+benzene-tda D6h: reference (eV, f) 5.550(0.000) 6.520(0.000) 7.590(0.000) 7.590(0.000) 7.772(0.000) 7.883(0.000) 7.883(0.000) 7.894(0.008) 7.981(0.964) 7.981(0.964) 8.627(0.006) 8.709(0.000) 8.709(0.000)
+  8 computed, 5 reported, all converged: none missing
+  13 computed, 10 reported, all converged: none missing
+  85 s
 naphthalene D2h: reference (eV, f) 4.202(0.072) 4.473(0.000) 5.582(0.000) 6.066(1.274) 6.407(0.165) 6.409(0.000) 6.418(0.000) 6.679(0.000) 6.690(0.000) 6.719(0.000) 6.921(0.000) 7.151(0.000) 7.267(0.000) 7.296(0.000) 7.667(0.000) 7.711(0.005) 7.735(0.002) 7.745(0.000)
   6 computed, 3 reported, all converged: missing 6.409 eV (f=0.000)
   8 computed, 5 reported, all converged: missing 6.679 eV (f=0.000)

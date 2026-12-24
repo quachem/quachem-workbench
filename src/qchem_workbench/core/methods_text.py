@@ -315,12 +315,13 @@ GPU_STATES_MAY_BE_MISSING = (
 
 
 def missing_states_note(result: Result) -> list[str]:
-    """The note for a GPU spectrum made before the solver setting of davidson_space_inc, which
-    the block records as solver_states (docs/decisions.md, "UV-Vis step: the Davidson
-    solve")."""
+    """The note for a full-response GPU spectrum made before the solver setting of
+    davidson_space_inc, which the block records as solver_states. The Tamm-Dancoff
+    approximation has a solver of its own, which lost no state of benzene in our test
+    (docs/decisions.md, "UV-Vis step: the Davidson solve")."""
     block = result.excited_states
-    if (block is None or block.device != "gpu" or block.solver_states is not None
-            or is_stub(result)):
+    if (block is None or block.device != "gpu" or block.approximation == "tda"
+            or block.solver_states is not None or is_stub(result)):
         return []
     return [GPU_STATES_MAY_BE_MISSING]
 

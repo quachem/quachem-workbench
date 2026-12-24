@@ -559,13 +559,14 @@ def test_a_gpu_spectrum_made_before_the_solver_fix_says_that_states_may_be_missi
             ) in uv_vis_warnings(old)
 
 
-def test_a_cpu_spectrum_and_a_gpu_spectrum_made_after_the_fix_have_no_such_note(water):
+def test_a_cpu_a_tda_and_a_fixed_gpu_spectrum_have_no_such_note(water):
     from conftest import build_uv_result
 
     gpu = build_uv_result(water, device="gpu")
     fixed = gpu.model_copy(update={"excited_states": gpu.excited_states.model_copy(
         update={"solver_states": 26})})
-    for result in (build_uv_result(water, device="cpu"), fixed):
+    tda = build_uv_result(water, device="gpu", approximation="tda")
+    for result in (build_uv_result(water, device="cpu"), tda, fixed):
         assert not [w for w in uv_vis_warnings(result) if "leave out states" in w]
 
 

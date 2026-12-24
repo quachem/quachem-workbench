@@ -29,7 +29,7 @@ Benzene is the only molecule here with a bright pair of equal energy that a job 
 
 **What GPU4PySCF 1.9.2's code says.** For TDDFT the solver starts from the N lowest orbital gaps and any within 1e-3 hartree of the last one, and it then improves only the N lowest approximate states. Benzene starts with ten vectors for N = 8, so two of them are set aside in the first cycle. The code does not need two states of equal energy for this: a single state that others overtake in a later cycle is set aside in the same way. In a molecule without symmetry such a state mixes into the ones being improved and can come back, but the code does not guarantee it. The runs below measure these cases.
 
-**Five cases on the RTX 3070, 23 December 2026.** `reach.py` solves each case with the pre-fix setting and compares it with the fixed setting and ten more states. The workbench computes three more states than it reports. Every solve converged. `reach.txt` holds the output.
+**Six cases on the RTX 3070, 23 December 2026.** `reach.py` solves each case with the pre-fix setting and compares it with the fixed setting and ten more states. The workbench computes three more states than it reports. Every solve converged. `reach.txt` holds the output.
 
 | Case | Computed / reported | Missing with the pre-fix setting |
 |---|---|---|
@@ -37,6 +37,7 @@ Benzene is the only molecule here with a bright pair of equal energy that a job 
 | | 10/7, 13/10, 23/20 | none |
 | | 18/15 | a dark pair at 9.093 eV, the 15th and 16th states |
 | Benzene, D6h, CAM-B3LYP/def2-TZVP, the default job | 13/10 | none |
+| Benzene, D6h, B3LYP/def2-SVP, Tamm-Dancoff approximation | 8/5, 13/10 | none |
 | Naphthalene, D2h, B3LYP/def2-SVP | 6/3 | the dark 6th state, 6.409 eV |
 | | 8/5 | the dark 8th state, 6.679 eV |
 | | 10/7 | the dark 8th and 9th states, 6.679 and 6.690 eV |
@@ -47,7 +48,7 @@ Benzene is the only molecule here with a bright pair of equal energy that a job 
 - **States of equal energy are not needed.** Naphthalene has no states that are equal by symmetry, and it loses single states.
 - **Every loss is in a symmetric molecule.** Moving benzene's atoms by 0.005 Å was enough to bring the pair back. A structure the workbench optimised can be closer to symmetric than that, and no run tested one.
 - **More states do not always help.** Benzene keeps every state at 13 and loses a dark pair at 18, one of them among the 15 reported.
-- The Tamm-Dancoff approximation has a solver of its own and was not tested with the pre-fix setting.
+- The Tamm-Dancoff approximation has a solver of its own, which moves on to higher states as the lower ones converge. It lost nothing in this one test.
 - One molecule without symmetry lost nothing. That does not show that others are safe.
 
 ## Tiers A0 and A1 after the fix
