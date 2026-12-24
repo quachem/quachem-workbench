@@ -54,6 +54,46 @@ def _protonate(state, values):
                      protonation.describe(result, ph))
 
 
+def _residue_ranges(numbers) -> str:
+    """Residue numbers as the selection language writes them: 5-8+11."""
+    parts: list[list[int]] = []
+    for n in sorted(set(numbers)):
+        if parts and n == parts[-1][1] + 1:
+            parts[-1][1] = n
+        else:
+            parts.append([n, n])
+    return "+".join(f"{a}-{b}" if b > a else f"{a}" for a, b in parts)
+
+
+def _side_chain_command(state, s, atoms) -> str | None:
+    """The qmregion command that takes the side chains of the selected protein residues and the
+    whole of every other selected residue, when that region has no problem; None otherwise. A
+    proline's side chain is bonded to the backbone nitrogen, so prolines are left out."""
+    a = s.annotations
+    if not a.has_residues:
+        return None
+    protein = set(evaluate_selection("protein", s, ()))
+    chains: dict[tuple[str, bool], set[int]] = {}
+    for i in atoms:
+        residue = a.residues[a.residue_index[i]]
+        if residue.insertion or not residue.chain.isalnum():
+            return None  # the selection language names residues by number and chain
+        if residue.name != "PRO":
+            chains.setdefault((residue.chain, i in protein), set()).add(residue.number)
+    terms = [f"(resi {_residue_ranges(numbers)} and chain {chain}"
+             f"{' and sidechain' if in_protein else ''})"
+             for (chain, in_protein), numbers in chains.items()]
+    if not terms:
+        return None
+    selection = " or ".join(terms) if len(terms) > 1 else terms[0][1:-1]
+    try:
+        chosen = evaluate_selection(selection, s, ())
+        clean = bool(chosen) and not qmregion.qm_region(s, chosen, _system(state)).problems
+    except CommandError:
+        return None
+    return f"qmregion {selection}" if clean else None
+
+
 def _qmregion(state, values):
     [atoms] = values
     s = active_structure(state)
@@ -66,7 +106,10 @@ def _qmregion(state, values):
                                                                       _system(state))))
     region = qmregion.qm_region(s, atoms, _system(state))
     if region.problems:
-        raise CommandError("\n".join(region.problems))
+        instead = _side_chain_command(state, s, atoms)
+        raise CommandError("\n".join(region.problems) + (
+            f"\nThe side chains of these residues, and any whole ligands, work: type {instead}"
+            if instead else ""))
     structure = s.with_annotations(s.annotations.with_group(qmregion.QM_GROUP, region.atoms))
     return RunResult(with_structure(state, structure), qmregion.describe(region))
 
@@ -88,7 +131,8 @@ def _cluster(state, values):
     check_scene_atoms(entries)
     count = len(state.entries)
     message = (f"the active-site model, {len(model.elements)} atoms with charge {model.charge}, "
-               f"is structure {count + 1}; its caps and their bonded atoms are the fixed group")
+               f"is structure {count + 1}; its caps and their bonded atoms are the fixed group. "
+               "Jobs do not hold that group still yet, so an optimisation moves every atom")
     if region.has_metal:
         message += "\n" + qmregion.METAL_NOTE
     return RunResult(replace(state, entries=entries, active=count, selection=()), message)
@@ -152,7 +196,7 @@ BIOCHEM_COMMANDS = (
     CommandSpec("qmregion", ("qm",), "edit",
                 "Make atoms the quantum region (the qm group) and list its boundary bonds, caps, "
                 "charge and electrons; without atoms, describe the current one.",
-                "qmregion [<atoms>]", "qmregion byres within 4 of resn HEM",
+                "qmregion [<atoms>]", "qmregion resi 57 and sidechain",
                 (ArgSpec("atoms", "atoms", "pick atoms or type a selection, or press Enter to "
                          "describe the current quantum region", optional=True),),
                 _qmregion, kind_for=_qmregion_kind),

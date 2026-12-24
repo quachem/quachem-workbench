@@ -4,7 +4,7 @@ A QM/MM job computes part of a protein, its quantum region, with DFT, and the re
 
 ## Preparing a protein
 
-A preparation job reads a PDB or mmCIF file and writes a protein system for QM/MM. PDBFixer adds missing heavy atoms of the residues present, PROPKA 3 predicts each titratable residue's pKa and the job picks its state at the pH you give, OpenMM adds hydrogens and an 8 Å layer of TIP3P water, and a short minimisation relaxes the hydrogens and water with the heavy atoms restrained. Missing residues are not built: a chain break becomes two charged termini, and the result lists it. Heterogens other than water and ions are removed; to keep a ligand or cofactor, import an Amber topology.
+A preparation job reads a PDB or mmCIF file and writes a protein system for QM/MM. PDBFixer adds missing heavy atoms of the residues present, PROPKA 3 predicts each titratable residue's pKa and the job picks its state at the pH you give, OpenMM adds hydrogens and an 8 Å layer of TIP3P water, and a short minimisation relaxes the hydrogens and water with the heavy atoms restrained. Missing residues are not built: a chain break becomes two charged termini, and the result lists it. Ligands, cofactors and other heterogens are removed, and water and ions are kept.
 
 ```toml
 [prepare]
@@ -19,13 +19,12 @@ states = [{ chain = "A", residue_number = 57, state = "HID" }]   # optional: you
 
 ## The job file
 
-A QM/MM job reads a protein system (`ProteinSystem`, written by the preparation job or by the import of your Amber topology) and one or more setups (`QmmmSetup`: the system's content hash, the quantum atoms by index, their charge and multiplicity). Several setups make a job set. You can select the quantum region in the 3D editor: open the system file (`prepared.system.json`), type `qmregion` with a selection, for example `qmregion byres within 4 of resn HEM and not name N+H+C+O`, and save the setup with Save as, QM/MM setup, or `qcw edit run prepared.system.json -c "qmregion ..." --out reactant.qmmm.json --format qmmm`. The editor applies the job's own check while you select. You can also write the setup file by hand and check it with `qcw qmmm check system.json setup.json`.
+A QM/MM job reads a protein system (`ProteinSystem`, written by the preparation job) and one or more setups (`QmmmSetup`: the system's content hash, the quantum atoms by index, their charge and multiplicity). Several setups make a job set. In the interface, "Choose the quantum region in the 3D editor" on the QM/MM form opens the system; type `qmregion` with a selection and choose "Use this quantum region". From the command line, `qcw edit run prepared.system.json -c "qmregion ..." --out reactant.qmmm.json --format qmmm` writes the setup. Side chains can be cut cleanly at the CA-CB bond: `qmregion resi 57 and sidechain` takes one, and `qmregion (byres within 4 of resi 57) and sidechain and not resn PRO` takes those near residue 57 (a proline's side chain is bonded to the backbone nitrogen, so it cannot be cut this way). The editor applies the job's own check, and when it refuses a selection that cuts peptide bonds it names the command that works. You can also write the setup file by hand and check it with `qcw qmmm check system.json setup.json`.
 
 ```toml
 [qmmm]
 setup = ["reactant.qmmm.json", "product.qmmm.json"]
 system = "mpro.system.json"
-topology = "mpro.prmtop"        # only for a system from your own Amber topology
 task = "opt"                     # "single-point" (the default) or "opt"
 method = "wb97x-3c"              # optional; ωB97X-3c is the default
 boundary_charges = "rcd"         # optional; "rcd" (the default) or "z1"

@@ -216,7 +216,7 @@ export function EditorDialog({ open, onUse, onUseAll, onUseSetup, onClose }: { o
       </>}>
       <div className="flex h-full flex-col">
         {onUseSetup ? <Hint className="mb-2">Select atoms and type <code>qmregion sele</code>, or type a selection, for example{" "}
-          <code>qmregion (byres within 4 of resi 57) and sidechain</code>. The editor lists the bonds the region cuts, or says why a job
+          <code>qmregion (byres within 4 of resi 57) and sidechain and not resn PRO</code>. The editor lists the bonds the region cuts, or says why a job
           could not run it. Then choose Use this quantum region.</Hint> : <Hint className="mb-2">The workbench service applies each edit, keeps a log of the commands, and stores the log
           in the job's provenance. Type help in the editor's command line for the list of commands.</Hint>}
         <iframe ref={frame} title="3D editor" src="editor.html"
