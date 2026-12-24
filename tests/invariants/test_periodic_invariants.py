@@ -5,8 +5,8 @@ import pytest
 from periodic_cases import BN_LAYER, SILICON, periodic_result
 
 from qchem_workbench.core.periodic_exports import bands_csv, dos_csv
+from qchem_workbench.core.periodic_labels import labels
 from qchem_workbench.core.periodic_methods import periodic_methods_paragraph
-from qchem_workbench.core.periodic_result import labels
 from qchem_workbench.core.periodic_sets import compare_periodic
 from qchem_workbench.core.periodic_summary import periodic_summary_lines
 

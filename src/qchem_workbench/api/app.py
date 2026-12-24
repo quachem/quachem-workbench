@@ -64,9 +64,9 @@ from ..core.methods import METHODS
 from ..core.molecule import Molecule
 from ..core.nmr_step import check_nmr_basis_covers
 from ..core.periodic import PeriodicJob
+from ..core.periodic_labels import labels as periodic_labels
 from ..core.periodic_methods import periodic_citations, periodic_methods_paragraph
 from ..core.periodic_result import PeriodicResult
-from ..core.periodic_result import labels as periodic_labels
 from ..core.prepare import PrepareJob
 from ..core.prepare_result import PreparationResult
 from ..core.protein import ProteinSystem

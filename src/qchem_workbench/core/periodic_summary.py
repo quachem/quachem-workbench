@@ -1,7 +1,8 @@
 """A periodic result as plain lines, for the command line and the summary file."""
 
 from .periodic import PERIODIC_METHODS
-from .periodic_result import BandEdges, PeriodicResult, labels
+from .periodic_labels import labels
+from .periodic_result import BandEdges, PeriodicResult
 from .units import HARTREE_TO_KJ_PER_MOL
 
 # The special points have no fixed names off the path, so a band edge is named by coordinates.

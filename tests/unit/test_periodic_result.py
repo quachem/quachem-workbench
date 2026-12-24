@@ -6,7 +6,7 @@ import pytest
 from periodic_cases import periodic_result, slab
 from pydantic import ValidationError
 
-from qchem_workbench.core.periodic_result import labels
+from qchem_workbench.core.periodic_labels import labels
 from qchem_workbench.core.script_result import parse_job_result
 
 

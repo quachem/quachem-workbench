@@ -14,7 +14,7 @@ from periodic_cases import SILICON  # noqa: E402
 from qchem_workbench.core.bundle import OUTPUT_DIR, RESULT_FILE, JobBundle  # noqa: E402
 from qchem_workbench.core.ids import new_id  # noqa: E402
 from qchem_workbench.core.periodic import PeriodicRequest, prepare_periodic_job  # noqa: E402
-from qchem_workbench.core.periodic_result import labels  # noqa: E402
+from qchem_workbench.core.periodic_labels import labels  # noqa: E402
 from qchem_workbench.core.progress import PROGRESS_FILE, read_progress_file  # noqa: E402
 from qchem_workbench.core.script_result import read_job_result  # noqa: E402
 from qchem_workbench.runner.run import run_bundle  # noqa: E402

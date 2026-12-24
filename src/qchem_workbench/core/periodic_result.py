@@ -2,12 +2,11 @@
 section 6).
 
 A PeriodicResult has kind "periodic". Its phase is a solid or a slab, never a gas-phase value,
-and labels() gives the sentences the interface, the command line and the exports show with it.
-Energies are per cell. With smearing, energy_hartree is the free energy E - TS, which the forces
+and core/periodic_labels.py gives the sentences the interface, the command line and the exports
+show with it. Energies are per cell. With smearing, energy_hartree is the free energy E - TS, which the forces
 and the stress belong to.
 """
 
-from collections.abc import Iterable
 from datetime import datetime
 from typing import Literal
 
@@ -15,19 +14,13 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .bundle import EngineEnvironment, EngineImage, check_runs_in
 from .crystal import LatticeParameters, PeriodicStructure
-from .elements import ATOMIC_NUMBER
-from .periodic import PERIODIC_METHODS, PeriodicTask
+from .periodic import PeriodicTask
 from .result import EngineMemory, EnginePatch, Failure, GpuInfo, GpuMemoryUse
 from .setting import ResolvedSetting
-from .validation_status import VALIDATED_ELEMENTS
 
 Phase = Literal["periodic-solid", "periodic-slab"]
 PHASE_LABEL: dict[str, str] = {"periodic-solid": "Periodic solid",
                                "periodic-slab": "Periodic slab"}
-METALLIC_LABEL = "Metals are unvalidated. Please check your work."
-# What the interface says beside a band gap from a semilocal functional.
-SEMILOCAL_GAP_LABEL = ("{method} band gaps underestimate measured gaps; the HSE06 step gives a "
-                       "closer estimate")
 KPoint = tuple[float, float, float]
 Tensor = tuple[tuple[float, float, float], tuple[float, float, float],
                tuple[float, float, float]]
@@ -225,26 +218,3 @@ class PeriodicResult(BaseModel):
 
 def phase_of(structure: PeriodicStructure) -> Phase:
     return "periodic-slab" if structure.is_slab else "periodic-solid"
-
-
-def element_note(elements: Iterable[str]) -> str | None:
-    """The note for elements outside the set validated for molecules, or None."""
-    others = sorted(set(elements) - VALIDATED_ELEMENTS, key=lambda e: ATOMIC_NUMBER[e])
-    if not others:
-        return None
-    return f"Crystals with {', '.join(others)} are unvalidated. Please check your work."
-
-
-def labels(result: PeriodicResult) -> list[str]:
-    """The sentences that accompany this result wherever it is shown or exported."""
-    found = [PHASE_LABEL[result.phase]]
-    if result.provenance.smearing is not None:
-        found.append(METALLIC_LABEL)
-    if result.final_structure is not None and (
-            note := element_note(result.final_structure.elements)):
-        found.append(note)
-    if result.band_edges is not None:
-        method = PERIODIC_METHODS[result.provenance.settings["method"].value]
-        if not method.hybrid:
-            found.append(SEMILOCAL_GAP_LABEL.format(method=method.display.split("-D3")[0]))
-    return found

@@ -3,7 +3,8 @@
 import csv
 import io
 
-from .periodic_result import PHASE_LABEL, PeriodicResult, labels
+from .periodic_labels import labels
+from .periodic_result import PHASE_LABEL, PeriodicResult
 from .spectrum_files import NoSpectrum
 
 
