@@ -278,3 +278,14 @@ def test_a_supplied_commit_must_be_a_full_commit_with_its_source():
         batch.SuppliedCommit("pyscf-properties", "4eee5a43", "/env", "somewhere")
     with pytest.raises(ValueError, match="where the supplied commit was read"):
         batch.SuppliedCommit("pyscf-properties", COMMIT, "/env", " ")
+
+
+def test_a_later_workbench_version_still_finds_the_jobs_its_runs_folder_was_planned_with(
+        tmp_path, monkeypatch):
+    _plan(tmp_path)
+    runs = tmp_path / "runs"
+    [key] = (runs / "todo-cpu.txt").read_text().split()
+    _save(runs / "jobs" / key, [195.0] + [31.0] * 4, "cpu")
+    monkeypatch.setattr("qchem_workbench.validation.jobs.__version__", "99.0.0")
+    document = _plan(tmp_path)
+    assert document["done"] == 1 and document["workbench_version"] != "99.0.0"

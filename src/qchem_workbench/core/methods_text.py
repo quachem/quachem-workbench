@@ -450,9 +450,11 @@ def _nmr_sentences(result: Result, display: "NmrDisplay | None") -> list[str]:
                     parts.append(f"Chemical shifts were obtained from the linear regression "
                                  f"{formula} published by {c.citation}.")
                 else:
+                    error = (f" (leave-one-out RMSD {c.loo_rmsd_ppm:.2f} ppm over "
+                             f"{c.n} shifts)" if c.loo_rmsd_ppm is not None and c.n else "")
                     parts.append(f"Chemical shifts were obtained from the linear regression "
                                  f"{formula}, fitted by the workbench against the measured "
-                                 "shifts of the DELTA50 data set {cite:delta50}.")
+                                 "shifts of the DELTA50 data set {cite:delta50}" + error + ".")
     parts.append("All shieldings refer to the gas phase.")
     return parts
 
