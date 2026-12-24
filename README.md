@@ -32,12 +32,12 @@ You can, and it will write a PySCF input or an sbatch script in seconds. Quachem
 
 ## Install and run
 
-The workbench is an early preview. You install the app from its source code, and one command downloads the ready-built calculation engine for your computer, so you don't build the engine yourself. [Getting started](https://quachem.org/docs/getting-started/) has the full steps.
+The workbench is an early preview. You install the app with one command, and a second one downloads the ready-built calculation engine for your computer. [Getting started](https://quachem.org/docs/getting-started/) has the full steps.
 
 ### What you need
 
-- [Git](https://git-scm.com/), Python 3.12 or later with [uv](https://docs.astral.sh/uv/), and [Node.js](https://nodejs.org/) 24 or later.
-- [Docker](https://www.docker.com/), which runs the engine. On Windows this is Docker Desktop with the WSL2 backend, and you run the commands below in Git Bash.
+- [uv](https://docs.astral.sh/uv/getting-started/installation/), which installs the app and, if you need it, Python.
+- [Docker](https://www.docker.com/), which runs the engine for jobs on your own computer. On Windows this is Docker Desktop with the WSL2 backend.
 - An NVIDIA GPU on an Intel or AMD computer is optional. Without one, and on arm64 computers such as Apple silicon Macs, jobs run on the CPU.
 
 You don't need a C compiler, because all compiled engine code runs inside the engine container.
@@ -45,32 +45,29 @@ You don't need a C compiler, because all compiled engine code runs inside the en
 ### Install
 
 ```sh
-git clone https://github.com/quachem/quachem-workbench.git
-cd quachem-workbench
-git checkout "$(git describe --tags --abbrev=0)"   # the latest release
-uv sync --extra app                                  # the app and its Python packages
-(cd web && npm ci && npm run build)                  # the browser interface
-uv run qcw engine build                              # download the engine image
+uv tool install quachem      # the app
+qcw engine build             # download the engine image
 ```
 
-- `qcw engine build` downloads the engine image that the release publishes on the GitHub Container Registry (`ghcr.io/quachem/engine`): the gpu image on an Intel or AMD computer with an NVIDIA GPU, and the cpu image otherwise. It checks the image ID against the release record, and `uv run qcw engine info` shows the image and the GPU the engine can use.
+- If your shell can't find `qcw`, run `uv tool update-shell` and open a new terminal.
+- `qcw engine build` downloads the engine image that the release publishes on the GitHub Container Registry (`ghcr.io/quachem/engine`): the gpu image on an Intel or AMD computer with an NVIDIA GPU, and the cpu image otherwise. It checks the image ID against the release record, and `qcw engine info` shows the image and the GPU the engine can use.
 - When a job needs the QM/MM or Materials add-ons, the workbench downloads the larger cpu-full or gpu-full image by itself.
-- If your shell can't find `uv`, run each command as `python -m uv` instead.
-- A checkout between releases has no published image, and `uv run qcw engine build --from-source` builds one, which takes about half an hour the first time.
+- `uv tool upgrade quachem` installs a newer release, and the [release notes](https://github.com/quachem/quachem-workbench/releases) say when to run `qcw engine build` again.
+- To run the workbench from its source code, follow [docs/development.md](https://github.com/quachem/quachem-workbench/blob/main/docs/development.md).
 
 ### Run
 
-- `uv run qcw start` starts the workbench and opens it in your browser, signed in. Leave the terminal open, and press Ctrl+C there to stop it. `uv run qcw open` reopens a closed tab.
-- `uv run qcw start --demo` adds a `stub` target that returns labelled stand-in results without running a calculation, so you can learn the screens before the engine image is downloaded.
-- Each GPU job uses at most a share of the GPU's memory, 6 GB on an 8 GB card by default, so the desktop stays usable. `uv run qcw targets set local --gpu-memory 4` changes the share (in GB).
+- `qcw start` starts the workbench and opens it in your browser, signed in. Leave the terminal open, and press Ctrl+C there to stop it. `qcw open` reopens a closed tab.
+- `qcw start --demo` adds a `stub` target that returns labelled stand-in results without running a calculation, so you can learn the screens before the engine image is downloaded.
+- Each GPU job uses at most a share of the GPU's memory, 6 GB on an 8 GB card by default, so the desktop stays usable. `qcw targets set local --gpu-memory 4` changes the share (in GB).
 
 ### Use
 
 - **In the browser:** on the New job form, draw, paste or look up a molecule, choose a calculation and a method, choose where it runs, and submit. The Jobs page shows the queue, and each result page has the energies, spectra, structure, a methods paragraph and the provenance. [Your first calculation](https://quachem.org/docs/first-calculation/) walks through one job.
-- **From the command line:** `uv run qcw run examples/water-opt-freq.toml` submits the example job, waits for it and prints the results, and `--json` gives machine-readable output. `uv run qcw jobs list` and `uv run qcw jobs result JOB_ID` read jobs afterwards.
-- **Your own PySCF script:** `uv run qcw run examples/script-single-point/job.toml` runs a short script as a job, and [Your own PySCF scripts](https://quachem.org/docs/script-jobs/) explains the format.
-- **On a workstation or cluster:** `uv run qcw targets add-ssh` and `uv run qcw targets add-slurm` add a remote target, and docs/guides/remote-targets.md covers the setup. A cluster uses its own Python and PySCF modules and needs no container image; docs/guides/cluster-software.md explains how, with a section for cluster administrators.
-- **For agents and scripts:** `uv run qcw guide` covers the workflows, JSON output, exit codes, approvals and actor labels.
+- **From the command line:** download [water-opt-freq.toml](https://github.com/quachem/quachem-workbench/blob/main/examples/water-opt-freq.toml), and `qcw run water-opt-freq.toml` submits the job, waits for it and prints the results, and `--json` gives machine-readable output. `qcw jobs list` and `qcw jobs result JOB_ID` read jobs afterwards.
+- **Your own PySCF script:** `qcw run job.toml` runs a script that a job file names, and [Your own PySCF scripts](https://quachem.org/docs/script-jobs/) explains the format.
+- **On a workstation or cluster:** `qcw targets add-ssh` and `qcw targets add-slurm` add a remote target, and docs/guides/remote-targets.md covers the setup. A cluster uses its own Python and PySCF modules and needs no container image; docs/guides/cluster-software.md explains how, with a section for cluster administrators.
+- **For agents and scripts:** `qcw guide` covers the workflows, JSON output, exit codes, approvals and actor labels.
 
 ### Platforms
 
@@ -93,7 +90,7 @@ The project has verified these steps on Windows 11 with Docker Desktop and an RT
 
 ## Roadmap
 
-- **Planned:** validation of the UV-Vis spectra, the NMR validation tiers, then transition-state searches for reaction barriers, the validation of QM/MM against published results, selecting the quantum region in the 3D editor, plus an installer that needs no source checkout and a chemist's review of every default.
+- **Planned:** published validation of UV-Vis spectra, NMR shifts, transition states and QM/MM, DFT for crystals and surfaces, setting up a cluster from its address alone, and a chemist's review of every default.
 - **Later:** molecular dynamics, docking, other protein calculations and larger molecules, in an order that chemists' feedback will set.
 
 The [roadmap](https://quachem.org/roadmap/) has the details and what has changed on the main branch since the latest release.
