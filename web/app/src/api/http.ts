@@ -18,7 +18,7 @@ import type {
   QmmmResultOut, PreparationResultOut, ProteinSystem, QmmmCheckIn, QmmmCheckOut,
   NmrShiftsMatchOut, NmrAnnotationsOut, NmrAnnotationsIn, NmrReferenceOut, NmrSetAverage, NmrSetAnnotationsOut,
   NmrSetAnnotationsIn, NmrSetIn, NmrSetSubmissionOut,
-  BarrierTable, ReactionAnnotationsIn, ReactionAnnotationsOut, TsFromScanIn,
+  BarrierTable, ReactionAnnotationsIn, ReactionAnnotationsOut, TsFromScanIn, TsOut, ScanOut, ReactionSetIn, ReactionFromJobsIn,
 } from "./types";
 
 export const SESSION_KEY_STORAGE = "qcwSessionKey";
@@ -262,6 +262,27 @@ export class HttpWorkbench implements WorkbenchApi {
   }
   tsFromScan(job_id: string, body: TsFromScanIn): Promise<SubmissionOut> {
     return this.call(() => this.client.POST("/api/v1/jobs/{job_id}/ts-from-scan", { params: { path: { job_id } }, body }));
+  }
+  tsDetails(job_id: string): Promise<TsOut> {
+    return this.call(() => this.client.GET("/api/v1/jobs/{job_id}/ts", { params: { path: { job_id } } }));
+  }
+  modeFile(job_id: string): Promise<Blob> {
+    return this.call(() => this.client.GET("/api/v1/jobs/{job_id}/mode", { params: { path: { job_id } }, parseAs: "blob" }));
+  }
+  ircFile(job_id: string, format: "csv" | "xyz"): Promise<Blob> {
+    return this.call(() => this.client.GET("/api/v1/jobs/{job_id}/irc", { params: { path: { job_id }, query: { format } }, parseAs: "blob" }));
+  }
+  scanDetails(job_id: string): Promise<ScanOut> {
+    return this.call(() => this.client.GET("/api/v1/jobs/{job_id}/scan", { params: { path: { job_id } } }));
+  }
+  scanFile(job_id: string): Promise<Blob> {
+    return this.call(() => this.client.GET("/api/v1/jobs/{job_id}/scan-csv", { params: { path: { job_id } }, parseAs: "blob" }));
+  }
+  submitReactionSet(body: ReactionSetIn): Promise<SubmissionOut> {
+    return this.call(() => this.client.POST("/api/v1/sets/reaction", { body }));
+  }
+  reactionSetFromJobs(body: ReactionFromJobsIn): Promise<SetOut> {
+    return this.call(() => this.client.POST("/api/v1/sets/reaction/from-jobs", { body }));
   }
   reactionTable(set_id: string, choices: Partial<ReactionAnnotationsIn> = {}): Promise<BarrierTable> {
     const { thermo, standard_state, wigner } = choices;

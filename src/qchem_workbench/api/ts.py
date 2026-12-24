@@ -52,6 +52,11 @@ class IrcOut(BaseModel):
     problem: str | None
 
 
+class ReactionSetRef(BaseModel):
+    set_id: str
+    name: str
+
+
 class TsOut(BaseModel):
     """A ts job's saddle point, its search and its IRC."""
 
@@ -65,6 +70,8 @@ class TsOut(BaseModel):
     converged: bool | None
     irc: IrcOut | None
     standalone_note: str | None
+    reaction_sets: list[ReactionSetRef] = Field(description=(
+        "The reaction sets the job belongs to, whose barrier tables compare its IRC ends."))
 
 
 class ScanPointOut(BaseModel):
@@ -108,18 +115,7 @@ def _ts_result(ctx, job_id: str) -> Result:
     return result
 
 
-def _in_reaction_set(ctx, job_id: str) -> bool:
-    """Whether the job belongs to a reaction set, whose page compares its IRC ends."""
-    set_id = ctx.storage.spec(job_id).set_id
-    if set_id is None:
-        return False
-    try:
-        return ctx.storage.job_set(set_id).kind == "reaction"
-    except NotFound:  # the job set's file is gone
-        return False
-
-
-def ts_out(result: Result, *, in_reaction_set: bool = False) -> TsOut:
+def ts_out(result: Result, *, reaction_sets: tuple[ReactionSetRef, ...] = ()) -> TsOut:
     vib, search, irc = result.vibrations, result.ts_search, result.irc
     irc_out = None
     if irc is not None:
@@ -150,7 +146,8 @@ def ts_out(result: Result, *, in_reaction_set: bool = False) -> TsOut:
         guess_imaginary_count=search.guess_imaginary_count if search is not None else None,
         trajectory=list(search.trajectory) if search is not None else [],
         converged=search.converged if search is not None else None,
-        irc=irc_out, standalone_note=None if in_reaction_set else STANDALONE_NOTE)
+        irc=irc_out, standalone_note=None if reaction_sets else STANDALONE_NOTE,
+        reaction_sets=list(reaction_sets))
 
 
 @router.get("/jobs/{job_id}/ts", response_model=TsOut, responses=errors(404, 409))
@@ -160,7 +157,9 @@ def job_ts(job_id: str, ctx: Ctx, who: Who) -> TsOut:
     not a transition-state search; 409 when it has no result."""
     job_id = _checked_id(job_id, "job")
     result = _ts_result(ctx, job_id)
-    return ts_out(result, in_reaction_set=_in_reaction_set(ctx, job_id))
+    return ts_out(result, reaction_sets=tuple(
+        ReactionSetRef(set_id=s.set_id, name=s.name)
+        for s in ctx.storage.reaction_sets_of(job_id)))
 
 
 TEXT_RESPONSE = {200: {"description": "The file's text.",

@@ -1626,6 +1626,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sets/reaction/from-jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reaction Set From Jobs
+         * @description Assemble a reaction set from jobs of the project that have finished. The jobs do not run
+         *     again, and they keep the job sets they already belong to. 404 for a job that is not in the
+         *     project; 409 when a job has not finished or when no barrier can be computed from the jobs,
+         *     with the reason the barrier table gives (different levels of theory, a structure that is not
+         *     a first-order saddle point); 422 when the roles do not make a reaction.
+         */
+        post: operations["reaction_set_from_jobs"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sets/{set_id}": {
         parameters: {
             query?: never;
@@ -6375,6 +6399,40 @@ export interface components {
             /** Wigner */
             wigner: boolean;
         };
+        /** ReactionFromJobsIn */
+        ReactionFromJobsIn: {
+            /**
+             * Members
+             * @description Finished jobs of the project with their roles; count is the stoichiometric count.
+             */
+            members: components["schemas"]["ReactionMember"][];
+            /** Name */
+            name: string;
+            /**
+             * Project
+             * @description The project's name or ID.
+             */
+            project: string;
+        };
+        /**
+         * ReactionMember
+         * @description One job of a reaction set and its role in the reaction.
+         */
+        ReactionMember: {
+            /**
+             * Count
+             * @description Stoichiometric count, for example 2 for a dimerisation.
+             * @default 1
+             */
+            count: number;
+            /** Job Id */
+            job_id: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "reactant" | "product" | "ts" | "reactant-complex" | "product-complex";
+        };
         /** ReactionSetIn */
         ReactionSetIn: {
             /** After */
@@ -6394,6 +6452,11 @@ export interface components {
             /** Name */
             name: string;
             /**
+             * Not Before
+             * @description The earliest start, with a time zone; as soon as possible when left out.
+             */
+            not_before?: string | null;
+            /**
              * Priority
              * @default 0
              */
@@ -6408,6 +6471,13 @@ export interface components {
              * @default local
              */
             target: string;
+        };
+        /** ReactionSetRef */
+        ReactionSetRef: {
+            /** Name */
+            name: string;
+            /** Set Id */
+            set_id: string;
         };
         /** RebuildOut */
         RebuildOut: {
@@ -8506,6 +8576,11 @@ export interface components {
              * @description Why the structure is not a transition state.
              */
             message: string | null;
+            /**
+             * Reaction Sets
+             * @description The reaction sets the job belongs to, whose barrier tables compare its IRC ends.
+             */
+            reaction_sets: components["schemas"]["ReactionSetRef"][];
             /** Standalone Note */
             standalone_note: string | null;
             /**
@@ -16500,6 +16575,125 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SubmissionOut"];
+                };
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request is refused: a browser change without this service's Origin, or an operation the credential may not perform. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description A project, job, job set, target or editor session named in the request does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The operation is not possible in the current state, or the project already exists. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request, its job input, a structure or a setting is not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The storage holding the project is full. */
+            507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    reaction_set_from_jobs: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReactionFromJobsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetOut"];
                 };
             };
             /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */

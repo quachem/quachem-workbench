@@ -721,6 +721,20 @@
         "--wigner"
       ]
     },
+    "qcw sets reaction-create": {
+      "options": [
+        "--actor",
+        "--json",
+        "--name",
+        "--no-input",
+        "--product",
+        "--product-complex",
+        "--project",
+        "--reactant",
+        "--reactant-complex",
+        "--ts"
+      ]
+    },
     "qcw sets reaction-submit": {
       "options": [
         "--actor",

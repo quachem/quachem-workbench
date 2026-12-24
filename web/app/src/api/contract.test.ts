@@ -174,6 +174,16 @@ describe("the mock API answers as the contract says", () => {
     reschedule: () => api.reschedule("job-after-tonight", "2026-11-25T03:00:00Z"),
     rerun: () => api.rerun("job-water"),
     tsFromScan: () => api.tsFromScan("job-hcn-scan", { irc: true, priority: 0 }),
+    tsDetails: () => api.tsDetails("job-hcn-ts"),
+    modeFile: () => api.modeFile("job-hcn-ts"),
+    ircFile: () => api.ircFile("job-hcn-ts", "csv"),
+    scanDetails: () => api.scanDetails("job-hcn-scan"),
+    scanFile: () => api.scanFile("job-hcn-scan"),
+    submitReactionSet: () => api.submitReactionSet({ project: "prj-thesis", name: "isomerisation", target: "stub", input_toml:
+      '[calculation]\nmethod = "hf"\n\n[[molecule]]\nname = "a"\nsmiles = "C#N"\nrole = "reactant"\n\n[[molecule]]\nname = "guess"\nxyz = "1\\n\\nH 0 0 0"\nrole = "ts"\n',
+      files: {}, after: [], priority: 0, not_before: null }),
+    reactionSetFromJobs: () => api.reactionSetFromJobs({ project: "prj-thesis", name: "again", members: [
+      { job_id: "job-hcn", role: "reactant", count: 1 }, { job_id: "job-hcn-ts", role: "ts", count: 1 }, { job_id: "job-hnc", role: "product", count: 1 }] }),
     reactionTable: () => api.reactionTable("set-hcn"),
     reactionAnnotations: () => api.reactionAnnotations("set-hcn"),
     saveReactionAnnotations: () => api.saveReactionAnnotations("set-hcn", { thermo: "qrrho", standard_state: "1atm", wigner: false, unit: "kj" }),

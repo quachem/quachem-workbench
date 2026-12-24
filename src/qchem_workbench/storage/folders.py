@@ -268,6 +268,22 @@ class FolderStorage:
                 self._index_write(self.index.upsert_set, job_set)
             return statuses
 
+    def create_set(self, record: JobSetRecord) -> None:
+        """Write the file of a set whose jobs already exist in its project. The jobs' own
+        records do not change."""
+        with self._lock:
+            root = self.project_path(record.project_id)
+            final = set_file(root, record.set_id)
+            final.parent.mkdir(parents=True, exist_ok=True)
+            tmp = final.with_name(f"{TMP_PREFIX}{record.set_id}.json.part")
+            try:
+                write_new_text(tmp, record.model_dump_json(indent=2))
+                os.rename(tmp, final)
+            except BaseException:
+                _remove(tmp)
+                raise
+            self._index_write(self.index.upsert_set, record)
+
     @staticmethod
     def _write_script_inputs(folder: Path, spec: JobSpec, inputs: Mapping[str, bytes]) -> None:
         """Write each input the script records, after checking it against its SHA-256."""
@@ -391,6 +407,13 @@ class FolderStorage:
             if record is None:
                 raise NotFound(f"no job set has the identifier {set_id}")
             return record
+
+    def reaction_sets_of(self, job_id: str) -> list[JobSetRecord]:
+        """The reaction sets that hold the job: the one it was submitted in, and those the
+        researcher assembled from finished jobs."""
+        with self._lock:
+            self._refresh()
+            return self.index.reaction_sets_of(job_id)
 
     def set_names(self, set_ids: Iterable[str]) -> dict[str, str]:
         """The names of the given job sets by set ID, read in one pass."""

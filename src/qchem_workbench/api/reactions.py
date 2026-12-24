@@ -1,8 +1,10 @@
 """Routes for reaction sets: submit a reactant, a transition-state guess and a product from one
-job file, read the set's barrier table, and save the researcher's choices for it
-(docs/decisions.md, "Reaction sets")."""
+job file, assemble a set from finished jobs, read the set's barrier table, and save the
+researcher's choices for it (docs/decisions.md, "Reaction sets")."""
 
 import tomllib
+from collections.abc import Sequence
+from datetime import datetime
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -11,11 +13,15 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ..core.calculation import CalculationRequest, Task, resolve
 from ..core.errors import InputError
+from ..core.ids import new_id
 from ..core.reaction_sets import BarrierTable, Choices, barrier_table
+from ..jobs.manager import InvalidOperation
+from ..jobs.model import JobState
 from ..storage.base import NotFound
-from ..storage.records import ReactionMember, ReactionSetInfo
-from .app import Ctx, Who, _checked_id, _submit, errors
-from .models import MAX_NAME_CHARS, MAX_TARGET_NAME_CHARS, SubmissionOut
+from ..storage.folders import utc_now
+from ..storage.records import JobSetRecord, ReactionMember, ReactionSetInfo
+from .app import Ctx, Who, _checked_id, _set_out, _submit, errors
+from .models import MAX_NAME_CHARS, MAX_TARGET_NAME_CHARS, SetOut, SubmissionOut
 
 router = APIRouter(prefix="/api/v1")
 
@@ -39,6 +45,8 @@ class ReactionSetIn(BaseModel):
     files: dict[str, str] = Field(default_factory=dict, description=(
         "XYZ files the job file names with xyz_file, keyed by that name."))
     target: str = Field(default="local", min_length=1, max_length=MAX_TARGET_NAME_CHARS)
+    not_before: datetime | None = Field(default=None, description=(
+        "The earliest start, with a time zone; as soon as possible when left out."))
     after: list[str] = Field(default_factory=list)
     priority: int = Field(default=0, ge=-1000, le=1000)
 
@@ -100,7 +108,8 @@ def submit_reaction_set(body: ReactionSetIn, ctx: Ctx, who: Who) -> SubmissionOu
     info = ReactionSetInfo(members=tuple(
         ReactionMember(job_id="pending", role=m.role, count=m.count) for m in job.molecules))
     return _submit(ctx, who, project_id=project.record.project_id, calculation=minima,
-                   molecules=molecules, names=names, target=body.target, after=body.after,
+                   molecules=molecules, names=names, target=body.target,
+                   not_before=body.not_before, after=body.after,
                    priority=body.priority, set_name=body.name, reaction_set=info,
                    calculations=calculations)
 
@@ -124,6 +133,80 @@ def _check_coverage(calculations, molecules) -> None:
         raise SettingError("; ".join(problems))
 
 
+class ReactionFromJobsIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    project: str = Field(min_length=1, max_length=MAX_NAME_CHARS, description=(
+        "The project's name or ID."))
+    name: str = Field(min_length=1, max_length=200)
+    members: list[ReactionMember] = Field(min_length=2, max_length=20, description=(
+        "Finished jobs of the project with their roles; count is the stoichiometric count."))
+
+
+@router.post("/sets/reaction/from-jobs", response_model=SetOut, status_code=201,
+             responses=errors(403, 404, 409, 507))
+def reaction_set_from_jobs(body: ReactionFromJobsIn, ctx: Ctx, who: Who) -> SetOut:
+    """Assemble a reaction set from jobs of the project that have finished. The jobs do not run
+    again, and they keep the job sets they already belong to. 404 for a job that is not in the
+    project; 409 when a job has not finished or when no barrier can be computed from the jobs,
+    with the reason the barrier table gives (different levels of theory, a structure that is not
+    a first-order saddle point); 422 when the roles do not make a reaction."""
+    project_id = ctx.storage.find_project(body.project).record.project_id
+    roles = [m.role for m in body.members]
+    if roles.count("ts") != 1:
+        raise InputError("A reaction set needs exactly one transition state.")
+    if "reactant" not in roles:
+        raise InputError("A reaction set needs at least one reactant.")
+    for role in ("reactant-complex", "product-complex"):
+        if roles.count(role) > 1:
+            raise InputError(f"A reaction set takes at most one {role.replace('-', ' ')}.")
+    seen: set[str] = set()
+    for member in body.members:
+        spec = ctx.storage.spec(_checked_id(member.job_id, "job"))
+        if spec.project_id != project_id:
+            raise NotFound(f"the job {spec.name} is not in this project")
+        if spec.job_id in seen:
+            raise InputError(f"{spec.name} is listed twice. Raise its count instead.")
+        seen.add(spec.job_id)
+        if spec.kind != "calculation":
+            raise InputError(f"{spec.name} is not a calculation on a molecule, so it cannot be "
+                             "part of a reaction set.")
+        if ctx.storage.status(spec.job_id).state is not JobState.FINISHED:
+            raise InvalidOperation(f"{spec.name} has not finished with a result, so it cannot be "
+                                   "added yet.")
+    set_id = new_id()
+    table = barrier_table(set_id, _with_results(ctx, body.members), Choices())
+    if table.refusal is not None:
+        raise InvalidOperation(table.refusal)
+    record = JobSetRecord(set_id=set_id, project_id=project_id, name=body.name,
+                          created_at=utc_now(), route=who.route, actor=who.actor,
+                          job_ids=tuple(m.job_id for m in body.members), kind="reaction",
+                          reaction=ReactionSetInfo(members=tuple(body.members)))
+    ctx.storage.create_set(record)
+    return _set_out(ctx, record)
+
+
+def _with_results(ctx, members: Sequence[ReactionMember]) -> list:
+    """Each member with its result, its job's name and its state, as barrier_table reads them.
+    A finished job whose result cannot be read counts as failed."""
+    from .sets import _readable
+
+    found = {spec.job_id: (spec, st)
+             for spec, st in ctx.storage.jobs(job_ids=[m.job_id for m in members])}
+    rows = []
+    for member in members:
+        if member.job_id not in found:  # its folder was removed by hand
+            rows.append((member, None, member.job_id, "failed"))
+            continue
+        spec, st = found[member.job_id]
+        state = st.state.value
+        result = _readable(ctx, member.job_id) if state == "finished" else None
+        if state == "finished" and result is None:
+            state = "failed"
+        rows.append((member, result, spec.name, state))
+    return rows
+
+
 def _reaction_set(ctx, set_id: str):
     record = ctx.storage.job_set(_checked_id(set_id, "job set"))
     if record.kind != "reaction" or record.reaction is None:
@@ -142,23 +225,13 @@ def reaction_table(ctx, set_id: str, *, thermo=None, standard_state=None,
                    wigner=None) -> BarrierTable:
     """The barrier table of a reaction set with the saved choices, each overridden when given."""
     from ..storage.annotations import ReactionSetAnnotations
-    from .sets import _readable
 
     record = _reaction_set(ctx, set_id)
     saved = _store(ctx, record).load() or ReactionSetAnnotations()
     choices = Choices(thermo=thermo or saved.thermo,
                       standard_state=standard_state or saved.standard_state,
                       wigner=saved.wigner if wigner is None else wigner)
-    status = {spec.job_id: (spec, st) for spec, st in ctx.storage.jobs(set_id=set_id)}
-    members = []
-    for member in record.reaction.members:
-        spec, st = status[member.job_id]
-        state = st.state.value
-        result = _readable(ctx, member.job_id) if state == "finished" else None
-        if state == "finished" and result is None:
-            state = "failed"
-        members.append((member, result, spec.name, state))
-    return barrier_table(set_id, members, choices)
+    return barrier_table(set_id, _with_results(ctx, record.reaction.members), choices)
 
 
 @router.get("/sets/{set_id}/reaction", response_model=BarrierTable, responses=errors(404))

@@ -1,5 +1,5 @@
 """The reaction-set commands: submit a reactant, a transition-state guess and a product from one
-job file, and print a set's barrier table."""
+job file, assemble a set from finished jobs, and print a set's barrier table."""
 
 import tomllib
 from pathlib import Path
@@ -11,7 +11,7 @@ from ..core.units import KCAL_TO_KJ
 from . import common
 from .common import EXIT_INPUT, ActorOption, JsonOption, api, emit, fail
 from .documents import document
-from .job_cmds import _print_submission, _url, sets_app
+from .job_cmds import _print_set, _print_submission, _url, sets_app
 
 ROLE_TASK = {"reactant": "opt-freq", "product": "opt-freq", "reactant-complex": "opt-freq",
              "product-complex": "opt-freq", "ts": "ts"}
@@ -64,6 +64,38 @@ def reaction_submit(job_file: Annotated[Path, typer.Argument(help="Job file")],
         "project": project, "name": name or job_file.stem, "input_toml": text,
         "files": files, "target": target}))
     emit(document("qcw.submit.v1", **sub), as_json, lambda: _print_submission(sub))
+
+
+@sets_app.command("reaction-create", help="Assemble a reaction set from jobs that have finished, "
+                  "without running them again: one transition state, one or more reactants and, "
+                  "if you have them, products and complexes. Repeat --reactant or --product with "
+                  "the same job to count it twice. The jobs need the same method, basis set and "
+                  "grid. Example: qcw sets reaction-create --project Reactions --name \"HCN to "
+                  "HNC\" --reactant JOB --ts JOB --product JOB")
+def reaction_create(project: Annotated[str, typer.Option("--project",
+                                                         help="Project name or ID")],
+                    name: Annotated[str, typer.Option("--name", help="The set's name")],
+                    ts: Annotated[str, typer.Option("--ts", help="Job ID of the transition "
+                                                                 "state")],
+                    reactant: Annotated[list[str], typer.Option(
+                        "--reactant", help="Job ID of a reactant; repeatable")],
+                    product: Annotated[list[str] | None, typer.Option(
+                        "--product", help="Job ID of a product; repeatable")] = None,
+                    reactant_complex: Annotated[str | None, typer.Option(
+                        "--reactant-complex", help="Job ID of the reactant complex")] = None,
+                    product_complex: Annotated[str | None, typer.Option(
+                        "--product-complex", help="Job ID of the product complex")] = None,
+                    actor: ActorOption = None, as_json: JsonOption = False) -> None:
+    members = [{"job_id": job, "role": role, "count": jobs.count(job)}
+               for role, jobs in (("reactant", reactant), ("ts", [ts]),
+                                  ("product", product or []),
+                                  ("reactant-complex", [reactant_complex]),
+                                  ("product-complex", [product_complex]))
+               for job in dict.fromkeys(jobs) if job is not None]
+    client = common.service(actor, as_json)
+    body = api(as_json, lambda: client.post(_url("sets", "reaction", "from-jobs"), {
+        "project": project, "name": name, "members": members}))
+    emit(document("qcw.set.v1", set=body), as_json, lambda: _print_set(body))
 
 
 def _number(value: float | None, kcal: bool) -> str:

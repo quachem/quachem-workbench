@@ -55,7 +55,9 @@ export const SEED_SETS = [
   { set_id: "set-water", project_id: "prj-thesis", name: "Water, optimised and constrained", created: -720,
     route: "interface" as const, actor: null },
   { set_id: "set-hcn", project_id: "prj-thesis", name: "HCN isomerisation", created: -200,
-    route: "interface" as const, actor: null, set_kind: "reaction" as const },
+    route: "interface" as const, actor: null, set_kind: "reaction" as const,
+    members: [{ job_id: "job-hcn", role: "reactant" as const, count: 1 }, { job_id: "job-hcn-ts", role: "ts" as const, count: 1 },
+      { job_id: "job-hnc", role: "product" as const, count: 1 }] },
   { set_id: "set-menthol-nmr", project_id: "prj-thesis", name: "menthol, conformers", created: -240,
     route: "interface" as const, actor: null },
 ];
