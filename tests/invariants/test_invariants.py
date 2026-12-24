@@ -2207,3 +2207,33 @@ def test_a_conformer_average_never_weights_a_conformer_twice():
     avg = average_candidate("butanol", two_conformers(0.1, same_structure=True), TMS_BOTH, GROUPS)
     assert sum(r.weight or 0 for r in avg.conformers) == pytest.approx(1.0)
     assert sum(1 for r in avg.conformers if r.weight) == 1
+
+
+def test_a_saved_script_never_names_the_target_the_actor_or_a_path(water):
+    import re
+
+    from conftest import make_provenance
+
+    from qchem_workbench.core.bundle import EngineEnvironment, EngineImage
+    from qchem_workbench.core.result import Result
+    from qchem_workbench.saved_script import save_as_script
+
+    digest = "sha256:" + "a" * 64
+    places = [{"image": EngineImage(reference="/project/private/engine.sif", digest=digest)},
+              {"image": EngineImage(reference="registry.private/engine:1", digest=digest)},
+              {"image": None, "environment": EngineEnvironment(
+                  modules=("private/1.0",), path="/home/private/venv",
+                  python="/home/private/venv/bin/python",
+                  packages={"pyscf": "2.15.1+private"})}]
+    for place in places:
+        for device in ("cpu", "gpu"):
+            for method in METHODS:
+                record = make_provenance(water, task=Task.SINGLE_POINT, method=method).model_copy(
+                    update={"target": "private-cluster", "actor": "private-agent", "ecp": {},
+                            "device": device, "engine_versions": {"pyscf": "2.15.1+private"},
+                            **place})
+                result = Result(result_id="r", job_id="j", status="completed", energy_hartree=-1.0,
+                                final_molecule=water, scf_converged=True, provenance=record)
+                text = save_as_script("water", water, result).text
+                assert "private" not in text
+                assert not re.search(r"[A-Za-z]:\\\\|/(?:home|project|scratch|users)/", text, re.I)

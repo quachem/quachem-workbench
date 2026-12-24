@@ -5,14 +5,24 @@
 #
 # Job ID: 22222222-2222-4222-8222-222222222222
 # Workbench version: 0.1.0
-# The job ran with: pyscf 2.15.1, geometric 1.1.1, gpu4pyscf-cuda12x 1.9.2
 #
-# Packages: pyscf.
+# To install the versions the job used (PySCF runs on Linux and macOS, and on Windows under WSL):
+#   pip install pyscf==2.15.1
+# To run it as the job ran, in the engine image qcw-engine:0.1.0, on a computer that has that
+# image, from this file's folder:
+#   docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/work" -w /work --entrypoint python sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa water-single-point.py
 #
 # What to know before you compare its numbers with the job's:
 # - The workbench also stops a UV-Vis step whose ground state is unstable, and found no instability
 #   in this job. The script leaves that check out, with the charge-transfer diagnostic and the
 #   broadened spectrum.
+# - The script prints the job's value beside each of its own, with the difference. The limits come
+#   from the workbench's tests on small molecules, with the same versions on the same kind of
+#   device. A larger molecule, another version or another device can differ more.
+#
+# Licence: this script is under the Apache License, Version 2.0
+# (https://www.apache.org/licenses/LICENSE-2.0). Copyright 2026 the qchem-workbench authors. You
+# may use and change it; keep this notice.
 
 import numpy as np
 from pyscf import dft, gto, scf
@@ -32,7 +42,7 @@ def make_scf(atoms):
         atom=atoms, unit="Angstrom",
         charge=0,
         spin=0,  # unpaired electrons
-        basis="def2-TZVP",  # basis set; the workbench's default
+        basis="def2-TZVP",  # basis set; the workbench's default, provisional
         # The basis set defines no effective core potential for these elements.
         verbose=4,  # print each SCF cycle, as the job's log does
         dump_input=False,  # leave this file's own text out of the log
@@ -40,8 +50,8 @@ def make_scf(atoms):
     mf = scf.RHF(mol)  # restricted Hartree-Fock
     # No density fitting: exact Coulomb and exchange integrals, the workbench's choice for this
     # method.
-    mf.conv_tol = 1e-09  # SCF energy convergence, hartree; the workbench's default
-    mf.max_cycle = 100  # most SCF cycles; the workbench's default
+    mf.conv_tol = 1e-09  # SCF energy convergence, hartree; the workbench's default, provisional
+    mf.max_cycle = 100  # most SCF cycles; the workbench's default, provisional
     return mf
 
 
@@ -56,7 +66,7 @@ def make_uv_vis_scf(atoms):
         atom=atoms, unit="Angstrom",
         charge=0,
         spin=0,  # unpaired electrons
-        basis="def2-TZVP",  # basis set; the workbench's default
+        basis="def2-TZVP",  # basis set; the workbench's default, provisional
         # The basis set defines no effective core potential for these elements.
         verbose=4,  # print each SCF cycle, as the job's log does
         dump_input=False,  # leave this file's own text out of the log
@@ -64,15 +74,15 @@ def make_uv_vis_scf(atoms):
     mf = dft.RKS(mol, xc="camb3lyp")  # CAM-B3LYP
     # No density fitting: exact Coulomb and exchange integrals, the workbench's choice for this
     # step.
-    mf.conv_tol = 1e-09  # SCF energy convergence, hartree; the workbench's default
-    mf.max_cycle = 100  # most SCF cycles; the workbench's default
-    mf.grids.level = 3  # DFT integration grid, 0 to 9; the workbench's default
+    mf.conv_tol = 1e-09  # SCF energy convergence, hartree; the workbench's default, provisional
+    mf.max_cycle = 100  # most SCF cycles; the workbench's default, provisional
+    mf.grids.level = 3  # DFT integration grid, 0 to 9; the workbench's default, provisional
     mf = mf.PCM()  # polarisable continuum solvent
-    mf.with_solvent.method = "IEF-PCM"  # solvent model; the workbench's default
+    mf.with_solvent.method = "IEF-PCM"  # solvent model; the workbench's default, provisional
     mf.with_solvent.solvent = "ethanol"  # solvent; set in the job
     # PySCF takes the solvent's dielectric constant, 24.852, for the ground state and its optical
     # one, 1.85259, for the excitations (non-equilibrium solvation).
-    mf.with_solvent.lebedev_order = 29  # cavity grid; the workbench's default
+    mf.with_solvent.lebedev_order = 29  # cavity grid; the workbench's default, provisional
     # The cavity uses PySCF's defaults: modified Bondi × 1.2 radii and SWIG discretisation.
     return mf
 
@@ -82,16 +92,17 @@ EV_NM = 1239.8419843320025  # energy in eV times wavelength in nm
 
 
 STATES = 5  # states to report for each spin; set in the job
-EXTRA_STATES = 3  # more states to compute, so the solver misses none; the workbench's default
+# more states to compute, so the solver misses none; the workbench's default, provisional
+EXTRA_STATES = 3
 
 
 def solve_states(mf, singlet, count):
     """The energies (hartree), oscillator strengths and convergence of `count` states."""
-    td = mf.TDDFT()  # full linear response; the workbench's default
+    td = mf.TDDFT()  # full linear response; the workbench's default, provisional
     td.singlet = singlet
     td.nstates = count
-    td.conv_tol = 1e-05  # convergence of the states; the workbench's default
-    td.max_cycle = 100  # most solver cycles; the workbench's default
+    td.conv_tol = 1e-05  # convergence of the states; the workbench's default, provisional
+    td.max_cycle = 100  # most solver cycles; the workbench's default, provisional
     td.kernel()
     energies = to_numpy(td.e)
     strengths = (to_numpy(td.oscillator_strength(gauge="length")) if singlet
@@ -133,13 +144,46 @@ uv_vis_mf = make_uv_vis_scf(atoms)
 uv_vis_energy = run_scf(uv_vis_mf)
 singlets = excited_states(uv_vis_mf, singlet=True)
 
+# --- The job's own numbers ---
+# name: (the value the workbench recorded, how far a rerun may differ)
+JOB = {
+    "Total energy": (-76.0, 1e-08),
+    "UV-Vis ground-state energy": (-76.0, 1e-08),
+    "Singlet": ([
+        7.0
+    ], 0.0001),
+    "Oscillator strength": ([
+        0.0
+    ], 0.0001),
+}
+agreed = []
+
+
+def report(name, value, digits, unit, index=None, label=None):
+    """Print a value beside the one the job recorded, and whether they agree."""
+    recorded, tolerance = JOB.get(name, (None, None))
+    if index is not None:
+        label = label or f"{name} {index + 1}"
+        recorded = recorded[index] if recorded and index < len(recorded) else None
+    line = f"{label or name}: {value:.{digits}f} {unit}".rstrip()
+    if recorded is not None:
+        difference = value - recorded
+        agreed.append(bool(abs(difference) <= tolerance))
+        line += f" (job: {recorded:.{digits}f}, difference {difference:+.1e}"
+        line += ")" if agreed[-1] else f", more than {tolerance:g})"
+    print(line)
+
+
 # --- Results ---
 print("\n=== Results ===")
-print(f"Total energy: {energy:.10f} hartree")
-print(f"Dipole moment: {np.linalg.norm(dipole):.5f} debye")
-print(f"HOMO: {homo:.8f} hartree")
+report("Total energy", energy, 10, "hartree")
+report("Dipole moment", np.linalg.norm(dipole), 5, "debye")
+report("HOMO", homo, 8, "hartree")
 if virtual.size:
-    print(f"LUMO: {virtual.min():.8f} hartree")
-print(f"UV-Vis ground-state energy: {uv_vis_energy:.10f} hartree")
-for i, (ev, strength) in enumerate(singlets, 1):
-    print(f"Singlet {i}: {ev:.6f} eV, {EV_NM / ev:.3f} nm, oscillator strength {strength:.6f}")
+    report("LUMO", virtual.min(), 8, "hartree")
+report("UV-Vis ground-state energy", uv_vis_energy, 10, "hartree")
+for i, (ev, strength) in enumerate(singlets):
+    report("Singlet", ev, 6, "eV", i)
+    print(f"Singlet {i + 1} wavelength: {EV_NM / ev:.3f} nm")
+    report("Oscillator strength", strength, 6, "", i)
+print(f"{sum(agreed)} of {len(agreed)} values agree with the job's.")

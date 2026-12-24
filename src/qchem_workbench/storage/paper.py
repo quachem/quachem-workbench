@@ -62,6 +62,7 @@ from ..core.spectrum_files import (
 from ..core.spectrum_match import GRID_FROM_CM1, GRID_STEP_CM1, GRID_TO_CM1, predicted_curve
 from ..core.units import HARTREE_TO_EV
 from .annotations import IrAnnotations, UvVisAnnotations
+from .docker_run import docker_run_line
 from .output_files import OutputFileRefused, open_inside, read_listed
 
 MAX_PAPER_BYTES = 200 * 1024 * 1024
@@ -129,7 +130,8 @@ class PaperEntry:
     nmr_files: tuple[tuple[str, str], ...] = ()
     # The PySCF script that runs the same calculation (saved_script/), or None when the
     # workbench cannot write one.
-    script: str | None = None
+    # Its file name and text.
+    script: tuple[str, str] | None = None
 
     @property
     def uv_vis_display(self) -> UvVisDisplay:
@@ -298,7 +300,9 @@ def _job_files(entry: PaperEntry, stem: str) -> Files:
     for suffix, text in entry.nmr_files:
         files[f"{stem}{suffix}"] = lambda text=text: text
     if entry.script is not None:
-        files[f"{stem}-pyscf.py"] = lambda: entry.script
+        folder, slash, _ = stem.rpartition("/")
+        name, script = entry.script
+        files[f"{folder}{slash}{name}"] = lambda: script
     files.update(_ts_files(stem, r))
     return files
 
@@ -525,7 +529,7 @@ def _readme(entries: Sequence[PaperEntry], done: Sequence[PaperEntry],
                                         "animation for any XYZ viewer"),
                 ("-scan.csv", "the relaxed scan's points with their energies relative to the "
                               "lowest converged point"),
-                ("-pyscf.py", "the plain PySCF script that runs the same calculation; its header "
+                (".py", "the plain PySCF script that runs the same calculation; its header "
                               "names the packages it needs"),
                 (".xyz", "the final structure in ångström"))
     for name in sorted(files):
@@ -641,9 +645,12 @@ class ScriptPaperEntry:
 def docker_line(entry: ScriptPaperEntry, script_file: str) -> str:
     """The command that runs the script again in the engine image that ran the job, from the
     folder of the download."""
-    inputs = " -e QCW_SCRIPT_INPUTS=/work/inputs" if entry.inputs else ""
-    return (f'docker run --rm --network none -v "$PWD:/work" -w /work{inputs} '
-            f"--entrypoint python {entry.result.provenance.image.digest} script/{script_file}")
+    p = entry.result.provenance
+    env = {"QCW_SCRIPT_INPUTS": "/work/inputs"} if entry.inputs else {}
+    if p.gpu_mode == "synchronous":  # the launch mode the runner set for this GPU
+        env["CUDA_LAUNCH_BLOCKING"] = "1"
+    return docker_run_line(p.image.digest, f"script/{script_file}", gpu=p.device == "gpu",
+                           workbench_version=p.workbench_version, env=env)
 
 
 def environment_lines(entry: ScriptPaperEntry, script_file: str) -> list[str]:

@@ -4,14 +4,28 @@
 #
 # Job ID: 22222222-2222-4222-8222-222222222222
 # Workbench version: 0.1.0
-# The job ran with: pyscf 2.15.1, geometric 1.1.1, gpu4pyscf-cuda12x 1.9.2
 #
-# Packages: pyscf, geometric.
+# To install the versions the job used (PySCF runs on Linux and macOS, and on Windows under WSL):
+#   pip install pyscf==2.15.1 geometric==1.1.1
+# To run it as the job ran, in the engine image qcw-engine:0.1.0, on a computer that has that
+# image, from this file's folder:
+#   docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/work" -w /work --entrypoint python sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa HCN-ts.py
 #
 # What to know before you compare its numbers with the job's:
 # - The rotational entropy uses the symmetry number 2 (C2v), which the workbench found for the
 #   job's final structure within 0.01 bohr. PySCF looks for symmetry within 1e-5 bohr and can find
 #   less. Change SYMMETRY_NUMBER when you change the molecule.
+# - The script prints the job's value beside each of its own, with the difference. The limits come
+#   from the workbench's tests on small molecules, with the same versions on the same kind of
+#   device. A larger molecule, another version or another device can differ more.
+#
+# Licence: this script is under the Apache License, Version 2.0
+# (https://www.apache.org/licenses/LICENSE-2.0). Copyright 2026 the qchem-workbench authors. You
+# may use and change it; keep this notice.
+# - run_geometric is adapted from kernel in PySCF 2.15.1, pyscf/geomopt/geometric_solver.py
+#   (Apache-2.0, the PySCF developers).
+# - dipole_derivatives and ir_intensities are adapted from pyscf-properties,
+#   pyscf/prop/infrared/rhf.py at commit 4eee5a43 (Apache-2.0, the PySCF developers).
 
 import os
 import tempfile
@@ -41,7 +55,7 @@ def make_scf(atoms):
         atom=atoms, unit="Angstrom",
         charge=0,
         spin=0,  # unpaired electrons
-        basis="def2-TZVP",  # basis set; the workbench's default
+        basis="def2-TZVP",  # basis set; the workbench's default, provisional
         # The basis set defines no effective core potential for these elements.
         verbose=4,  # print each SCF cycle, as the job's log does
         dump_input=False,  # leave this file's own text out of the log
@@ -49,8 +63,8 @@ def make_scf(atoms):
     mf = scf.RHF(mol)  # restricted Hartree-Fock
     # No density fitting: exact Coulomb and exchange integrals, the workbench's choice for this
     # method.
-    mf.conv_tol = 1e-09  # SCF energy convergence, hartree; the workbench's default
-    mf.max_cycle = 100  # most SCF cycles; the workbench's default
+    mf.conv_tol = 1e-09  # SCF energy convergence, hartree; the workbench's default, provisional
+    mf.max_cycle = 100  # most SCF cycles; the workbench's default, provisional
     return mf
 
 
@@ -61,11 +75,13 @@ def to_numpy(x):
 
 # When geomeTRIC takes a structure as converged
 CONVERGENCE = {
-    "convergence_energy": 1e-06,  # energy change, hartree; the workbench's default
-    "convergence_grms": 0.0003,  # RMS gradient, hartree/bohr; the workbench's default
-    "convergence_gmax": 0.00045,  # largest gradient, hartree/bohr; the workbench's default
-    "convergence_drms": 0.0012,  # RMS displacement, angstrom; the workbench's default
-    "convergence_dmax": 0.0018,  # largest displacement, angstrom; the workbench's default
+    "convergence_energy": 1e-06,  # energy change, hartree; the workbench's default, provisional
+    "convergence_grms": 0.0003,  # RMS gradient, hartree/bohr; the workbench's default, provisional
+    # largest gradient, hartree/bohr; the workbench's default, provisional
+    "convergence_gmax": 0.00045,
+    "convergence_drms": 0.0012,  # RMS displacement, angstrom; the workbench's default, provisional
+    # largest displacement, angstrom; the workbench's default, provisional
+    "convergence_dmax": 0.0018,
 }
 
 
@@ -79,7 +95,7 @@ def optimise(atoms):
     """The atoms optimised by geomeTRIC. An SCF that does not converge stops the script."""
     converged, mol = geometric_solver.kernel(
         make_scf(atoms), assert_convergence=True,
-        maxsteps=100,  # most optimisation steps; the workbench's default
+        maxsteps=100,  # most optimisation steps; the workbench's default, provisional
         **CONVERGENCE,
     )
     if not converged:
@@ -87,7 +103,7 @@ def optimise(atoms):
     return atoms_of(mol)
 
 
-SEARCH_STEPS = 100  # most steps of one search; the workbench's default
+SEARCH_STEPS = 100  # most steps of one search; the workbench's default, provisional
 HESSIAN_RESTARTS = 1  # new searches with a new Hessian after a failed one; set in the job
 
 
@@ -144,7 +160,7 @@ def hessian_and_response(mf):
 
 def dipole_derivatives(mf, response):
     """How the dipole moment changes with each nuclear coordinate, indexed [atom, coordinate,
-    dipole component]. From pyscf-properties, infrared/rhf.py (Apache-2.0)."""
+    dipole component]."""
     mol, coefficients, density = mf.mol, mf.mo_coeff, mf.make_rdm1()
     occupied = coefficients[:, mf.mo_occ > 0]
     overlap = mf.get_ovlp()
@@ -175,7 +191,7 @@ def ir_intensities(mf, response, modes):
     return to_km_mol * (along_mode**2).sum(axis=1)
 
 
-IRC_STEPS = 300  # most steps in each direction; the workbench's default
+IRC_STEPS = 300  # most steps in each direction; the workbench's default, provisional
 
 
 def follow_irc(atoms, hessian):
@@ -230,8 +246,8 @@ frequencies = np.asarray(modes["freq_wavenumber"], dtype=float)
 intensities = ir_intensities(mf, response, modes["norm_mode"])
 
 # --- Thermochemistry (rigid rotor, harmonic oscillator) ---
-TEMPERATURE = 298.15  # kelvin; the workbench's default
-PRESSURE = 101325.0  # pascal; the workbench's default
+TEMPERATURE = 298.15  # kelvin; the workbench's default, provisional
+PRESSURE = 101325.0  # pascal; the workbench's default, provisional
 SYMMETRY_NUMBER = 2  # of the point group C2v
 # The imaginary mode of the saddle point is left out.
 real_modes = np.real(modes["freq_au"])
@@ -257,13 +273,48 @@ for direction, coordinates in (("forward", points[0][1]), ("backward", points[-1
     end = optimise([(e, tuple(xyz)) for e, xyz in zip(elements, coordinates.tolist())])
     irc_ends[direction] = run_scf(make_scf(end))
 
+# --- The job's own numbers ---
+# name: (the value the workbench recorded, how far a rerun may differ)
+JOB = {
+    "Total energy": (-76.0, 1e-07),
+    "Frequency": ([
+        -1200.0, 3869.16, 3990.46
+    ], 0.5),
+    "IR intensity": ([
+        79.2, 4.8, 42.5
+    ], 0.1),
+    "Zero-point energy": (0.02, 2e-06),
+    "Enthalpy": (-75.9, 2e-06),
+    "Gibbs energy": (-76.0, 4e-06),
+    "Entropy": (7e-05, 1e-09),
+    "IRC forward end energy": (-76.0, 2e-06),
+    "IRC backward end energy": (-76.0, 2e-06),
+}
+agreed = []
+
+
+def report(name, value, digits, unit, index=None, label=None):
+    """Print a value beside the one the job recorded, and whether they agree."""
+    recorded, tolerance = JOB.get(name, (None, None))
+    if index is not None:
+        label = label or f"{name} {index + 1}"
+        recorded = recorded[index] if recorded and index < len(recorded) else None
+    line = f"{label or name}: {value:.{digits}f} {unit}".rstrip()
+    if recorded is not None:
+        difference = value - recorded
+        agreed.append(bool(abs(difference) <= tolerance))
+        line += f" (job: {recorded:.{digits}f}, difference {difference:+.1e}"
+        line += ")" if agreed[-1] else f", more than {tolerance:g})"
+    print(line)
+
+
 # --- Results ---
 print("\n=== Results ===")
-print(f"Total energy: {energy:.10f} hartree")
-print(f"Dipole moment: {np.linalg.norm(dipole):.5f} debye")
-print(f"HOMO: {homo:.8f} hartree")
+report("Total energy", energy, 10, "hartree")
+report("Dipole moment", np.linalg.norm(dipole), 5, "debye")
+report("HOMO", homo, 8, "hartree")
 if virtual.size:
-    print(f"LUMO: {virtual.min():.8f} hartree")
+    report("LUMO", virtual.min(), 8, "hartree")
 with open("final-structure.xyz", "w", encoding="utf-8") as xyz:
     xyz.write(f"{len(atoms)}\nfinal structure, energy {energy:.10f} hartree\n")
     for element, (x, y, z) in atoms:
@@ -273,17 +324,19 @@ print("Final structure: final-structure.xyz")
 print(f"RMS gradient: {np.sqrt((gradient**2).mean()):.3e} hartree/bohr")
 print(f"Largest gradient: {gradient.max():.3e} hartree/bohr")
 print(f"Imaginary frequencies: {(frequencies < 0).sum()}")
-for i, (frequency, intensity) in enumerate(zip(frequencies, intensities), 1):
-    print(f"Mode {i}: {frequency:.3f} cm-1, IR intensity {intensity:.4f} km/mol")
-print(f"Zero-point energy: {data['ZPE'][0]:.10f} hartree")
-print(f"Enthalpy: {data['H_tot'][0]:.10f} hartree")
-print(f"Gibbs energy: {gibbs:.10f} hartree")
-print(f"Entropy: {entropy:.12f} hartree/K")
+for i, (frequency, intensity) in enumerate(zip(frequencies, intensities)):
+    report("Frequency", frequency, 3, "cm-1", i)
+    report("IR intensity", intensity, 4, "km/mol", i)
+report("Zero-point energy", data["ZPE"][0], 10, "hartree")
+report("Enthalpy", data["H_tot"][0], 10, "hartree")
+report("Gibbs energy", gibbs, 10, "hartree")
+report("Entropy", entropy, 12, "hartree/K")
 for direction, end_energy in irc_ends.items():
-    print(f"IRC {direction} end energy: {end_energy:.10f} hartree")
+    report(f"IRC {direction} end energy", end_energy, 10, "hartree")
 with open("irc-path.xyz", "w", encoding="utf-8") as xyz:
     for point_energy, coordinates in points:
         xyz.write(f"{len(elements)}\nenergy {point_energy:.10f} hartree\n")
         for element, (x, y, z) in zip(elements, coordinates):
             xyz.write(f"{element} {x:.10f} {y:.10f} {z:.10f}\n")
 print("Reaction path: irc-path.xyz")
+print(f"{sum(agreed)} of {len(agreed)} values agree with the job's.")
