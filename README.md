@@ -74,7 +74,7 @@ uv run qcw engine build                              # download the engine image
 
 ### Platforms
 
-The project has verified these steps on Windows 11 with Docker Desktop and an RTX 3070. Continuous integration runs the host tests on Windows, macOS and Linux, and builds the engine images and runs the engine tests that need no GPU on amd64 and arm64 Linux. Nobody has yet followed the steps by hand on Linux or macOS, and a real job on an Apple silicon Mac is listed in docs/evidence/arm64-engine-manual-checks.md and has not run yet.
+The project has verified these steps on Windows 11 with Docker Desktop and an RTX 3070, and on an Apple silicon Mac with Docker Desktop, where a water calculation matched the same calculation on an x86-64 computer (docs/evidence/arm64-engine-manual-checks.md). Continuous integration runs the host tests on Windows and Linux, the project runs them on a Mac before each merge, and continuous integration builds the engine images and runs the engine tests that need no GPU on amd64 and arm64 Linux. Nobody has yet followed the steps by hand on Linux.
 
 ## What works today
 
