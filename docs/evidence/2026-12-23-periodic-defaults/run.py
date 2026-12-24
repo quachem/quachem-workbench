@@ -1,6 +1,7 @@
 """Do ordinary crystals finish at the default settings on a CPU?
 
-    PYTHONPATH=src python docs/evidence/2026-12-23-periodic-defaults/run.py <crystal> <folder> [cpu|gpu]
+    PYTHONPATH=src python docs/evidence/2026-12-23-periodic-defaults/run.py \\
+        <crystal> <folder> [cpu|gpu]
 
 It writes the bundle of a single point whose job input sets nothing but the device, runs it as a
 target would, and prints one JSON line with the time, the peak memory and the energy. The folder
@@ -18,7 +19,12 @@ from pathlib import Path
 
 os.environ.setdefault("QCW_ENVIRONMENT_PATH", sys.prefix)
 
-from qchem_workbench.core.bundle import OUTPUT_DIR, RESULT_FILE, JobBundle  # noqa: E402
+from qchem_workbench.core.bundle import (  # noqa: E402
+    OUTPUT_DIR,
+    RESULT_FILE,
+    JobBundle,
+    runs_in,
+)
 from qchem_workbench.core.ids import new_id  # noqa: E402
 from qchem_workbench.core.periodic import PeriodicRequest, prepare_periodic_job  # noqa: E402
 from qchem_workbench.core.script_result import read_job_result  # noqa: E402
@@ -41,7 +47,7 @@ CRYSTALS = {
 def main(name: str, folder: str, device: str = "cpu") -> int:
     job = prepare_periodic_job(CRYSTALS[name](), PeriodicRequest(device=device))
     bundle = JobBundle(job_id=new_id(), created_at=datetime.now(UTC), molecule=None,
-                       calculation=None, periodic=job, environment=runs_in_from_environment())
+                       calculation=None, periodic=job, **runs_in(runs_in_from_environment()))
     directory = Path(folder) / f"{name}-{bundle.job_id}"
     bundle.write(directory)
     start = time.time()
