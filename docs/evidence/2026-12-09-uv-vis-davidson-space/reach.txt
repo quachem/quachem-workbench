@@ -1,0 +1,32 @@
+benzene-states D6h: reference (eV, f) 5.525(0.000) 6.270(0.000) 7.332(0.593) 7.332(0.593) 7.586(0.000) 7.586(0.000) 7.767(0.000) 7.871(0.000) 7.871(0.000) 7.882(0.008) 8.623(0.006) 8.706(0.000) 8.706(0.000) 8.800(0.000) 9.093(0.000) 9.093(0.000) 9.750(0.000) 9.785(0.000) 9.785(0.000) 9.826(0.000) 9.851(0.000) 9.924(0.000) 9.924(0.000)
+  8 computed, 5 reported, all converged: missing 7.332 eV (f=0.593), 7.332 eV (f=0.593)
+  10 computed, 7 reported, all converged: none missing
+  13 computed, 10 reported, all converged: none missing
+  18 computed, 15 reported, all converged: missing 9.093 eV (f=0.000), 9.093 eV (f=0.000)
+  23 computed, 20 reported, all converged: none missing
+  126 s
+benzene-default D6h: reference (eV, f) 5.511(0.000) 6.199(0.000) 7.175(0.604) 7.175(0.604) 7.777(0.000) 7.777(0.000) 7.941(0.000) 8.027(0.011) 8.047(0.000) 8.047(0.000) 8.507(0.022) 8.743(0.000) 8.743(0.000)
+  13 computed, 10 reported, all converged: none missing
+  322 s
+naphthalene D2h: reference (eV, f) 4.202(0.072) 4.473(0.000) 5.582(0.000) 6.066(1.274) 6.407(0.165) 6.409(0.000) 6.418(0.000) 6.679(0.000) 6.690(0.000) 6.719(0.000) 6.921(0.000) 7.151(0.000) 7.267(0.000) 7.296(0.000) 7.667(0.000) 7.711(0.005) 7.735(0.002) 7.745(0.000)
+  6 computed, 3 reported, all converged: missing 6.409 eV (f=0.000)
+  8 computed, 5 reported, all converged: missing 6.679 eV (f=0.000)
+  10 computed, 7 reported, all converged: missing 6.679 eV (f=0.000), 6.690 eV (f=0.000)
+  13 computed, 10 reported, all converged: none missing
+  18 computed, 15 reported, all converged: none missing
+  216 s
+benzene-distorted by 0.005 A: reference (eV, f) 5.541(0.000) 6.285(0.000) 7.345(0.591) 7.354(0.596) 7.565(0.000) 7.590(0.000) 7.751(0.000) 7.865(0.003) 7.888(0.003) 7.897(0.003) 8.619(0.006) 8.702(0.000) 8.704(0.000)
+  8 computed, 5 reported, all converged: none missing
+  13 computed, 10 reported, all converged: none missing
+  91 s
+benzene-distorted by 0.05 A: reference (eV, f) 5.716(0.001) 6.381(0.034) 7.293(0.006) 7.349(0.002) 7.467(0.540) 7.584(0.526) 7.617(0.034) 7.746(0.016) 7.907(0.011) 8.263(0.001) 8.450(0.002) 8.626(0.002) 8.712(0.002)
+  8 computed, 5 reported, all converged: none missing
+  13 computed, 10 reported, all converged: none missing
+  37 s
+phenylethanol C1: reference (eV, f) 5.380(0.001) 6.009(0.044) 6.404(0.021) 6.428(0.023) 6.953(0.047) 7.121(0.476) 7.128(0.643) 7.308(0.001) 7.384(0.001) 7.504(0.004) 7.537(0.001) 7.625(0.003) 7.735(0.000) 7.782(0.001) 7.816(0.004) 8.240(0.015) 8.271(0.003) 8.320(0.001)
+  6 computed, 3 reported, all converged: none missing
+  8 computed, 5 reported, all converged: none missing
+  10 computed, 7 reported, all converged: none missing
+  13 computed, 10 reported, all converged: none missing
+  18 computed, 15 reported, all converged: none missing
+  261 s

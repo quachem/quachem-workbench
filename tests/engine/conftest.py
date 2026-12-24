@@ -93,6 +93,12 @@ NEEDS_PYSCF_2_15 = {
         "test_an_opt_job_with_a_uv_vis_step_writes_states_at_its_optimised_structure",
         "test_each_template_gives_the_preset_jobs_energy_for_water[uv-vis]",
         "test_a_saved_uv_vis_step_gives_the_jobs_states",
+        "test_a_script_of_a_job_that_retried_its_states_gives_the_jobs_states",
+        "test_a_step_that_does_not_converge_in_6_iterations_converges_when_retried_with_18",
+        "test_a_step_that_needs_more_roots_converges_on_the_second_retry_and_reports_five",
+        "test_the_first_singlet_has_the_label_quest_gives_it",
+        "test_the_step_labels_each_state_only_when_a_validation_job_asks",
+        "test_labelling_the_states_leaves_their_energies_and_strengths_unchanged",
     },
     "The NMR step needs PySCF 2.15 and pyscf-properties, which only the image installs": {
         "test_methane_shieldings_in_def2_svp_match_the_probe",

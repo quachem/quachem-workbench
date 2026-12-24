@@ -499,6 +499,12 @@ def test_the_script_sets_the_solver_space_of_the_package_that_solves(water, devi
     assert f"from {module}.tdscf import _lr_eig" in text.splitlines()
 
 
+def test_a_script_of_an_old_gpu_job_says_its_states_can_differ(water):
+    text = words(saved(water, method="hf", device="gpu", uv_vis={}))
+    assert "workbench version before 0.9.0, whose solver could leave out states" in text
+    assert "before 0.9.0" not in words(saved(water, method="hf", uv_vis={}))
+
+
 def retry(max_cycle, computed, unconverged, spin="singlet") -> ExcitedStatesRetry:
     return ExcitedStatesRetry(spin=spin, max_cycle=max_cycle, states_computed=computed,
                               unconverged_states=unconverged, converged=unconverged == 0)

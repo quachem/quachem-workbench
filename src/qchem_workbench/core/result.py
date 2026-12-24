@@ -427,6 +427,11 @@ class ExcitedStates(BaseModel):
     # The extra runs after a reported state did not converge, in order; () when the first run
     # converged. Left out of result.json when empty, so such results keep their earlier form.
     retries: tuple[ExcitedStatesRetry, ...] = Field(default=(), exclude_if=lambda v: not v)
+    solver_states: int | None = Field(
+        default=None, ge=1, exclude_if=lambda v: v is None, description="The approximate states "
+        "the solver followed in each iteration (core/uvvis.py, davidson_space_inc). Absent from "
+        "results made before version 0.9.0, whose GPU solver followed only the states computed "
+        "and could miss some.")
 
 
 class TsSearch(BaseModel):

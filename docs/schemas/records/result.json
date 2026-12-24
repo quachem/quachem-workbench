@@ -514,6 +514,20 @@
           ],
           "description": "None: gas phase."
         },
+        "solver_states": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The approximate states the solver followed in each iteration (core/uvvis.py, davidson_space_inc). Absent from results made before version 0.9.0, whose GPU solver followed only the states computed and could miss some.",
+          "title": "Solver States"
+        },
         "states": {
           "items": {
             "$ref": "#/$defs/ExcitedState"

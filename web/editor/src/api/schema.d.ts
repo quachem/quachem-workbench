@@ -3600,6 +3600,11 @@ export interface components {
             retries: components["schemas"]["ExcitedStatesRetry"][];
             /** @description None: gas phase. */
             solvation: components["schemas"]["Solvation"] | null;
+            /**
+             * Solver States
+             * @description The approximate states the solver followed in each iteration (core/uvvis.py, davidson_space_inc). Absent from results made before version 0.9.0, whose GPU solver followed only the states computed and could miss some.
+             */
+            solver_states?: number | null;
             /** States */
             states: components["schemas"]["ExcitedState"][];
             /**

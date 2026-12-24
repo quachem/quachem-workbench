@@ -187,6 +187,12 @@ def test_a_stable_reference_reports_the_states_of_each_spin(monkeypatch, water):
     assert [s.spin for s in block.states] == ["singlet"] * 5 + ["triplet"] * 5
 
 
+def test_the_block_records_the_states_the_solver_followed(monkeypatch, water):
+    excited = _fake_step(monkeypatch, lambda n: [True] * n)
+    block = excited.excited_states(water, _step(states=10), "cpu", "cpu", None, None, None)
+    assert (block.states_computed, block.solver_states) == (13, 26)
+
+
 class _GpuPcm:
     """GPU4PySCF 1.9.2's PCM: eps stays None after the solvent is named, and get_eps() returns
     eps when it is set and otherwise the static constant from the solvent table."""

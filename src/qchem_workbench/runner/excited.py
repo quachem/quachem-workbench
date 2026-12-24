@@ -593,7 +593,7 @@ def excited_states(molecule: Molecule, step: dict[str, ResolvedSetting], device:
             unconverged_extra_states=sum(not c for c in extra_converged),
             ground_state_energy_hartree=ground, molecule_hash=molecule.content_hash,
             device=device, device_reason=choice_reason, gpu=gpu, gpu_mode=gpu_mode,
-            retries=tuple(retries))
+            retries=tuple(retries), solver_states=davidson_space_inc(computed))
 
     n_bad = _unconverged(reported)
     if n_bad:

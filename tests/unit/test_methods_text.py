@@ -549,6 +549,26 @@ def test_a_step_that_was_not_retried_has_no_retry_note(uv_result_cam):
     assert not [w for w in uv_vis_warnings(uv_result_cam) if "ran them again" in w]
 
 
+def test_a_gpu_spectrum_made_before_the_solver_fix_says_that_states_may_be_missing(water):
+    from conftest import build_uv_result
+
+    old = build_uv_result(water, device="gpu")
+    assert ("This spectrum was computed on a GPU by a workbench version before 0.9.0, whose "
+            "solver could leave out states, bright ones included. We have seen this only in "
+            "symmetric molecules, such as benzene. Run the job again to check the spectrum."
+            ) in uv_vis_warnings(old)
+
+
+def test_a_cpu_spectrum_and_a_gpu_spectrum_made_after_the_fix_have_no_such_note(water):
+    from conftest import build_uv_result
+
+    gpu = build_uv_result(water, device="gpu")
+    fixed = gpu.model_copy(update={"excited_states": gpu.excited_states.model_copy(
+        update={"solver_states": 26})})
+    for result in (build_uv_result(water, device="cpu"), fixed):
+        assert not [w for w in uv_vis_warnings(result) if "leave out states" in w]
+
+
 # A script job's methods sentence ---------------------------------------------------------------
 
 def test_a_script_jobs_methods_sentence_names_the_script_its_hash_and_the_engine_image():

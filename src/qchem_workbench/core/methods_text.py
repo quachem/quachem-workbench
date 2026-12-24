@@ -308,6 +308,23 @@ def retry_notes(result: Result) -> list[str]:
     return notes
 
 
+GPU_STATES_MAY_BE_MISSING = (
+    "This spectrum was computed on a GPU by a workbench version before 0.9.0, whose solver could "
+    "leave out states, bright ones included. We have seen this only in symmetric molecules, such "
+    "as benzene. Run the job again to check the spectrum.")
+
+
+def missing_states_note(result: Result) -> list[str]:
+    """The note for a GPU spectrum made before the solver setting of davidson_space_inc, which
+    the block records as solver_states (docs/decisions.md, "UV-Vis step: the Davidson
+    solve")."""
+    block = result.excited_states
+    if (block is None or block.device != "gpu" or block.solver_states is not None
+            or is_stub(result)):
+        return []
+    return [GPU_STATES_MAY_BE_MISSING]
+
+
 NO_IMAGINARY_AT_GUESS = (
     "The starting structure had no imaginary frequency, so it was not near a saddle point, and "
     "the search climbed along the lowest mode. Check that the result is the transition state "
@@ -349,7 +366,8 @@ def uv_vis_warnings(result: Result) -> list[str]:
     if block is None:
         return []
     method = UV_VIS_METHODS[block.method]
-    out = [f"State {st.index} ({st.wavelength_nm:.0f} nm) has little overlap between the "
+    out = missing_states_note(result)
+    out += [f"State {st.index} ({st.wavelength_nm:.0f} nm) has little overlap between the "
            f"orbitals it moves an electron between (Λ = {st.overlap_lambda:.2f}), which suggests "
            f"charge-transfer character. {method.display} underestimates the energy of such "
            "states; CAM-B3LYP is more reliable for them."

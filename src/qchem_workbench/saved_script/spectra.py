@@ -3,6 +3,7 @@ shieldings, as runner/nmr.py does."""
 
 from ..core.basis import display_name
 from ..core.methods import BASIS_DISPLAY, NMR_METHODS, UV_VIS_METHODS
+from ..core.methods_text import missing_states_note
 from ..core.molecule import Molecule
 from ..core.result import ExcitedStates, Result
 from ..core.setting import ResolvedSetting
@@ -119,6 +120,10 @@ def write_uv_vis(script: Script, molecule: Molecule, result: Result) -> None:
     script.note("The workbench also stops a UV-Vis step whose ground state is unstable, and "
                 "found no instability in this job. The script leaves that check out, with the "
                 "charge-transfer diagnostic and the broadened spectrum.")
+    if missing_states_note(result):
+        script.note("The job ran on a GPU with a workbench version before 0.9.0, whose solver "
+                    "could leave out states. The script does not leave them out, so its states "
+                    "can differ from the job's.")
     if step["approximation"].value != "tda":
         script.note("The solver's trial vectors can become linearly dependent, and PySCF then "
                     "loses states. The workbench checks for this and carries on without them. The "
