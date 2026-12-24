@@ -461,6 +461,36 @@ def test_gpu_jobs_never_share_a_gpu_and_never_exceed_the_free_gpus():
                                if s.job_id not in gpu_jobs), key
 
 
+
+def test_a_shared_gpu_never_runs_more_jobs_than_its_target_allows():
+    from collections import Counter
+    from datetime import UTC, datetime
+
+    from qchem_workbench.jobs.scheduler import Candidate, TargetView, plan
+    from qchem_workbench.jobs.targets import TargetConfig
+
+    now = datetime(2026, 11, 24, 19, 0, tzinfo=UTC)
+    devices = ("0", "1")
+    for per_gpu in (1, 2, 3):
+        for load0 in range(per_gpu + 1):
+            for load1 in range(per_gpu + 1):
+                for queued in range(0, 8):
+                    loads = {"0": load0, "1": load1}
+                    candidates = [Candidate(job_id=f"j{i}", target="local", priority=0,
+                                            position=float(i), created_at=now, wants_gpu=True)
+                                  for i in range(queued)]
+                    targets = {"local": TargetView(
+                        config=TargetConfig(name="local", max_concurrent=16,
+                                            jobs_per_gpu=per_gpu),
+                        running=load0 + load1, gpu_devices=devices, gpu_jobs=loads,
+                        gpus_in_use=frozenset(d for d in devices if loads[d] >= per_gpu))}
+                    starts = plan(now, candidates, targets, {}).starts
+                    total = Counter(loads) + Counter(s.gpu_device for s in starts)
+                    key = (per_gpu, load0, load1, queued)
+                    assert all(total[d] <= per_gpu for d in devices), key
+                    assert len(starts) == min(queued, 2 * per_gpu - load0 - load1), key
+
+
 def _state_event(seq, state):
     from datetime import UTC, datetime
 
@@ -1739,6 +1769,7 @@ def test_on_windows_no_child_process_of_the_service_opens_a_console_window():
                      ("runner/script.py", "_start_and_wait"),
                      ("service/autostart.py", "apply_plan"),
                      ("service/inhibit.py", "_set_active"),
+                     ("validation/batch.py", "run_on_host"),
                      ("validation/jobs.py", "run_command"),
                      ("validation/service.py", "_run")}
     assert set(_WINDOW_ALLOWED) <= sites
@@ -2206,3 +2237,33 @@ def test_a_conformer_average_never_weights_a_conformer_twice():
     avg = average_candidate("butanol", two_conformers(0.1, same_structure=True), TMS_BOTH, GROUPS)
     assert sum(r.weight or 0 for r in avg.conformers) == pytest.approx(1.0)
     assert sum(1 for r in avg.conformers if r.weight) == 1
+
+
+def test_a_saved_script_never_names_the_target_the_actor_or_a_path(water):
+    import re
+
+    from conftest import make_provenance
+
+    from qchem_workbench.core.bundle import EngineEnvironment, EngineImage
+    from qchem_workbench.core.result import Result
+    from qchem_workbench.saved_script import save_as_script
+
+    digest = "sha256:" + "a" * 64
+    places = [{"image": EngineImage(reference="/project/private/engine.sif", digest=digest)},
+              {"image": EngineImage(reference="registry.private/engine:1", digest=digest)},
+              {"image": None, "environment": EngineEnvironment(
+                  modules=("private/1.0",), path="/home/private/venv",
+                  python="/home/private/venv/bin/python",
+                  packages={"pyscf": "2.15.1+private"})}]
+    for place in places:
+        for device in ("cpu", "gpu"):
+            for method in METHODS:
+                record = make_provenance(water, task=Task.SINGLE_POINT, method=method).model_copy(
+                    update={"target": "private-cluster", "actor": "private-agent", "ecp": {},
+                            "device": device, "engine_versions": {"pyscf": "2.15.1+private"},
+                            **place})
+                result = Result(result_id="r", job_id="j", status="completed", energy_hartree=-1.0,
+                                final_molecule=water, scf_converged=True, provenance=record)
+                text = save_as_script("water", water, result).text
+                assert "private" not in text
+                assert not re.search(r"[A-Za-z]:\\\\|/(?:home|project|scratch|users)/", text, re.I)

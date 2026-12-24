@@ -12,6 +12,10 @@ The method and basis set are examples: change them to the ones your work needs. 
 should already be optimised. The workbench's preset UV-Vis job adds checks this script leaves
 out, such as the convergence of every state and the overlap diagnostic that flags
 charge-transfer states, and it draws the broadened spectrum.
+
+If you change the script to run on a GPU, set gpu4pyscf.tdscf._lr_eig.MAX_SPACE_INC to 20 or to
+twice STATES, whichever is larger, before td.kernel(). GPU4PySCF from version 1.7.0 can otherwise
+miss states, such as benzene's bright pair.
 """
 
 from pyscf import dft, gto

@@ -234,6 +234,18 @@
       "title": "Schema",
       "type": "string"
     },
+    "script_refusal": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Script Refusal"
+    },
     "summary": {
       "additionalProperties": true,
       "title": "Summary",

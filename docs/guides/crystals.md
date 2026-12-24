@@ -64,4 +64,4 @@ A Gaussian basis suits molecular crystals, insulators, semiconductors and slabs,
 
 The engine tests ran on the CPU with small cells and basis sets: silicon's energy and gap against a direct PySCF call and an earlier probe, forces and stress against finite differences, a metal with and without smearing, silicon relaxed in its cell and with one atom fixed, a band path with an HSE06 gap, and a boron nitride layer (`tests/engine/test_engine_periodic_*.py`). None of this compares results with experiment.
 
-Time: silicon on a 3 × 3 × 3 k-mesh took 208 s for the energy, forces and stress on 8 CPU threads. Scaled linearly, one step on the default 7 × 7 × 7 mesh takes about 44 minutes. That is an estimate. Lower `kpoint_density` for a first look.
+Time: silicon on a 3 × 3 × 3 k-mesh took 208 s for the energy, forces and stress on 8 CPU threads, before the workbench lowered silicon's cutoff and halved the k-points. Nobody has timed the default settings since. `qcw periodic check` gives a rough time for each SCF. Lower `kpoint_density` for a first look.

@@ -27,4 +27,4 @@ cupy cache files: 1
 exit: 0
 == output folder on the host after the runs
 total 1
--rw-r--r-- 1 djgra 197609 1 Dec  8 11:09 x
+-rw-r--r-- 1 <user> 197609 1 Dec  8 11:09 x

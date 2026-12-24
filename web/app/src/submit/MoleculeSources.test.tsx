@@ -173,6 +173,8 @@ describe("structure files", () => {
     const input = await screen.findByLabelText(/Read a structure file/);
     await user.upload(input, file("a.mol2", "data_x"));
     expect((await screen.findByRole("alert")).textContent).toBe("a.mol2: the workbench reads XYZ, MOL, SDF, PDB, mmCIF, CIF, POSCAR and extended XYZ files.");
+    await user.upload(input, file("1L2Y.system.json", "{}"));
+    expect((await screen.findByRole("alert")).textContent).toBe("1L2Y.system.json belongs to a QM/MM job. Choose Protein (QM/MM) at the top of the form, then QM/MM, and add it there.");
     await user.upload(input, file("big.sdf", "x".repeat(1_000_001)));
     expect((await screen.findByRole("alert")).textContent).toBe("big.sdf is larger than 1 MB, more than a structure file needs.");
     expect(spy).not.toHaveBeenCalled();

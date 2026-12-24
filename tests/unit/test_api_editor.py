@@ -508,3 +508,27 @@ def test_checks_skip_standard_residues():
     # each of their atoms lacks bonds.
     assert {a for p in problems for a in p.atoms} <= {12, 13, 14, 17}
     assert problems and all(p.atoms for p in problems)
+
+
+def test_a_sketched_ligand_is_added_with_a_logged_ligand_line(api_env):
+    from rdkit import Chem
+    from rdkit.Chem import AllChem
+
+    mol = Chem.MolFromSmiles("CO")
+    AllChem.Compute2DCoords(mol)
+    state = open_water(api_env)
+    r = api_env.client.post(f"/api/v1/editor/sessions/{state['session_id']}/ligand",
+                            json={"molfile": Chem.MolToMolBlock(mol)}, headers=api_env.auth())
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert (body["ok"], body["line"]) == (True, "ligand CO")
+    [s] = body["state"]["structures"]
+    assert len(s["elements"]) == 9 and s["groups"] == {"ligand": [3, 4, 5, 6, 7, 8]}
+
+
+def test_a_sketch_rdkit_cannot_read_is_refused_with_422(api_env):
+    state = open_water(api_env)
+    r = api_env.client.post(f"/api/v1/editor/sessions/{state['session_id']}/ligand",
+                            json={"molfile": "not a molfile"}, headers=api_env.auth())
+    assert (r.status_code, r.json()["detail"]) == (
+        422, "RDKit cannot read the sketch; draw the molecule again")

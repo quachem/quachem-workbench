@@ -34,6 +34,9 @@ class Residue(BaseModel):
     insertion: str = Field(default="", max_length=1)
     hetero: bool = False
     secondary: Secondary = "none"
+    # The total formal charge of a residue that no template describes, such as a ligand added
+    # from SMILES; None leaves the charge to the templates (core/protein.py).
+    formal_charge: int | None = Field(default=None, ge=-20, le=20)
 
     def label(self) -> str:
         return f"{self.name} {self.chain}{self.number}{self.insertion}"

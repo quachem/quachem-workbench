@@ -121,3 +121,56 @@ def test_multiplicity_sets_the_spin_and_warns_on_parity():
 
 def test_system_fixture_is_a_protein_system():
     ProteinSystem.model_validate_json(SYSTEM.read_text(encoding="utf-8"))
+
+
+def _opened(path):
+    result = read_file(path.name, path.read_text(encoding="utf-8"))
+    return Session(default_registry(), scene_state(result.structures, result.systems))
+
+
+# A PDB entry (Trp-cage) and a prepared QM/MM system, with a residue of each that has a side chain.
+PROTEINS = [(ROOT / "protein" / "1l2y.pdb", 9), (SYSTEM, 2),
+            (ROOT / "protein" / "asp-dipeptide-water.system.json", 2)]
+
+
+@pytest.mark.parametrize(("path", "residue"), PROTEINS, ids=lambda v: getattr(v, "stem", v))
+def test_the_help_and_guide_examples_of_qmregion_run_on_a_pdb_entry_and_on_prepared_systems(
+        path, residue):
+    import re
+
+    help_example = default_registry().get("qmregion").example
+    guide = (Path(__file__).parents[3] / "docs/guides/qmmm.md").read_text(encoding="utf-8")
+    examples = [help_example, *re.findall(r"`(qmregion [^`]+)`", guide)]
+    assert len(examples) == 3
+    for example in examples:
+        line = example.replace("resi 57", f"resi {residue}")
+        assert line != example
+        out = _opened(path).run(line)
+        assert out.ok, f"{line}: {out.error}"
+
+
+@pytest.mark.parametrize(("path", "residue"), PROTEINS, ids=lambda v: getattr(v, "stem", v))
+def test_a_region_that_cuts_peptide_bonds_is_refused_with_the_command_that_works(path, residue):
+    session = _opened(path)
+    out = session.run(f"qmregion resi {residue}")
+    assert not out.ok
+    [last] = [line for line in out.error.splitlines() if "work: type qmregion" in line]
+    command = last.split("work: type ")[1]
+    assert command == f"qmregion resi {residue} and chain A and sidechain"
+    assert session.run(command).ok
+
+
+def test_the_suggested_region_leaves_out_prolines_and_keeps_the_other_neighbours():
+    session = _opened(PROTEINS[0][0])
+    out = session.run("qmregion resi 10-14")  # GLY GLY PRO SER SER
+    command = out.error.splitlines()[-1].split("work: type ")[1]
+    assert command == "qmregion resi 10-11+13-14 and chain A and sidechain"
+    assert session.run(command).ok
+
+
+def test_the_cluster_model_says_that_jobs_do_not_hold_its_fixed_atoms():
+    session = _opened(PROTEINS[0][0])
+    assert session.run("qmregion resi 9 and sidechain").ok
+    out = session.run("cluster")
+    assert out.message.endswith("Jobs do not hold that group still yet, so an optimisation "
+                                "moves every atom")

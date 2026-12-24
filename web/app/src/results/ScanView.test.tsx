@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { relativeEnergies } from "./ScanView";
 
@@ -11,5 +13,15 @@ describe("the scan's energies", () => {
     expect(out[0]).toBe(0);
     expect(out[1]).toBeNull();
     expect(out[2]).toBeCloseTo(26.25499639479, 9);
+  });
+});
+
+describe("the scan and IRC charts", () => {
+  // Read from the source, because both charts draw the same corner and neither is exported.
+  it.each(["ScanView.tsx", "TsView.tsx"])("%s writes the unit above the plot, clear of the top tick's label", (file) => {
+    const source = readFileSync(join(process.cwd(), "src/results", file), "utf8");
+    const top = Number(/PAD = \{[^}]*top: (\d+)/.exec(source)![1]);
+    const unit = Number(/y=\{(\d+)\} className="[^"]*">kJ\/mol</.exec(source)![1]);
+    expect(top + 4 - unit).toBeGreaterThan(12); // the tick's baseline is 4 below the plot's top; the text is 11 px high
   });
 });

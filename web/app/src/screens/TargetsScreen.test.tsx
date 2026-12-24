@@ -102,10 +102,10 @@ describe("a target's GPU memory per job", () => {
     fireEvent.change(field, { target: { value: "3" } });
     fireEvent.click(within(form).getByRole("button", { name: "Save target local" }));
     await within(form).findByText("Saved.");
-    expect(patch).toHaveBeenLastCalledWith("local", { max_concurrent: 1, run_windows: [], gpu_memory_gb: 3 });
+    expect(patch).toHaveBeenLastCalledWith("local", { max_concurrent: 1, run_windows: [], jobs_per_gpu: 1, gpu_memory_gb: 3 });
     fireEvent.change(field, { target: { value: "" } });
     fireEvent.click(within(form).getByRole("button", { name: "Save target local" }));
-    await vi.waitFor(() => expect(patch).toHaveBeenLastCalledWith("local", { max_concurrent: 1, run_windows: [], clear: ["gpu_memory_gb"] }));
+    await vi.waitFor(() => expect(patch).toHaveBeenLastCalledWith("local", { max_concurrent: 1, run_windows: [], jobs_per_gpu: 1, clear: ["gpu_memory_gb"] }));
   });
 
   it("refuses a share below a quarter of a GB", async () => {

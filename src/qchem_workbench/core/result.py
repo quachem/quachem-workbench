@@ -275,6 +275,10 @@ class Provenance(BaseModel):
 
     workbench_version: str
     engine_versions: dict[str, str]
+    # The commit of each engine package installed from a repository, which its version does not
+    # identify (core/engine_commits.py); "unknown" when none can be read. {}: the result predates
+    # the record.
+    engine_commits: dict[str, str] = Field(default_factory=dict)
     # Where the job ran: the engine image, or the host's own environment (runtime "cluster");
     # exactly one is set.
     image: EngineImage | None = None
@@ -373,6 +377,12 @@ class ExcitedState(BaseModel):
                                            "strongest first.")
     overlap_lambda: float | None = Field(default=None, ge=0, le=1)
     converged: bool
+    symmetry: str | None = Field(
+        default=None, description="The irreducible representation, for example \"B1u\", in "
+        "the axis convention of Mulliken (J. Chem. Phys. 23, 1997 (1955)), which fixes the axes "
+        "from the structure. Set only by a validation job "
+        "(validation_symmetry in [calculation.uv_vis]); None otherwise and for a state whose "
+        "orbitals have no single label.")
 
 
 class Solvation(BaseModel):
@@ -383,6 +393,20 @@ class Solvation(BaseModel):
     epsilon: float
     epsilon_optical: float
     equilibrium: Literal["non-equilibrium"]
+
+
+class ExcitedStatesRetry(BaseModel):
+    """One more run of a spin's excited states after a reported state did not converge
+    (runner/excited.py; docs/decisions.md, "Retrying unconverged excited states")."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    spin: Literal["singlet", "triplet"]
+    max_cycle: int = Field(ge=1, description="The Davidson iterations this run allowed.")
+    states_computed: int = Field(ge=1, description="The roots this run computed.")
+    unconverged_states: int = Field(ge=0, description=(
+        "Reported states that still did not converge in this run."))
+    converged: bool = Field(description="True when every reported state converged.")
 
 
 class ExcitedStates(BaseModel):
@@ -405,6 +429,14 @@ class ExcitedStates(BaseModel):
     device_reason: str
     gpu: GpuInfo | None
     gpu_mode: Literal["normal", "synchronous"] | None
+    # The extra runs after a reported state did not converge, in order; () when the first run
+    # converged. Left out of result.json when empty, so such results keep their earlier form.
+    retries: tuple[ExcitedStatesRetry, ...] = Field(default=(), exclude_if=lambda v: not v)
+    solver_states: int | None = Field(
+        default=None, ge=1, exclude_if=lambda v: v is None, description="The approximate states "
+        "the solver followed in each iteration (core/uvvis.py, davidson_space_inc). Absent from "
+        "results made before version 0.9.0, whose GPU solver followed only the states computed "
+        "and could miss some.")
 
 
 class TsSearch(BaseModel):

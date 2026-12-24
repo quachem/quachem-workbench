@@ -6,8 +6,16 @@ has a data folder of its own (``validation-runs/service-home`` by default), so a
 projects, settings and approvals are never touched. ``ServiceSession`` starts that service when
 none answers in the folder, sets the engine image and turns desktop notifications off through
 ``qcw settings set``, and stops the service again at the end, also after a failure or Ctrl+C.
-A service that already answered in the folder is used as it is found, apart from those two
+It also sets the service's local target to run ``parallel`` jobs at once, with that many
+jobs per GPU and the CPUs shared among them (``qcw targets set``), so ``run --parallel N`` runs
+N jobs at once and ``--parallel 1`` one job at a time with every CPU and a GPU of its own. A
+service that already answered in the folder is used as it is found, apart from those
 settings, and is left running.
+
+With ``target`` (``run --target NAME``) the jobs go to a target already configured in the
+folder, such as a Slurm cluster, and the session changes nothing about it: the target's own
+limit on jobs at once, its polling and its approval rules apply, and its results are copied
+back as for any job. The session only checks that the target exists.
 """
 
 import json
@@ -37,14 +45,16 @@ def _run(args: list[str], env: dict) -> subprocess.CompletedProcess:
 class ServiceSession:
     """Use a workbench service with its own data folder for the length of a ``with`` block."""
 
-    def __init__(self, home: Path, image: str, demo: bool = False,
+    def __init__(self, home: Path, image: str, demo: bool = False, parallel: int = 1,
                  command: Callable[[list[str], dict], subprocess.CompletedProcess] = _run,
-                 log: Callable[[str], None] = print):
+                 log: Callable[[str], None] = print, target: str = "local"):
         self.home = Path(home).resolve()
         self.image = image
         self.demo = demo
+        self.parallel = parallel
         self.command = command
         self.log = log
+        self.target = target
         # True once this session started the service, which makes it the session's to stop.
         self.started = False
 
@@ -86,9 +96,24 @@ class ServiceSession:
             self._qcw("service", "start", *(["--demo"] if self.demo else []), autostart=True)
         try:
             self._qcw("settings", "set", "--engine-image", self.image, "--desktop", "off")
+            if self.target != "local":
+                self._check_target()
+            elif not self.demo:  # the demonstration target already runs several stub jobs
+                self._qcw("targets", "set", "local", "--max-concurrent", str(self.parallel),
+                          "--jobs-per-gpu", str(self.parallel), "--all-cpus")
         except BaseException:
             self.stop()
             raise
+
+    def _check_target(self) -> None:
+        """The named target must be configured in the folder; it is used as it is."""
+        try:
+            config = self._qcw("targets", "show", self.target)["target"]["config"]
+        except (ServiceError, KeyError, TypeError) as exc:
+            raise ServiceError(f"the target {self.target!r} cannot be used: it must be "
+                               f"configured in {self.home} first ({exc})") from exc
+        self.log(f"sending the jobs to target {self.target} ({config.get('kind')}, at most "
+                 f"{config.get('max_concurrent')} jobs at once there)")
 
     def stop(self) -> None:
         """Stop the service this session started. A service it only found is left running."""

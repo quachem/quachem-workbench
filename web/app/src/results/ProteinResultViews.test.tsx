@@ -3,7 +3,7 @@
 // never compares different environments.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from "@tanstack/react-router";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { MockWorkbench } from "../api/mock/mockApi";
 import { METAL_NOTE, standInSystem } from "../api/mock/protein";
@@ -90,6 +90,35 @@ describe("the New job form for proteins", () => {
     expect((screen.getByRole("button", { name: "Submit" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(screen.getByLabelText("Setup files"), { target: { files: [file("cb.qmmm.json", setup([2, 3, 4, 5]))] } });
     await waitFor(() => expect((screen.getByRole("button", { name: "Submit" }) as HTMLButtonElement).disabled).toBe(false));
+  });
+
+  it("opens the system in the 3D editor and submits the job with the quantum region chosen there", async () => {
+    const { mock } = clocked();
+    const submit = vi.spyOn(mock, "submit");
+    const opened = vi.spyOn(mock, "openEditorSession").mockResolvedValue({ session_id: "editor-session-1", revision: 0, structures: [],
+      active: 0, selection: [], can_undo: false, can_redo: false, log_lines: 0 });
+    form(mock);
+    fireEvent.click(await screen.findByRole("radio", { name: "QM/MM" }));
+    const choose = screen.getByRole("button", { name: "Choose the quantum region in the 3D editor" }) as HTMLButtonElement;
+    expect(choose.disabled).toBe(true);
+    const system = standInSystem(null);
+    fireEvent.change(screen.getByLabelText("Protein system file"), { target: { files: [file("ala.system.json", system)] } });
+    await waitFor(() => expect(choose.disabled).toBe(false));
+    fireEvent.click(choose);
+    expect(opened).toHaveBeenCalledWith({ file: { name: "ala.system.json", text: JSON.stringify(system) } });
+    const frame = await screen.findByTitle("3D editor") as HTMLIFrameElement;
+    const say = (data: unknown) => act(() => { window.dispatchEvent(new MessageEvent("message", { origin: location.origin, source: frame.contentWindow, data })); });
+    say({ type: "qcw:editor-session", session_id: "editor-session-1" });
+    fireEvent.click(screen.getByRole("button", { name: "Use this quantum region" }));
+    say({ type: "qcw:editor-use-qmmm", setup: JSON.stringify(setup([2, 3, 4, 5])) });
+    expect(await screen.findByText(/^ala-region-1\.qmmm\.json: the setup can run/)).toBeTruthy();
+    const target = screen.getByRole("button", { name: "Submit" }) as HTMLButtonElement;
+    await waitFor(() => expect(target.disabled).toBe(false));
+    fireEvent.click(target);
+    await waitFor(() => expect(submit).toHaveBeenCalled());
+    const body = submit.mock.calls[0]![0];
+    expect(body.input_toml).toContain('setup = ["ala-region-1.qmmm.json"]\nsystem = "ala.system.json"\n');
+    expect(JSON.parse(atob(body.script_files!["ala-region-1.qmmm.json"]!))).toEqual(setup([2, 3, 4, 5]));
   });
 
   it("shows the QM/MM defaults as provisional", async () => {

@@ -44,9 +44,11 @@ export function mockUnvalidated(q: UnvalidatedQuery): UnvalidatedCapability[] {
   if ([...(q.atomCounts ?? [])].some((n) => n > LARGEST_VALIDATED_ATOMS)) {
     found.push(flag("size:large", `Molecules of more than ${LARGEST_VALIDATED_ATOMS} atoms`, true));
   }
-  if (q.task === "freq" || q.task === "opt-freq") {
+  if (q.task === "freq" || q.task === "opt-freq" || q.task === "ts") {
     found.push(flag("property:thermochemistry", "Thermochemistry"), flag("property:ir-intensities", "IR intensities", true));
   }
+  if (q.task === "ts") found.push(flag("job-type:transition-state", "Transition-state searches", true));
+  if (q.task === "scan") found.push(flag("job-type:relaxed-scan", "Relaxed scans", true));
   if (q.uvVis) {
     found.push(flag("spectrum:uv-vis", "UV-Vis spectra", true));
     if (q.solvent) found.push(flag("solvent:pcm", "Solvent models", true));

@@ -1,0 +1,150 @@
+# The job "water" of Quachem Workbench as a PySCF script.
+#
+# It runs the same calculation as the job: a single point with HF/def2-TZVP and an NMR step with
+# B3LYP/pcSseg-1.
+#
+# Job ID: 22222222-2222-4222-8222-222222222222
+# Workbench version: 0.1.0
+#
+# To install the versions the job used (PySCF runs on Linux and macOS, and on Windows under WSL):
+#   pip install pyscf==2.15.1 basis-set-exchange "pyscf-properties @ https://github.com/pyscf/properties/archive/4eee5a430fb47eca5962f36fdcaf75c2b87e7ede.tar.gz"
+# To run it as the job ran, in the engine image qcw-engine:0.1.0, on a computer that has that
+# image, from this file's folder:
+#   docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/work" -w /work --entrypoint python sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa water-single-point.py
+#
+# What to know before you compare its numbers with the job's:
+# - The script gives shieldings. The workbench turns them into chemical shifts with a reference or
+#   a regression, which the script leaves out.
+# - The script prints the job's value beside each of its own, with the difference. The limits come
+#   from the workbench's tests on small molecules, with the same versions on the same kind of
+#   device. A larger molecule, another version or another device can differ more.
+#
+# Licence: this script is under the Apache License, Version 2.0
+# (https://www.apache.org/licenses/LICENSE-2.0). Copyright 2026 the qchem-workbench authors. You
+# may use and change it; keep this notice.
+
+import numpy as np
+from pyscf import dft, gto, scf
+from pyscf.prop import nmr
+
+
+def run_scf(mf):
+    """The converged SCF energy in hartree."""
+    energy = float(mf.kernel())
+    if not mf.converged:
+        raise SystemExit(f"The SCF did not converge in {mf.max_cycle} cycles.")
+    return energy
+
+
+def make_scf(atoms):
+    """The job's HF/def2-TZVP calculation at these atoms, on the CPU."""
+    mol = gto.M(
+        atom=atoms, unit="Angstrom",
+        charge=0,
+        spin=0,  # unpaired electrons
+        basis="def2-TZVP",  # basis set; the workbench's default, provisional
+        # The basis set defines no effective core potential for these elements.
+        verbose=4,  # print each SCF cycle, as the job's log does
+        dump_input=False,  # leave this file's own text out of the log
+    )
+    mf = scf.RHF(mol)  # restricted Hartree-Fock
+    # No density fitting: exact Coulomb and exchange integrals, the workbench's choice for this
+    # method.
+    mf.conv_tol = 1e-09  # SCF energy convergence, hartree; the workbench's default, provisional
+    mf.max_cycle = 100  # most SCF cycles; the workbench's default, provisional
+    return mf
+
+
+def to_numpy(x):
+    """A NumPy array from a NumPy or a CuPy (GPU) array."""
+    return np.asarray(x.get() if hasattr(x, "get") else x)
+
+
+def make_nmr_scf(atoms):
+    """The B3LYP/pcSseg-1 calculation that the shieldings start from, on the CPU."""
+    mol = gto.M(
+        atom=atoms, unit="Angstrom",
+        charge=0,
+        spin=0,  # unpaired electrons
+        basis="pcSseg-1",  # basis set; set in the job
+        # The basis set defines no effective core potential for these elements.
+        verbose=4,  # print each SCF cycle, as the job's log does
+        dump_input=False,  # leave this file's own text out of the log
+    )
+    mf = dft.RKS(mol, xc="b3lyp")  # B3LYP
+    # No density fitting: exact Coulomb and exchange integrals, the workbench's choice for this
+    # step.
+    mf.conv_tol = 1e-10  # SCF energy convergence, hartree; the workbench's default, provisional
+    # SCF orbital-gradient convergence; the workbench's default, provisional
+    mf.conv_tol_grad = 1e-06
+    mf.max_cycle = 100  # most SCF cycles; the workbench's default, provisional
+    mf.grids.level = 3  # DFT integration grid, 0 to 9; the workbench's default, provisional
+    return mf
+
+
+# --- The structure the job started from, in angstrom ---
+atoms = [
+    ("O", (0.0, 0.0, 0.1173)),
+    ("H", (0.0, 0.7572, -0.4692)),
+    ("H", (0.0, -0.7572, -0.4692)),
+]
+
+# --- Energy ---
+mf = make_scf(atoms)
+energy = run_scf(mf)
+# The dipole moment about the centre of mass, in debye
+masses = mf.mol.atom_mass_list(isotope_avg=True)
+centre = masses @ mf.mol.atom_coords() / masses.sum()
+dipole = to_numpy(mf.dip_moment(unit="Debye", origin=centre, verbose=0))
+orbital_energies, occupations = to_numpy(mf.mo_energy), to_numpy(mf.mo_occ)
+homo = orbital_energies[occupations > 0].max()
+virtual = orbital_energies[occupations == 0]
+
+# --- NMR shieldings at the final structure ---
+nmr_mf = make_nmr_scf(atoms)
+nmr_energy = run_scf(nmr_mf)
+# GIAO shielding tensors in ppm, one 3 x 3 tensor per atom
+shieldings = nmr.RKS(nmr_mf)
+shieldings.conv_tol = 1e-09  # convergence of the orbital response; the engine's default
+shieldings.max_cycle_cphf = 20  # most cycles of the orbital response; the engine's default
+shieldings.cphf = True  # solve the coupled equations; the engine's default
+tensors = np.asarray(shieldings.kernel())
+
+# --- The job's own numbers ---
+# name: (the value the workbench recorded, how far a rerun may differ)
+JOB = {
+    "Total energy": (-76.0, 1e-08),
+    "NMR ground-state energy": (-76.0, 1e-08),
+    "Shielding": ([
+        30.0, 30.0, 30.0
+    ], 0.001),
+}
+agreed = []
+
+
+def report(name, value, digits, unit, index=None, label=None):
+    """Print a value beside the one the job recorded, and whether they agree."""
+    recorded, tolerance = JOB.get(name, (None, None))
+    if index is not None:
+        label = label or f"{name} {index + 1}"
+        recorded = recorded[index] if recorded and index < len(recorded) else None
+    line = f"{label or name}: {value:.{digits}f} {unit}".rstrip()
+    if recorded is not None:
+        difference = value - recorded
+        agreed.append(bool(abs(difference) <= tolerance))
+        line += f" (job: {recorded:.{digits}f}, difference {difference:+.1e}"
+        line += ")" if agreed[-1] else f", more than {tolerance:g})"
+    print(line)
+
+
+# --- Results ---
+print("\n=== Results ===")
+report("Total energy", energy, 10, "hartree")
+report("Dipole moment", np.linalg.norm(dipole), 5, "debye")
+report("HOMO", homo, 8, "hartree")
+if virtual.size:
+    report("LUMO", virtual.min(), 8, "hartree")
+report("NMR ground-state energy", nmr_energy, 10, "hartree")
+for i, ((element, _), tensor) in enumerate(zip(atoms, tensors)):
+    report("Shielding", np.trace(tensor) / 3, 4, "ppm", i, f"Shielding {element}{i + 1}")
+print(f"{sum(agreed)} of {len(agreed)} values agree with the job's.")

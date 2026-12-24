@@ -13,15 +13,6 @@ import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 
-from qchem_workbench.validation.uvvis import (
-    load_a0_entries,
-    load_b_data,
-    read_quest_molecules,
-    read_xyz,
-    run_uvvis_a0,
-    run_uvvis_b,
-)
-
 from qchem_workbench.chem.materialise import build_molecules
 from qchem_workbench.core.bundle import EngineImage, JobBundle
 from qchem_workbench.core.calculation import resolve
@@ -31,6 +22,14 @@ from qchem_workbench.validation.fetch import Fetcher
 from qchem_workbench.validation.jobs import JobOutcome
 from qchem_workbench.validation.profiles import PROFILES
 from qchem_workbench.validation.sources import load_sources
+from qchem_workbench.validation.uvvis import (
+    load_a0_entries,
+    load_b_data,
+    read_quest_molecules,
+    read_xyz,
+    run_uvvis_a0,
+    run_uvvis_b,
+)
 
 cache, out, digest = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
 specs = []

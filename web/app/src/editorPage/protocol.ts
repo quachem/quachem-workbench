@@ -6,6 +6,8 @@
 // - the editor sends "qcw:editor-session" with the ID of each service session it shows, including
 //   one it opens when it reopens a structure the service lost, so the interface can close the
 //   session when the dialog or the page closes;
+// - the interface sends "qcw:editor-ligand" with a MOL block when the researcher sketches a
+//   ligand from the dialog, and the editor adds it near the selection;
 // - the editor sends "qcw:editor-scene" with the number of structures in the scene after each
 //   answer, so the dialog can offer Use all structures;
 // - the editor sends "qcw:editor-use-all" with every structure of the scene as XYZ text, its name
@@ -16,6 +18,9 @@
 //   chose Use this structure in the dialog, and "qcw:editor-error" when it cannot.
 // - the editor sends "qcw:editor-use-crystal" in place of "qcw:editor-use" when the structure has a
 //   lattice, with its record (lattice, periodic directions and named groups), for a periodic job.
+// - for a QM/MM protein system the interface sends "qcw:editor-export" with qmmm set (Use this
+//   quantum region), and the editor answers "qcw:editor-use-qmmm" with the setup file the service
+//   wrote for the qm group, or "qcw:editor-error" with the reason there is none.
 // The editor page takes a message only from its parent window with the page's own origin, and the
 // interface takes one only from the frame's window with the same origin.
 import type { ExportOut } from "@qcw/editor";
@@ -26,7 +31,9 @@ export type StructureRecord = ExportOut["start"];
 
 export type EditorOpenMessage = { type: "qcw:editor-open"; session_id: string };
 /** The interface's request to export the structure the editor shows, sent by Use this structure. */
-export type EditorExportMessage = { type: "qcw:editor-export"; all?: boolean };
+export type EditorExportMessage = { type: "qcw:editor-export"; all?: boolean; qmmm?: boolean };
+/** The interface's sketched ligand, sent by Sketch a ligand, which the editor adds near the selection. */
+export type EditorLigandMessage = { type: "qcw:editor-ligand"; molfile: string };
 /** One structure of the scene as Use all structures hands it over. */
 export type SceneStructure = { xyz: string; name: string | null; charge: number };
 
@@ -38,6 +45,7 @@ export type EditorMessage =
   | { type: "qcw:editor-use-crystal"; record: StructureRecord; name: string | null }
   | { type: "qcw:editor-scene"; count: number }
   | { type: "qcw:editor-use-all"; structures: SceneStructure[] }
+  | { type: "qcw:editor-use-qmmm"; setup: string }
   | { type: "qcw:editor-error"; message: string };
 
 type Loose = Record<string, unknown> | null | undefined;
@@ -67,6 +75,8 @@ export function isEditorMessage(data: unknown): data is EditorMessage {
         && isRecord(d.start) && Number.isInteger(d.start_charge);
     case "qcw:editor-use-crystal":
       return isRecord(d.record) && Array.isArray((d.record as Loose & object).lattice) && (d.name === null || typeof d.name === "string");
+    case "qcw:editor-use-qmmm":
+      return typeof d.setup === "string";
     case "qcw:editor-error":
       return typeof d.message === "string";
     case "qcw:editor-scene":
@@ -85,6 +95,13 @@ export function isEditorMessage(data: unknown): data is EditorMessage {
 /** True for the interface's request to export the structure the editor shows. */
 export function isEditorExportMessage(data: unknown): data is EditorExportMessage {
   return typeof data === "object" && data !== null && (data as Loose & object).type === "qcw:editor-export";
+}
+
+/** True for the interface's sketched ligand: a MOL block of at most a megabyte. */
+export function isEditorLigandMessage(data: unknown): data is EditorLigandMessage {
+  if (typeof data !== "object" || data === null) return false;
+  const d = data as Loose & object;
+  return d.type === "qcw:editor-ligand" && typeof d.molfile === "string" && d.molfile.length > 0 && d.molfile.length <= 1_000_000;
 }
 
 /** True for the interface's request to show the service session it opened. */

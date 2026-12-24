@@ -10,10 +10,9 @@ from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..chem.conformers import ConformerSettings
-from ..core.bundle import engine_key
 from ..core.errors import InputError
 from ..core.molecule import Molecule
-from ..core.nmr_level import level_of_result, same_level
+from ..core.nmr_level import engine_mismatch, level_of_result, same_level
 from ..core.nmr_regressions import published_regressions
 from ..core.nmr_sets import NmrSetAverage
 from ..core.nmr_shifts import (
@@ -124,10 +123,18 @@ def _reference(ctx, result: Result) -> tuple[ReferenceState, str | None, TmsConv
         return state, spec.job_id, None, ("The TMS reference job failed. Choose Compute the TMS "
                                           "reference again.")
     reference = finished_result(ctx, spec.job_id)
-    if reference.nmr is None or not same_level(level_of_result(reference), level):
+    if reference.nmr is None:
         return "missing", spec.job_id, None, (
-            "The TMS reference at this level ran on another engine version, so it is not used. "
-            "Choose Compute the TMS reference to submit one with this engine.")
+            "The TMS reference has no shieldings. Choose Compute the TMS reference again.")
+    reference_level = level_of_result(reference)
+    if not same_level(reference_level, level):
+        if not level.commits_known():
+            return "missing", spec.job_id, None, engine_mismatch(level, reference_level,
+                                                                 "a TMS reference")
+        return "missing", spec.job_id, None, (
+            "The TMS reference at this level ran on other engine versions or another "
+            "pyscf-properties commit, or does not record its commit, so it is not used. Choose "
+            "Compute the TMS reference to submit one with this engine.")
     return state, spec.job_id, tms_conversion(reference, spec.job_id, level), None
 
 
@@ -147,8 +154,7 @@ def nmr_display(ctx, result: Result, policy: str | None = None) -> NmrDisplay | 
             policy = "auto"
     try:
         _, _, tms, _ = _reference(ctx, result)
-        conversions, _ = choose_conversions(result, policy=policy, tms=tms,
-                                            engine=engine_key(result.provenance))
+        conversions, _ = choose_conversions(result, policy=policy, tms=tms)
     except (ValueError, NotFound):
         return NmrDisplay()
     return NmrDisplay(conversions=conversions)
@@ -226,8 +232,7 @@ def job_shifts(ctx, job_id: str, reference: str | None = None) -> NmrShiftsMatch
     policy = reference or saved.reference
     state, ref_id, tms, ref_note = _reference(ctx, result)
     try:
-        conversions, notes = choose_conversions(result, policy=policy, tms=tms,
-                                                engine=engine_key(result.provenance))
+        conversions, notes = choose_conversions(result, policy=policy, tms=tms)
     except ValueError as exc:
         raise InputError(str(exc)) from exc
     if ref_note is not None and any(n not in conversions for n in SHIFT_NUCLEI):
@@ -484,8 +489,7 @@ def set_nmr(set_id: str, ctx: Ctx, who: Who,
             lowest = min(done, key=lambda r: r.energy_hartree)
             _, _, tms, _ = _reference(ctx, lowest)
             try:
-                conversions, notes = choose_conversions(lowest, policy=reference, tms=tms,
-                                                        engine=engine_key(lowest.provenance))
+                conversions, notes = choose_conversions(lowest, policy=reference, tms=tms)
             except ValueError as exc:
                 raise _InputError(str(exc)) from exc
         candidates.append(average_candidate(name, rows, conversions, job_id=set_id))

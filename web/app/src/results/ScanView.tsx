@@ -16,7 +16,7 @@ type Scan = NonNullable<ResultOut["result"]["scan"]>;
 const UNIT = { angstrom: "Å", degree: "°" } as const;
 const W = 520;
 const H = 220;
-const PAD = { left: 56, right: 12, top: 10, bottom: 36 };
+const PAD = { left: 56, right: 12, top: 28, bottom: 36 }; // the unit is written above the plot
 
 export function coordinateName(c: Scan["coordinates"][number]): string {
   return c.kind === "distance" ? `distance ${c.atoms.join("–")}` : `${c.kind} ${c.atoms.join("–")}`;
@@ -47,7 +47,7 @@ function ScanChart({ scan, energies }: { scan: Scan; energies: (number | null)[]
       <text x={PAD.left} y={H - 8} className="fill-muted-foreground text-[11px]">{x0.toFixed(2)} {UNIT[c.unit]}</text>
       <text x={W - PAD.right} y={H - 8} textAnchor="end" className="fill-muted-foreground text-[11px]">{x1.toFixed(2)} {UNIT[c.unit]}</text>
       <text x={PAD.left - 6} y={y(y1) + 4} textAnchor="end" className="fill-muted-foreground text-[11px]">{y1.toFixed(0)}</text>
-      <text x={12} y={PAD.top + 8} className="fill-muted-foreground text-[11px]">kJ/mol</text>
+      <text x={12} y={14} className="fill-muted-foreground text-[11px]">kJ/mol</text>
     </svg>
   );
 }

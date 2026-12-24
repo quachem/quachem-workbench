@@ -493,6 +493,18 @@
           "title": "Summary Lines",
           "type": "array"
         },
+        "task": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Task"
+        },
         "thermochemistry": {
           "anyOf": [
             {

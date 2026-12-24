@@ -1,3 +1,4 @@
+import subprocess
 import sys
 from pathlib import Path
 
@@ -86,6 +87,8 @@ def test_every_validation_job_runs_through_qcw_run(tmp_path, water):
 
     def command(args):
         calls.append(args)
+        if args[3:5] == ["jobs", "list"]:  # the service has no job of an earlier session
+            return subprocess.CompletedProcess(args, 0, stdout='{"jobs": []}', stderr="")
         raise RuntimeError("stop after recording the command")
 
     runner = QcwRunner(tmp_path, "qcw-engine:test", "sha256:" + "a" * 64, command=command,
@@ -93,8 +96,8 @@ def test_every_validation_job_runs_through_qcw_run(tmp_path, water):
     with pytest.raises(RuntimeError):
         runner.run(JobSpec.make("a0", "water hf cpu", water, task="freq", method="hf",
                                 device="cpu"))
-    assert calls[0][:4] == [sys.executable, "-m", "qchem_workbench.cli.main", "run"]
-    assert "--image" not in calls[0]
+    assert calls[-1][:4] == [sys.executable, "-m", "qchem_workbench.cli.main", "run"]
+    assert "--image" not in calls[-1]
 
 
 def test_every_published_scale_factor_names_its_source():
@@ -211,9 +214,13 @@ def test_the_compute_window_and_job_time_come_from_the_jobs_own_times(
     fetcher = TextFetcher(tmp_path, {"psi4/scf1/input.dat":
                                      "nucenergy = 2.6458860533\nrefenergy = -25.1035468956\n"})
     results = run_profile(profile, fetcher, _sessions_runner(fake_runner, make_result), ("a0",))
-    assert results["compute"] == {"started_at": "2026-11-24T20:00:00+00:00",
-                                  "finished_at": "2026-11-24T20:25:00+00:00",
-                                  "job_seconds": 1800.0, "jobs": 2}
+    assert results["compute"] == {
+        "started_at": "2026-11-24T20:00:00+00:00", "finished_at": "2026-11-24T20:25:00+00:00",
+        "job_seconds": 1800.0, "wall_seconds": 1500.0, "jobs": 2,
+        "per_job": [{"job": "b", "key": "b", "started_at": "2026-11-24T20:05:00+00:00",
+                     "seconds": 1200.0},
+                    {"job": "a", "key": "a", "started_at": "2026-11-24T20:00:00+00:00",
+                     "seconds": 600.0}]}
     assert [(s["jobs_run"], s["jobs_reused"]) for s in results["sessions"]] == [(0, 2)]
     assert results["sessions"][0]["started_at"] == results["started_at"]
 

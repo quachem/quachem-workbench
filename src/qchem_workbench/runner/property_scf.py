@@ -14,10 +14,12 @@ def build_property_scf(
     basis: str,
     step: dict[str, ResolvedSetting],
     device: str,
+    symmetry: bool = False,
 ):
     """Restricted Hartree-Fock (kind "hf") or RKS with pyscf_xc, in basis, on the device, with
-    the step's scf_conv_tol, scf_max_cycle and grid_level."""
-    mol = _mole(molecule, basis)
+    the step's scf_conv_tol, scf_max_cycle and grid_level. With symmetry, the molecule is built
+    with point-group symmetry, which only a UV-Vis validation job asks for."""
+    mol = _mole(molecule, basis, symmetry)
     if kind == "hf":
         if device == "cpu":
             from pyscf import scf

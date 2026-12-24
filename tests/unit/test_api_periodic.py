@@ -254,3 +254,10 @@ def test_an_adsorption_set_is_named_after_its_slab(api_env):
             f"lattice = {json.dumps(lattice)}\natoms = {json.dumps(atoms)}\n")
     set_id = submit(api_env, toml, script_files={})["set_id"]
     assert get(api_env, f"sets/{set_id}").json()["name"] == "BN adsorption"
+
+
+def test_a_periodic_job_cannot_be_saved_as_a_script_and_the_answer_says_why(finished):
+    env, job_id = finished
+    r = get(env, f"jobs/{job_id}/script")
+    assert r.status_code == 409
+    assert "the workbench's own code for the forces, the k-points" in r.json()["detail"]

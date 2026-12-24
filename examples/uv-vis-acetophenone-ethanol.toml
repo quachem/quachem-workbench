@@ -1,0 +1,11 @@
+# Optimise acetophenone with the default method, then compute its UV-Vis spectrum in ethanol.
+[calculation]
+task = "opt-freq"
+
+[calculation.uv_vis]
+solvent = "ethanol"
+min_wavelength_nm = 200
+
+[[molecule]]
+name = "acetophenone"
+smiles = "CC(=O)c1ccccc1"

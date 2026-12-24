@@ -1,4 +1,4 @@
-from qchem_workbench.core.setting_labels import plain_setting_label, uv_vis_setting_label
+from qchem_workbench.core.setting_names import setting_label, uv_vis_setting_label
 from qchem_workbench.core.uvvis import uv_vis_defaults
 
 
@@ -14,5 +14,19 @@ def test_the_uv_vis_approximation_is_labelled_uv_vis_approximation():
 
 
 def test_a_job_s_provisional_keys_read_as_plain_names_for_both_steps():
-    assert [plain_setting_label(k) for k in ("grid_level", "uv_vis.pcm_lebedev_order")] == [
-        "integration grid", "UV-Vis PCM Lebedev order"]
+    assert [setting_label(k) for k in ("grid_level", "uv_vis.pcm_lebedev_order")] == [
+        "integration grid", "UV-Vis cavity Lebedev grid order"]
+
+
+def test_the_mock_service_names_each_uv_vis_setting_as_the_service_does():
+    import json
+    from pathlib import Path
+
+    from qchem_workbench.core.setting_names import UV_VIS_SETTING_LABEL
+
+    root = Path(__file__).resolve().parents[2]
+    mock = root / "web" / "app" / "src" / "api" / "mock" / "methods.json"
+    data = json.loads(mock.read_text("utf-8"))
+    assert data["uv_vis_labels"] == UV_VIS_SETTING_LABEL
+    assert {k: d["label"] for k, d in data["uv_vis_defaults"].items()} == {
+        k: uv_vis_setting_label(k) for k in data["uv_vis_defaults"]}

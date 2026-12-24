@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, describe, expect, it } from "vitest";
 import { MockWorkbench } from "../api/mock/mockApi";
 import { ApiProvider } from "../app/api-context";
-import { CrystalJobForm } from "./CrystalJobForm";
+import { CrystalJobForm, PERIODIC_NOTE } from "./CrystalJobForm";
 
 afterEach(cleanup);
 
@@ -29,6 +29,7 @@ describe("the size of a crystal job in the New job form", () => {
   it("gives the mesh without a warning for a small crystal", async () => {
     await formWith("silicon");
     await waitFor(() => expect(screen.getByTestId("pw-mesh").textContent).toBe("Plane-wave mesh: 41 × 41 × 41, set by Si"));
+    expect(document.body.textContent).toContain(PERIODIC_NOTE);
     expect(document.body.textContent).not.toContain("needs a dense plane-wave mesh");
   });
 });

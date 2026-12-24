@@ -94,6 +94,13 @@ def test_a_target_with_a_gpu_memory_setting_asks_for_that_share():
         GpuMemoryRequest(limit_gb=3, desktop=True))
 
 
+def test_two_jobs_that_share_the_local_gpu_each_get_half_of_what_one_would():
+    alone = TargetConfig(name="local").gpu_memory_request()
+    sharing = TargetConfig(name="local", jobs_per_gpu=2).gpu_memory_request()
+    assert job_share(8 * GIB, alone).budget_bytes == 6 * GIB
+    assert job_share(8 * GIB, sharing).budget_bytes == 3 * GIB
+
+
 @pytest.mark.parametrize("gb", [0, 0.1, 2000])
 def test_a_gpu_memory_setting_out_of_range_is_refused(gb):
     with pytest.raises(ValueError):

@@ -73,6 +73,12 @@ NEEDS_PYSCF_2_15 = {
         "test_r2scan_3c_energy_of_hydrogen_iodide_equals_dft3c_with_the_def2_ecp_set_by_hand",
         "test_ecp_names_records_the_potential_of_a_plain_basis_and_of_wb97x_3c",
         "test_the_recorded_method_bases_match_what_pyscfs_dft3c_sets",
+        "test_a_saved_single_point_gives_the_jobs_energy[r2scan-3c]",
+        "test_a_saved_single_point_gives_the_jobs_energy[wb97x-3c]",
+        "test_a_saved_single_point_uses_the_jobs_core_potential_for_iodine[r2scan-3c]",
+        "test_a_saved_optimisation_ends_at_the_jobs_structure_and_energy[r2scan-3c]",
+        "test_a_saved_optimisation_with_frequencies_gives_the_jobs_frequencies[r2scan-3c]",
+        "test_a_saved_optimisation_with_frequencies_gives_the_jobs_frequencies[wb97x-3c]",
     },
     "The UV-Vis step needs PySCF 2.15: on 2.14 its triplet roots differ by electronvolts and "
     "PCM has no solvent setter": {
@@ -86,6 +92,13 @@ NEEDS_PYSCF_2_15 = {
         "test_pcm_ethanol_energies_of_formaldehyde_match_a_direct_non_equilibrium_pyscf_call",
         "test_an_opt_job_with_a_uv_vis_step_writes_states_at_its_optimised_structure",
         "test_each_template_gives_the_preset_jobs_energy_for_water[uv-vis]",
+        "test_a_saved_uv_vis_step_gives_the_jobs_states",
+        "test_a_script_of_a_job_that_retried_its_states_gives_the_jobs_states",
+        "test_a_step_that_does_not_converge_in_6_iterations_converges_when_retried_with_18",
+        "test_a_step_that_needs_more_roots_converges_on_the_second_retry_and_reports_five",
+        "test_the_first_singlet_has_the_label_quest_gives_it",
+        "test_the_step_labels_each_state_only_when_a_validation_job_asks",
+        "test_labelling_the_states_leaves_their_energies_and_strengths_unchanged",
     },
     "The NMR step needs PySCF 2.15 and pyscf-properties, which only the image installs": {
         "test_methane_shieldings_in_def2_svp_match_the_probe",
@@ -94,6 +107,9 @@ NEEDS_PYSCF_2_15 = {
         "test_the_two_methyl_carbons_of_acetone_have_equal_shieldings_by_symmetry",
         "test_the_step_records_the_cphf_settings_the_engine_used",
         "test_an_opt_job_with_an_nmr_step_writes_shieldings_at_its_optimised_structure",
+        "test_a_saved_nmr_step_gives_the_jobs_shieldings",
+        "test_a_result_records_the_pyscf_properties_commit_that_the_engine_lock_pins",
+        "test_a_saved_optimisation_with_uv_vis_and_nmr_steps_gives_the_jobs_numbers",
     },
     "These tests check the engine image's own pins: the basis coverage file made with PySCF "
     "2.15.1, pyscf-properties, which only the image installs, and the image's PySCF version": {

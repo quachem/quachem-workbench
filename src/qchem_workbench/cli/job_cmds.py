@@ -217,22 +217,38 @@ def _same_folder(a: str | Path, b: Path) -> bool:
         return False
 
 
-def project_for_folder(client: ServiceClient, folder: Path) -> str:
-    """The project in `folder`: registered already, registered now, or created there. A new
-    project is named after the folder; when another project has that name, the parent folder's
-    name is added, then a number."""
-    folder = Path(folder).resolve()
+def _registered_project(client: ServiceClient, folder: Path) -> str | None:
     for project in client.get("/projects"):
         if _same_folder(project["path"], folder):
             return project["project_id"]
-    if (folder / "project.json").is_file():
-        return client.post("/projects/register", {"path": str(folder)})["project_id"]
+    return None
+
+
+def project_for_folder(client: ServiceClient, folder: Path) -> str:
+    """The project in `folder`: registered already, registered now, or created there. A new
+    project is named after the folder; when another project has that name, the parent folder's
+    name is added, then a number. Several `qcw run --out` commands for one new folder can run at
+    once: when another command creates or registers the project first, the service refuses this
+    one with 409, and the project the other command made is used."""
+    folder = Path(folder).resolve()
+    found = _registered_project(client, folder)
+    if found is not None:
+        return found
+    try:
+        if (folder / "project.json").is_file():
+            return client.post("/projects/register", {"path": str(folder)})["project_id"]
+    except ApiError as exc:
+        if exc.status == 409 and (found := _registered_project(client, folder)) is not None:
+            return found
+        raise
     names = [folder.name, f"{folder.parent.name}-{folder.name}",
              *(f"{folder.name}-{i}" for i in range(2, 100))]
     for name in names:
         try:
             return client.post("/projects", {"name": name, "path": str(folder)})["project_id"]
         except ApiError as exc:
+            if exc.status == 409 and (found := _registered_project(client, folder)) is not None:
+                return found
             if exc.status != 409 or not exc.message.startswith(NAME_TAKEN):
                 raise
     raise ApiError(409, f"every project name tried for {folder} is in use; create the project "
@@ -471,7 +487,7 @@ def run_entry(client: ServiceClient, job: dict) -> dict:
     has its kind, no phase and its result in "summary_lines"."""
     kind = job.get("kind", "calculation")
     entry: dict[str, Any] = {"job_id": job["job_id"], "molecule": job["name"],
-                             "directory": job["bundle_dir"],
+                             "task": job.get("task"), "directory": job["bundle_dir"],
                              "phase": "gas" if kind == "calculation" else None,
                              "provisional_defaults": job["provisional_defaults"]}
     if kind != "calculation":
@@ -585,7 +601,7 @@ def job_line(job: dict) -> str:
     elif job["outcome"] == "failed":
         line += "  script failed" if job.get("kind") == "script" else "  calculation failed"
     if job.get("is_minimum") is False:  # the same marking as qcw run and the interface
-        line += "  " + not_minimum_label(job.get("imaginary_count"))
+        line += "  " + not_minimum_label(job.get("imaginary_count"), job.get("task"))
     if job["failure"]:
         line += f"  {job['failure']['reason']}: {job['failure']['message']}"
     if job.get("progress"):
@@ -1093,15 +1109,34 @@ def files(job_id: Annotated[str, typer.Argument(help="Job ID")], out: FilesOutOp
                   unvalidated_notes=listing["unvalidated_notes"]), as_json, text)
 
 
-@jobs_app.command("script", help="Print a script job's script as the job runs it; its device, "
-                  "time limit and input files are in the --json output. Example: qcw jobs "
-                  "script ID > run.py")
+@jobs_app.command("script", help="Print or save a job's script. For a finished calculation it is "
+                  "the plain PySCF script that runs the same calculation; for a script job, the "
+                  "script as the job runs it. The device, time limit and input files are in the "
+                  "--json output. Example: qcw jobs script ID --out run.py")
 def script(job_id: Annotated[str, typer.Argument(help="Job ID")],
+           out: Annotated[Path | None, typer.Option(
+               "--out", help="The file to write; without it, the script is printed")] = None,
+           force: Annotated[bool, typer.Option("--force",
+                                               help="Replace the file if it exists")] = False,
            as_json: JsonOption = False) -> None:
     client = common.service(None, as_json)
     body = api(as_json, lambda: client.get(_url("jobs", job_id, "script")))
-    emit(document("qcw.script.v1", script=body), as_json,
-         lambda: typer.echo(body["text"], nl=False))
+    target = out.resolve() if out is not None else None
+    if target is not None:
+        if target.exists() and not force:
+            fail(f"{target} exists; give --force to replace it", EXIT_INPUT, as_json)
+        try:
+            target.write_text(body["text"], encoding="utf-8", newline="\n")
+        except OSError as exc:
+            fail(f"could not write {target}: {exc.strerror or exc}", EXIT_INPUT, as_json)
+
+    def text() -> None:
+        if target is not None:
+            typer.echo(f"wrote {target}")
+        else:
+            typer.echo(body["text"], nl=False)
+    emit(document("qcw.script.v1", script=body, path=str(target) if target else None), as_json,
+         text)
 
 
 @jobs_app.command("system", help="Print the protein system a finished preparation or QM/MM "

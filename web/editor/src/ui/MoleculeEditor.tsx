@@ -11,7 +11,7 @@ import { StructurePanel } from "./StructurePanel";
 import { DrawKeys } from "./drawkeys";
 import { viewerCursor, type CursorInput } from "./cursor";
 import { chordOf, Keymap } from "./keymap";
-import { previewMove, previewValue, valueFromDrag } from "./preview";
+import { moleculeOf, pivotFromDrag, previewMove, previewPivot, previewValue, valueFromDrag } from "./preview";
 import "./editor.css";
 
 export interface MoleculeEditorProps {
@@ -25,6 +25,9 @@ export interface MoleculeEditorProps {
   readonly keymapOverrides?: Readonly<Record<string, string | null>>;
   /** Called after every answer from the service with the session's state. */
   readonly onChange?: (state: EditorStateOut) => void;
+  /** A ligand the host's sketcher drew, as a MOL block; each new `id` adds it once near the
+   * selection (the host's Sketch a ligand). */
+  readonly sketchedLigand?: { readonly molfile: string; readonly id: number } | null;
 }
 
 type Tool = "select" | "draw";
@@ -73,7 +76,14 @@ interface DragStart {
   /** For a value drag: the motion the service sent and the value the drag has reached. */
   motion?: PreviewOut;
   value?: string;
+  /** For an Alt-drag on an atom: the atoms that turn as one rigid body and the selection that
+   * names them (`sele`, or the atom's molecule), and the turn the drag has reached. */
+  pivot?: { atoms: number[]; spec: string; axis?: Vec3; degrees?: number };
 }
+
+/** How far one Alt+arrow key press turns the selection, in degrees. */
+export const PIVOT_STEP_DEGREES = 15;
+const round = (v: number) => Number(v.toFixed(4));
 
 const round4 = (v: number) => Number(v.toFixed(4));
 
@@ -85,7 +95,7 @@ export function fixes(problems: readonly { fix?: string | null }[]): string[] {
   return [...new Set(problems.flatMap((p) => (p.fix ? [p.fix] : [])))];
 }
 
-export function MoleculeEditor({ client, open, keymapOverrides, onChange }: MoleculeEditorProps) {
+export function MoleculeEditor({ client, open, keymapOverrides, onChange, sketchedLigand }: MoleculeEditorProps) {
   const [drawing, setDrawing] = useState<Drawing | null>(null);
   const [elements, setElements] = useState<ReadonlySet<string>>(new Set());
   const [vocabulary, setVocabulary] = useState<VocabularyOut | null>(null);
@@ -94,6 +104,8 @@ export function MoleculeEditor({ client, open, keymapOverrides, onChange }: Mole
   const [prompting, setPrompting] = useState<Prompting>(IDLE);
   const [output, setOutput] = useState<FeedbackOut[]>([]);
   const [input, setInput] = useState("");
+  const [ligandSmiles, setLigandSmiles] = useState("");
+  const ligandsAdded = useRef(new Set<number>());
   const [tool, setTool] = useState<Tool>("select");
   const [focusAtom, setFocusAtom] = useState<number | null>(null);
   const [showKeys, setShowKeys] = useState(false);
@@ -474,6 +486,14 @@ export function MoleculeEditor({ client, open, keymapOverrides, onChange }: Mole
       case "ArrowUp":
       case "ArrowDown": {
         event.preventDefault();
+        if (event.altKey && state && state.selection.length > 0 && viewer) {
+          // Alt+arrows turn the selection as one rigid body about the screen's axes.
+          const horizontal = event.key === "ArrowLeft" || event.key === "ArrowRight";
+          const axis = viewer.screenAxis(horizontal ? "y" : "x").map(round);
+          const sign = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : -1;
+          await run(`pivot sele, ${axis.join(" ")}, ${sign * PIVOT_STEP_DEGREES}`, "hotkey");
+          return;
+        }
         if (event.shiftKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
           viewer?.zoom(event.key === "ArrowUp" ? 0.85 : 1 / 0.85);
         } else {
@@ -531,7 +551,13 @@ export function MoleculeEditor({ client, open, keymapOverrides, onChange }: Mole
     if (!viewer || !active || !state) return;
     const pick = viewer.pick(event.clientX, event.clientY);
     const start: DragStart = { x: event.clientX, y: event.clientY, pick, button: event.button, shift: event.shiftKey, ctrl: event.ctrlKey || event.metaKey, moved: false };
-    if (pick.kind === "atom" && tool === "select" && event.button === 0 && !prompting.command) {
+    if (pick.kind === "atom" && tool === "select" && event.button === 0 && !prompting.command && event.altKey) {
+      // Alt-drag turns the selection, or the atom's molecule, as one rigid body (pivot).
+      const inSelection = state.selection.includes(pick.atom);
+      start.pivot = inSelection ? { atoms: [...state.selection], spec: "sele" }
+        : { atoms: moleculeOf(active.bonds, pick.atom), spec: `bm. index ${pick.atom + 1}` };
+      viewer.rotationEnabled = false;
+    } else if (pick.kind === "atom" && tool === "select" && event.button === 0 && !prompting.command) {
       const inSelection = state.selection.includes(pick.atom);
       start.atoms = inSelection ? [...state.selection] : [pick.atom];
       start.spec = inSelection ? "sele" : `index ${pick.atom + 1}`;
@@ -551,7 +577,7 @@ export function MoleculeEditor({ client, open, keymapOverrides, onChange }: Mole
       viewer.rotationEnabled = false;
     }
     drag.current = start;
-    setDragKind(start.motion ? { kind: "value" } : start.atoms ? { kind: "atoms" }
+    setDragKind(start.motion ? { kind: "value" } : start.atoms || start.pivot ? { kind: "atoms" }
       : start.drawFrom !== undefined ? { kind: "bond" } : { kind: "view", button: event.button });
   };
 
@@ -568,7 +594,12 @@ export function MoleculeEditor({ client, open, keymapOverrides, onChange }: Mole
     if (!active) return;
     if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > DRAG_THRESHOLD_PX) start.moved = true;
     if (!start.moved) return;
-    if (start.motion) {
+    if (start.pivot && viewerRef.current) {
+      const turn = pivotFromDrag(viewerRef.current.screenAxis("y"), viewerRef.current.screenAxis("x"), event.clientX - start.x, event.clientY - start.y);
+      start.pivot.axis = turn.axis;
+      start.pivot.degrees = turn.degrees;
+      setPreview(previewPivot(active.coordinates_angstrom, start.pivot.atoms, turn.axis, turn.degrees));
+    } else if (start.motion) {
       start.value = valueFromDrag(start.motion, event.clientY - start.y);
       setInput(start.value);
       setPreview(previewValue(active.coordinates_angstrom, start.motion, Number(start.value)));
@@ -592,6 +623,13 @@ export function MoleculeEditor({ client, open, keymapOverrides, onChange }: Mole
       setPreview(null);
       return;
     }
+    if (start.moved && start.pivot?.axis && start.pivot.degrees) {
+      const axis = start.pivot.axis.map(round);
+      await run(`pivot ${start.pivot.spec}, ${axis.join(" ")}, ${start.pivot.degrees.toFixed(2)}`, "mouse");
+      setPreview(null);
+      return;
+    }
+    if (start.pivot) return; // an Alt-click without a drag changes nothing
     if (start.moved && start.spec && start.from) {
       const to = viewer.pointOnViewPlane(event.clientX, event.clientY, start.from);
       const by = [to[0] - start.from[0], to[1] - start.from[1], to[2] - start.from[2]].map(round4);
@@ -650,6 +688,20 @@ export function MoleculeEditor({ client, open, keymapOverrides, onChange }: Mole
     }
   };
 
+  // A ligand the host sketched is added once, when the editor shows a session.
+  useEffect(() => {
+    if (!sketchedLigand || !state || ligandsAdded.current.has(sketchedLigand.id)) return;
+    ligandsAdded.current.add(sketchedLigand.id);
+    client.addLigand(state.session_id, sketchedLigand.molfile).then(finished, failed);
+  }, [sketchedLigand, state, client]);
+
+  const addTypedLigand = () => {
+    const smiles = ligandSmiles.trim();
+    if (smiles === "") return;
+    setLigandSmiles("");
+    void run(`ligand ${smiles}`, "mouse");
+  };
+
   const reopen = () => {
     if (!state) return;
     // The service lost the session (it restarted, or the session expired): open a new one on the
@@ -690,6 +742,12 @@ export function MoleculeEditor({ client, open, keymapOverrides, onChange }: Mole
             {fragments.map((f) => <option key={f} value={f}>{f}</option>)}
           </select>
         </label>
+        <form className="qcw-fragment" onSubmit={(e) => { e.preventDefault(); addTypedLigand(); }}>
+          <label htmlFor="qcw-ligand">Add a ligand</label>
+          <input id="qcw-ligand" className="qcw-ligand-input" value={ligandSmiles} onChange={(e) => setLigandSmiles(e.target.value)}
+            placeholder="SMILES, e.g. c1ccccc1O" spellCheck={false} autoComplete="off" disabled={!state} data-testid="ligand-smiles" />
+          <button type="submit" disabled={!state || ligandSmiles.trim() === ""}>Add</button>
+        </form>
         <label className="qcw-fragment">
           <span>Save as</span>
           <select value="" disabled={!state} onChange={(e) => { if (e.target.value) void saveAs(e.target.value as WriteFormat); }} data-testid="save-as">
@@ -705,7 +763,7 @@ export function MoleculeEditor({ client, open, keymapOverrides, onChange }: Mole
         ref={viewerHost}
         tabIndex={0}
         role="region"
-        aria-label="3D view. Arrow keys rotate, Shift with Up or Down zooms, ] and [ move between atoms, Space selects the atom, Enter picks it."
+        aria-label="3D view. Arrow keys rotate, Shift with Up or Down zooms, Alt with the arrows turns the selected atoms, ] and [ move between atoms, Space selects the atom, Enter picks it."
         data-testid="viewer"
         onKeyDown={onViewerKey}
         onPointerDown={onPointerDown}
@@ -801,6 +859,7 @@ export function MoleculeEditor({ client, open, keymapOverrides, onChange }: Mole
             </tbody>
           </table>
           <p>In the 3D view: arrows rotate, Shift+Up and Shift+Down zoom, ] and [ move between atoms, Space selects, Enter picks the atom for a prompt or accepts the prompt's default.</p>
+          <p>Drag a selected atom to move the selection. Alt with the arrows turns the selected atoms by 15°, and an Alt-drag on an atom turns the selection, or the atom's molecule, about its centre (<code>pivot</code>).</p>
           <p>On an empty command line, ? shows this list.</p>
           <p>In the Draw tool: type an element symbol, or 1, 2 or 3 for the bond order. Press / to type a command.</p>
           <p>Change a hotkey with <code>bind ctrl+k, dihedral</code>, or remove one with <code>bind ctrl+k, none</code>. Press Escape or click outside this list to close it.</p>

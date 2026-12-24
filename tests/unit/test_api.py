@@ -1571,7 +1571,8 @@ def test_the_methods_route_lists_cam_b3lyp_for_uv_vis_and_not_for_ground_states(
 
 def test_the_methods_route_gives_each_uv_vis_default_a_plain_label(api_env):
     data = api_env.client.get("/api/v1/methods", headers=api_env.auth()).json()
-    assert data["uv_vis_defaults"]["pcm_lebedev_order"]["label"] == "UV-Vis PCM Lebedev order"
+    assert (data["uv_vis_defaults"]["pcm_lebedev_order"]["label"]
+            == "UV-Vis cavity Lebedev grid order")
     assert all(d["label"].startswith("UV-Vis ") for d in data["uv_vis_defaults"].values())
 
 

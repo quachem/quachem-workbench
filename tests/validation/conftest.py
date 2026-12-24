@@ -57,3 +57,35 @@ class FakeRunner:
 @pytest.fixture
 def fake_runner():
     return FakeRunner
+
+
+@pytest.fixture
+def fake_run_uv(make_result):
+    """``fake_run_uv(cpu, gpu)`` is a ``run(spec)`` callable that answers each JobSpec with a
+    completed Result whose excited-states block holds the singlet states given for the device
+    named in the spec's ``device`` setting. A state is an energy in eV (oscillator strength
+    0.1) or an (energy in eV, oscillator strength) pair. A list may be replaced by a function
+    of the spec that returns the list, or by None for a job that fails."""
+    from helpers import excited_block, excited_state
+
+    def build(cpu, gpu=None):
+        by_device = {"cpu": cpu, "gpu": cpu if gpu is None else gpu}
+
+        def run(spec):
+            device = dict(spec.calculation)["device"]
+            given = by_device[device]
+            given = given(spec) if callable(given) else given
+            if given is None:
+                return JobOutcome(spec, "failed", Path("failed-job"), None,
+                                  {"reason": "engine_error", "message": "The engine stopped."})
+            pairs = [s if isinstance(s, tuple) else (s, 0.1) for s in given]
+            states = [excited_state(k, e, f) for k, (e, f) in enumerate(pairs, 1)]
+            block = excited_block(spec.molecule, states).model_copy(update={"device": device})
+            result = make_result(-114.0, method="hf", basis="def2-svp", device=device,
+                                 molecule=spec.molecule)
+            return JobOutcome(spec, "completed", Path("completed-job"),
+                              result.model_copy(update={"excited_states": block}), None)
+
+        return run
+
+    return build

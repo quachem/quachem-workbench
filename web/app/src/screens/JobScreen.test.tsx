@@ -7,6 +7,7 @@ import { MockWorkbench } from "../api/mock/mockApi";
 import { ApiProvider } from "../app/api-context";
 import { LiveProvider } from "../live/LiveProvider";
 import { downloadText } from "../ui/download";
+import { handedScript } from "../submit/scriptHandoff";
 import { JobPage } from "./JobScreen";
 
 vi.mock("../ui/download", async (original) => ({ ...(await original<typeof import("../ui/download")>()), downloadText: vi.fn() }));
@@ -79,12 +80,29 @@ describe("a job's history", () => {
 });
 
 describe("the provisional defaults of a UV-Vis job", () => {
-  it("names the UV-Vis step's settings in words that start with UV-Vis", async () => {
+  it("name every UV-Vis setting in plain words", async () => {
     setup("job-acetophenone-uvvis");
     const names = await screen.findByTestId("provisional-names");
-    expect(names.textContent).toMatch(/UV-Vis approximation, UV-Vis basis set, /);
-    expect(names.textContent).toMatch(/UV-Vis PCM Lebedev order/);
+    expect(names.textContent).toContain(
+      "UV-Vis approximation, UV-Vis basis set, UV-Vis excited-state convergence threshold, UV-Vis density fitting, " +
+      "UV-Vis effective core potentials, UV-Vis extra states, UV-Vis integration grid, UV-Vis maximum excited-state iterations, " +
+      "UV-Vis maximum number of states, UV-Vis method, UV-Vis cavity discretisation, UV-Vis cavity Lebedev grid order, UV-Vis cavity radii, " +
+      "UV-Vis SCF convergence threshold, UV-Vis maximum SCF iterations, UV-Vis solvent response, UV-Vis solvent model, UV-Vis spin, UV-Vis number of states.");
     expect(names.textContent).not.toMatch(/uv vis|uv_vis/);
+  });
+
+  it("show no provisional line, and never a raw key, while the plain names are still loading", async () => {
+    const mock = new MockWorkbench({ clock: { now: () => NINE } });
+    const real = mock.methods.bind(mock);
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    vi.spyOn(mock, "methods").mockImplementation(async () => { await gate; return real(); });
+    setup("job-acetophenone-uvvis", mock);
+    await screen.findByRole("heading", { name: /acetophenone/i });
+    expect(screen.queryByTestId("provisional-names")).toBeNull();
+    expect(document.body.textContent).not.toMatch(/uv vis|uv_vis|conv tol/);
+    await act(async () => { release(); await gate; });
+    expect((await screen.findByTestId("provisional-names")).textContent).toContain("UV-Vis method");
   });
 });
 
@@ -453,5 +471,41 @@ describe("a transition-state search and a scan", () => {
     await user.click(screen.getByRole("button", { name: /Search for a transition state from point/ }));
     await waitFor(() => expect(search).toHaveBeenCalledTimes(1));
     expect(search.mock.calls[0]![0]).toBe("job-hcn-scan");
+  });
+});
+
+describe("the Export tab's PySCF script", () => {
+  const TEXT = "from pyscf import gto\nprint('Total energy')\n";
+
+  /** A mock whose job-water ran on a real engine, so the service offers its script. */
+  function withScript() {
+    const mock = new MockWorkbench({ clock: { now: () => NINE } });
+    const result = mock.result.bind(mock);
+    vi.spyOn(mock, "result").mockImplementation(async (id) => ({ ...(await result(id)), script_refusal: null }));
+    vi.spyOn(mock, "jobScript").mockResolvedValue({ job_id: "job-water", origin: "generated", name: "water-opt-freq.py", text: TEXT,
+      sha256: "a".repeat(64), device: "gpu", time_limit_minutes: 1440, inputs: [] });
+    return mock;
+  }
+
+  it("downloads the script under the name the service gives it", async () => {
+    setup("job-water", withScript());
+    await userEvent.click(await screen.findByRole("tab", { name: "Export" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Download the script (.py)" }));
+    await waitFor(() => expect(downloadText).toHaveBeenCalledWith("water-opt-freq.py", TEXT, "text/x-python"));
+  });
+
+  it("hands the script, its name and its device to New job", async () => {
+    setup("job-water", withScript());
+    await userEvent.click(await screen.findByRole("tab", { name: "Export" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Open as a script job" }));
+    await waitFor(() => expect(handedScript()).toEqual(
+      { fileName: "water-opt-freq.py", text: TEXT, device: "gpu", inputs: [], timeLimitMinutes: null }));
+  });
+
+  it("gives the reason and no button for a job the workbench cannot save", async () => {
+    setup("job-water");
+    await userEvent.click(await screen.findByRole("tab", { name: "Export" }));
+    expect(await screen.findByText(/cannot save this job as a script: the demonstration target wrote stand-in values/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Open as a script job" })).toBeNull();
   });
 });

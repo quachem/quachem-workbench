@@ -3,10 +3,12 @@ import pytest
 
 from qchem_workbench.runner.errors import CalculationFailed
 from qchem_workbench.runner.excited import (
+    A_PLUS_B_TOLERANCE,
     SubspaceRecord,
     UnstableReference,
     build_states,
     check_tda_lowest_root,
+    davidson_space_inc,
     engine_eps,
     orbital_pairs,
     watch_subspace_solver,
@@ -118,16 +120,15 @@ def _step(**uv_vis):
 
 def test_an_unconverged_reported_state_fails_the_step_and_the_partial_block_keeps_exactly_the_converged_states(  # noqa: E501
         monkeypatch, water):
-    # 5 states and 3 extra roots; states 2 and 4 did not converge.
-    excited = _fake_step(monkeypatch, lambda n: [True, False, True, False, True, True, True,
-                                                 True])
+    # 5 states and 3 extra roots; states 2 and 4 do not converge in any run.
+    excited = _fake_step(monkeypatch, lambda n: [True, False, True, False] + [True] * (n - 4))
     with pytest.raises(CalculationFailed) as caught:
         excited.excited_states(water, _step(states=5), "cpu", "cpu", None, None, None)
     assert caught.value.reason == "excited_states_not_converged"
     assert caught.value.message.startswith("2 of the 5 requested excited states")
     assert [s.index for s in caught.value.partial_excited_states.states] == [1, 3, 5]
-    # Λ is computed for the 3 converged reported states only
-    assert excited.lambda_calls == [3]
+    # Λ is computed for the 3 converged reported states only, in the first run and each retry
+    assert excited.lambda_calls == [3, 3, 3]
 
 
 def test_unconverged_states_have_no_lambda_and_converged_ones_have_one(monkeypatch, water):
@@ -186,6 +187,12 @@ def test_a_stable_reference_reports_the_states_of_each_spin(monkeypatch, water):
     assert [s.spin for s in block.states] == ["singlet"] * 5 + ["triplet"] * 5
 
 
+def test_the_block_records_the_states_the_solver_followed(monkeypatch, water):
+    excited = _fake_step(monkeypatch, lambda n: [True] * n)
+    block = excited.excited_states(water, _step(states=10), "cpu", "cpu", None, None, None)
+    assert (block.states_computed, block.solver_states) == (13, 26)
+
+
 class _GpuPcm:
     """GPU4PySCF 1.9.2's PCM: eps stays None after the solvent is named, and get_eps() returns
     eps when it is set and otherwise the static constant from the solvent table."""
@@ -224,11 +231,13 @@ class _FakeLrEig:
     """A stand-in for the engines' _lr_eig module. Its subspace solver takes ω² of the
     subspace from `omega2` (one value per row of `a`) and, like the engines' function, drops
     the values at or below zero and returns the first `nroots` of the rest, or raises `error`.
-    `requested` records the nroots of each call."""
+    `requested` records the nroots of each call. MAX_SPACE_INC starts as GPU4PySCF 1.9.2's
+    None."""
 
     def __init__(self, omega2=(0.04, 0.09, 0.16, 0.25), error=None):
         self.omega2, self.error, self.requested = omega2, error, []
         self.TDDFT_subspace_eigen_solver = self.solve
+        self.MAX_SPACE_INC = None
 
     def solve(self, a, b, sigma, pi, nroots):
         self.requested.append(nroots)
@@ -264,11 +273,56 @@ def test_the_watched_solver_asks_for_every_root_and_returns_the_roots_the_engine
     assert (record.calls, record.dropped, record.failure) == (1, 0, None)
 
 
-def test_a_root_with_zero_or_negative_omega_squared_is_recorded_and_stops_the_calculation():
+# a + b with the eigenvalue -1 (a negative direction of A + B) and with a zero eigenvalue (the
+# zero mode of a linearly dependent trial space): a = I, b = diag(-2, 0, 0, 0) or diag(-1, 0..).
+B_NEGATIVE_PLUS = np.diag([-2.0, 0.0, 0.0, 0.0])
+B_ZERO_PLUS = np.diag([-1.0, 0.0, 0.0, 0.0])
+
+
+def test_a_dropped_root_with_a_negative_a_plus_b_is_recorded_and_stops_the_calculation():
     module = _FakeLrEig(omega2=(-0.001, 0.04, 0.09, 0.16))
     with watch_subspace_solver(module) as record, pytest.raises(UnstableReference):
-        solve_watched(module)
+        solve_watched(module, B_NEGATIVE_PLUS)
     assert (record.calls, record.dropped, record.failure) == (1, 1, None)
+
+
+def test_a_dropped_root_of_a_dependent_trial_space_is_not_an_instability():
+    # a + b has a zero eigenvalue and none below it: the dropped root is a zero mode of a
+    # linearly dependent subspace, and the positive roots are returned as the engine gave them.
+    module = _FakeLrEig(omega2=(0.0, 0.04, 0.09, 0.16))
+    with watch_subspace_solver(module) as record:
+        omega, x, y = solve_watched(module, B_ZERO_PLUS)
+    assert np.allclose(omega, [0.2, 0.3])
+    assert (record.calls, record.dropped, record.zero_modes, record.failure) == (1, 0, 1, None)
+
+
+def test_a_dropped_zero_mode_in_a_symmetry_sector_returns_every_root_the_sector_asked_for():
+    # real_eig solves each symmetry sector for all of its roots (nroots = the sector's size) and
+    # stores them in a slice of that size. The zero mode comes back last, above every positive
+    # root, with zero vectors, so the solver never follows it.
+    module = _FakeLrEig(omega2=(0.0, 0.04, 0.09, 0.16))
+    with watch_subspace_solver(module) as record:
+        omega, x, y = module.TDDFT_subspace_eigen_solver(SUBSPACE, B_ZERO_PLUS, None, None, 4)
+    assert omega.shape == (4,) and x.shape == (4, 4) and y.shape == (4, 4)
+    assert np.allclose(omega, [0.2, 0.3, 0.4, 1000.0])
+    assert not np.any(x[:, 3]) and not np.any(y[:, 3])
+    assert record.zero_modes == 1
+
+
+def test_a_dropped_root_with_a_plus_b_just_inside_the_tolerance_is_not_an_instability():
+    module = _FakeLrEig(omega2=(-1e-12, 0.04, 0.09, 0.16))
+    b = np.diag([-1.0 - 0.5 * A_PLUS_B_TOLERANCE, 0.0, 0.0, 0.0])
+    with watch_subspace_solver(module) as record:
+        solve_watched(module, b)
+    assert (record.dropped, record.zero_modes) == (0, 1)
+
+
+def test_a_dropped_root_with_a_plus_b_just_below_the_tolerance_is_an_instability():
+    module = _FakeLrEig(omega2=(-1e-12, 0.04, 0.09, 0.16))
+    b = np.diag([-1.0 - 2 * A_PLUS_B_TOLERANCE, 0.0, 0.0, 0.0])
+    with watch_subspace_solver(module) as record, pytest.raises(UnstableReference):
+        solve_watched(module, b)
+    assert record.dropped == 1
 
 
 def test_a_cholesky_failure_with_a_negative_a_minus_b_is_recorded_as_a_complex_instability():
@@ -385,13 +439,16 @@ class _FakeTd:
     subspace and 2 roots, through the module as real_eig does, and then returns the energies
     `e` (hartree). `fresh_start` sets what PySCF 2.15.1's real_eig does with a LinAlgError:
     True raises its RuntimeError, False restarts without an error, None lets the error out.
-    `calls_solver` False skips the solver, as a TD object that solves for ω² another way."""
+    `calls_solver` False skips the solver, as a TD object that solves for ω² another way.
+    `space_inc` records the module's MAX_SPACE_INC while the kernel runs."""
 
     def __init__(self, module, e=(0.2, 0.3), fresh_start=None, calls_solver=True, b=B_STABLE):
         self.module, self.energies, self.fresh_start, self.b = module, e, fresh_start, b
         self.calls_solver = calls_solver
+        self.space_inc = "not run"
 
     def kernel(self):
+        self.space_inc = self.module.MAX_SPACE_INC
         if self.calls_solver:
             try:
                 self.module.TDDFT_subspace_eigen_solver(SUBSPACE, self.b, None, None, 2)
@@ -421,6 +478,36 @@ def _run_with(monkeypatch, td, module=None, approximation="tddft", spin="singlet
                                    nstates=2, device="cpu")
 
 
+class _SectorTd(_FakeTd):
+    """A TD object whose kernel solves one symmetry sector for all 4 of its roots, as real_eig
+    does with symmetry, while the trial space has a zero mode, and then reports the energies
+    `e` with zero vectors for the states whose energy is a placeholder of the solve."""
+
+    def kernel(self):
+        omega, _, _ = self.module.TDDFT_subspace_eigen_solver(SUBSPACE, B_ZERO_PLUS, None,
+                                                               None, 4)
+        self.placeholders = [w for w in omega[3:]]
+        self.e = np.array(self.energies)
+        self.converged = np.ones(len(self.e), dtype=bool)
+        zero = (np.zeros((2, 2)), np.zeros((2, 2)))
+        self.xy = [zero if e in self.placeholders else (np.ones((2, 2)), np.zeros((2, 2)))
+                   for e in self.e]
+
+
+def test_a_lost_zero_mode_leaves_only_real_roots_in_the_reported_states(monkeypatch):
+    module = _FakeLrEig(omega2=(0.0, 0.04, 0.09, 0.16))
+    e, f, dip, xy, conv, eps = _run_with(monkeypatch, _SectorTd(module, e=(0.2, 0.3)), module)
+    assert np.allclose(e, [0.2, 0.3]) and all(np.any(x) for x, _ in xy)
+
+
+def test_a_placeholder_root_reaching_the_reported_states_is_a_clear_engine_error(monkeypatch):
+    # The zero mode's placeholder is 1000 hartree, above every real root; a solve that reports
+    # it has fewer real roots than the states requested.
+    module = _FakeLrEig(omega2=(0.0, 0.04, 0.09, 0.16))
+    with pytest.raises(RuntimeError, match="fewer real roots than the 2 states requested"):
+        _run_with(monkeypatch, _SectorTd(module, e=(0.4, 1000.0)), module)
+
+
 def _unstable_run(monkeypatch, module, spin="singlet", **td):
     with pytest.raises(CalculationFailed) as caught:
         _run_with(monkeypatch, _FakeTd(module, **td), module, spin=spin)
@@ -432,14 +519,15 @@ def _unstable_run(monkeypatch, module, spin="singlet", **td):
 def test_a_dropped_triplet_root_fails_tdhf_as_an_unstable_ground_state_and_suggests_tda_first(
         monkeypatch):
     failure = _unstable_run(monkeypatch, _FakeLrEig(omega2=(-0.001, 0.04, 0.09, 0.16)),
-                            spin="triplet")
+                            spin="triplet", b=B_NEGATIVE_PLUS)
     assert "toward triplet excitations" in failure.message
     assert "imaginary" not in failure.message
     assert 'approximation = "tda"' in failure.suggestions[0]
 
 
 def test_a_dropped_singlet_root_does_not_suggest_tda(monkeypatch):
-    failure = _unstable_run(monkeypatch, _FakeLrEig(omega2=(-0.001, 0.04, 0.09, 0.16)))
+    failure = _unstable_run(monkeypatch, _FakeLrEig(omega2=(-0.001, 0.04, 0.09, 0.16)),
+                            b=B_NEGATIVE_PLUS)
     assert not any("tda" in s for s in failure.suggestions)
 
 
@@ -481,7 +569,7 @@ def test_a_failing_metric_with_a_positive_definite_a_minus_b_stays_an_engine_err
 
 def test_the_tdhf_solve_stops_at_the_first_dropped_root_and_restores_the_solver(monkeypatch):
     module = _FakeLrEig(omega2=(-0.001, 0.04, 0.09, 0.16))
-    td = _FakeTd(module)
+    td = _FakeTd(module, b=B_NEGATIVE_PLUS)
     kernel = td.kernel
 
     def kernel_with_a_second_call():
@@ -518,6 +606,121 @@ def test_a_full_response_calculation_that_never_calls_the_subspace_solver_raises
 
 
 def test_non_finite_tda_energies_raise_an_engine_error(monkeypatch):
-    td = _FakeTd(None, e=(np.nan, 0.2), calls_solver=False)
+    module = _FakeLrEig()
+    td = _FakeTd(module, e=(np.nan, 0.2), calls_solver=False)
     with pytest.raises(RuntimeError, match="non-finite excitation energies"):
-        _run_with(monkeypatch, td, approximation="tda")
+        _run_with(monkeypatch, td, module, approximation="tda")
+
+
+@pytest.mark.parametrize("nstates,expected", [(1, 20), (8, 20), (10, 20), (11, 22), (53, 106)])
+def test_the_davidson_solver_follows_twice_the_roots_and_at_least_20(nstates, expected):
+    assert davidson_space_inc(nstates) == expected
+
+
+@pytest.mark.parametrize("approximation", ["tddft", "tda"])
+def test_the_td_solve_runs_with_the_workbench_space_increment_and_restores_the_engines(
+        monkeypatch, approximation):
+    module = _FakeLrEig()
+    td = _FakeTd(module, calls_solver=approximation == "tddft")
+    _run_with(monkeypatch, td, module, approximation=approximation)
+    assert td.space_inc == 20
+    assert module.MAX_SPACE_INC is None
+
+
+def test_the_engines_space_increment_is_restored_after_a_failed_td_solve(monkeypatch):
+    module = _FakeLrEig(error=RuntimeError("out of memory"))
+    module.MAX_SPACE_INC = 7
+    with pytest.raises(RuntimeError, match="out of memory"):
+        _run_with(monkeypatch, _FakeTd(module), module)
+    assert module.MAX_SPACE_INC == 7
+
+
+# Retrying unconverged excited states ----------------------------------------------------------
+
+def _settling_step(monkeypatch, settles):
+    """Like _fake_step, but whether state 2 converges depends on the run's settings:
+    settles(max_cycle, nstates) says whether it does. excited.run_calls records the spin, the
+    state count and max_cycle of each TD run."""
+    excited = _fake_step(monkeypatch, lambda n: [True] * n)
+
+    def run(mf, step, *, spin, nstates, device):
+        cycles = step["max_cycle"].value
+        excited.run_calls.append((spin, nstates, cycles))
+        e = np.array([0.1 + 0.05 * k for k in range(nstates)])
+        x = np.array([[0.0, 0.0], [1.0, 0.0]])
+        conv = [True] * nstates
+        conv[1] = settles(cycles, nstates)
+        return (e, np.full(nstates, 0.1), np.zeros((nstates, 3)), [(x, None)] * nstates,
+                np.array(conv), None)
+
+    monkeypatch.setattr(excited, "run_excitations", run)
+    return excited
+
+
+def test_a_state_that_settles_in_300_iterations_is_retried_once_and_reported(monkeypatch, water):
+    excited = _settling_step(monkeypatch, lambda cycles, n: cycles >= 300)
+    block = excited.excited_states(water, _step(states=5), "cpu", "cpu", None, None, None)
+    assert excited.run_calls == [("singlet", 8, 100), ("singlet", 8, 300)]
+    assert [s.converged for s in block.states] == [True] * 5
+    assert [r.model_dump() for r in block.retries] == [
+        {"spin": "singlet", "max_cycle": 300, "states_computed": 8, "unconverged_states": 0,
+         "converged": True}]
+
+
+def test_a_state_that_needs_more_roots_is_retried_twice_and_only_the_requested_states_reported(
+    monkeypatch, water,
+):
+    excited = _settling_step(monkeypatch, lambda cycles, n: n >= 13)
+    block = excited.excited_states(water, _step(states=5), "cpu", "cpu", None, None, None)
+    assert excited.run_calls == [("singlet", 8, 100), ("singlet", 8, 300), ("singlet", 13, 300)]
+    assert len(block.states) == 5
+    assert [(r.max_cycle, r.states_computed, r.converged) for r in block.retries] == [
+        (300, 8, False), (300, 13, True)]
+
+
+def test_a_state_that_never_settles_fails_naming_the_retry_and_keeps_the_retries(
+    monkeypatch, water,
+):
+    excited = _settling_step(monkeypatch, lambda cycles, n: False)
+    with pytest.raises(CalculationFailed) as caught:
+        excited.excited_states(water, _step(states=5), "cpu", "cpu", None, None, None)
+    assert caught.value.message == (
+        "1 of the 5 requested excited states did not converge in 100 iterations, nor when the "
+        "workbench ran them again with 300 iterations and 13 roots.")
+    partial = caught.value.partial_excited_states
+    assert [s.index for s in partial.states] == [1, 3, 4, 5]
+    assert [r.converged for r in partial.retries] == [False, False]
+
+
+def test_a_retry_runs_three_times_the_jobs_own_max_cycle(monkeypatch, water):
+    excited = _settling_step(monkeypatch, lambda cycles, n: cycles >= 600)
+    excited.excited_states(water, _step(states=5, max_cycle=200), "cpu", "cpu", None, None, None)
+    assert [c for _, _, c in excited.run_calls] == [200, 600]
+
+
+def test_with_both_spins_only_the_spin_with_an_unconverged_state_is_retried(monkeypatch, water):
+    excited = _fake_step(monkeypatch, lambda n: [True] * n)
+
+    def run(mf, step, *, spin, nstates, device):
+        excited.run_calls.append((spin, step["max_cycle"].value))
+        conv = [True] * nstates
+        conv[0] = spin == "singlet" or step["max_cycle"].value >= 300
+        e = np.array([0.1 + 0.05 * k for k in range(nstates)])
+        x = np.array([[0.0, 0.0], [1.0, 0.0]])
+        return (e, np.full(nstates, 0.1), np.zeros((nstates, 3)), [(x, None)] * nstates,
+                np.array(conv), None)
+
+    monkeypatch.setattr(excited, "run_excitations", run)
+    block = excited.excited_states(water, _step(states=2, spin="both"), "cpu", "cpu", None,
+                                   None, None)
+    assert excited.run_calls == [("singlet", 100), ("triplet", 100), ("triplet", 300)]
+    assert [r.spin for r in block.retries] == ["triplet"]
+
+
+def test_a_step_whose_states_converge_at_once_records_no_retry_and_its_json_has_none(
+    monkeypatch, water,
+):
+    excited = _fake_step(monkeypatch, lambda n: [True] * n)
+    block = excited.excited_states(water, _step(states=5), "cpu", "cpu", None, None, None)
+    assert block.retries == ()
+    assert "retries" not in block.model_dump(mode="json")

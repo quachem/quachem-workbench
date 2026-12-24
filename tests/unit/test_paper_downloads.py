@@ -156,11 +156,25 @@ def test_a_script_jobs_paper_readme_carries_the_trust_label_notes_methods_and_do
     assert ("The calculation was run with a researcher-supplied Python script (run.py, SHA-256 "
             "cc42155088fc)") in readme
     assert "1. Q. Sun et al., Recent developments in the PySCF program package" in readme
-    assert ('docker run --rm --network none -v "$PWD:/work" -w /work -e '
-            f"QCW_SCRIPT_INPUTS=/work/inputs --entrypoint python {SCRIPT_DIGEST} "
-            "script/run.py\n") in readme
+    assert ('docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp -e '
+            'QCW_SCRIPT_INPUTS=/work/inputs -v "$PWD:/work" -w /work --entrypoint python '
+            f"{SCRIPT_DIGEST} script/run.py\n") in readme
     assert (f"{SCRIPT_DIGEST} is the ID of the engine image that ran the job "
             "(qcw-engine:test)") in readme
+
+
+def test_a_gpu_script_jobs_docker_line_gives_the_gpu_the_launch_mode_and_the_engines_fix(
+        tmp_path):
+    from helpers import script_result
+
+    ran = script_result().provenance.model_copy(update={
+        "device": "gpu", "gpu_mode": "synchronous", "workbench_version": "0.9.0"})
+    entry = _script_entry(tmp_path, script_result().model_copy(update={"provenance": ran}))
+    readme = _zip(entry).read("scan/README.txt").decode()
+    assert ('docker run --rm --network none --gpus all --user "$(id -u):$(id -g)" -e HOME=/tmp '
+            '-e QCW_SCRIPT_INPUTS=/work/inputs -e CUDA_LAUNCH_BLOCKING=1 -v "$PWD:/work" '
+            f"-w /work --entrypoint python {SCRIPT_DIGEST} -m qchem_workbench.runner.scriptboot "
+            "script/run.py\n") in readme
 
 
 def test_an_output_file_the_result_does_not_list_is_left_out_of_the_paper_zip(tmp_path):

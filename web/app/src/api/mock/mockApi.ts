@@ -44,6 +44,11 @@ import { SEED_JOBS, SEED_PROJECTS, SEED_SETS, START } from "./seed";
 export { hillFormula };
 
 const RESULTS = resultsJson as unknown as Record<string, ResultOut>;
+/** Why a job has no PySCF script, as saved_script/__init__.py words it. */
+const STAND_IN_REFUSAL = "the demonstration target wrote stand-in values for this job, and no calculation ran";
+const FAILED_REFUSAL = "the job did not complete, so it has no numbers for a script to repeat";
+const OTHER_ENGINE_REFUSAL = "it combines OpenMM with the workbench's own code for proteins, which a plain PySCF script does not have";
+const PERIODIC_REFUSAL = "it runs the workbench's own code for the forces, the k-points and the dispersion of a crystal, and nobody has written a script that repeats it";
 const DEFAULT_REACTION_CHOICES: ReactionAnnotationsOut = { thermo: "rrho", standard_state: "1atm", wigner: false,
   unit: "kj", updated_at: null };
 const METHODS = methodsJson as unknown as MethodsOut;
@@ -111,9 +116,9 @@ const MOCK_CHECKS: Record<string, CheckOut> = {
     fix: "Look the name up, or type the SMILES string; water is O.", position: 0 }] },
 };
 
-const VERSION = "0.8.0";
+const VERSION = "0.9.0";
 // The engine image's own version (ENGINE_VERSION in src/qchem_workbench/__init__.py).
-const ENGINE_VERSION = "0.9.0";
+const ENGINE_VERSION = "0.10.0";
 /** The service's own wording for each start mode, as it gives it on Linux (api/admin.py). */
 const START_MODE_HELP: Record<string, string> = {
   none: "The service starts when a command or the workbench window needs it, and stops when the computer restarts.",
@@ -131,12 +136,21 @@ const LATE_SECONDS = 120;
 const PROVISIONAL = ["device", "grid_level", "method", "opt_convergence", "opt_max_steps",
   "optimizer", "pressure_pa", "scf_conv_tol", "scf_max_cycle", "symmetry_tolerance_bohr",
   "temperature_k"];
-/** A UV-Vis job also lists its step's provisional defaults, keyed as the service keys them
- *  (core/calculation.py, provisional_defaults); a step in a solvent adds the PCM settings. */
-const UV_VIS_PROVISIONAL = ["uv_vis.approximation", "uv_vis.basis", "uv_vis.conv_tol", "uv_vis.extra_states", "uv_vis.grid_level",
-  "uv_vis.max_cycle", "uv_vis.max_states", "uv_vis.method", "uv_vis.spin", "uv_vis.states"];
+/** The UV-Vis step's settings a real job lists as provisional when it leaves the step at its defaults (core/calculation.py,
+ *  provisional_defaults): the shared ones, then the gas phase itself when no solvent is named, or the PCM settings when one is.
+ *  mockApi.test.ts checks both lists against tests/fixtures/uvvis-provisional.json, made from the service. */
+const UV_VIS_PROVISIONAL = ["uv_vis.approximation", "uv_vis.basis", "uv_vis.conv_tol", "uv_vis.density_fitting",
+  "uv_vis.ecp", "uv_vis.extra_states", "uv_vis.grid_level", "uv_vis.max_cycle", "uv_vis.max_states", "uv_vis.method",
+  "uv_vis.scf_conv_tol", "uv_vis.scf_max_cycle", "uv_vis.spin", "uv_vis.states"];
+const UV_VIS_GAS_PROVISIONAL = ["uv_vis.solvent"];
 const UV_VIS_PCM_PROVISIONAL = ["uv_vis.pcm_discretisation", "uv_vis.pcm_lebedev_order", "uv_vis.pcm_radii", "uv_vis.solvation",
   "uv_vis.solvent_model"];
+
+/** The UV-Vis keys a job lists as provisional, from its step's one-line summary ("... in ethanol" names a solvent). */
+export function uvVisProvisional(display: string | null | undefined): string[] {
+  if (!display) return [];
+  return [...UV_VIS_PROVISIONAL, ...(display.includes(" in ") ? UV_VIS_PCM_PROVISIONAL : UV_VIS_GAS_PROVISIONAL)];
+}
 const TERMINAL: JobState[] = ["finished", "failed", "cancelled"];
 const ACTIVE: JobState[] = ["submitted", "running"];
 
@@ -455,11 +469,11 @@ export class MockWorkbench implements WorkbenchApi {
     this.startedAt = this.clock.now();
     for (const name of ["local", "stub"]) this.checkedAt.set(name, this.startedAt);
     this.targetConfigs.set("local", { name: "local", kind: "local-docker", max_concurrent: 1,
-      cpus_per_job: null, gpu_devices: null, gpu_memory_gb: null, run_windows: [], min_free_disk_mb: 1024,
+      cpus_per_job: null, gpu_devices: null, jobs_per_gpu: 1, gpu_memory_gb: null, run_windows: [], min_free_disk_mb: 1024,
       engine: "real", remote: null });
     // The service's demonstration target: the stub engine, which writes stand-in results.
     this.targetConfigs.set("stub", { name: "stub", kind: "stub", max_concurrent: 4,
-      cpus_per_job: null, gpu_devices: null, run_windows: [], min_free_disk_mb: 0,
+      cpus_per_job: null, gpu_devices: null, jobs_per_gpu: 1, run_windows: [], min_free_disk_mb: 0,
       engine: "real", remote: null });
     this.currentSettings = {
       schema_version: 1, port: 8765, engine_image: `qcw-engine:${ENGINE_VERSION}`, projects_root: null,
@@ -471,7 +485,7 @@ export class MockWorkbench implements WorkbenchApi {
     // A demonstration Slurm target on the stub engine: it logs in through a host-key prompt, a
     // password prompt and a Duo prompt, as a cluster with MFA does (spec section 3).
     this.targetConfigs.set("hpc", { name: "hpc", kind: "slurm", engine: "stub",
-      max_concurrent: 4, cpus_per_job: 8, gpu_devices: null, run_windows: [],
+      max_concurrent: 4, cpus_per_job: 8, gpu_devices: null, jobs_per_gpu: 1, run_windows: [],
       min_free_disk_mb: 1024, remote: remoteSettings("hpc.example.org", "clg_demo", slurmSettings()) });
     this.remotes.set("hpc", this.newRemote(this.targetConfigs.get("hpc")!));
     this.checkedAt.set("hpc", this.startedAt);
@@ -996,7 +1010,8 @@ export class MockWorkbench implements WorkbenchApi {
           route: set.route, actor: set.actor, kind: all.some((j) => j.kind === "script") ? "script" : all.some((j) => j.kind === "qmmm") ? "qmmm"
             : all.some((j) => j.kind === "periodic") ? "periodic" : "calculation",
           job_count: all.length, state_counts,
-          not_minimum: all.filter((j) => j.state === "finished" && j.outcome === "completed" && j.is_minimum === false).length,
+          not_minimum: all.filter((j) => j.state === "finished" && j.outcome === "completed" && j.is_minimum === false
+            && !(j.task === "ts" && j.imaginary_count === 1)).length,
           targets: [...new Set(all.map((j) => j.target))], calculations,
           members: filtered ? structuredClone(all.filter((j) => ids.has(j.job_id))) : null } });
       }
@@ -1213,6 +1228,8 @@ export class MockWorkbench implements WorkbenchApi {
     stored.job_id = jobId;
     stored.result.job_id = jobId;
     stored.result.result_id = `r-${jobId}`;
+    // Every result here is a stand-in, which the service does not save as a script (saved_script/).
+    stored.script_refusal = stored.result.status === "completed" ? STAND_IN_REFUSAL : FAILED_REFUSAL;
     // As the service does (api/summary.py): the notes of unvalidated capabilities come last among the warnings.
     stored.summary.warnings = [...stored.summary.warnings, ...job.out.unvalidated.map((u) => u.note)];
     return stored;
@@ -1242,8 +1259,12 @@ export class MockWorkbench implements WorkbenchApi {
     this.ready();
     const job = this.findJob(jobId);
     const script = job.script;
-    if (!script) throw new ApiError(409, `job ${jobId} runs a preset calculation, not a script`);
-    return { job_id: jobId, name: script.name, text: script.text, sha256: script.sha256, device: script.device,
+    if (!script) {
+      const refusal = job.out.kind === "calculation" ? (await this.result(jobId)).script_refusal
+        : job.out.kind === "periodic" ? PERIODIC_REFUSAL : OTHER_ENGINE_REFUSAL;
+      throw new ApiError(409, `the workbench cannot save job ${jobId} as a script: ${refusal}`);
+    }
+    return { job_id: jobId, origin: "submitted", name: script.name, text: script.text, sha256: script.sha256, device: script.device,
       time_limit_minutes: script.timeLimitMinutes, inputs: structuredClone(script.inputs) };
   }
 
@@ -1606,6 +1627,7 @@ export class MockWorkbench implements WorkbenchApi {
     if (body.max_concurrent != null) next.max_concurrent = body.max_concurrent;
     if (body.cpus_per_job != null) next.cpus_per_job = body.cpus_per_job;
     if (body.gpu_devices != null) next.gpu_devices = body.gpu_devices;
+    if (body.jobs_per_gpu != null) next.jobs_per_gpu = body.jobs_per_gpu;
     if (body.run_windows != null) next.run_windows = body.run_windows;
     if (body.min_free_disk_mb != null) next.min_free_disk_mb = body.min_free_disk_mb;
     if (body.gpu_memory_gb != null) {
@@ -2221,7 +2243,8 @@ export class MockWorkbench implements WorkbenchApi {
         rerun_of: spec.rerun_of ?? null, holds: [], late_start: null, remote_folder: null,
         history: [{ state: "queued", at: iso(now) }], confirmed_current: true, confirmation: "current",
         last_confirmed_at: iso(now),
-        provisional_defaults: spec.method ? PROVISIONAL.filter((k) => k !== "method") : PROVISIONAL,
+        provisional_defaults: [...(spec.method ? PROVISIONAL.filter((k) => k !== "method") : PROVISIONAL),
+          ...uvVisProvisional(spec.uvVisDisplay)].sort(),
         bundle_dir: `/home/researcher/qchem-workbench/jobs/${spec.project_id}`, begin_at: null, unconfirmed_reason: null, result_available: false,
         is_minimum: null, imaginary_count: null, progress: null,
         unvalidated: m.unvalidated ?? mockUnvalidated({ task: spec.task ?? "single-point", method, basis: spec.basis ?? null,
@@ -2281,9 +2304,7 @@ export class MockWorkbench implements WorkbenchApi {
         cancel_requested: false,
         depends_on: seed.depends_on ?? [], depends_on_names: this.dependencyNames(seed.depends_on ?? []), rerun_of: null, holds: [], late_start: null, remote_folder: null, history,
         confirmed_current: true, confirmation: "current", last_confirmed_at: history[history.length - 1]!.at,
-        provisional_defaults: seed.uv_vis_display
-          ? [...PROVISIONAL, ...UV_VIS_PROVISIONAL, ...(seed.uv_vis_display.includes(" in ") ? UV_VIS_PCM_PROVISIONAL : [])].sort()
-          : PROVISIONAL,
+        provisional_defaults: seed.uv_vis_display ? [...PROVISIONAL, ...uvVisProvisional(seed.uv_vis_display)].sort() : PROVISIONAL,
         bundle_dir: `/home/researcher/qchem-workbench/jobs/${seed.job_id}`,
         begin_at: null, unconfirmed_reason: null, result_available: seed.state === "finished",
         ...(seed.state === "finished" ? minimumMarking(stored) : { is_minimum: null, imaginary_count: null }),

@@ -556,6 +556,13 @@ export class MoleculeViewer {
     this.controls.target.copy(centre);
   }
 
+  /** A screen axis (x right, y up, z towards the viewer) in world coordinates. */
+  screenAxis(axis: "x" | "y" | "z"): Vec3 {
+    const screen = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) }[axis];
+    const world = screen.applyQuaternion(this.camera.quaternion).normalize();
+    return [world.x, world.y, world.z];
+  }
+
   /** Turns the view about a screen axis (x right, y up, z towards the viewer) by degrees. */
   turn(axis: "x" | "y" | "z", degrees: number): void {
     this.invalidate();

@@ -255,7 +255,8 @@ class Index:
 
     def set_facts(self, set_ids: Iterable[str]) -> dict[str, "SetFacts"]:
         """For each given set: how many of its jobs are in each state, how many finished
-        structures are not minima, and the targets and calculations its jobs use. Two queries
+        structures are not minima (a transition-state search that ended with one imaginary
+        frequency is not counted), and the targets and calculations its jobs use. Two queries
         however many sets and jobs there are. A job that finished before its minimum marking
         was recorded with its event (minimum_recorded false) is not counted as not a minimum."""
         ids = list(set_ids)
@@ -266,7 +267,10 @@ class Index:
         for set_id, state, count, not_minimum in self._db.execute(
                 "SELECT set_id, state, COUNT(*), SUM(CASE WHEN state = 'finished' AND "
                 "json_extract(status_json, '$.outcome') = 'completed' AND "
-                "json_extract(status_json, '$.is_minimum') = 0 THEN 1 ELSE 0 END) "
+                "json_extract(status_json, '$.is_minimum') = 0 AND NOT ("
+                "COALESCE(json_extract(spec_json, '$.calculation.task'), '') = 'ts' AND "
+                "COALESCE(json_extract(status_json, '$.imaginary_count'), 0) = 1) "
+                "THEN 1 ELSE 0 END) "
                 f"FROM jobs WHERE set_id IN ({marks}) GROUP BY set_id, state", ids):
             facts[set_id].state_counts[state] = count
             facts[set_id].not_minimum += not_minimum

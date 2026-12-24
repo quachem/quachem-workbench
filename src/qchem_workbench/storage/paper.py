@@ -3,7 +3,8 @@
 For one job the ZIP holds the structure (XYZ), the summary as text, the full result (JSON), the
 frequencies scaled by the factor the IR tab starts with (CSV, when the result has frequencies;
 core/scale_factors.py, starting_factor), the measured peaks saved with the job (JSON, when there
-are any), the UV-Vis spectrum broadened with the width and shift saved with the job and the
+are any), the plain PySCF script that runs the same calculation (when the workbench can
+write one), the UV-Vis spectrum broadened with the width and shift saved with the job and the
 table of excited states (CSV, when the UV-Vis step finished with states), the measured UV-Vis
 bands saved with the job (JSON, when there are any), METHODS.md with the methods paragraph and
 its numbered references, and README.txt, which says what each file holds. For a job set it
@@ -45,13 +46,14 @@ from ..core.methods_text import (
     script_methods_paragraph,
     set_citations,
     set_methods_paragraph,
+    uv_vis_warnings,
 )
 from ..core.minimum import not_minimum_cause, not_minimum_label
 from ..core.molecule import Molecule
 from ..core.result import Result, is_stub, step_failed_line
 from ..core.scale_factors import JobScaleFactors, StartingFactor, common_factor, starting_factor
 from ..core.script_result import TRUST_LABEL, ScriptResult
-from ..core.setting_labels import plain_setting_label
+from ..core.setting_names import setting_label
 from ..core.spectrum import UvVisDisplay
 from ..core.spectrum_files import (
     DEFAULT_IR_FWHM_CM1,
@@ -61,6 +63,7 @@ from ..core.spectrum_files import (
 from ..core.spectrum_match import GRID_FROM_CM1, GRID_STEP_CM1, GRID_TO_CM1, predicted_curve
 from ..core.units import HARTREE_TO_EV
 from .annotations import IrAnnotations, UvVisAnnotations
+from .docker_run import docker_run_line
 from .output_files import OutputFileRefused, open_inside, read_listed
 
 MAX_PAPER_BYTES = 200 * 1024 * 1024
@@ -126,6 +129,10 @@ class PaperEntry:
     # The NMR files of a job with shifts, as (name suffix, text): the shifts of each nucleus
     # with the conversion the NMR view uses, and the measured shifts saved with the job.
     nmr_files: tuple[tuple[str, str], ...] = ()
+    # The PySCF script that runs the same calculation (saved_script/), or None when the
+    # workbench cannot write one.
+    # Its file name and text.
+    script: tuple[str, str] | None = None
 
     @property
     def uv_vis_display(self) -> UvVisDisplay:
@@ -191,7 +198,7 @@ def summary_text(entry: PaperEntry) -> str:
     if vib is not None and not vib.is_minimum:
         cause = not_minimum_cause([f for f in vib.frequencies_cm1 if f < 0],
                                   not vib.residual_gradient.is_stationary)
-        lines.append(f"NOT A MINIMUM: {cause}" if cause else not_minimum_label(0))
+        lines.append(not_minimum_label(vib.imaginary_count, entry.task, cause or None))
     if r.dipole_debye:
         x, y, z = r.dipole_debye
         magnitude = (x * x + y * y + z * z) ** 0.5
@@ -212,9 +219,9 @@ def summary_text(entry: PaperEntry) -> str:
                   f"  Gibbs energy G (absolute, includes E): {_hartree(t.gibbs_hartree)}"]
     warnings = [w for w in (vib.residual_gradient.warning if vib else None,
                             r.thermochemistry_warning) if w]
-    lines += [f"Warning: {w}" for w in [*warnings, *entry.unvalidated]]
+    lines += [f"Warning: {w}" for w in [*warnings, *uv_vis_warnings(r), *entry.unvalidated]]
     if entry.provisional_defaults:
-        names = ", ".join(plain_setting_label(k) for k in entry.provisional_defaults)
+        names = ", ".join(setting_label(k) for k in entry.provisional_defaults)
         lines.append(f"Provisional defaults, pending a chemist's review: {names}.")
     lines += ["", "Methods", methods_paragraph(r, entry.uv_vis_display)]
     citations = citations_for(r, entry.uv_vis_display)
@@ -293,6 +300,10 @@ def _job_files(entry: PaperEntry, stem: str) -> Files:
         files[f"{stem}-measured-bands.json"] = lambda: _bands_json(entry)
     for suffix, text in entry.nmr_files:
         files[f"{stem}{suffix}"] = lambda text=text: text
+    if entry.script is not None:
+        folder, slash, _ = stem.rpartition("/")
+        name, script = entry.script
+        files[f"{folder}{slash}{name}"] = lambda: script
     files.update(_ts_files(stem, r))
     return files
 
@@ -519,6 +530,8 @@ def _readme(entries: Sequence[PaperEntry], done: Sequence[PaperEntry],
                                         "animation for any XYZ viewer"),
                 ("-scan.csv", "the relaxed scan's points with their energies relative to the "
                               "lowest converged point"),
+                (".py", "the plain PySCF script that runs the same calculation; its header "
+                              "names the packages it needs"),
                 (".xyz", "the final structure in ångström"))
     for name in sorted(files):
         text = described.get(name)
@@ -633,9 +646,12 @@ class ScriptPaperEntry:
 def docker_line(entry: ScriptPaperEntry, script_file: str) -> str:
     """The command that runs the script again in the engine image that ran the job, from the
     folder of the download."""
-    inputs = " -e QCW_SCRIPT_INPUTS=/work/inputs" if entry.inputs else ""
-    return (f'docker run --rm --network none -v "$PWD:/work" -w /work{inputs} '
-            f"--entrypoint python {entry.result.provenance.image.digest} script/{script_file}")
+    p = entry.result.provenance
+    env = {"QCW_SCRIPT_INPUTS": "/work/inputs"} if entry.inputs else {}
+    if p.gpu_mode == "synchronous":  # the launch mode the runner set for this GPU
+        env["CUDA_LAUNCH_BLOCKING"] = "1"
+    return docker_run_line(p.image.digest, f"script/{script_file}", gpu=p.device == "gpu",
+                           workbench_version=p.workbench_version, env=env)
 
 
 def environment_lines(entry: ScriptPaperEntry, script_file: str) -> list[str]:

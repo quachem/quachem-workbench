@@ -31,7 +31,8 @@ import { ScriptStep } from "../submit/ScriptStep";
 import { ProteinJobForm } from "../submit/ProteinJobForm";
 import { takeHandedCrystal } from "../submit/crystalHandoff";
 import { crystalFromRecord } from "../submit/periodicInput";
-import { takeHandedSystem } from "../submit/proteinHandoff";
+import { clearHandedSystem, handedSystem } from "../submit/proteinHandoff";
+import { clearHandedScript, handedScript } from "../submit/scriptHandoff";
 import { MoleculeList } from "../submit/MoleculeList";
 import { LookupNotice } from "../submit/MoleculeSources";
 import { MoleculeRow } from "../submit/MoleculeRow";
@@ -87,15 +88,17 @@ export function SubmitScreen({ project }: { project?: string }) {
   const targets = useQuery({ queryKey: ["targets"], queryFn: () => api.targets() });
   // A structure handed over by another screen (handoff.ts) is the first molecule; it is cleared
   // once the form holds it.
+  // A script handed over by a finished job's Export tab opens the form on "Your script" with it.
+  const [handed] = useState(() => handedScript());
   const [d, setD] = useState<Draft>(() => ({ project: project ?? "", molecules: [handedStructure() ?? emptyMolecule()], task: "opt-freq",
-    method: null, basis: null, uvVis: NO_UV_VIS, mode: "preset", script: emptyScript(), target: "", device: "auto", startAt: null,
+    method: null, basis: null, uvVis: NO_UV_VIS, mode: handed ? "script" : "preset", script: handed ?? emptyScript(), target: "", device: "auto", startAt: null,
     priority: "0", after: [], setName: "" }));
-  useEffect(() => clearHandedStructure(), []);
+  useEffect(() => { clearHandedStructure(); clearHandedScript(); clearHandedSystem(); }, []);
   // A prepared protein handed over by a preparation's job page opens the protein form with it.
-  const [handedSystem] = useState(() => takeHandedSystem());
+  const [system] = useState(() => handedSystem());
   // A crystal handed over by a periodic result, or by the 3D editor when a molecule's structure has a lattice.
   const [handedCrystal, setHandedCrystal] = useState(() => takeHandedCrystal());
-  const [kind, setKind] = useState<"molecules" | "protein" | "crystal">(handedSystem !== null ? "protein" : handedCrystal !== null ? "crystal" : "molecules");
+  const [kind, setKind] = useState<"molecules" | "protein" | "crystal">(system !== null ? "protein" : handedCrystal !== null ? "crystal" : "molecules");
   const [startText, setStartText] = useState("");
   // One molecule per row, or all the molecules of a job set as a list. Both edit the same draft.
   const [listMode, setListMode] = useState(false);
@@ -167,19 +170,34 @@ export function SubmitScreen({ project }: { project?: string }) {
   const kindSwitch = (
     <SegmentedControl label="What the job is for" name="job-kind" className="mb-3" value={kind}
       options={[{ value: "molecules", label: "Molecules" }, { value: "crystal", label: "Crystal or slab" }, { value: "protein", label: "Protein (QM/MM)" }] as const} onChange={setKind} />);
+  const projectField = (
+    <Field label="Project" className="max-w-md">
+      <SelectBox value={chosen} onValueChange={(value) => {
+        if (value === NEW_PROJECT) setAddingProject(true);
+        else setD({ ...d, project: value, after: [] });
+      }}>
+        {(projects.data ?? []).map((p) => <SelectBoxItem key={p.project_id} value={p.project_id}>{p.name}</SelectBoxItem>)}
+        <SelectSeparator />
+        <SelectBoxItem value={NEW_PROJECT}>New project…</SelectBoxItem>
+      </SelectBox></Field>);
+  // Outside the forms, so that the dialog's own form never submits the job.
+  const newProject = addingProject && <NewProjectDialog onClose={() => setAddingProject(false)}
+    onCreated={(p) => { setD((cur) => ({ ...cur, project: p.project_id, after: [] })); setAddingProject(false); }} />;
   if (kind === "crystal") {
     return (<>
       <h1 className="mb-3">New job</h1>
       {kindSwitch}
       <Suspense fallback={<p>Loading the form for crystals…</p>}>
-        <CrystalJobForm project={chosen} projectName={projects.data?.find((p) => p.project_id === chosen)?.name} handed={handedCrystal} /></Suspense>
+        <CrystalJobForm project={chosen} projectField={projectField} handed={handedCrystal} /></Suspense>
+      {newProject}
     </>);
   }
   if (kind === "protein") {
     return (<>
       <h1 className="mb-3">New job</h1>
       {kindSwitch}
-      <ProteinJobForm project={chosen} handed={handedSystem} />
+      <ProteinJobForm project={chosen} projectField={projectField} handed={system} />
+      {newProject}
     </>);
   }
   return (
@@ -192,15 +210,7 @@ export function SubmitScreen({ project }: { project?: string }) {
         <div className="flex min-w-0 flex-col gap-4">
           <Section n={1} title="Molecules" id="submit-molecules">
             {script && <Hint className="mt-0 mb-2">Optional for a script: each molecule becomes one job, and the script reads its structure.</Hint>}
-            <Field label="Project" className="max-w-md">
-              <SelectBox value={chosen} onValueChange={(value) => {
-                if (value === NEW_PROJECT) setAddingProject(true);
-                else setD({ ...d, project: value, after: [] });
-              }}>
-                {(projects.data ?? []).map((p) => <SelectBoxItem key={p.project_id} value={p.project_id}>{p.name}</SelectBoxItem>)}
-                <SelectSeparator />
-                <SelectBoxItem value={NEW_PROJECT}>New project…</SelectBoxItem>
-              </SelectBox></Field>
+            {projectField}
             <SegmentedControl label="How to enter the molecules" name="molecule-mode" className="my-2" value={listMode}
               options={[{ value: false, label: "One molecule per row" }, { value: true, label: "List of molecules" }]}
               onChange={(list) => {
@@ -319,9 +329,7 @@ export function SubmitScreen({ project }: { project?: string }) {
         </Panel>
       </div>
     </form>
-    {/* Outside the form, so that the dialog's own form never submits the job. */}
-    {addingProject && <NewProjectDialog onClose={() => setAddingProject(false)}
-      onCreated={(p) => { setD((cur) => ({ ...cur, project: p.project_id, after: [] })); setAddingProject(false); }} />}
+    {newProject}
     {addingTarget && <AddTargetDialog onClose={() => setAddingTarget(false)} onAdded={(name) => setD((cur) => ({ ...cur, target: name }))} />}
     </>
   );

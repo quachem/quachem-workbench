@@ -1,0 +1,158 @@
+# The job "water" of Quachem Workbench as a PySCF script.
+#
+# It runs the same calculation as the job: an optimisation with r2SCAN-3c.
+#
+# Job ID: 22222222-2222-4222-8222-222222222222
+# Workbench version: 0.1.0
+#
+# To install the versions the job used (PySCF runs on Linux and macOS, and on Windows under WSL):
+#   pip install pyscf==2.15.1 gpu4pyscf-cuda12x==1.9.2 pyscf-dispersion basis-set-exchange geometric==1.1.1
+# To run it as the job ran, in the engine image qcw-engine:0.1.0, on a computer that has that
+# image, from this file's folder:
+#   docker run --rm --network none --gpus all --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/work" -w /work --entrypoint python sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa water-opt.py
+#
+# What to know before you compare its numbers with the job's:
+# - r2SCAN-3c on the GPU needs a GPU4PySCF that includes pyscf/gpu4pyscf pull request 1032. The
+#   workbench's engine has it. GPU4PySCF 1.9.2 as published stops with "Only wb97x-3c is
+#   supported".
+# - The script prints the job's value beside each of its own, with the difference. The limits come
+#   from the workbench's tests on small molecules, with the same versions on the same kind of
+#   device. A larger molecule, another version or another device can differ more.
+#
+# Licence: this script is under the Apache License, Version 2.0
+# (https://www.apache.org/licenses/LICENSE-2.0). Copyright 2026 the qchem-workbench authors. You
+# may use and change it; keep this notice.
+
+import os
+
+# The job's GPU needed synchronous launches. CUDA reads this when CuPy starts.
+os.environ["CUDA_LAUNCH_BLOCKING"] = "1"
+
+import numpy as np
+from gpu4pyscf.dft import rks as gpu_rks
+from pyscf import dft, gto
+from pyscf.geomopt import geometric_solver
+
+
+def run_scf(mf):
+    """The converged SCF energy in hartree."""
+    energy = float(mf.kernel())
+    if not mf.converged:
+        raise SystemExit(f"The SCF did not converge in {mf.max_cycle} cycles.")
+    return energy
+
+
+def make_scf(atoms):
+    """The job's r2SCAN-3c calculation at these atoms, on the GPU."""
+    mol = gto.M(
+        atom=atoms, unit="Angstrom",
+        charge=0,
+        spin=0,  # unpaired electrons
+        verbose=4,  # print each SCF cycle, as the job's log does
+        dump_input=False,  # leave this file's own text out of the log
+    )
+    # dft3c sets the basis set, the effective core potentials and the corrections that r2SCAN-3c is
+    # defined with.
+    mf = dft.RKS(mol).dft3c("r2scan-3c")
+    # GPU4PySCF takes the corrections from the name of the functional and the molecule from PySCF.
+    mf = gpu_rks.RKS(mf.mol, xc="r2scan-3c")
+    mf = mf.density_fit()  # density fitting; part of the method
+    mf.with_df.auxbasis = "def2-mTZVPP-RIJ"  # the Coulomb-fitting basis
+    mf.conv_tol = 1e-09  # SCF energy convergence, hartree; the workbench's default, provisional
+    mf.max_cycle = 100  # most SCF cycles; the workbench's default, provisional
+    mf.grids.level = 3  # DFT integration grid, 0 to 9; the workbench's default, provisional
+    return mf
+
+
+# When geomeTRIC takes a structure as converged
+CONVERGENCE = {
+    "convergence_energy": 1e-06,  # energy change, hartree; the workbench's default, provisional
+    "convergence_grms": 0.0003,  # RMS gradient, hartree/bohr; the workbench's default, provisional
+    # largest gradient, hartree/bohr; the workbench's default, provisional
+    "convergence_gmax": 0.00045,
+    "convergence_drms": 0.0012,  # RMS displacement, angstrom; the workbench's default, provisional
+    # largest displacement, angstrom; the workbench's default, provisional
+    "convergence_dmax": 0.0018,
+}
+
+
+def atoms_of(mol):
+    """The elements and coordinates (angstrom) of a PySCF molecule."""
+    coordinates = mol.atom_coords(unit="Angstrom").tolist()
+    return [(mol.atom_symbol(i), tuple(xyz)) for i, xyz in enumerate(coordinates)]
+
+
+def optimise(atoms):
+    """The atoms optimised by geomeTRIC. An SCF that does not converge stops the script."""
+    converged, mol = geometric_solver.kernel(
+        make_scf(atoms), assert_convergence=True,
+        maxsteps=100,  # most optimisation steps; the workbench's default, provisional
+        **CONVERGENCE,
+    )
+    if not converged:
+        raise SystemExit("The optimisation did not converge.")
+    return atoms_of(mol)
+
+
+def to_numpy(x):
+    """A NumPy array from a NumPy or a CuPy (GPU) array."""
+    return np.asarray(x.get() if hasattr(x, "get") else x)
+
+
+# --- The structure the job started from, in angstrom ---
+atoms = [
+    ("O", (0.0, 0.0, 0.1173)),
+    ("H", (0.0, 0.7572, -0.4692)),
+    ("H", (0.0, -0.7572, -0.4692)),
+]
+
+# --- Optimisation ---
+atoms = optimise(atoms)
+
+# --- Energy at the final structure ---
+mf = make_scf(atoms)
+energy = run_scf(mf)
+# The dipole moment about the centre of mass, in debye
+masses = mf.mol.atom_mass_list(isotope_avg=True)
+centre = masses @ mf.mol.atom_coords() / masses.sum()
+dipole = to_numpy(mf.dip_moment(unit="Debye", origin=centre, verbose=0))
+orbital_energies, occupations = to_numpy(mf.mo_energy), to_numpy(mf.mo_occ)
+homo = orbital_energies[occupations > 0].max()
+virtual = orbital_energies[occupations == 0]
+
+# --- The job's own numbers ---
+# name: (the value the workbench recorded, how far a rerun may differ)
+JOB = {
+    "Total energy": (-76.0, 1e-06),
+}
+agreed = []
+
+
+def report(name, value, digits, unit, index=None, label=None):
+    """Print a value beside the one the job recorded, and whether they agree."""
+    recorded, tolerance = JOB.get(name, (None, None))
+    if index is not None:
+        label = label or f"{name} {index + 1}"
+        recorded = recorded[index] if recorded and index < len(recorded) else None
+    line = f"{label or name}: {value:.{digits}f} {unit}".rstrip()
+    if recorded is not None:
+        difference = value - recorded
+        agreed.append(bool(abs(difference) <= tolerance))
+        line += f" (job: {recorded:.{digits}f}, difference {difference:+.1e}"
+        line += ")" if agreed[-1] else f", more than {tolerance:g})"
+    print(line)
+
+
+# --- Results ---
+print("\n=== Results ===")
+report("Total energy", energy, 10, "hartree")
+report("Dipole moment", np.linalg.norm(dipole), 5, "debye")
+report("HOMO", homo, 8, "hartree")
+if virtual.size:
+    report("LUMO", virtual.min(), 8, "hartree")
+with open("final-structure.xyz", "w", encoding="utf-8") as xyz:
+    xyz.write(f"{len(atoms)}\nfinal structure, energy {energy:.10f} hartree\n")
+    for element, (x, y, z) in atoms:
+        xyz.write(f"{element} {x:.10f} {y:.10f} {z:.10f}\n")
+print("Final structure: final-structure.xyz")
+print(f"{sum(agreed)} of {len(agreed)} values agree with the job's.")

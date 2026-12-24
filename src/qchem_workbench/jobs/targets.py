@@ -282,6 +282,11 @@ class TargetConfig(BaseModel):
     cpus_per_job: int | None = Field(default=None, ge=1)
     # None: every GPU the executor finds. Not allowed for a Slurm target.
     gpu_devices: tuple[str, ...] | None = None
+    # How many GPU jobs share one GPU at once. 1 gives each GPU job a GPU of its own. The
+    # default share of the GPU's memory is divided among them (gpu_memory_request;
+    # docs/decisions.md, "Several jobs on one GPU"). A Slurm target leaves GPUs to the
+    # cluster and keeps 1.
+    jobs_per_gpu: int = Field(default=1, ge=1, le=16)
     # Each GPU job's share of its GPU's memory, in GB. None: the default, which leaves room for
     # the desktop on a local target (core/gpu_memory.py; docs/decisions.md, "GPU memory per
     # job").
@@ -326,6 +331,9 @@ class TargetConfig(BaseModel):
                              "or enroot)")
         if self.cpus_per_job is None:
             raise ValueError("a slurm target must set cpus_per_job, the CPUs each job asks for")
+        if self.jobs_per_gpu != 1:
+            raise ValueError("a slurm target cannot set jobs_per_gpu, because the cluster "
+                             "allocates GPUs")
         if self.gpu_devices is not None:
             raise ValueError("a slurm target cannot list gpu_devices, because the cluster "
                              "allocates GPUs; set gpus_per_job in its Slurm settings")
@@ -348,7 +356,7 @@ class TargetConfig(BaseModel):
     def gpu_memory_request(self) -> GpuMemoryRequest:
         """What a GPU job on this target asks of its GPU's memory. A local target's GPU usually
         drives the desktop as well, so its default leaves room for it."""
-        return GpuMemoryRequest(limit_gb=self.gpu_memory_gb,
+        return GpuMemoryRequest(limit_gb=self.gpu_memory_gb, jobs_per_gpu=self.jobs_per_gpu,
                                 desktop=self.kind == "local-docker")
 
 

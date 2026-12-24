@@ -43,6 +43,19 @@ PROVISIONAL_CHOICES = (
     "CCCBDB geometry comments are classified as equilibrium, vibrationally averaged, "
     "substitution, mass-dependent or not stated; only comments that say re or equilibrium "
     "count as equilibrium structures.",
+    "UV-Vis tier A0 and A1 tolerances are those of design 2026-11-28 section 2.8, provisional "
+    "until a pilot run and a chemist's review.",
+    "UV-Vis tier B counts the triplet states of a molecule as not computed, and not as an "
+    "error, when its triplet job stops because the restricted ground state (RHF or RKS) is "
+    "unstable toward triplets, for any method; the report lists these molecules by method.",
+    "UV-Vis tier B asks for one and a half times as many states of each spin as it pairs with "
+    "QUESTDB, plus two, and for more when needed to reach 1.5 eV above the highest QUESTDB "
+    "estimate, leaves genuine double excitations unpaired, counts PD states as a kind of their "
+    "own, and takes the molecular plane of a nonplanar C2v or D2h molecule as the symmetry "
+    "plane with the most non-hydrogen atoms, then the most bonds. Mulliken's report leaves "
+    "such molecules to an explicit statement of the axes, so this rule is the workbench's; it "
+    "was written after the label probe had shown diazirine and difluorodiazirine, so the probe's "
+    "agreement for nonplanar molecules is consistency and not an independent check.",
 )
 
 
@@ -125,11 +138,8 @@ def report_problems(results: dict) -> tuple[list[str], list[str]]:
     """
     errors: list[str] = []
     findings: list[str] = []
-    target = results.get("environment", {}).get("target")
-    if target and target != "local":
-        errors.append(f"Run: the jobs ran on the compute target {target}, not local; the "
-                      "report's claims assume the workbench service's local executor")
-    names = {"a0": "Tier A0", "gmtkn": "Tier A1/B", "c": "Tier C", "nmr": "NMR tiers"}
+    names = {"a0": "Tier A0", "gmtkn": "Tier A1/B", "c": "Tier C", "nmr": "NMR tiers",
+             "uv-vis": "UV-Vis"}
     for key, section in results["tiers"].items():
         tier = names.get(key, f"Tier {key}")
         if section.get("failed"):
@@ -178,6 +188,8 @@ def report_problems(results: dict) -> tuple[list[str], list[str]]:
                     for x in (a1 or {}).get("reactions_excluded", []):
                         findings.append(f"{where}, {s['name']}: reaction {x['index']} is left "
                                         "out of the A1 comparison by a recorded page erratum")
+        elif key == "uv-vis":
+            _uvvis_problems(tier, section, errors, findings)
         elif key == "c":
             for m in section.get("methods", []):
                 where = f"{tier} {m['method']}"
@@ -205,7 +217,56 @@ def report_problems(results: dict) -> tuple[list[str], list[str]]:
                     errors.append(f"{where}: {r['problem']}")
                 elif not r.get("passed"):
                     findings.append(f"{where}: outside the tolerance")
+            c = section.get("c")
+            if c and c.get("failed"):
+                errors.append(f"{tier} C: {c.get('error')}")
+            elif c:
+                errors += [f"{tier} C {r['level']} {r['nucleus']}: {r['problem']}"
+                           for r in c["rows"] if "problem" in r]
+                errors += [f"{tier} C {x['compound']} at {x['level']}: {x['reason']}"
+                           for x in c["left_out"]]
     return errors, findings
+
+
+def _uvvis_problems(tier: str, section: dict, errors: list[str], findings: list[str]) -> None:
+    """Errors and findings of the UV-Vis tier. A tier A1 or C section without reference data is
+    neither: it states that nothing was compared. Tiers B and C have no pass or fail, so only
+    their failed jobs and their own failure are errors; a tier C phase with no bright state is a
+    finding."""
+    for part, name in (("a0", "tier A0"), ("a1", "tier A1")):
+        sub = section.get(part) or {}
+        if "error" in sub:
+            errors.append(f"{tier} {name}: {sub['error']}")
+        for r in sub.get("rows", []):
+            where = f"{tier} {name} {r['molecule']} {r['method']}" + (
+                f" in {r['solvent']}" if r.get("solvent") else "")
+            if "problem" in r:
+                errors.append(f"{where}: {r['problem']}")
+            elif not r.get("passed"):
+                findings.append(f"{where}: outside the tolerance")
+    c = section.get("c") or {}
+    if "error" in c:
+        errors.append(f"{tier} tier C: {c['error']}")
+    for r in c.get("rows", []):
+        where = f"{tier} tier C {r['molecule']}"
+        if "problem" in r:
+            errors.append(f"{where}: {r['problem']}")
+            continue
+        for phase in ("gas", "pcm"):
+            result = r.get(phase) or {}
+            place = "the gas phase" if phase == "gas" else f"{r['solvent']} (IEF-PCM)"
+            if "problem" in result:
+                errors.append(f"{where} in {place}: {result['problem']}")
+            elif "no_bright_state" in result:
+                findings.append(f"{where} in {place}: {result['no_bright_state']}")
+    b = section.get("b") or {}
+    if "error" in b:
+        errors.append(f"{tier} tier B: {b['error']}")
+    for plan in b.get("plans", []):
+        for r in plan["rows"]:
+            for problem in r["problems"]:
+                errors.append(f"{tier} tier B {r['molecule']} {plan['method']}/{plan['basis']}: "
+                              f"{problem}")
 
 
 def _summary(results: dict) -> list[str]:
@@ -246,17 +307,29 @@ def _environment(results: dict) -> list[str]:
                      f"{compute['finished_at']}.")
         lines.append(f"- Total job time: {compute['job_seconds']:.0f} s across "
                      f"{compute['jobs']} jobs.")
+        if "wall_seconds" in compute:
+            lines.append(f"- Wall-clock time from the first job's start to the last job's end: "
+                         f"{compute['wall_seconds']:.0f} s.")
     else:
         lines.append("- Compute window and job time: not recorded in these results.")
     sessions = results.get("sessions")
     if sessions:
         lines.append("- Sessions of the suite that wrote these results:")
         lines += [f"  - {s['started_at']} to {s['finished_at']}: {s['jobs_run']} jobs run, "
-                  f"{s['jobs_reused']} reused." for s in sessions]
+                  f"{s['jobs_reused']} reused"
+                  + (f", {s['parallel']} at a time" if s.get("parallel", 1) > 1 else "") + "."
+                  for s in sessions]
     else:
         lines.append(f"- Started {results['started_at']}, finished "
                      f"{results.get('finished_at', 'n/a')}.")
     lines.append(f"- Engine image digest: `{results['image_digest']}`.")
+    # Jobs planned and run one by one (validation/batch.py) may run in several environments.
+    lines += [f"- Engine `{e['key']}`: {e['where']}." for e in env.get("engines", [])]
+    supplied = (results.get("batch") or {}).get("supplied_commit")
+    if supplied:
+        lines.append(f"- {supplied['jobs']} jobs ran before the runner recorded package "
+                     f"commits; their {supplied['package']} commit {supplied['commit']} was "
+                     f"supplied by hand from {supplied['source']}.")
     if env.get("workbench_version"):
         lines.append(f"- Workbench version: {env['workbench_version']}.")
     if env.get("engine_versions"):
@@ -319,6 +392,243 @@ def _a0(section: dict) -> list[str]:
                      "Energy difference", "Result"], rows)
     lines += ["For DFT cases the workbench energy is shown without its dispersion term, which "
               "Psi4's reference does not include.", ""]
+    return lines
+
+
+_DEVICE_NAMES = {"cpu": "the CPU", "gpu": "the GPU"}
+
+
+def _device_sentence(tier: str, section: dict) -> list[str]:
+    """Which device a UV-Vis tier's jobs ran on, from their provenance (run --uv-vis-device
+    moves tiers A1, B and C to the CPU)."""
+    used = section.get("devices_used")
+    if not used:  # no job ran, or results written before the tiers recorded it
+        return []
+    names = " and ".join(_DEVICE_NAMES.get(d, d) for d in used)
+    return [f"{tier} ran on {names}, as each job's provenance records.", ""]
+
+
+def _uvvis(section: dict, pilot: dict | None = None) -> list[str]:
+    lines = []
+    a0 = section.get("a0") or {}
+    tol = a0.get("tolerances", {})
+    lines += ["## UV-Vis, tier A0: CPU against GPU", "",
+              "Tier A0 runs every job on the CPU and on the GPU and compares them. It is the "
+              "evidence that a tier run on either device gives the same states.", ""]
+    if "tolerance_source" in a0:
+        lines += [f"Tolerances ({a0['tolerance_source']}): {tol['energy_ev']:g} eV per state "
+                  f"energy and {tol['oscillator_strength']:g} per oscillator strength between "
+                  "the CPU and the GPU.", ""]
+    if a0.get("states"):
+        lines += [f"Each job computes {a0['states']} singlet states by TDDFT in "
+                  f"{a0['basis']} (a method that defines its own basis keeps it), in the gas "
+                  f"phase and in {a0['solvent']} (IEF-PCM). Geometries are the QUESTDB "
+                  "CC3(Full)/aug-cc-pVTZ structures. States are compared in energy order.", ""]
+    if "error" in a0:
+        lines += [f"The section failed: {a0['error']}", ""]
+    elif not a0.get("rows"):
+        lines += ["No molecule and method of this profile ran in tier A0.", ""]
+    else:
+        rows = []
+        for r in a0["rows"]:
+            phase = r["solvent"] or "gas"
+            if "problem" in r:
+                rows.append([r["molecule"], r["method"], phase, "n/a", "n/a",
+                             f"FAIL ({r['problem']})"])
+                continue
+            rows.append([r["molecule"], r["method"], phase,
+                         _f(r["max_energy_difference_ev"], ".1e"),
+                         _f(r["max_oscillator_strength_difference"], ".1e"),
+                         _verdict(r["passed"])])
+        lines += _table(["Molecule", "Method", "Phase", "Largest energy difference (eV)",
+                         "Largest oscillator strength difference", "Result"], rows)
+    for s in a0.get("skipped", []):
+        lines += [f"{s['method']} in {s['solvent'] or 'the gas phase'} is not compared. The "
+                  f"workbench records that it does not run on the GPU in this engine "
+                  f"version: {s['reason']}.", ""]
+    a1 = section.get("a1") or {}
+    lines += ["## UV-Vis, tier A1: published TDDFT excitations", ""]
+    lines += _device_sentence("Tier A1", a1)
+    if "tolerance_source" in a1:
+        tol = a1["tolerances"]
+        lines += ["The reference is Sarkar et al., J. Chem. Theory Comput. 2021, 17, 1117-1132: "
+                  "TDDFT excitation energies and length-gauge oscillator strengths for "
+                  f"B3LYP, PBE0 and CAM-B3LYP in {a1['basis']}, computed with Gaussian 16 at "
+                  "the QUESTDB geometries (recorded as provenance only).", "",
+                  f"Tolerances ({a1['tolerance_source']}): {tol['energy_ev']:g} eV per state "
+                  f"energy and {tol['oscillator_strength']:g} per oscillator strength.", "",
+                  a1["matching_note"], "", a1["frozen_core_note"], ""]
+    if "error" in a1:
+        lines += [f"The section failed: {a1['error']}", ""]
+    if a1.get("no_reference_data"):
+        lines += [f"Tier A1 ran no jobs because there is {a1['no_reference_data']}.", ""]
+        if a1.get("skipped_cases"):
+            lines += ["Cases the profile lists and the run skipped for that reason: "
+                      f"{', '.join(a1['skipped_cases'])}.", ""]
+    elif a1.get("rows"):
+        rows = []
+        for r in a1["rows"]:
+            if "problem" in r:
+                rows.append([r["molecule"], r["method"], "n/a", "n/a", f"FAIL ({r['problem']})"])
+                continue
+            rows.append([r["molecule"], r["method"], _f(r["max_energy_difference_ev"], ".3f"),
+                         _f(r["max_oscillator_strength_difference"], ".4f"),
+                         _verdict(r["passed"])])
+        lines += _table(["Molecule", "Method", "Largest energy difference (eV)",
+                         "Largest oscillator strength difference", "Result"], rows)
+        for r in a1["rows"]:
+            if "states" not in r:
+                continue
+            lines += [f"### {r['molecule']}, {r['method']}", ""]
+            lines += _table(
+                ["State", "Reference (eV)", "Workbench (eV)", "Reference f", "Workbench f",
+                 "Result"],
+                [[f"{x['index']} {x['label']}", f"{x['reference_ev']:.3f}",
+                  f"{x['computed_ev']:.3f}", f"{x['reference_oscillator_strength']:.4f}",
+                  f"{x['computed_oscillator_strength']:.4f}", _verdict(x["passed"])]
+                 for x in r["states"]])
+            for x in r["states"]:
+                if "tddft_index" in x:
+                    lines += [f"{x['label']} is matched to computed {x['irrep']} state "
+                              f"{x['tddft_index']}: {x['tddft_index_note']}", ""]
+    for s in a1.get("skipped", []):
+        lines += [f"{s['method']} for {s['molecule']} is not compared. The workbench records "
+                  f"that it does not run on the GPU in this engine version: {s['reason']}.", ""]
+    lines += _uvvis_b(section.get("b"), pilot)
+    if "c" in section:
+        lines += _uvvis_c(section["c"])
+    return lines
+
+
+def _pilot(pilot: dict | None) -> list[str]:
+    """The note that marks a pilot run (validation run --uv-vis-b-only), or nothing."""
+    if not pilot:
+        return []
+    names = pilot.get("uv_vis_b", [])
+    return [f"**This is a pilot run of tier B for {len(names)} molecules ({', '.join(names)}), "
+            "made to time the full run. Its numbers are not the full tier B result and must not "
+            "be quoted as the workbench's tier B deviations.**", ""]
+
+
+def _uvvis_c(c: dict) -> list[str]:
+    lines = ["## UV-Vis, tier C: measured band maxima in solution", ""]
+    if "error" in c:
+        return lines + [f"The section failed: {c['error']}", ""]
+    lines += _device_sentence("Tier C", c)
+    lines += ["The reference values are the measured band maxima of the experimental set of "
+              "Jacquemin et al., J. Chem. Theory Comput. 2009, 5, 2420, each with its primary "
+              "reference; the paper's TD-DFT values are not used. The tier reports deviations "
+              "and has no pass or fail.", "", f"{c['bright_source']}.", "", c["note"], ""]
+    if c.get("no_reference_data"):
+        return lines + [f"Tier C ran no jobs because there is {c['no_reference_data']}.", ""]
+    rows = []
+    for r in c["rows"]:
+        if "problem" in r:
+            rows.append([r["molecule"], r["solvent"], f"{r['lambda_max_nm']:.1f}",
+                         f"{r['measured_ev']:.3f}", "n/a", "n/a", "n/a", "n/a",
+                         f"{r['source']}; FAIL ({r['problem']})"])
+            continue
+        cells, notes = [], []
+        for phase in ("gas", "pcm"):
+            x = r.get(phase) or {}
+            if "deviation_ev" in x:
+                cells += [f"{x['computed_ev']:.3f}", f"{x['deviation_ev']:+.3f}"]
+            else:
+                cells += ["n/a", "n/a"]
+                notes.append(("gas phase: " if phase == "gas" else "solvent: ")
+                             + (x.get("no_bright_state") or x.get("problem") or "not run"))
+        rows.append([r["molecule"], r["solvent"], f"{r['lambda_max_nm']:.1f}",
+                     f"{r['measured_ev']:.3f}", *cells, "; ".join([r["source"], *notes])])
+    lines += _table(["Molecule", "Solvent", "Measured λmax (nm)", "Measured (eV)",
+                     "Gas phase (eV)", "Gas-phase deviation (eV)", "IEF-PCM (eV)",
+                     "IEF-PCM deviation (eV)", "Source"], rows)
+    stats = []
+    for phase, name in (("gas", "Gas phase"), ("pcm", "IEF-PCM, solvent of the measurement")):
+        s = c.get(phase) or {}
+        if s.get("n"):
+            stats.append([name, str(s["n"]), f"{s['msd_ev']:+.3f}", f"{s['mad_ev']:.3f}",
+                          f"{s['rmsd_ev']:.3f}", f"{s['max_abs_ev']:.3f}"])
+        else:
+            stats.append([name, "0", "n/a", "n/a", "n/a", "n/a"])
+    return lines + _table(["Phase", "Molecules", "MSD (eV)", "MAD (eV)", "RMSD (eV)",
+                           "Largest (eV)"], stats)
+
+
+def _uvvis_b(b: dict | None, pilot: dict | None = None) -> list[str]:
+    lines = ["## UV-Vis, tier B: QUESTDB theoretical best estimates", ""] + _pilot(pilot)
+    if b is None:
+        return lines + ["No tier B molecule ran in this profile.", ""]
+    if "error" in b:
+        return lines + [f"The section failed: {b['error']}", ""]
+    used = sorted({d for plan in b["plans"] for d in plan.get("devices_used", [])})
+    if "device" in b:
+        lines += _device_sentence("Tier B", {"devices_used": used or b.get("devices_used", [])})
+    lines += ["The reference is QUESTDB's theoretical best estimate in aug-cc-pVTZ (TBE/AVTZ) at "
+              "QUESTDB's CC3/aug-cc-pVTZ structures. The tier reports deviations by kind of "
+              "state and has no pass or fail.", "", b["matching_note"], "", b["category_note"],
+              ""]
+    rows = []
+    for plan in b["plans"]:
+        for category in b["categories"]:
+            s = plan["stats"].get(category)
+            if s:
+                rows.append([plan["method"], plan["basis"], category, str(s["n"]),
+                             f"{s['msd']:+.3f}", f"{s['mad']:.3f}", f"{s['rmsd']:.3f}",
+                             f"{s['max_abs']:.3f}"])
+    if rows:
+        lines += _table(["Method", "Basis", "Kind of state", "States", "MSD (eV)", "MAD (eV)",
+                         "RMSD (eV)", "Largest (eV)"], rows)
+    for plan in b["plans"]:
+        lines += [f"{plan['method']}/{plan['basis']}: {plan['paired']} states paired, of which "
+                  f"{plan['unsafe_left_out']} not safe and left out of the statistics; "
+                  f"{plan['unmatched']} QUESTDB states unmatched; "
+                  f"{plan.get('not_reached', 0)} not reached; {plan['not_paired']} not "
+                  f"paired by rule; {plan['failed_molecules']} molecules with a failed job.", ""]
+        if plan.get("not_computed_molecules"):
+            names = sorted(r["molecule"] for r in plan["rows"] if r.get("not_computed"))
+            lines += [f"{plan['method']}/{plan['basis']}: {plan['not_computed_states']} triplet "
+                      "states not computed, because the restricted ground state is unstable "
+                      "for triplets with this method, which is a result of the method and not "
+                      f"of the run: {', '.join(names)}. They are left out of the statistics "
+                      "and are not errors.", ""]
+    for s in b["skipped"]:
+        lines += [f"{s['method']} is not compared. The workbench records that it does not run "
+                  f"on the GPU in this engine version: {s['reason']}.", ""]
+    reasons: dict[str, list[str]] = {}
+    for m in b["left_out_molecules"]:
+        reasons.setdefault(m["reason"], []).append(f"{m['molecule']} ({m['group']})")
+    for reason, names in reasons.items():
+        lines += [f"Left out: {', '.join(names)}. {reason[0].upper()}{reason[1:]}.", ""]
+    if b["outside"]:
+        names = ", ".join(f"{m['molecule']} ({m['group']})" for m in b["outside"])
+        lines += [f"Outside the tier, because their point groups are not abelian and their "
+                  f"labels would need correlation tables the tier does not have: {names}.", ""]
+    return lines
+
+
+def _uvvis_b_appendix(b: dict) -> list[str]:
+    lines = []
+    for plan in b.get("plans", []):
+        rows = []
+        for r in plan["rows"]:
+            for s in r["states"]:
+                note = (s.get("unmatched") or (f"not reached: {s['not_reached']}"
+                                               if "not_reached" in s else "")
+                        or ("" if s["safe"] else "not safe"))
+                rows.append([r["molecule"], s["label"], s["category"], f"{s['tbe_ev']:.3f}",
+                             _f(s.get("computed_ev"), ".3f"), _f(s.get("deviation_ev"), "+.3f"),
+                             note])
+            for s in r["left_out"]:
+                rows.append([r["molecule"], s["label"], "not paired", f"{s['tbe_ev']:.3f}",
+                             "n/a", "n/a", s["reason"]])
+            for n in r.get("not_computed", []):
+                rows.append([r["molecule"], f"{n['states']} {n['spin']} states", "not computed",
+                             "n/a", "n/a", "n/a", n["reason"]])
+            for problem in r["problems"]:
+                rows.append([r["molecule"], "n/a", "n/a", "n/a", "n/a", "n/a", problem])
+        lines += [f"### UV-Vis tier B, {plan['method']}/{plan['basis']}", ""]
+        lines += _table(["Molecule", "QUESTDB state", "Kind", "TBE/AVTZ (eV)", "Workbench (eV)",
+                         "Deviation (eV)", "Note"], rows)
     return lines
 
 
@@ -504,6 +814,9 @@ def _appendix(tiers: dict) -> list[str]:
                 lines += [f"### {r['molecule']}, {m['method']}", ""]
                 lines += _table(["Mode", "Fundamental (cm-1)", "Grade", "Harmonic (cm-1)",
                                  "In fit"], rows)
+    b = (tiers.get("uv-vis") or {}).get("b")
+    if b:
+        lines += _uvvis_b_appendix(b)
     return lines
 
 
@@ -514,16 +827,26 @@ def _provenance_sentence(results: dict) -> str:
         return ("Every workbench value below was computed through the workbench service and "
                 "its local executor in the pinned engine image, as each job's provenance "
                 "records.")
+    if target and set(target.split(", ")) <= {"local", "validation-batch"}:
+        return ("Every workbench value below was computed by the workbench's runner, either "
+                "through the workbench service and its local executor in the engine image or "
+                "one job at a time in the Python environment the run section names, as each "
+                "job's provenance records.")
     if target:
-        return (f"The jobs behind the values below ran on the compute target {target}, not on "
-                "the local executor, so this report does not support its usual claim for the "
-                "workbench service and its local executor.")
+        # run --target: the suite refuses any job whose provenance names another image, so a
+        # result from a cluster is computed in the same pinned image as a local one.
+        targets = target.split(", ")
+        named = (f"the compute target {targets[0]}" if len(targets) == 1
+                 else "the compute targets " + ", ".join(targets))
+        return ("Every workbench value below was computed through the workbench service on "
+                f"{named} in the pinned engine image, as each job's provenance records.")
     return ("The results do not record the compute target of their jobs, so this report does "
             "not state how the values were computed.")
 
 
 def render_report(results: dict) -> str:
     lines = [f"# Validation report ({results['profile']} profile)", ""]
+    lines += _pilot(results.get("pilot"))
     lines += _summary(results) + _flags(results)
     lines += [_provenance_sentence(results) + " Reference values come from the sources cited "
               "under Reference data.", "",
@@ -538,6 +861,8 @@ def render_report(results: dict) -> str:
         lines += _gmtkn(tiers["gmtkn"])
     if "c" in tiers:
         lines += _c(tiers["c"])
+    if "uv-vis" in tiers:
+        lines += _uvvis(tiers["uv-vis"], results.get("pilot"))
     if "nmr" in tiers:
         from .nmr import render_nmr
 

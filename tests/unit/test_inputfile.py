@@ -305,6 +305,21 @@ def test_a_starting_record_with_aromatic_bonds_in_range_is_accepted():
     assert job.molecules[0].edit_history().start.bonds == ((0, 1, 1.5),)
 
 
+# A reaction set's file is read by the reaction-set route (tests/unit/test_api_reaction_sets.py).
+@pytest.mark.parametrize("path", sorted(
+    p for p in EXAMPLE.parent.glob("*.toml") if p.name != "ts-hcn-isomerisation.toml"),
+    ids=lambda p: p.name)
+def test_every_example_job_file_parses(path):
+    assert load_job_input(path).molecules
+
+
+def test_the_uv_vis_example_computes_its_spectrum_in_ethanol_down_to_200_nm():
+    job = load_job_input(EXAMPLE.parent / "uv-vis-acetophenone-ethanol.toml")
+    step = job.calculation.uv_vis
+    assert (job.calculation.task, step.solvent, step.min_wavelength_nm) == (
+        Task.OPT_FREQ, "ethanol", 200)
+
+
 # Script jobs ---------------------------------------------------------------------------------
 
 def test_a_job_file_with_a_script_table_and_no_molecule_is_read(tmp_path):

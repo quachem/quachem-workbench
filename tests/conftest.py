@@ -81,13 +81,15 @@ def non_stationary_rows():
 
 FIXED_TIME = datetime(2026, 11, 23, 12, 0, 0, tzinfo=UTC)
 ENGINE_VERSIONS = {"pyscf": "2.15.1", "geometric": "1.1.1", "gpu4pyscf-cuda12x": "1.9.2"}
+# The pyscf-properties commit of container/engine/requirements.lock.
+ENGINE_COMMITS = {"pyscf-properties": "4eee5a430fb47eca5962f36fdcaf75c2b87e7ede"}
 
 
 def make_provenance(molecule, task=Task.OPT_FREQ, device="cpu", gpu=None, gpu_mode=None,
                     **request):
     calc = resolve(CalculationRequest(task=task, **request))
     return Provenance(
-        workbench_version="0.1.0", engine_versions=ENGINE_VERSIONS,
+        workbench_version="0.1.0", engine_versions=ENGINE_VERSIONS, engine_commits=ENGINE_COMMITS,
         image=EngineImage(reference="qcw-engine:0.1.0", digest="sha256:" + "a" * 64),
         task=task, settings=calc.settings, settings_uv_vis=calc.uv_vis, settings_nmr=calc.nmr,
         settings_ts=calc.ts, settings_scan=calc.scan, device=device,

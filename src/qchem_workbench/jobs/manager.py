@@ -14,7 +14,7 @@ import logging
 import os
 import shutil
 import threading
-from collections import deque
+from collections import Counter, deque
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -34,6 +34,7 @@ from ..core.calculation import ResolvedCalculation
 from ..core.edit_history import EditHistory
 from ..core.gpu import job_wants_gpu
 from ..core.ids import new_id
+from ..core.minimum import is_expected_saddle
 from ..core.molecule import Molecule
 from ..core.periodic import PeriodicJob
 from ..core.prepare import PrepareJob
@@ -268,6 +269,13 @@ def _free_bytes(path: Path) -> int:
     return shutil.disk_usage(path).free
 
 
+def _marked_not_minimum(spec: JobSpec, status: JobStatus) -> bool:
+    """Whether a finished job's structure is not a minimum and its job did not look for that: a
+    transition-state search ends with one imaginary frequency."""
+    task = spec.calculation.task.value if spec.calculation is not None else None
+    return status.is_minimum is False and not is_expected_saddle(task, status.imaginary_count)
+
+
 class JobManager:
     def __init__(self, storage: FolderStorage, executors: Mapping[str, Executor],
                  targets: Mapping[str, TargetConfig], *,
@@ -418,7 +426,7 @@ class JobManager:
             if status.state == JobState.CANCELLED:
                 kind, title = "job_cancelled", f"Job cancelled: {spec.name}"
                 message = f"{spec.name} in project {project} was cancelled."
-            elif status.succeeded and status.is_minimum is False:
+            elif status.succeeded and _marked_not_minimum(spec, status):
                 # The same marking as the job list and qcw run: never a plain "finished".
                 count = status.imaginary_count or 0
                 cause = (f"it has {count} imaginary frequenc{'y' if count == 1 else 'ies'}"
@@ -455,7 +463,8 @@ class JobManager:
         except NotFound:  # a crash during the submission left the jobs without their set file
             set_name = spec.set_id
         ok = sum(1 for _, st in members if st.succeeded)
-        not_minima = sum(1 for _, st in members if st.succeeded and st.is_minimum is False)
+        not_minima = sum(1 for s, st in members if st.succeeded
+                         and _marked_not_minimum(s, st))
         cancelled = sum(1 for _, st in members if st.state == JobState.CANCELLED)
         failed = len(members) - ok - cancelled
         completed = f"{ok} completed" + (f" ({not_minima} NOT A MINIMUM)" if not_minima else "")
@@ -1621,13 +1630,18 @@ class JobManager:
                         s.calculation, s.script, periodic=s.periodic)
                      else st.gpu_device) for s, st in active]
             used += [a.gpu_device for a in orphans]
-            in_use = set(devices if "all" in used else (d for d in used if d))
+            # A device takes config.jobs_per_gpu jobs (docs/decisions.md, "Several jobs on one
+            # GPU"); with the default of 1 every GPU job holds its device.
+            gpu_jobs = Counter(d for d in used if d and d != "all")
+            in_use = set(devices if "all" in used else
+                         (d for d, n in gpu_jobs.items() if n >= config.jobs_per_gpu))
             if executor is not None and name in probes:
                 self._set_problem(name, problem)
             views[name] = TargetView(
                 config=config, available=problem is None, unavailable_reason=problem,
                 running=len(active) + len(orphans),
-                gpus_in_use=frozenset(in_use), gpu_devices=devices, gpu_runtime=gpu_runtime,
+                gpus_in_use=frozenset(in_use), gpu_jobs=dict(gpu_jobs), gpu_devices=devices,
+                gpu_runtime=gpu_runtime,
                 owns_delayed_start=executor.owns_delayed_start if executor else False)
         return views
 

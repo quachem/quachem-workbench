@@ -40,7 +40,11 @@ def to_numpy(x) -> np.ndarray:
     return np.asarray(x.get() if hasattr(x, "get") else x)
 
 
-def _mole(molecule: "Molecule | QmAtoms", basis: str | None):
+def _mole(molecule: "Molecule | QmAtoms", basis: str | None, symmetry: bool = False):
+    """The PySCF molecule in the input coordinates. With ``symmetry``, PySCF 2.15.1 also finds
+    the point group and builds symmetry-adapted orbitals in the same coordinates
+    (gto/mole.py, _build_symmetry); only a validation job asks for it
+    (validation/symmetry_labels.py)."""
     from pyscf import gto
 
     kwargs = dict(
@@ -48,6 +52,8 @@ def _mole(molecule: "Molecule | QmAtoms", basis: str | None):
                                           strict=True)],
         unit="Angstrom", charge=molecule.charge, spin=molecule.multiplicity - 1, verbose=4,
     )
+    if symmetry:
+        kwargs["symmetry"] = True
     # PySCF plans for 4000 MB unless told the job's own memory (runner/memory.py).
     if (memory := job_engine_memory()) is not None:
         kwargs["max_memory"] = memory.max_memory_mb
@@ -87,7 +93,8 @@ def _finish_composite_ecp(mol, method: str) -> None:
     check_ecp_applied(mol, needed_elements(name, elements)[1] if name else set())
 
 
-def composite_3c_scf(molecule: "Molecule | QmAtoms", xc: str, method: str, device: str):
+def composite_3c_scf(molecule: "Molecule | QmAtoms", xc: str, method: str, device: str,
+                     symmetry: bool = False):
     """The Kohn-Sham object of a composite 3c method, restricted for a singlet and unrestricted
     otherwise. On the CPU it is PySCF's dft3c
     object, with the method's corrections. GPU4PySCF selects the 3c corrections from the xc
@@ -96,7 +103,7 @@ def composite_3c_scf(molecule: "Molecule | QmAtoms", xc: str, method: str, devic
     from pyscf import dft
 
     open_shell = molecule.multiplicity != 1
-    base = (dft.UKS if open_shell else dft.RKS)(_mole(molecule, None)).dft3c(xc)
+    base = (dft.UKS if open_shell else dft.RKS)(_mole(molecule, None, symmetry)).dft3c(xc)
     _finish_composite_ecp(base.mol, method)
     if device == "cpu":
         return base

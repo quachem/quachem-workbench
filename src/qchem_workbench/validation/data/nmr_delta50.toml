@@ -1,0 +1,1759 @@
+# DELTA50: measured 1H and 13C chemical shifts of 50 small molecules in CDCl3 at 298 K (600 MHz,
+# TMS internal reference), from R. D. Cohen, J. S. Wood, Y.-H. Lam, A. V. Buevich, E. C. Sherer,
+# M. Reibarkh, R. T. Williamson and G. E. Martin, Molecules 2023, 28, 2449,
+# https://doi.org/10.3390/molecules28062449, CC BY 4.0. Transcribed on 2026-12-23 from the supporting
+# information (molecules-28-02449-s001.zip): the values from DELTA50_benchmark.xlsx (sheets
+# "13C Functional" and "1H Functional", column "Expt d (ppm)"), and the atom each value belongs to from
+# the coordinate tables of DELTA50-paper-SI.pdf, section I, which number every atom as the calculations
+# did. The paper's computed values are not used. check_delta50 (validation/delta50.py) checks every
+# value and group size against the spreadsheet.
+#
+# smiles numbers every heavy atom with the atom number of the coordinate table. A 13C shift names its
+# carbons; a 1H shift names the carbons its hydrogens are bonded to with the suffix H ("3H"), and a
+# carbon whose two hydrogens are reported apart has "1Ha" and "1Hb" (the coordinate table's atoms are
+# in the note). Equivalent atoms share one row, as in the spreadsheet. formula counts the atoms of the
+# compound's coordinate table.
+# The paper's probe set of 20 natural products and organic compounds is not transcribed yet.
+
+[[compound]]
+id = "nitromethane"
+number = 1
+name = "Nitromethane"
+xlsx_name = "Nitromethane"
+formula = "CH3NO2"
+set = "benchmark"
+smiles = "[CH3:1][N+:2](=[O:3])[O-:4]"
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [1]
+value_ppm = 62.49
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["1H"]
+value_ppm = 4.33
+
+[[compound]]
+id = "nitroethane"
+number = 2
+name = "Nitroethane"
+xlsx_name = "Nitroethane"
+formula = "C2H5NO2"
+set = "benchmark"
+smiles = "[CH3:1][CH2:2][N+:3](=[O:4])[O-:5]"
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [1]
+value_ppm = 12.31
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [2]
+value_ppm = 70.47
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["1H"]
+value_ppm = 1.59
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["2H"]
+value_ppm = 4.42
+
+[[compound]]
+id = "acetaldehyde"
+number = 3
+name = "Acetaldehyde"
+xlsx_name = "Acetaldehyde"
+formula = "C2H4O"
+set = "benchmark"
+smiles = "[CH:1]([CH3:2])=[O:3]"
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [1]
+value_ppm = 199.97
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [2]
+value_ppm = 30.99
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["1H"]
+value_ppm = 9.80
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["2H"]
+value_ppm = 2.21
+
+[[compound]]
+id = "oxirane"
+number = 4
+name = "Oxirane"
+xlsx_name = "Oxirane"
+formula = "C2H4O"
+set = "benchmark"
+smiles = "[O:1]1[CH2:2][CH2:3]1"
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [2, 3]
+value_ppm = 40.94
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["2H", "3H"]
+value_ppm = 2.69
+
+[[compound]]
+id = "acetonitrile"
+number = 5
+name = "Acetonitrile"
+xlsx_name = "Acetonitrile"
+formula = "C2H3N"
+set = "benchmark"
+smiles = "[C:1]([CH3:2])#[N:3]"
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [1]
+value_ppm = 116.33
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [2]
+value_ppm = 1.89
+note = "The coordinate table gives 1.91 ppm; the spreadsheet's value is used."
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["2H"]
+value_ppm = 2.01
+
+[[compound]]
+id = "cyclopropane"
+number = 6
+name = "Cyclopropane"
+xlsx_name = "Cyclopropane"
+formula = "C3H6"
+set = "benchmark"
+smiles = "[CH2:1]1[CH2:2][CH2:3]1"
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [1, 2, 3]
+value_ppm = -3.15
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["1H", "2H", "3H"]
+value_ppm = 0.25
+
+[[compound]]
+id = "acetone"
+number = 7
+name = "Acetone"
+xlsx_name = "Acetone"
+formula = "C3H6O"
+set = "benchmark"
+smiles = "[CH3:1][C:2](=[O:3])[CH3:4]"
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [2]
+value_ppm = 206.93
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [1, 4]
+value_ppm = 30.94
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["1H", "4H"]
+value_ppm = 2.17
+
+[[compound]]
+id = "oxetane"
+number = 8
+name = "Oxetane"
+xlsx_name = "Oxetane"
+formula = "C3H6O"
+set = "benchmark"
+smiles = "[O:1]1[CH2:2][CH2:3][CH2:4]1"
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [3]
+value_ppm = 22.35
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [2, 4]
+value_ppm = 72.55
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["3H"]
+value_ppm = 2.70
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["2H", "4H"]
+value_ppm = 4.76
+
+[[compound]]
+id = "methyl-acetate"
+number = 9
+name = "Methyl acetate"
+xlsx_name = "Methyl acetate"
+formula = "C3H6O2"
+set = "benchmark"
+smiles = "[C:1]([CH3:2])(=[O:3])[O:4][CH3:5]"
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [1]
+value_ppm = 171.55
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [2]
+value_ppm = 20.71
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [5]
+value_ppm = 51.62
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["2H"]
+value_ppm = 2.06
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["5H"]
+value_ppm = 3.67
+
+[[compound]]
+id = "n-n-dimethylformamide"
+number = 10
+name = "N,N-Dimethylformamide (DMF)"
+xlsx_name = "DMF"
+formula = "C3H7NO"
+set = "benchmark"
+smiles = "[CH:1](=[O:2])[N:3]([CH3:4])[CH3:5]"
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [1]
+value_ppm = 162.52
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [5]
+value_ppm = 36.48
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [4]
+value_ppm = 31.44
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["1H"]
+value_ppm = 8.02
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["4H"]
+value_ppm = 2.89
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["5H"]
+value_ppm = 2.96
+
+[[compound]]
+id = "propionitrile"
+number = 11
+name = "Propionitrile"
+xlsx_name = "Propionitrile"
+formula = "C3H5N"
+set = "benchmark"
+smiles = "[N:1]#[C:2][CH2:3][CH3:4]"
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [2]
+value_ppm = 120.68
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [3]
+value_ppm = 10.92
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [4]
+value_ppm = 10.48
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["3H"]
+value_ppm = 2.36
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["4H"]
+value_ppm = 1.30
+
+[[compound]]
+id = "isoxazole"
+number = 12
+name = "Isoxazole"
+xlsx_name = "Isoxazole"
+formula = "C3H3NO"
+set = "benchmark"
+smiles = "[cH:1]1[cH:2][cH:3][n:4][o:5]1"
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [1]
+value_ppm = 157.64
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [2]
+value_ppm = 103.47
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [3]
+value_ppm = 149.02
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["1H"]
+value_ppm = 8.48
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["2H"]
+value_ppm = 6.38
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["3H"]
+value_ppm = 8.31
+
+[[compound]]
+id = "isobutylene"
+number = 13
+name = "Isobutylene (2-Methylpropene)"
+xlsx_name = "Isobutylene"
+formula = "C4H8"
+set = "benchmark"
+smiles = "[C:1](=[CH2:2])([CH3:3])[CH3:4]"
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [1]
+value_ppm = 142.45
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [2]
+value_ppm = 110.47
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [3, 4]
+value_ppm = 24.13
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["2H"]
+value_ppm = 4.66
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["3H", "4H"]
+value_ppm = 1.73
+
+[[compound]]
+id = "2-butyne"
+number = 14
+name = "2-Butyne"
+xlsx_name = "2-Butyne"
+formula = "C4H6"
+set = "benchmark"
+smiles = "[C:1](#[C:2][CH3:4])[CH3:3]"
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [1, 2]
+value_ppm = 74.54
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [3, 4]
+value_ppm = 3.37
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["3H", "4H"]
+value_ppm = 1.75
+
+[[compound]]
+id = "t-butyl-nitrate"
+number = 15
+name = "t-Butyl nitrate (2-Methyl-2-nitropropane)"
+xlsx_name = "t-Butyl nitrate"
+formula = "C4H9NO2"
+set = "benchmark"
+smiles = "[N+:1]([C:2]([CH3:3])([CH3:4])[CH3:5])(=[O:15])[O-:16]"
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [2]
+value_ppm = 85.06
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [3, 4, 5]
+value_ppm = 27.87
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["3H", "4H", "5H"]
+value_ppm = 1.62
+
+[[compound]]
+id = "tetrahydrofuran"
+number = 16
+name = "Tetrahydrofuran (THF)"
+xlsx_name = "THF"
+formula = "C4H8O"
+set = "benchmark"
+smiles = "[O:1]1[CH2:2][CH2:4][CH2:5][CH2:3]1"
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [2, 3]
+value_ppm = 67.99
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [4, 5]
+value_ppm = 25.62
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["2H", "3H"]
+value_ppm = 3.75
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["4H", "5H"]
+value_ppm = 1.85
+
+[[compound]]
+id = "n-n-dimethylacetamide"
+number = 17
+name = "N,N-Dimethylacetamide (DMAc)"
+xlsx_name = "DMAc"
+formula = "C4H9NO"
+set = "benchmark"
+smiles = "[O:1]=[C:2]([N:3]([CH3:4])[CH3:5])[CH3:6]"
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [2]
+value_ppm = 170.66
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [4]
+value_ppm = 35.20
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [5]
+value_ppm = 38.05
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [6]
+value_ppm = 21.58
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["4H"]
+value_ppm = 2.94
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["5H"]
+value_ppm = 3.01
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["6H"]
+value_ppm = 2.08
+
+[[compound]]
+id = "cyclobutanone"
+number = 18
+name = "Cyclobutanone"
+xlsx_name = "Cyclobutanone"
+formula = "C4H6O"
+set = "benchmark"
+smiles = "[O:1]=[C:2]1[CH2:3][CH2:5][CH2:4]1"
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [2]
+value_ppm = 209.40
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [3, 4]
+value_ppm = 47.74
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [5]
+value_ppm = 9.71
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["3H", "4H"]
+value_ppm = 3.09
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["5H"]
+value_ppm = 2.01
+
+[[compound]]
+id = "butyrolactone"
+number = 19
+name = "Butyrolactone"
+xlsx_name = "Butyrolactone"
+formula = "C4H6O2"
+set = "benchmark"
+smiles = "[C:1]1(=[O:6])[CH2:2][CH2:3][CH2:4][O:5]1"
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [1]
+value_ppm = 177.65
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [2]
+value_ppm = 27.80
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [3]
+value_ppm = 22.20
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [4]
+value_ppm = 68.48
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["2H"]
+value_ppm = 2.50
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["3H"]
+value_ppm = 2.27
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["4H"]
+value_ppm = 4.35
+
+[[compound]]
+id = "isobutyronitrile"
+number = 20
+name = "Isobutyronitrile (2-Cyanopropane)"
+xlsx_name = "2-Cyanopropane"
+formula = "C4H7N"
+set = "benchmark"
+smiles = "[N:1]#[C:2][CH:3]([CH3:4])[CH3:5]"
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [2]
+value_ppm = 123.76
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [3]
+value_ppm = 19.84
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [4, 5]
+value_ppm = 19.95
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["3H"]
+value_ppm = 2.70
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["4H", "5H"]
+value_ppm = 1.33
+
+[[compound]]
+id = "furan"
+number = 21
+name = "Furan"
+xlsx_name = "Furan"
+formula = "C4H4O"
+set = "benchmark"
+smiles = "[o:1]1[cH:2][cH:4][cH:5][cH:3]1"
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [2, 3]
+value_ppm = 142.54
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [4, 5]
+value_ppm = 109.45
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["2H", "3H"]
+value_ppm = 7.45
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["4H", "5H"]
+value_ppm = 6.40
+
+[[compound]]
+id = "3-butyn-2-one"
+number = 22
+name = "3-Butyn-2-one"
+xlsx_name = "3-Butyn-2-one"
+formula = "C4H4O"
+set = "benchmark"
+smiles = "[CH3:1][C:2](=[O:3])[C:4]#[CH:5]"
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [1]
+value_ppm = 32.63
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [2]
+value_ppm = 183.94
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [4]
+value_ppm = 81.84
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [5]
+value_ppm = 78.10
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["1H"]
+value_ppm = 2.38
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["5H"]
+value_ppm = 3.21
+
+[[compound]]
+id = "pyrimidine"
+number = 23
+name = "Pyrimidine"
+xlsx_name = "Pyrimidine"
+formula = "C4H4N2"
+set = "benchmark"
+smiles = "[cH:2]1[n:3][cH:5][cH:7][cH:6][n:4]1"
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [2]
+value_ppm = 159.10
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [5, 6]
+value_ppm = 156.94
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [7]
+value_ppm = 121.58
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["2H"]
+value_ppm = 9.21
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["5H", "6H"]
+value_ppm = 8.76
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["7H"]
+value_ppm = 7.34
+
+[[compound]]
+id = "1-4-pyrazine"
+number = 24
+name = "1,4-Pyrazine"
+xlsx_name = "1,4-Pyrazine"
+formula = "C4H4N2"
+set = "benchmark"
+smiles = "[n:1]1[cH:3][cH:5][n:2][cH:6][cH:4]1"
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [3, 4, 5, 6]
+value_ppm = 145.18
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["3H", "4H", "5H", "6H"]
+value_ppm = 8.60
+
+[[compound]]
+id = "1-2-pyrazine"
+number = 25
+name = "1,2-Pyrazine (pyridazine)"
+xlsx_name = "1,2-Pyrazine"
+formula = "C4H4N2"
+set = "benchmark"
+smiles = "[cH:1]1[cH:2][cH:4][n:6][n:5][cH:3]1"
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [1, 2]
+value_ppm = 126.36
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [3, 4]
+value_ppm = 151.72
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["1H", "2H"]
+value_ppm = 7.49
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["3H", "4H"]
+value_ppm = 9.23
+
+[[compound]]
+id = "cyclopentane"
+number = 26
+name = "Cyclopentane"
+xlsx_name = "Cyclopentane"
+formula = "C5H10"
+set = "benchmark"
+smiles = "[CH2:1]1[CH2:2][CH2:4][CH2:5][CH2:3]1"
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [1, 2, 3, 4, 5]
+value_ppm = 25.84
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["1H", "2H", "3H", "4H", "5H"]
+value_ppm = 1.50
+
+[[compound]]
+id = "2-methyl-2-butene"
+number = 27
+name = "2-Methyl-2-butene"
+xlsx_name = "2-Methyl-2-butene"
+formula = "C5H10"
+set = "benchmark"
+smiles = "[CH3:1][C:2](=[CH:3][CH3:4])[CH3:5]"
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [1]
+value_ppm = 17.32
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [2]
+value_ppm = 132.10
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [3]
+value_ppm = 118.44
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [4]
+value_ppm = 13.41
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [5]
+value_ppm = 25.63
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["1H"]
+value_ppm = 1.60
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["3H"]
+value_ppm = 5.19
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["4H"]
+value_ppm = 1.56
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["5H"]
+value_ppm = 1.68
+
+[[compound]]
+id = "methyl-t-butyl-ether"
+number = 28
+name = "Methyl t-butyl ether (MTBE)"
+xlsx_name = "MTBE"
+formula = "C5H12O"
+set = "benchmark"
+smiles = "[CH3:1][O:2][C:3]([CH3:4])([CH3:5])[CH3:6]"
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [1]
+value_ppm = 49.47
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [3]
+value_ppm = 72.79
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [4, 5, 6]
+value_ppm = 26.99
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["1H"]
+value_ppm = 3.21
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["4H", "5H", "6H"]
+value_ppm = 1.19
+
+[[compound]]
+id = "tetrahydropyran"
+number = 29
+name = "Tetrahydropyran (THP)"
+xlsx_name = "THP"
+formula = "C5H10O"
+set = "benchmark"
+smiles = "[CH2:1]1[CH2:4][CH2:6][O:8][CH2:7][CH2:5]1"
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [1]
+value_ppm = 23.46
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [4, 5]
+value_ppm = 26.60
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [6, 7]
+value_ppm = 68.71
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["1H"]
+value_ppm = 1.64
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["4H", "5H"]
+value_ppm = 1.57
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["6H", "7H"]
+value_ppm = 3.65
+
+[[compound]]
+id = "n-methylpyrrolidine"
+number = 30
+name = "N-Methylpyrrolidine"
+xlsx_name = "N-Methylpyrrolidine"
+formula = "C5H11N"
+set = "benchmark"
+smiles = "[CH3:1][N:2]1[CH2:3][CH2:5][CH2:6][CH2:4]1"
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [1]
+value_ppm = 42.14
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [3, 4]
+value_ppm = 56.27
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [5, 6]
+value_ppm = 24.06
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["1H"]
+value_ppm = 2.38
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["3H", "4H"]
+value_ppm = 2.50
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["5H", "6H"]
+value_ppm = 1.81
+
+[[compound]]
+id = "cyclopentanone"
+number = 31
+name = "Cyclopentanone"
+xlsx_name = "Cyclopentanone"
+formula = "C5H8O"
+set = "benchmark"
+smiles = "[O:1]=[C:2]1[CH2:3][CH2:5][CH2:6][CH2:4]1"
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [2]
+value_ppm = 220.72
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [3, 4]
+value_ppm = 38.37
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [5, 6]
+value_ppm = 23.25
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["3H", "4H"]
+value_ppm = 2.17
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["5H", "6H"]
+value_ppm = 1.96
+
+[[compound]]
+id = "pivalonitrile"
+number = 32
+name = "Pivalonitrile"
+xlsx_name = "Pivalonitrile"
+formula = "C5H9N"
+set = "benchmark"
+smiles = "[N:1]#[C:2][C:3]([CH3:4])([CH3:5])[CH3:6]"
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [2]
+value_ppm = 125.94
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [3]
+value_ppm = 28.09
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [4, 5, 6]
+value_ppm = 28.43
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["4H", "5H", "6H"]
+value_ppm = 1.37
+
+[[compound]]
+id = "cyclopent-2-en-1-one"
+number = 33
+name = "Cyclopent-2-en-1-one"
+xlsx_name = "Cyclopentenone"
+formula = "C5H6O"
+set = "benchmark"
+smiles = "[O:1]=[C:2]1[CH:3]=[CH:4][CH2:5][CH2:6]1"
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [2]
+value_ppm = 210.57
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [3]
+value_ppm = 134.63
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [4]
+value_ppm = 164.76
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [5]
+value_ppm = 28.97
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [6]
+value_ppm = 34.01
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["3H"]
+value_ppm = 6.22
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["4H"]
+value_ppm = 7.73
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["5H"]
+value_ppm = 2.70
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["6H"]
+value_ppm = 2.37
+
+[[compound]]
+id = "n-methylpyrrole"
+number = 34
+name = "N-Methylpyrrole"
+xlsx_name = "N-Methylpyrrole"
+formula = "C5H7N"
+set = "benchmark"
+smiles = "[CH3:2][n:3]1[cH:4][cH:6][cH:7][cH:5]1"
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [2]
+value_ppm = 36.08
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [4, 5]
+value_ppm = 121.66
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [6, 7]
+value_ppm = 108.18
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["2H"]
+value_ppm = 3.67
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["4H", "5H"]
+value_ppm = 6.61
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["6H", "7H"]
+value_ppm = 6.14
+
+[[compound]]
+id = "pyridine"
+number = 35
+name = "Pyridine"
+xlsx_name = "Pyridine"
+formula = "C5H5N"
+set = "benchmark"
+smiles = "[n:1]1[cH:2][cH:4][cH:6][cH:5][cH:3]1"
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [2, 3]
+value_ppm = 149.74
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [4, 5]
+value_ppm = 123.78
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [6]
+value_ppm = 136.09
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["2H", "3H"]
+value_ppm = 8.62
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["4H", "5H"]
+value_ppm = 7.30
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["6H"]
+value_ppm = 7.69
+
+[[compound]]
+id = "t-butylethylene"
+number = 36
+name = "t-Butylethylene (3,3-Dimethyl-1-butene)"
+xlsx_name = "t-Butylethylene"
+formula = "C6H12"
+set = "benchmark"
+smiles = "[CH2:1]=[CH:2][C:3]([CH3:4])([CH3:5])[CH3:6]"
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [1]
+value_ppm = 108.86
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [2]
+value_ppm = 149.88
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [3]
+value_ppm = 33.66
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [4, 5, 6]
+value_ppm = 29.16
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["1Ha"]
+value_ppm = 4.91
+note = "Hydrogen 7 of the coordinate table; the two hydrogens on atom 1 are reported apart."
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["1Hb"]
+value_ppm = 4.83
+note = "Hydrogen 8 of the coordinate table; the two hydrogens on atom 1 are reported apart."
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["2H"]
+value_ppm = 5.86
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["4H", "5H", "6H"]
+value_ppm = 1.01
+
+[[compound]]
+id = "cyclohexane"
+number = 37
+name = "Cyclohexane"
+xlsx_name = "Cyclohexane"
+formula = "C6H12"
+set = "benchmark"
+smiles = "[CH2:1]1[CH2:2][CH2:5][CH2:4][CH2:3][CH2:6]1"
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [1, 2, 3, 4, 5, 6]
+value_ppm = 26.93
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["1H", "2H", "3H", "4H", "5H", "6H"]
+value_ppm = 1.43
+
+[[compound]]
+id = "t-butylacetylene"
+number = 38
+name = "t-Butylacetylene"
+xlsx_name = "t-Butylacetylene"
+formula = "C6H10"
+set = "benchmark"
+smiles = "[C:1]([C:2]#[CH:3])([CH3:4])([CH3:5])[CH3:6]"
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [1]
+value_ppm = 27.23
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [2]
+value_ppm = 93.21
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [3]
+value_ppm = 66.36
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [4, 5, 6]
+value_ppm = 30.88
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["3H"]
+value_ppm = 2.07
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["4H", "5H", "6H"]
+value_ppm = 1.25
+
+[[compound]]
+id = "benzene"
+number = 39
+name = "Benzene"
+xlsx_name = "Benzene"
+formula = "C6H6"
+set = "benchmark"
+smiles = "[cH:1]1[cH:2][cH:4][cH:6][cH:5][cH:3]1"
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [1, 2, 3, 4, 5, 6]
+value_ppm = 128.34
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["1H", "2H", "3H", "4H", "5H", "6H"]
+value_ppm = 7.36
+
+[[compound]]
+id = "n-methylpiperidine"
+number = 40
+name = "N-Methylpiperidine"
+xlsx_name = "N-Methylpiperidine"
+formula = "C6H13N"
+set = "benchmark"
+smiles = "[CH3:2][N:3]1[CH2:4][CH2:6][CH2:8][CH2:7][CH2:5]1"
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [2]
+value_ppm = 46.87
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [4, 5]
+value_ppm = 56.53
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [6, 7]
+value_ppm = 25.96
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [8]
+value_ppm = 23.73
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["2H"]
+value_ppm = 2.25
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["4H", "5H"]
+value_ppm = 2.35
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["6H", "7H"]
+value_ppm = 1.60
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["8H"]
+value_ppm = 1.42
+
+[[compound]]
+id = "cyclohexanone"
+number = 41
+name = "Cyclohexanone"
+xlsx_name = "Cyclohexanone"
+formula = "C6H10O"
+set = "benchmark"
+smiles = "[O:1]=[C:2]1[CH2:3][CH2:5][CH2:7][CH2:6][CH2:4]1"
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [2]
+value_ppm = 212.15
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [3, 4]
+value_ppm = 42.00
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [5, 6]
+value_ppm = 27.03
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [7]
+value_ppm = 25.02
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["3H", "4H"]
+value_ppm = 2.34
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["5H", "6H"]
+value_ppm = 1.87
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["7H"]
+value_ppm = 1.72
+
+[[compound]]
+id = "cyclohex-2-en-1-one"
+number = 42
+name = "Cyclohex-2-en-1-one (2-Cyclohexenone)"
+xlsx_name = "Cyclohex-2-en-1-one"
+formula = "C6H8O"
+set = "benchmark"
+smiles = "[O:1]=[C:2]1[CH:3]=[CH:4][CH2:5][CH2:6][CH2:7]1"
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [2]
+value_ppm = 199.74
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [3]
+value_ppm = 129.99
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [4]
+value_ppm = 150.61
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [5]
+value_ppm = 25.69
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [6]
+value_ppm = 22.75
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [7]
+value_ppm = 38.13
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["3H"]
+value_ppm = 6.03
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["4H"]
+value_ppm = 7.00
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["5H"]
+value_ppm = 2.35
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["6H"]
+value_ppm = 2.03
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["7H"]
+value_ppm = 2.44
+
+[[compound]]
+id = "fluorobenzene"
+number = 43
+name = "Fluorobenzene"
+xlsx_name = "Fluorobenzene"
+formula = "C6H5F"
+set = "benchmark"
+smiles = "[F:1][c:2]1[cH:3][cH:5][cH:7][cH:6][cH:4]1"
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [2]
+value_ppm = 162.86
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [3, 4]
+value_ppm = 115.32
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [5, 6]
+value_ppm = 129.96
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [7]
+value_ppm = 123.98
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["3H", "4H"]
+value_ppm = 7.06
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["5H", "6H"]
+value_ppm = 7.34
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["7H"]
+value_ppm = 7.13
+
+[[compound]]
+id = "nitrobenzene"
+number = 44
+name = "Nitrobenzene"
+xlsx_name = "Nitrobenzene"
+formula = "C6H5NO2"
+set = "benchmark"
+smiles = "[N+:1]([c:2]1[cH:3][cH:5][cH:7][cH:6][cH:4]1)(=[O:13])[O-:14]"
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [2]
+value_ppm = 148.25
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [3, 4]
+value_ppm = 123.52
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [5, 6]
+value_ppm = 129.31
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [7]
+value_ppm = 134.56
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["3H", "4H"]
+value_ppm = 8.24
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["5H", "6H"]
+value_ppm = 7.56
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["7H"]
+value_ppm = 7.70
+
+[[compound]]
+id = "1-4-benzoquinone"
+number = 45
+name = "1,4-Benzoquinone (p-Benzoquinone)"
+xlsx_name = "1,4-Benzoquinone"
+formula = "C6H4O2"
+set = "benchmark"
+smiles = "[C:1]1(=[O:7])[CH:3]=[CH:5][C:2](=[O:8])[CH:6]=[CH:4]1"
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [1, 2]
+value_ppm = 187.21
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [3, 4, 5, 6]
+value_ppm = 136.56
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["3H", "4H", "5H", "6H"]
+value_ppm = 6.79
+
+[[compound]]
+id = "toluene"
+number = 46
+name = "Toluene"
+xlsx_name = "Toluene"
+formula = "C7H8"
+set = "benchmark"
+smiles = "[CH3:2][c:3]1[cH:4][cH:6][cH:8][cH:7][cH:5]1"
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [2]
+value_ppm = 21.46
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [3]
+value_ppm = 137.89
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [4, 5]
+value_ppm = 129.05
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [6, 7]
+value_ppm = 128.24
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [8]
+value_ppm = 125.31
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["6H", "7H"]
+value_ppm = 7.25
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["4H", "5H"]
+value_ppm = 7.17
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["8H"]
+value_ppm = 7.16
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["2H"]
+value_ppm = 2.36
+
+[[compound]]
+id = "norbornadiene"
+number = 47
+name = "Norbornadiene (2,5-Norbornadiene)"
+xlsx_name = "Norbornadiene"
+formula = "C7H8"
+set = "benchmark"
+smiles = "[CH2:1]1[CH:2]2[CH:4]=[CH:5][CH:3]1[CH:7]=[CH:6]2"
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [1]
+value_ppm = 75.32
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [2, 3]
+value_ppm = 50.26
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [4, 5, 6, 7]
+value_ppm = 143.43
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["1H"]
+value_ppm = 1.99
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["2H", "3H"]
+value_ppm = 3.58
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["4H", "5H", "6H", "7H"]
+value_ppm = 6.76
+
+[[compound]]
+id = "anisole"
+number = 48
+name = "Anisole"
+xlsx_name = "Anisole"
+formula = "C7H8O"
+set = "benchmark"
+smiles = "[c:1]1([O:7][CH3:8])[cH:2][cH:3][cH:4][cH:5][cH:6]1"
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [1]
+value_ppm = 159.55
+note = "The coordinate table gives the carbon shifts to other atoms than the spreadsheet; the spreadsheet's numbering matches the structure (atom 1 is bonded to the oxygen), so it is used."
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [4]
+value_ppm = 120.65
+note = "The coordinate table gives the carbon shifts to other atoms than the spreadsheet; the spreadsheet's numbering matches the structure (atom 1 is bonded to the oxygen), so it is used."
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [3, 5]
+value_ppm = 129.45
+note = "The coordinate table gives the carbon shifts to other atoms than the spreadsheet; the spreadsheet's numbering matches the structure (atom 1 is bonded to the oxygen), so it is used."
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [2, 6]
+value_ppm = 113.90
+note = "The coordinate table gives the carbon shifts to other atoms than the spreadsheet; the spreadsheet's numbering matches the structure (atom 1 is bonded to the oxygen), so it is used."
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [8]
+value_ppm = 55.14
+note = "The coordinate table gives the carbon shifts to other atoms than the spreadsheet; the spreadsheet's numbering matches the structure (atom 1 is bonded to the oxygen), so it is used."
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["2H", "6H"]
+value_ppm = 6.91
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["3H", "5H"]
+value_ppm = 7.29
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["4H"]
+value_ppm = 6.95
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["8H"]
+value_ppm = 3.81
+
+[[compound]]
+id = "maleic-anhydride"
+number = 49
+name = "Maleic anhydride"
+xlsx_name = "Maleic anhydride"
+formula = "C4H2O3"
+set = "benchmark"
+smiles = "[O:1]1[C:2](=[O:6])[CH:4]=[CH:5][C:3]1=[O:7]"
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [2, 3]
+value_ppm = 164.07
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [4, 5]
+value_ppm = 136.49
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["4H", "5H"]
+value_ppm = 7.03
+
+[[compound]]
+id = "2-5-dihydrofuran"
+number = 50
+name = "2,5-Dihydrofuran"
+xlsx_name = "2,5-Dihydrofuran"
+formula = "C4H6O"
+set = "benchmark"
+smiles = "[O:1]1[CH2:2][CH:4]=[CH:5][CH2:3]1"
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [2, 3]
+value_ppm = 75.41
+
+[[compound.shift]]
+nucleus = "C"
+atoms = [4, 5]
+value_ppm = 126.19
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["2H", "3H"]
+value_ppm = 4.65
+
+[[compound.shift]]
+nucleus = "H"
+atoms = ["4H", "5H"]
+value_ppm = 5.89

@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { JobOut } from "../api/types";
 import { jobStatusText } from "../format/labels";
-import { jobTone, StateBadge } from "./Badges";
+import { jobTone, NotMinimum, StateBadge } from "./Badges";
 
 const job = (state: JobOut["state"], extra: Partial<JobOut> = {}) => ({ state, outcome: null, holds: [], ...extra }) as unknown as JobOut;
 
@@ -26,6 +26,21 @@ describe("the job-state tone", () => {
     expect([badge.textContent, badge.dataset.tone]).toEqual(["NOT A MINIMUM: 1 imaginary frequency", "error"]);
     expect(badge.getAttribute("title")).toBe("The calculation finished, but the structure is not a minimum, so it must " +
       "not be reported as an optimised structure. Open the job for what that means.");
+  });
+
+  it("shows a transition-state search with one imaginary frequency as finished, and one with two as not a transition state", () => {
+    const ts = (imaginary_count: number) => job("finished", { outcome: "completed", task: "ts", is_minimum: false, imaginary_count });
+    expect([jobStatusText(ts(1)), jobTone(ts(1))]).toEqual(["Finished: 1 imaginary frequency, as a transition state has", "ok"]);
+    expect([jobStatusText(ts(2)), jobTone(ts(2))]).toEqual(["NOT A TRANSITION STATE: 2 imaginary frequencies", "error"]);
+  });
+
+  it("says on the Summary tab that a saddle point is what the search looked for, unless its gradient is too large", () => {
+    const gradient = (is_stationary: boolean) => ({ is_stationary });
+    const { rerender } = render(<NotMinimum count={1} task="ts" frequencies={[-1199.7, 2267, 2902]} residualGradient={gradient(true)} />);
+    expect(screen.getByRole("note").textContent).toBe("1 imaginary frequency (1200i cm⁻¹), as a transition state has. " +
+      "The Transition state tab shows the mode and the reaction path.");
+    rerender(<NotMinimum count={1} task="ts" frequencies={[-1199.7, 2267, 2902]} residualGradient={gradient(false)} />);
+    expect(screen.getByTestId("not-minimum").textContent).toMatch(/^NOT A TRANSITION STATE: 1 imaginary frequency \(1200i cm⁻¹\) and the residual gradient/);
   });
 
   it("names a non-minimum without imaginary frequencies NOT A MINIMUM, and a minimum plain Finished", () => {

@@ -1,11 +1,11 @@
 // New job for proteins: prepare a protein from a PDB or mmCIF file, or run QM/MM on a prepared
 // system with one or more setups (several make a job set). Each setup is checked as the job would
 // check it (POST /qmmm/check) as soon as its files are read, every problem is listed, and Submit
-// waits until none remains. A quantum region with a metal shows the metal note. The 3D editor's
-// selection of the quantum region is planned; until then a setup comes as a file.
+// waits until none remains. A quantum region with a metal shows the metal note. A setup comes from
+// the 3D editor, which opens the system and hands back the region chosen with qmregion, or as a file.
 import { useMutation, useQueries, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { Field, Hint, Panel } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,6 +13,7 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { SelectBox, SelectBoxItem } from "@/components/ui/select";
 import type { ProteinSystem, QmmmSetup } from "../api/types";
 import { useApi } from "../app/api-context";
+import { EditorDialog } from "../editor/EditorDialog";
 import { ErrorNote, Marking } from "../ui/Badges";
 import { bytesToBase64 } from "./base64";
 import { defaultRealTarget, realTargets, targetLabel } from "./summary";
@@ -35,7 +36,18 @@ function parseJson<T>(file: NamedFile): T | null {
   }
 }
 
-export function ProteinJobForm({ project, handed }: { project: string; handed?: ProteinSystem | null }) {
+/** A name for a setup from the 3D editor that no other setup of the form has. */
+export function setupName(systemName: string, taken: readonly string[]): string {
+  const stem = systemName.replace(/(\.system)?\.json$/i, "");
+  for (let n = 1; ; n++) {
+    const name = `${stem}-region-${n}.qmmm.json`;
+    if (!taken.includes(name)) return name;
+  }
+}
+
+export function ProteinJobForm({ project, projectField, handed }: { project: string;
+  /** The New job form's Project list, so the researcher sees and chooses where the job is filed. */
+  projectField?: ReactNode; handed?: ProteinSystem | null }) {
   const api = useApi();
   const navigate = useNavigate();
   const targets = useQuery({ queryKey: ["targets"], queryFn: () => api.targets() });
@@ -48,7 +60,7 @@ export function ProteinJobForm({ project, handed }: { project: string; handed?: 
   const handedFile = handed ? { name: "prepared.system.json", bytes: new TextEncoder().encode(JSON.stringify(handed)) } : null;
   const [systemFile, setSystemFile] = useState<NamedFile | null>(handedFile);
   const [setupFiles, setSetupFiles] = useState<NamedFile[]>([]);
-  const [topology, setTopology] = useState<NamedFile | null>(null);
+  const [choosing, setChoosing] = useState(false);
   const [task, setTask] = useState<"single-point" | "opt">("single-point");
   const [method, setMethod] = useState("wb97x-3c");
   const [boundary, setBoundary] = useState<"rcd" | "z1">("rcd");
@@ -92,9 +104,8 @@ export function ProteinJobForm({ project, handed }: { project: string; handed?: 
       } else {
         files[systemFile!.name] = bytesToBase64(systemFile!.bytes);
         for (const f of setupFiles) files[f.name] = bytesToBase64(f.bytes);
-        if (topology) files[topology.name] = bytesToBase64(topology.bytes);
         toml = `[qmmm]\nsetup = [${setupFiles.map((f) => JSON.stringify(f.name)).join(", ")}]\n` +
-          `system = ${JSON.stringify(systemFile!.name)}\n${topology ? `topology = ${JSON.stringify(topology.name)}\n` : ""}` +
+          `system = ${JSON.stringify(systemFile!.name)}\n` +
           `task = "${task}"\nmethod = ${JSON.stringify(method)}\nboundary_charges = "${boundary}"\n` +
           `movable_radius_angstrom = ${radiusValue}\n`;
       }
@@ -110,10 +121,11 @@ export function ProteinJobForm({ project, handed }: { project: string; handed?: 
     setTried(true);
     if (problems.length === 0) submit.mutate();
   };
-  return (
+  return (<>
     <form onSubmit={send} aria-labelledby="protein-title" noValidate>
       <Panel aria-labelledby="protein-title">
         <h2 id="protein-title" className="mb-3">Protein job</h2>
+        {projectField}
         <SegmentedControl label="What the job does" name="protein-kind" className="mb-3" value={kind}
           options={[{ value: "prepare", label: "Prepare a protein" }, { value: "qmmm", label: "QM/MM" }]}
           onChange={setKind} />
@@ -130,19 +142,20 @@ export function ProteinJobForm({ project, handed }: { project: string; handed?: 
               <SelectBoxItem value="amber-ff14sb-tip3p">Amber ff14SB with TIP3P</SelectBoxItem>
               <SelectBoxItem value="amber-ff19sb-tip3p">Amber ff19SB with TIP3P</SelectBoxItem>
             </SelectBox></Field>
-          <Hint>Heterogens other than water and ions are removed; to keep a ligand, import an Amber topology.</Hint>
+          <Hint>The preparation removes ligands and cofactors, and keeps water and ions.</Hint>
         </>) : (<>
           {handed && systemFile === handedFile
             ? <p>System: the prepared structure from the preparation job ({handed.atoms.length} atoms).</p>
             : <Field label="Protein system (ProteinSystem JSON)">
                 <input type="file" accept=".json" aria-label="Protein system file"
                   onChange={async (e) => setSystemFile((await readFiles(e.target.files))[0] ?? null)} /></Field>}
-          <Field label="Setups (QmmmSetup JSON)" hint="Each setup names the quantum atoms, their charge and multiplicity. Several setups make a job set. Selecting the quantum region in the 3D editor is planned.">
+          <Field label="Setups (QmmmSetup JSON)" hint="Each setup names the quantum atoms, their charge and multiplicity. Several setups make a job set.">
             <input type="file" accept=".json" multiple aria-label="Setup files"
               onChange={async (e) => setSetupFiles(await readFiles(e.target.files))} /></Field>
-          <Field label="Amber topology (optional)" hint="Only for a system imported from your own topology.">
-            <input type="file" accept=".prmtop,.parm7" aria-label="Amber topology"
-              onChange={async (e) => setTopology((await readFiles(e.target.files))[0] ?? null)} /></Field>
+          <Button type="button" variant="outline" className="my-2" disabled={!system} onClick={() => setChoosing(true)}>Choose the quantum region in the 3D editor</Button>
+          {setupFiles.length > 0 && <ul className="my-1 list-none p-0 text-sm">{setupFiles.map((f) => (
+            <li key={f.name} className="flex items-center gap-2"><span className="font-mono">{f.name}</span>
+              <Button type="button" size="sm" variant="ghost" onClick={() => setSetupFiles((all) => all.filter((x) => x !== f))}>Remove</Button></li>))}</ul>}
           <SegmentedControl label="Task" name="qmmm-task" className="my-2" value={task}
             options={[{ value: "single-point", label: "Single point" }, { value: "opt", label: "Optimisation" }]} onChange={setTask} />
           <Field label="Method" hint={`ωB97X-3c is the ${PROVISIONAL} for the quantum region.`}>
@@ -177,5 +190,11 @@ export function ProteinJobForm({ project, handed }: { project: string; handed?: 
         <Button className="mt-3" disabled={submit.isPending || (kind === "qmmm" && problems.length > 0)}>Submit</Button>
       </Panel>
     </form>
-  );
+    {choosing && systemFile && (
+      <EditorDialog open={{ file: { name: systemFile.name, text: new TextDecoder().decode(systemFile.bytes) } }} onClose={() => setChoosing(false)}
+        onUseSetup={(setup) => {
+          setChoosing(false);
+          setSetupFiles((all) => [...all, { name: setupName(systemFile.name, all.map((f) => f.name)), bytes: new TextEncoder().encode(setup) }]);
+        }} />)}
+  </>);
 }

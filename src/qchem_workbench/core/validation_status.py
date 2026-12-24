@@ -150,22 +150,27 @@ _REGISTRY: tuple[Capability, ...] = (
         plan="Compare computed intensities in tier C"),
     Capability(
         key="spectrum:uv-vis", kind="spectrum", subject="UV-Vis spectra", plural=True,
-        status="queued", tier="A1 and C",
-        reference="Sarkar et al. 2021 TD-DFT excitation energies on QUESTDB geometries; "
-                  "Jacquemin et al. 2009 measured band maxima",
-        plan="Run the UV-Vis tiers of docs/decisions.md, \"UV-Vis references and their "
-             "programs\""),
+        status="running", tier="A0, A1, B and C",
+        reference="GPU against CPU spectra; Sarkar et al. 2021 TD-DFT excitation energies on "
+                  "QUESTDB geometries; QUESTDB theoretical best estimates; Jacquemin et al. "
+                  "2009 measured band maxima",
+        plan="Every tier has run on engines before the current one "
+             "(docs/evidence/2026-11-28-uv-vis-validation). Tiers A0 and A1 run again on the "
+             "current engine, and one report then covers all four tiers"),
     Capability(
         key="spectrum:nmr", kind="spectrum", subject="NMR shifts", plural=True,
-        status="queued", tier="A0 and C",
+        status="running", tier="A0 and C",
         reference="GPU against CPU shieldings; DELTA50 measured shifts (Cohen et al. 2023); "
                   "Teale et al. 2013 once its full text is read",
-        plan="Run the NMR tiers of docs/decisions.md, \"NMR references and their programs\""),
+        plan="Tier A0 passed: GPU and CPU shieldings agree within 1e-3 ppm "
+             "(docs/evidence/2026-12-23-nmr-tier-a0), which says nothing about agreement with "
+             "experiment. Tier C against DELTA50's measured shifts is running"),
     Capability(
         key="solvent:pcm", kind="solvent", subject="Solvent models", plural=True,
-        status="queued", tier="C",
+        status="running", tier="C",
         reference="Jacquemin et al. 2009 band maxima measured in solution",
-        plan="Compare solvated UV-Vis band maxima in tier C"),
+        plan="UV-Vis tier C has run on engines before the current one "
+             "(docs/evidence/2026-12-08-cluster-uv-vis), and its report is not published yet"),
     Capability(
         key="job-type:qmmm", kind="job type", subject="QM/MM", plural=False, status="queued",
         tier="Q0, Q1 and Q2",

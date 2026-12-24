@@ -8,6 +8,7 @@ PCM object, which takes the optical dielectric constant n² for the response (th
 """
 
 import math
+import sys
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Literal
@@ -16,10 +17,17 @@ import numpy as np
 
 from ..core.methods import UV_VIS_METHODS
 from ..core.molecule import Molecule
-from ..core.result import ExcitedState, ExcitedStates, OrbitalPair, Solvation
+from ..core.result import (
+    ExcitedState,
+    ExcitedStates,
+    ExcitedStatesRetry,
+    OrbitalPair,
+    Solvation,
+)
 from ..core.setting import ResolvedSetting
 from ..core.spectrum import ev_to_nm, nm_to_ev
 from ..core.units import HARTREE_TO_EV
+from ..core.uvvis import RETRY_CYCLE_FACTOR, RETRY_EXTRA_STATES, davidson_space_inc
 from .engine import composite_3c_scf, run_scf, to_numpy
 from .errors import CalculationFailed
 from .overlap import overlap_lambda
@@ -28,19 +36,29 @@ from .property_scf import apply_step_scf_settings, build_property_scf
 Spin = Literal["singlet", "triplet"]
 
 
+def labels_wanted(step: dict[str, ResolvedSetting]) -> bool:
+    """True when a validation job asks for state labels (validation_symmetry)."""
+    setting = step.get("validation_symmetry")
+    return setting is not None and setting.value is True
+
+
 def build_uv_vis_scf(molecule: Molecule, step: dict[str, ResolvedSetting], device: str):
     """The step's SCF: the UV-Vis method in its basis, with equilibrium IEF-PCM when a solvent
-    is named (with_solvent.method = "IEF-PCM", with_solvent.solvent = <name>)."""
+    is named (with_solvent.method = "IEF-PCM", with_solvent.solvent = <name>). A validation job
+    that asks for state labels gets a molecule built with point-group symmetry, in the same
+    coordinates, so the energies do not change."""
     m = UV_VIS_METHODS[step["method"].value]
+    symmetry = labels_wanted(step)
     if m.kind == "composite-3c":
-        mf = composite_3c_scf(molecule, m.pyscf_xc, m.name, device)
+        mf = composite_3c_scf(molecule, m.pyscf_xc, m.name, device, symmetry)
         # The block records step["basis"]; the molecule's basis comes from dft3c.
         if str(mf.mol.basis).lower() != step["basis"].value:
             raise RuntimeError(f"{m.display} ran in {mf.mol.basis}, but the step resolved "
                                f"{step['basis'].value}")
     else:
         mf = build_property_scf(molecule, kind=m.kind, pyscf_xc=m.pyscf_xc,
-                                basis=step["basis"].value, step=step, device=device)
+                                basis=step["basis"].value, step=step, device=device,
+                                symmetry=symmetry)
     apply_step_scf_settings(mf, step)
     if step["solvent"].value is not None:
         # The Task 2 probe ran mf.PCM() on both engines' SCF objects.
@@ -82,14 +100,27 @@ _CHECK_GROUND_STATE = "Check the ground state: the structure, the charge and the
 
 
 def lr_eig_module(device: str):
-    """The engine module whose full-response solver (real_eig) calls
-    TDDFT_subspace_eigen_solver through its module-global name (PySCF 2.15.1
-    pyscf/tdscf/_lr_eig.py; GPU4PySCF 1.9.2 gpu4pyscf/tdscf/_lr_eig.py)."""
+    """The engine module of the TD Davidson solvers (eigh for TDA, real_eig for full response),
+    which read MAX_SPACE_INC and, in real_eig, TDDFT_subspace_eigen_solver through their
+    module-global names (PySCF 2.15.1 pyscf/tdscf/_lr_eig.py; GPU4PySCF 1.9.2
+    gpu4pyscf/tdscf/_lr_eig.py)."""
     if device == "cpu":
         from pyscf.tdscf import _lr_eig
     else:
         from gpu4pyscf.tdscf import _lr_eig
     return _lr_eig
+
+
+@contextmanager
+def davidson_space(module, nstates: int):
+    """Sets `module.MAX_SPACE_INC` to davidson_space_inc(nstates) while the block runs, and
+    restores the engine's value afterwards, also after an error."""
+    original = module.MAX_SPACE_INC
+    module.MAX_SPACE_INC = davidson_space_inc(nstates)
+    try:
+        yield
+    finally:
+        module.MAX_SPACE_INC = original
 
 
 @dataclass
@@ -100,6 +131,12 @@ class SubspaceRecord:
     calls: int = 0
     dropped: int = 0
     failure: str | None = None
+    # Roots the engine dropped while the projected A + B had no eigenvalue below
+    # -A_PLUS_B_TOLERANCE: zero modes of a linearly dependent trial space, not an instability.
+    zero_modes: int = 0
+    # The lowest placeholder energy (hartree) that _padded put in for a lost zero mode, or None.
+    # A reported root at or above it is not a real root (run_excitations).
+    placeholder: float | None = None
 
 
 class UnstableReference(Exception):
@@ -113,14 +150,21 @@ class UnstableReference(Exception):
 # above the rounding error of an m × m matrix of hartree-sized entries (about 1e-12) and
 # below the -1e-4 at which GPU4PySCF 1.9.2 itself raises for the same matrix.
 A_MINUS_B_TOLERANCE = 1e-5
+# A root that the engine dropped (omega² ≤ 0) shows an instability only when the projected
+# A + B has an eigenvalue below -1e-5 hartree. A trial space that has become linearly dependent
+# gives A + B eigenvalues of about +1e-15 and drops their roots without any negative direction
+# (docs/evidence/2026-12-08-cluster-uv-vis, diazirine B3LYP/def2-TZVP singlets at 4 threads).
+# The same fixed 1e-5 hartree as A_MINUS_B_TOLERANCE, a workbench choice, provisional.
+A_PLUS_B_TOLERANCE = 1e-5
 
 
-def lowest_a_minus_b(a, b) -> float | None:
-    """The lowest eigenvalue of the projected A − B, or None when it cannot be computed. A
-    matrix with NaN or inf entries gives None: eigvalsh raises no error for one and may return
-    NaN or a finite but meaningless value, and diverged vectors are an engine error."""
+def lowest_a_minus_b(a, b, sign: int = -1) -> float | None:
+    """The lowest eigenvalue of the projected A − B (or of A + B with sign=+1), or None when it
+    cannot be computed. A matrix with NaN or inf entries gives None: eigvalsh raises no error
+    for one and may return NaN or a finite but meaningless value, and diverged vectors are an
+    engine error."""
     try:
-        m = to_numpy(a) - to_numpy(b)
+        m = to_numpy(a) + sign * to_numpy(b)
         if not np.all(np.isfinite(m)):
             return None
         lowest = float(np.linalg.eigvalsh(m)[0])
@@ -137,6 +181,28 @@ def failed_operation(exc: Exception) -> str:
     if "singular" in text:
         return "inverse"
     return "linear-algebra operation"
+
+
+# The energy (hartree) of a root that a dependent trial space lost and _padded put back: about
+# 27 keV, above any excitation a TD step computes in every symmetry sector, so real_eig, which
+# sorts the roots of all sectors together, places it after every real root.
+PLACEHOLDER_ROOT = 1e3
+
+
+def _padded(omega, x, y, nroots: int):
+    """The first nroots roots, with the roots a dependent trial space lost put back last.
+    real_eig asks each symmetry sector for all of its roots and stores them in a slice of
+    that size (PySCF 2.15.1 and GPU4PySCF 1.9.2 pyscf/tdscf/_lr_eig.py, real_eig), so a short
+    answer would not fit. A lost root comes back above every kept one, with zero vectors, and
+    the solver, which follows the lowest roots, never expands it."""
+    missing = nroots - len(omega)
+    if missing <= 0:
+        return omega[:nroots], x[:, :nroots], y[:, :nroots]
+    xp = sys.modules["cupy"] if type(omega).__module__.startswith("cupy") else np
+    fill = xp.asarray([PLACEHOLDER_ROOT] * missing, dtype=omega.dtype)
+    zeros = xp.zeros((x.shape[0], missing), dtype=x.dtype)
+    return (xp.concatenate([omega, fill]), xp.concatenate([x, zeros], axis=1),
+            xp.concatenate([y, zeros], axis=1))
 
 
 @contextmanager
@@ -195,6 +261,17 @@ def watch_subspace_solver(module):
             complex_instability(a, b, "the subspace solve returned non-finite roots", None)
             raise RuntimeError("the subspace solve returned non-finite excitation energies")
         if len(omega) < m:
+            lowest = lowest_a_minus_b(a, b, sign=1)
+            if lowest is not None and lowest >= -A_PLUS_B_TOLERANCE:
+                # No negative direction of A + B: the dropped roots are zero modes of a
+                # linearly dependent trial space, and the positive roots stand.
+                record.zero_modes += m - len(omega)
+                padded = _padded(omega, x, y, nroots)
+                if len(padded[0]) > len(omega):
+                    fill = float(padded[0][len(omega)])
+                    record.placeholder = (fill if record.placeholder is None
+                                          else min(record.placeholder, fill))
+                return padded
             record.dropped = max(record.dropped, m - len(omega))
             raise UnstableReference(f"the subspace solve dropped {m - len(omega)} root(s)")
         return omega[:nroots], x[:, :nroots], y[:, :nroots]
@@ -241,10 +318,12 @@ def run_excitations(mf, step: dict[str, ResolvedSetting], *, spin: Spin, nstates
     A − B, also when the engine then raised an error or ended without one."""
     td = _td(mf, step, spin)
     td.nstates = nstates
+    module = lr_eig_module(device)
     if step["approximation"].value == "tda":
-        td.kernel()
+        with davidson_space(module, nstates):
+            td.kernel()
     else:
-        with watch_subspace_solver(lr_eig_module(device)) as record:
+        with davidson_space(module, nstates), watch_subspace_solver(module) as record:
             try:
                 td.kernel()
             except Exception as exc:
@@ -253,6 +332,12 @@ def run_excitations(mf, step: dict[str, ResolvedSetting], *, spin: Spin, nstates
                 raise _instability(spin, record) from exc
         if record.failure is not None or record.dropped:
             raise _instability(spin, record)
+        if record.placeholder is not None and np.any(to_numpy(td.e) >= record.placeholder):
+            # A placeholder of a lost zero mode reached the reported roots (_padded): the
+            # dependent trial space left fewer real roots than the states requested.
+            raise RuntimeError(f"the {spin} TD calculation found fewer real roots than the "
+                               f"{nstates} states requested: its trial space became linearly "
+                               "dependent")
         if record.calls == 0:
             # GPU4PySCF's CasidaTDDFT, used for functionals without exact exchange, solves
             # for ω² without this function (gpu4pyscf/tdscf/rks.py); no offered method uses it.
@@ -354,6 +439,25 @@ def build_states(spin: Spin, e: np.ndarray, f: np.ndarray, dip: np.ndarray, xy, 
     ]
 
 
+def label_states(mf, states: list[ExcitedState]) -> list[ExcitedState]:
+    """Each state with its irreducible representation in Mulliken's axis convention, from its
+    strongest orbital pair (validation/symmetry_labels.py, state_irrep). A state without pairs,
+    whose orbitals have no single label, or whose structure's axes the convention does not fix,
+    keeps None."""
+    from ..validation.symmetry_labels import state_irrep
+
+    labelled = []
+    for state in states:
+        label = None
+        if state.pairs:
+            try:
+                label = state_irrep(mf.mol, mf.mo_coeff, state.pairs[0])
+            except ValueError:
+                label = None
+        labelled.append(state.model_copy(update={"symmetry": label}))
+    return labelled
+
+
 def _spin_states(mf, step, spin: Spin, device: str) -> tuple[list[ExcitedState], list[bool],
                                                              int, float | None]:
     """The reported states of one spin with their convergence flags, the convergence flags of
@@ -394,7 +498,31 @@ def _spin_states(mf, step, spin: Spin, device: str) -> tuple[list[ExcitedState],
     lam = dict(zip(ok, overlap_lambda(mf, [xy[k] for k in ok], step["approximation"].value),
                    strict=True))
     reported = build_states(spin, e, f, dip, xy, conv, to_numpy(mf.mo_occ), count, lam)
+    if labels_wanted(step):
+        reported = label_states(mf, reported)
     return reported, [bool(c) for c in conv[n - extra:]], n, eps
+
+
+_RETRY_SOURCE = ("Workbench retry after a reported state did not converge (core/uvvis.py, "
+                 "RETRY_CYCLE_FACTOR and RETRY_EXTRA_STATES)")
+
+
+def retry_steps(step: dict[str, ResolvedSetting]) -> list[dict[str, ResolvedSetting]]:
+    """The step's settings for each retry, in order: more iterations, then more iterations and
+    more roots."""
+    def changed(**values) -> dict[str, ResolvedSetting]:
+        return {**step, **{key: ResolvedSetting(value=value, origin="default",
+                                                source=_RETRY_SOURCE, provisional=True)
+                           for key, value in values.items()}}
+
+    cycles = RETRY_CYCLE_FACTOR * step["max_cycle"].value
+    return [changed(max_cycle=cycles),
+            changed(max_cycle=cycles,
+                    extra_states=step["extra_states"].value + RETRY_EXTRA_STATES)]
+
+
+def _unconverged(states: list[ExcitedState]) -> int:
+    return sum(not s.converged for s in states)
 
 
 def _ran(engine_value: float | None, setting: ResolvedSetting, name: str) -> float:
@@ -410,8 +538,11 @@ def excited_states(molecule: Molecule, step: dict[str, ResolvedSetting], device:
                    choice_reason: str, gpu, gpu_mode, progress) -> ExcitedStates:
     """Runs the step for each requested spin, fails it with ground_state_unstable when the
     reference is unstable for that spin and approximation, raises the state count for
-    min_wavelength_nm, checks convergence of every reported state and raises CalculationFailed
-    ("excited_states_not_converged") with the converged states attached.
+    min_wavelength_nm, and checks convergence of every reported state. A spin with an
+    unconverged reported state runs again with the settings of retry_steps() until its states
+    converge or the retries run out, and the block records each retry. A state that still has
+    not converged raises CalculationFailed ("excited_states_not_converged") with the converged
+    states attached.
 
     Each spin's states are numbered from 1 in order of energy.
     With min_wavelength_nm, the step reports at least the requested number of states."""
@@ -425,8 +556,20 @@ def excited_states(molecule: Molecule, step: dict[str, ResolvedSetting], device:
     extra_converged: list[bool] = []
     computed = 0
     optical: list[float | None] = []
+    retries: list[ExcitedStatesRetry] = []
     for s in spins:
         states, extras, n, eps = _spin_states(mf, step, s, device)
+        for again in retry_steps(step):
+            if not _unconverged(states):
+                break
+            print(f"[qcw] {_unconverged(states)} {s} excited states did not converge; running "
+                  f"them again with {again['max_cycle'].value} iterations and "
+                  f"{again['extra_states'].value} extra roots")
+            states, extras, n, eps = _spin_states(mf, again, s, device)
+            bad = _unconverged(states)
+            retries.append(ExcitedStatesRetry(spin=s, max_cycle=again["max_cycle"].value,
+                                              states_computed=n, unconverged_states=bad,
+                                              converged=bad == 0))
         reported += states
         extra_converged += extras
         computed = max(computed, n)
@@ -449,16 +592,22 @@ def excited_states(molecule: Molecule, step: dict[str, ResolvedSetting], device:
             states_computed=computed,
             unconverged_extra_states=sum(not c for c in extra_converged),
             ground_state_energy_hartree=ground, molecule_hash=molecule.content_hash,
-            device=device, device_reason=choice_reason, gpu=gpu, gpu_mode=gpu_mode)
+            device=device, device_reason=choice_reason, gpu=gpu, gpu_mode=gpu_mode,
+            retries=tuple(retries), solver_states=davidson_space_inc(computed))
 
-    n_bad = sum(not s.converged for s in reported)
+    n_bad = _unconverged(reported)
     if n_bad:
+        last = retries[-1] if retries else None
+        message = (f"{n_bad} of the {len(reported)} requested excited states did not converge "
+                   f"in {step['max_cycle'].value} iterations")
+        if last is not None:
+            message += (f", nor when the workbench ran them again with {last.max_cycle} "
+                        f"iterations and {last.states_computed} roots")
         raise CalculationFailed(
-            "excited_states_not_converged",
-            f"{n_bad} of the {len(reported)} requested excited states did not converge in "
-            f"{step['max_cycle'].value} iterations.",
-            suggestions=["Increase max_cycle in the [calculation.uv_vis] section.",
-                         'Set approximation = "tda" in the [calculation.uv_vis] section; the '
-                         "Tamm-Dancoff approximation is more robust."],
+            "excited_states_not_converged", message + ".",
+            suggestions=['Set approximation = "tda" in the [calculation.uv_vis] section; the '
+                         "Tamm-Dancoff approximation is more robust.",
+                         "Set a larger max_cycle in the [calculation.uv_vis] section, or ask "
+                         "for fewer states."],
             partial_excited_states=block([s for s in reported if s.converged]))
     return block(reported)

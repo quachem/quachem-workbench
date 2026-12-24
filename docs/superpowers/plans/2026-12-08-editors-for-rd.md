@@ -20,7 +20,7 @@ Built on branch `editors-rd`. The plan was written before NMR, transition states
 - **The compact state** leaves out unchanged structures (null with an entry ID) but keeps coordinates as rows of three; a flat list would have changed every client for little gain.
 - **Conformers** reuse the NMR sets' search and its defaults (25 kJ/mol window and CREST duplicate thresholds besides the plan's 20 and 0.5 Å).
 - **The RCSB fetch** is a route (`GET /api/v1/editor/fetch`) and `qcw edit fetch`, which download the file for the editor to open; it is not an editor command, so a replayed log never touches the network.
-- **Not built:** Task 34 (a sketched ligand added to an open protein scene) needs the sketcher inside the editor's frame; the measurements of Tasks 1, 14 and 36 need a browser on the machine being measured (`web/editor/e2e/scale.spec.ts` is written); Task 33's export of boundaries and the k-mesh inside the record (the setup and `kpoints` give them).
+- **Not built:** the measurements of Tasks 1, 14 and 36 need a browser on the machine being measured (`web/editor/e2e/scale.spec.ts` is written); Task 33's export of boundaries and the k-mesh inside the record (the setup and `kpoints` give them).
 
 ## When this plan starts
 
@@ -365,8 +365,17 @@ Read the merged code first and use its actual names where they differ from this 
 
 ### Task 34: From sketch to protein scene
 
-- [ ] A sketch opened while the 3D editor holds a protein is added to the scene as a new structure beside it, placed 10 Å from the protein's centre along the view's x axis, ready for `move` and `rotate`.
-- [ ] Commit: "Add a sketched ligand to an open protein scene".
+Design (2026-12-23, branch `editors-2`). The plan left this because the sketcher runs in its own sandboxed frame, outside the editor's. The editor page has the interface's origin and bundle, so it can open the same sketcher dialog itself, and the sketch needs only to become something a command line can carry: a SMILES string.
+
+- `ligand <SMILES>` embeds the molecule with RDKit (the SMILES route's seed and force field) and adds it to the active structure, not to a new one, so `move`, a drag of the selection and later `qmregion` act on the protein and the ligand together. A structure with residues gets a new hetero residue `LIG`; the atoms join the group `ligand` (then `ligand2` and so on) and are selected. The structure's charge grows by the ligand's formal charge.
+- Placement: the ligand's centre goes to the centre of the selection, or beside the structure when nothing is selected, and the editor tries positions on shells of 1 Å out to 8 Å and 24 orientations for the one with the fewest close contacts, nearest the centre first. A close contact is two heavy atoms closer than 2.5 Å or a pair with a hydrogen closer than 1.8 Å (provisional, workbench values below typical van der Waals contacts of 3.2 and 2.4 Å). The answer names up to five contacts, or says there are none.
+- `clashes [<atoms>]` reports the same contacts between atoms (the selection, or the newest ligand group) and the rest, after the researcher moves them.
+- `pivot <atoms>, <axis>, <degrees>` turns a ligand or any selection as a rigid body about its centre (added 2026-12-23 so a placed ligand can be oriented), with Alt and the arrow keys and an Alt-drag; a ligand residue carries its formal charge so `protonate` afterwards keeps it.
+- The toolbar has "Add a ligand": a SMILES field, and, in the interface's editor page, a "Sketch" button that opens the sketcher. `POST /api/v1/editor/sessions/{id}/ligand` takes the sketch's MOL block, turns it into SMILES with RDKit and runs the same logged `ligand` line, so a replayed log needs no sketch.
+- A new scene structure placed 10 Å away was not chosen: moving it into a pocket would need moving between structures, and the clash check and quantum region need both in one structure.
+
+- [x] Build the design above, with tests.
+- [x] Commit: "Add a sketched ligand to an open protein scene".
 
 ### Task 35: Documentation
 

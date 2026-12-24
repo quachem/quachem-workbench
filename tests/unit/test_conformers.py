@@ -76,3 +76,14 @@ def test_every_conformer_keeps_the_inputs_stereocentre():
 
     m = molecule_from_smiles("C[C@@H](O)CC")
     assert {tuple(cip(c.molecule)) for c in search_conformers(m).conformers} == {tuple(cip(m))}
+
+
+def test_a_nitro_group_gets_its_formal_charges_without_an_rdkit_error_message(capfd):
+    from qchem_workbench.chem.conformers import _force_field_molecule
+    from qchem_workbench.chem.smiles import molecule_from_smiles
+
+    capfd.readouterr()
+    mol = _force_field_molecule(molecule_from_smiles("C[N+](=O)[O-]", name="nitromethane"))
+    charges = sorted(a.GetFormalCharge() for a in mol.GetAtoms() if a.GetSymbol() in "NO")
+    assert charges == [-1, 0, 1]
+    assert "valence" not in capfd.readouterr().err

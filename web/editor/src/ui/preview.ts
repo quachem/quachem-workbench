@@ -51,3 +51,43 @@ export function previewMove(coordinates: readonly Vec3[], atoms: readonly number
   const moving = new Set(atoms);
   return coordinates.map((p, i) => (moving.has(i) ? add(p, by) : p));
 }
+
+/** The coordinates a pivot drag shows: the atoms turned as one rigid body about their centre,
+ * as the service's pivot command turns them (editor/geometry.py, pivot_atoms). */
+export function previewPivot(coordinates: readonly Vec3[], atoms: readonly number[], axis: Vec3, degrees: number): Vec3[] {
+  const length = Math.hypot(...axis);
+  const present = atoms.filter((i) => coordinates[i] !== undefined);
+  if (length < 1e-9 || present.length === 0) return [...coordinates];
+  const k = scale(axis, 1 / length);
+  const centre = scale(present.reduce<Vec3>((sum, i) => add(sum, coordinates[i]!), [0, 0, 0]), 1 / present.length);
+  const moving = new Set(present);
+  return coordinates.map((p, i) => (moving.has(i) ? rotate(p, centre, k, (degrees * Math.PI) / 180) : p));
+}
+
+/** The axis and angle a pivot drag of (dx, dy) pixels gives: dragging right turns the near side
+ * right about the screen's up axis, dragging down turns it down about the screen's right axis,
+ * half a degree per pixel. `up` and `right` are the screen axes in world coordinates. */
+export function pivotFromDrag(up: Vec3, right: Vec3, dx: number, dy: number): { axis: Vec3; degrees: number } {
+  const axis = add(scale(up, dx), scale(right, dy));
+  return { axis, degrees: Math.hypot(dx, dy) * 0.5 };
+}
+
+/** The atoms bonded, directly or through others, to an atom: its molecule. */
+export function moleculeOf(bonds: readonly (readonly [number, number, number])[], atom: number): number[] {
+  const neighbours = new Map<number, number[]>();
+  for (const [a, b] of bonds) {
+    neighbours.set(a, [...(neighbours.get(a) ?? []), b]);
+    neighbours.set(b, [...(neighbours.get(b) ?? []), a]);
+  }
+  const seen = new Set([atom]);
+  const queue = [atom];
+  while (queue.length > 0) {
+    for (const next of neighbours.get(queue.pop()!) ?? []) {
+      if (!seen.has(next)) {
+        seen.add(next);
+        queue.push(next);
+      }
+    }
+  }
+  return [...seen].sort((x, y) => x - y);
+}

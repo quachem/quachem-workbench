@@ -1,0 +1,16 @@
+cyclopropene b3lyp frozen=0 grid=level3 group=C2v conv=True
+   1   6.1476 eV f=0.0036 B1  HOMO-0->LUMO+1 (B1->A1) w=0.99 <r2>_virt=  65.6
+   2   6.1501 eV f=0.0641 B2  HOMO-0->LUMO+0 (B1->A2) w=0.95 <r2>_virt=  14.1
+   3   6.3624 eV f=0.0042 B1  HOMO-1->LUMO+0 (B2->A2) w=0.94 <r2>_virt=  14.1
+   4   6.4882 eV f=0.0220 B1  HOMO-0->LUMO+3 (B1->A1) w=0.94 <r2>_virt=  72.7
+   5   6.4945 eV f=0.0000 A2  HOMO-0->LUMO+2 (B1->B2) w=0.98 <r2>_virt=  78.8
+   6   6.7856 eV f=0.0414 A1  HOMO-0->LUMO+4 (B1->B1) w=0.99 <r2>_virt=  75.4
+   7   7.3275 eV f=0.0004 B2  HOMO-1->LUMO+1 (B2->A1) w=0.98 <r2>_virt=  65.6
+cyclopropene pbe0 frozen=0 grid=level3 group=C2v conv=True
+   1   6.2518 eV f=0.0658 B2  HOMO-0->LUMO+0 (B1->A2) w=0.96 <r2>_virt=  14.2
+   2   6.3847 eV f=0.0029 B1  HOMO-0->LUMO+1 (B1->A1) w=0.96 <r2>_virt=  67.5
+   3   6.4621 eV f=0.0030 B1  HOMO-1->LUMO+0 (B2->A2) w=0.95 <r2>_virt=  14.2
+   4   6.7339 eV f=0.0248 B1  HOMO-0->LUMO+3 (B1->A1) w=0.96 <r2>_virt=  75.2
+   5   6.7491 eV f=0.0000 A2  HOMO-0->LUMO+2 (B1->B2) w=0.96 <r2>_virt=  82.4
+   6   7.0197 eV f=0.0433 A1  HOMO-0->LUMO+4 (B1->B1) w=0.98 <r2>_virt=  77.1
+   7   7.5881 eV f=0.0000 A2  HOMO-2->LUMO+0 (A1->A2) w=0.96 <r2>_virt=  14.2

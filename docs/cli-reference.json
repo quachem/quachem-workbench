@@ -345,8 +345,10 @@
     "qcw jobs script": {
       "options": [
         "--actor",
+        "--force",
         "--json",
-        "--no-input"
+        "--no-input",
+        "--out"
       ]
     },
     "qcw jobs show": {
@@ -1034,6 +1036,7 @@
         "--environment-kind",
         "--gpu-devices",
         "--gpu-memory",
+        "--jobs-per-gpu",
         "--json",
         "--managed-environment",
         "--max-concurrent",

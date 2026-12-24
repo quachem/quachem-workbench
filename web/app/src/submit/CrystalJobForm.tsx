@@ -5,7 +5,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Box, Upload } from "lucide-react";
-import { useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { EditorSessionIn, StructureIn } from "@qcw/editor";
 import { Field, Fieldset, Hint, Panel } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
@@ -33,7 +33,7 @@ const TASK_HELP: Record<PeriodicTask, string> = {
   "relax-cell": "Relax the atoms and the cell together at zero pressure.",
 };
 
-export function CrystalJobForm({ project, projectName, handed }: { project: string; projectName?: string; handed?: DraftCrystal | null }) {
+export function CrystalJobForm({ project, projectField, handed }: { project: string; projectField?: ReactNode; handed?: DraftCrystal | null }) {
   const api = useApi();
   const navigate = useNavigate();
   const targets = useQuery({ queryKey: ["targets"], queryFn: () => api.targets() });
@@ -91,7 +91,7 @@ export function CrystalJobForm({ project, projectName, handed }: { project: stri
         <div className="flex min-w-0 flex-col gap-4">
           <Panel aria-labelledby="crystal-title" className="mb-0">
             <h2 id="crystal-title" className="mb-3">Crystals and slabs</h2>
-            {projectName && <Hint className="mt-0 mb-2">Project: {projectName}</Hint>}
+            {projectField}
             {d.crystals.map((c, i) => (
               <Fieldset key={i} legend={`Crystal ${i + 1}`} className="bg-background/40">
                 <Hint className="mt-0">From {c.source}</Hint>

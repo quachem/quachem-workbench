@@ -25,7 +25,7 @@ The unit and interface tests of the changed files pass on the developer's comput
 Where the code differs from the tasks below:
 
 - **Task 1:** the engine image's Materials layer already installs ASE and spglib, and `docs/decisions.md` already records their licences. The layer is in the `cpu-full` and `gpu-full` images only, so a periodic job needs one of them.
-- **PBEsol pseudopotentials (Task 4, design decision 3):** PySCF 2.15.1 has a GTH-PBEsol pseudopotential for boron only, as `pbc/gto/pseudo/gth-pbesol.dat` and `GTH_POTENTIALS` show. PBEsol therefore uses the GTH-PBE pseudopotentials, the setting records why. `docs/chemist-review.md` lists the choice (G2).
+- **PBEsol pseudopotentials (Task 4, design decision 3):** PySCF 2.15.1 has a GTH-PBEsol pseudopotential for boron only, as `pbc/gto/pseudo/gth-pbesol.dat` and `GTH_POTENTIALS` show. PBEsol therefore uses the GTH-PBE pseudopotentials, the setting records why. `docs/chemist-review.md` lists the choice (H2).
 - **Band-gap step (Task 4):** it has its own k-point density, 12.5 Å by default, because the cost of exact exchange grows with the square of the number of k-points. Silicon gets a 4 × 4 × 4 mesh there and 7 × 7 × 7 for its geometry.
 - **Density fitting (Task 4):** it is not a setting. The functional and the device decide it, because the other combinations fail, and the result records it.
 - **Elements (Task 2):** `core/gth_coverage.json` lists the elements each basis set covers for the valence charge that PySCF's default pseudopotential has. `scripts/gth_coverage.py` writes it, and an engine test compares it with the installed PySCF.

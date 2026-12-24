@@ -810,7 +810,8 @@ class SetSummaryOut(BaseModel):
         "How many of the set's jobs are in each state, counted over every job of the set."))
     not_minimum: int = Field(description=(
         "How many of the set's finished jobs have a structure that is not a minimum "
-        "(is_minimum false, as recorded when each job finished)."))
+        "(is_minimum false, as recorded when each job finished). A transition-state search with "
+        "one imaginary frequency is not counted."))
     targets: list[str] = Field(description=(
         "The targets of the set's jobs, every job counted, in the order of submission."))
     calculations: list[SetCalculation] = Field(description=(
@@ -877,6 +878,9 @@ class ResultOut(BaseModel):
     kind: Literal["calculation"] = "calculation"
     job_id: str
     summary: ResultSummary
+    script_refusal: str | None = Field(description=(
+        "Why the workbench cannot save this job as a PySCF script (GET /jobs/{job_id}/script), "
+        "or null when it can."))
     result: Result
 
 
@@ -1023,14 +1027,19 @@ class ScriptTemplateOut(BaseModel):
 
 
 class ScriptOut(BaseModel):
-    """A script job's script, with its input files by size and SHA-256."""
+    """A job's script: a script job's own, with its input files by size and SHA-256, or the
+    PySCF script the workbench writes for a finished calculation."""
 
     job_id: str
+    origin: Literal["submitted", "generated"] = Field(description=(
+        "submitted: the script the job runs. generated: the plain PySCF script that runs the "
+        "same calculation as this job, written from the job's result."))
     name: str
     text: str
     sha256: str
     device: Literal["cpu", "gpu"]
-    time_limit_minutes: int
+    time_limit_minutes: int = Field(description=(
+        "The job's time limit; for a generated script, the default of a new script job."))
     inputs: list[ScriptInput]
 
 
@@ -1339,6 +1348,7 @@ class TargetPatch(BaseModel):
     cpus_per_job: int | None = Field(default=None, ge=1)
     gpu_devices: list[Annotated[str, Field(min_length=1, max_length=MAX_ID_CHARS)]] | None = (
         Field(default=None, max_length=MAX_TARGET_LIST_ITEMS))
+    jobs_per_gpu: int | None = Field(default=None, ge=1, le=16)
     run_windows: list[Annotated[str, Field(min_length=1, max_length=MAX_WINDOW_CHARS)]] | None = (
         Field(default=None, max_length=MAX_TARGET_LIST_ITEMS))
     min_free_disk_mb: int | None = Field(default=None, ge=0)

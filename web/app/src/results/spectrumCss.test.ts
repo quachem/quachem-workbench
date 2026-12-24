@@ -15,6 +15,12 @@ const rule = (selector: string) => {
 };
 
 describe("the IR spectrum's lines", () => {
+  // The NMR tab lays its columns out with the class grid, whose stroke every chart label inside would inherit.
+  it("strokes only grid lines as grid lines, not a layout grid that holds a chart", () => {
+    expect(rule(".spectrum line.grid")).toContain("stroke: var(--border)");
+    expect(css).not.toMatch(/\.spectrum \.grid\b/);
+  });
+
   it("draws the predicted curve and sticks solid in the accent colour", () => {
     for (const s of [".spectrum .curve", ".spectrum .stick"]) {
       expect(rule(s)).toContain("stroke: var(--accent)");

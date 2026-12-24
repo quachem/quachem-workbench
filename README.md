@@ -87,20 +87,25 @@ The project has verified these steps on Windows 11 with Docker Desktop and an RT
 - Jobs on this computer's GPU or CPU, on Linux workstations over SSH, and on Slurm clusters with the cluster's own Python and PySCF modules as ordinary sbatch jobs, or with the engine image through Apptainer or Pyxis and enroot, with a queue, approvals and scheduled starts (docs/guides/cluster-software.md).
 - Your own PySCF scripts as jobs, written in the New job form or named in a job file, on any target with no network and a read-only job folder, with reported values, output files and full provenance. Every script an agent submits waits for your approval unless you turn that off in the workbench window (docs/guides/script-jobs.md).
 - QM/MM for proteins: prepare a protein from a PDB or mmCIF file (missing atoms, PROPKA protonation, hydrogens and a water layer), then compute a quantum region with DFT in the field of the Amber force field's charges, as a single point or an optimisation, with RCD or Z1 boundary charges. QM/MM is unvalidated (docs/guides/qmmm.md).
-- Periodic DFT for crystals and slabs from CIF, POSCAR or the 3D editor: energies, band gaps, densities of states and band structures, relaxation of the atoms or the cell, an HSE06 or PBE0 band gap, polymorph comparison and adsorption energies. Periodic jobs run on the CPU for now. Periodic DFT is unvalidated (docs/guides/crystals.md).
+- Periodic DFT for crystals and slabs from CIF, POSCAR or the 3D editor: energies, band gaps, densities of states and band structures, relaxation of the atoms or the cell, an HSE06 or PBE0 band gap, polymorph comparison and adsorption energies. Periodic jobs run on the CPU for now: small crystals of soft elements such as silicon take minutes to hours, an oxide of two or three atoms can take a day or more, and larger oxides are not practical yet. Periodic DFT is unvalidated (docs/guides/crystals.md).
 - Exports with a generated methods paragraph, and the provenance of every result.
+- A finished calculation saved as the plain PySCF script that runs it again, to read, change or run as your own script job.
 - A command line with an interactive mode for people and a non-interactive mode (`--actor`, `--no-input` or `--json`) for agents and scripts.
 
 ## Roadmap
 
-- **Planned:** validation of the UV-Vis spectra, saving a job as a PySCF script, the NMR validation tiers, then transition-state searches for reaction barriers, the validation of QM/MM against published results, selecting the quantum region in the 3D editor, plus an installer that needs no source checkout and a chemist's review of every default.
+- **Planned:** crystals on the GPU, so that oxides and larger cells become practical, and the validation of periodic DFT; validation of the UV-Vis spectra, the NMR validation tiers, then transition-state searches for reaction barriers, the validation of QM/MM against published results, selecting the quantum region in the 3D editor, plus an installer that needs no source checkout and a chemist's review of every default.
 - **Later:** molecular dynamics, docking, other protein calculations and larger molecules, in an order that chemists' feedback will set.
 
 The [roadmap](https://quachem.org/roadmap/) has the details and what has changed on the main branch since the latest release.
 
+## Performance
+
+The wall time and peak GPU memory of the UV-Vis step for molecules of 10, 21 and 34 atoms, on one RTX 3070 and on the CPU, in the gas phase and in ethanol, are in docs/evidence/2026-11-28-uv-vis-benchmark.
+
 ## Validation and chemistry review
 
-The validation suite compares the workbench with the Psi4 test suite, published GMTKN55 results and reference values, and the NIST Shimanouchi and CCCBDB data. Its first full run, made on 27 and 28 November 2026 on one RTX 3070, is published in docs/evidence/2026-11-28-validation-workstation with its open findings. If you are a chemist, you can help by checking one or more chemistry defaults on the [chemistry review page](https://quachem.org/docs/chemistry-review/), and docs/chemist-review.md lists every check with its details.
+The validation suite compares the workbench with the Psi4 test suite, published GMTKN55 results and reference values, and the NIST Shimanouchi and CCCBDB data. Its first full run, made on 27 and 28 November 2026 on one RTX 3070, is published in docs/evidence/2026-11-28-validation-workstation with its open findings. The UV-Vis tiers have run on the engines that preceded the current one, and docs/evidence/2026-11-28-uv-vis-validation gives the result of each and what still has to run. If you are a chemist, you can help by checking one or more chemistry defaults on the [chemistry review page](https://quachem.org/docs/chemistry-review/), and docs/chemist-review.md lists every check with its details.
 
 ## Development
 

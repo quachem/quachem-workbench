@@ -605,41 +605,157 @@ The classical energy runs on OpenMM's double-precision Reference platform, with 
 - Set in: `core/qmmm.py` (`open_shell_metal_note`, `OPEN_SHELL_METALS`)
 - Checked by: nobody yet
 
+## UV-Vis spectra
+
+These items cover the UV-Vis step (`[calculation.uv_vis]`) and its validation tiers. The deviations quoted here come from docs/evidence/2026-12-08-cluster-uv-vis.
+
+### G1. Default UV-Vis method
+- Priority: yes
+- Now: CAM-B3LYP/def2-TZVP; PBE0, B3LYP, ωB97X-3c (screening) and Hartree-Fock offered; r2SCAN-3c and ωB97X-V refused
+- Check: UV-Vis spectra use CAM-B3LYP/def2-TZVP by default. Is that the right default for organic molecules?
+- Source: Yanai, Tew and Handy, Chem. Phys. Lett. 2004, 393, 51; design section 2.2
+- Set in: `core/uvvis.py`; `core/methods.py` (`UV_VIS_METHODS`, `UV_VIS_REFUSED`)
+- Checked by: nobody yet
+
+A range-separated hybrid avoids the worst underestimates of charge-transfer states. Against QUESTDB's valence singlets, CAM-B3LYP and PBE0 have the same mean absolute deviation, 0.30 eV. Should the interface suggest a functional from the Λ diagnostic?
+
+### G2. Full TDDFT or TDA
+- Priority: yes
+- Now: full TDDFT (TDHF for Hartree-Fock), TDA offered; length-gauge oscillator strengths
+- Check: The step runs full linear response by default and offers the Tamm-Dancoff approximation. Is that the better default?
+- Source: design section 2.3; Hirata and Head-Gordon, Chem. Phys. Lett. 1999, 314, 291
+- Set in: `core/uvvis.py` (`approximation`); `runner/excited.py`
+- Checked by: nobody yet
+
+Full linear response keeps the Thomas-Reiche-Kuhn sum rule in a complete basis. TDA is cheaper on the CPU and more robust near an instability, and the failure message for an unstable ground state suggests it. Should velocity-gauge oscillator strengths be shown beside the length-gauge values?
+
+### G3. The structure the step runs at
+- Priority: yes
+- Now: the job's final structure, by default r2SCAN-3c
+- Check: A default job computes excitations at an r2SCAN-3c structure. Is that suitable for conjugated molecules, or should the UV-Vis default use a hybrid structure?
+- Source: design section 1.2
+- Set in: `runner/run.py`
+- Checked by: nobody yet
+
+### G4. Broadening and energy shift
+- Priority: yes
+- Now: Gaussian broadening of 0.3 eV FWHM on the energy axis; a labelled uniform shift, 0 eV by default
+- Check: Is a 0.3 eV Gaussian width a sensible default for comparison with measured spectra, and is a labelled uniform shift acceptable?
+- Source: `docs/decisions.md`, "UV-Vis display defaults"
+- Set in: `core/spectrum.py`; `web/app/src/chem/uvvis.ts`
+- Checked by: nobody yet
+
+The width and the shift you choose are saved with the job and stated in the methods paragraph and every export.
+
+### G5. Number of states
+- Now: 10 states reported and 3 more computed, up to 50 with a shortest wavelength; singlets by default
+- Check: Are 10 reported singlets a sensible default?
+- Source: design section 2.3; the probe of 2026-11-27
+- Set in: `core/uvvis.py`
+- Checked by: nobody yet
+
+### G6. Gas phase when no solvent is named
+- Now: gas phase unless the job names a solvent
+- Check: Should the step default to the gas phase when the researcher names no solvent, or ask for one every time?
+- Source: `docs/decisions.md`, "UV-Vis step: solvent, model and device rules"
+- Set in: `core/uvvis.py` (`solvent`)
+- Checked by: nobody yet
+
+Most UV-Vis spectra are measured in solution, but the workbench cannot know in which solvent. The New job form asks for the solvent of the measurement, and every view states the phase.
+
+### G7. IEF-PCM with the engines' default cavity
+- Now: modified Bondi radii × 1.2, Lebedev order 29, SWIG; non-equilibrium solvation for the excitations
+- Check: Does IEF-PCM with these cavity settings suit organic dyes, or should the radii or the scaling change?
+- Source: Cancès, Mennucci and Tomasi 1997; Cossi and Barone 2000; Lange and Herbert 2010; PySCF 2.15.1 and GPU4PySCF 1.9.2 defaults
+- Set in: `core/uvvis.py`; `runner/excited.py`
+- Checked by: nobody yet
+
+### G8. Charge-transfer warning
+- Now: Λ below 0.3 warns of charge transfer for B3LYP and PBE0
+- Check: Is 0.3 the right threshold for the overlap diagnostic?
+- Source: Peach, Benfield, Helgaker and Tozer, J. Chem. Phys. 2008, 128, 044118
+- Set in: `runner/overlap.py`; `core/methods_text.py`
+- Checked by: nobody yet
+
+### G9. Pairing with measured bands
+- Now: measured bands pair with states of f ≥ 0.01; orbital pairs are listed at weight ≥ 0.1
+- Check: Are these two thresholds sensible?
+- Source: `docs/decisions.md`, "UV-Vis display defaults"
+- Set in: `core/spectrum.py`; `web/app/src/chem/uvvis.ts`
+- Checked by: nobody yet
+
+### G10. Tier C rule for the measured band
+- Now: the lowest computed singlet of f ≥ 0.1 is compared with the measured λmax
+- Check: Is this rule sound for the lowest bright band, or should the tier pair by oscillator strength within an energy window?
+- Source: `docs/decisions.md`, "UV-Vis references and their programs"
+- Set in: `validation/uvvis.py` (`C_BRIGHT_F`)
+- Checked by: nobody yet
+
+### G11. UV-Vis validation tolerances
+- Now: tier A0 1e-4 eV and 1e-4 in f; tier A1 0.02 eV and 0.005 in f
+- Check: Are these tolerances right for GPU against CPU, and for published values computed with a frozen core and another grid?
+- Source: design section 2.8
+- Set in: `validation/uvvis.py`
+- Checked by: nobody yet
+
+### G12. What tier B covers
+- Now: each offered UV-Vis method in def2-TZVP (ωB97X-3c in vDZP), singlets and triplets; def2-TZVPD only in the optional profile `uv-vis-b-all-bases`
+- Check: Is this coverage enough, or should the form offer def2-TZVPD by name for Rydberg states and anions, and tier B validate it too?
+- Source: the developer's decision of 8 December 2026 (`docs/decisions.md`, "UV-Vis references and their programs")
+- Set in: `validation/uvvis.py` (`B_METHODS`, `B_BASES`); `validation/profiles.py`
+- Checked by: nobody yet
+
+Rydberg states need diffuse functions, so their deviations in def2-TZVP are large.
+
+### G13. The excited-state solver and its retries
+- Now: the solver follows twice the states it computes, and at least 20; an unconverged state is run again with 3 times the iterations, then with 5 more states as well
+- Check: Are these numbers sensible for organic molecules?
+- Source: PySCF 2.15.1's value of 20; the rest are workbench choices (`docs/decisions.md`, "UV-Vis step: the Davidson solve" and "Retrying unconverged excited states")
+- Set in: `core/uvvis.py` (`davidson_space_inc`, `RETRY_CYCLE_FACTOR`, `RETRY_EXTRA_STATES`)
+- Checked by: nobody yet
+
 ## Crystals and surfaces
 
-### G1. Default method and pseudopotentials for crystals
+### H1. Default method and pseudopotentials for crystals
 - Now: PBE-D3(BJ) with GTH-PBE pseudopotentials and the DZVP-MOLOPT-SR basis set; PBE, PBEsol and PBEsol-D3(BJ) are offered
 - Check: Is PBE-D3(BJ) the right single default, or should dense inorganic solids default to PBEsol? Is DZVP-MOLOPT-SR good enough for lattice constants, or should relaxations default to TZV2P?
 - Source: Perdew, Burke and Ernzerhof, Phys. Rev. Lett. 1996, 77, 3865; Grimme, Ehrlich and Goerigk, J. Comput. Chem. 2011, 32, 1456; VandeVondele and Hutter, J. Chem. Phys. 2007, 127, 114105
 - Set in: `core/defaults.py` (`PERIODIC_DEFAULTS`); `core/periodic.py` (`PERIODIC_METHODS`)
 - Checked by: nobody yet
 
-### G2. PBEsol with PBE pseudopotentials
+### H2. PBEsol with PBE pseudopotentials
 - Now: PBEsol calculations use the GTH-PBE pseudopotentials
 - Check: PySCF 2.15.1 has a GTH-PBEsol pseudopotential for boron only. Is GTH-PBE acceptable with PBEsol, and for which properties is it not?
 - Source: PySCF 2.15.1, `pyscf/pbc/gto/pseudo/gth-pbesol.dat`; workbench choice
 - Set in: `core/periodic.py` (`PERIODIC_METHODS`)
 - Checked by: nobody yet
 
-### G3. k-point density and relaxation thresholds
+### H3. k-point density and relaxation thresholds
 - Now: 25 Å (points along a direction = 25 Å divided by the cell length, rounded up, at most 12); forces below 0.023 eV/Å and stress below 0.1 GPa
 - Check: Are the density, the limit of 12 and the two thresholds right for insulators and semiconductors?
 - Source: Workbench choice
 - Set in: `core/defaults.py` (`PERIODIC_DEFAULTS`); `core/crystal.py` (`KMESH_CAP`)
 - Checked by: nobody yet
 
-### G4. Hybrid band-gap step
+### H4. Hybrid band-gap step
 - Now: HSE06 with GTH-PBE pseudopotentials at a k-point density of 12.5 Å, half that of the geometry; PBE0 is offered
 - Check: Should the step default to HSE06 or PBE0, and is 12.5 Å dense enough for a reported gap? The cost of exact exchange grows with the square of the number of k-points.
 - Source: Heyd, Scuseria and Ernzerhof, J. Chem. Phys. 2003, 118, 8207; Krukau et al., J. Chem. Phys. 2006, 125, 224106; the density is a workbench choice
 - Set in: `core/defaults.py` (`PERIODIC_DEFAULTS`)
 - Checked by: nobody yet
 
-### G5. Metals and slabs
+### H5. Metals and slabs
 - Now: a gap below 0.05 eV without smearing fails the job as metallic; smearing is Fermi-Dirac at 0.01 hartree; a slab with a dipole above 0.1 e·Å per Å² across its vacuum, from Mulliken charges, is refused
 - Check: Are the three limits sensible?
 - Source: Workbench choice
 - Set in: `runner/periodic/scf.py` (`METALLIC_GAP_EV`); `runner/periodic/slab.py` (`MAX_DIPOLE_PER_AREA`); `core/defaults.py` (`PERIODIC_DEFAULTS`)
+- Checked by: nobody yet
+
+### H6. The plane-wave cutoff
+- Now: PySCF's estimate from the tightest basis function of the cell, times 0.4 for hydrogen, nitrogen and silicon, 0.5 for fluorine and 0.51 for lithium; other elements get the whole estimate. A job warns when its forces add up to more than 0.0023 eV/Å
+- Check: Are the limits behind the shares sensible (1e-6 hartree per atom, 1e-3 eV in the gap, a tenth of the relaxation thresholds)? Is the error of about 0.0026 eV/Å in forces on magnesium acceptable?
+- Source: `docs/evidence/2026-12-23-periodic-meshes`, one crystal for each element
+- Set in: `core/periodic_cost.py` (`TESTED_SHARES`); `runner/periodic/run.py` (`MAX_NET_FORCE_EV_PER_ANGSTROM`)
 - Checked by: nobody yet
 
 ## Notes
@@ -649,10 +765,3 @@ Paths are under `src/qchem_workbench/` unless they start with `web/`, `tests/` o
 The validation suite's first full run, made on 27 and 28 November 2026 on one RTX 3070, is reported with its open findings in `docs/evidence/2026-11-28-validation-workstation/README.md`, and items D3, E1, E3, E4, E6 and E7 quote its results. Polling intervals, PubChem throttling and archive limits are also provisional, but they have no chemical content and are not listed here.
 
 The four starter templates for script jobs (`script_templates/`) use B3LYP-D3(BJ)/def2-SVP, and CAM-B3LYP/def2-SVP for UV-Vis. These methods are examples for the researcher to change, and each template's header says so. They are not workbench defaults, so they are not listed here.
-
-### G6. The plane-wave cutoff
-- Now: PySCF's estimate from the tightest basis function of the cell, times 0.4 for hydrogen, nitrogen and silicon, 0.5 for fluorine and 0.51 for lithium; other elements get the whole estimate. A job warns when its forces add up to more than 0.0023 eV/Å
-- Check: Are the limits behind the shares sensible (1e-6 hartree per atom, 1e-3 eV in the gap, a tenth of the relaxation thresholds)? Is the error of about 0.0026 eV/Å in forces on magnesium acceptable?
-- Source: `docs/evidence/2026-12-23-periodic-meshes`, one crystal for each element
-- Set in: `core/periodic_cost.py` (`TESTED_SHARES`); `runner/periodic/run.py` (`MAX_NET_FORCE_EV_PER_ANGSTROM`)
-- Checked by: nobody yet

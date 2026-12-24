@@ -1,8 +1,9 @@
 // The New job form's summary column: what the job will do, in plain words, one line per part.
 import type { MethodsOut, TargetOut } from "../api/types";
 import { TASK_LABEL } from "../format/labels";
-import { emptyScript, scriptMolecules, type Draft } from "./draft";
+import { emptyScript, propertySteps, scriptMolecules, type Draft } from "./draft";
 import { defaultsLeftInPlace } from "./MethodPicker";
+import { nmrBasisName, nmrDefaultsLeft } from "./NmrStep";
 import { uvVisDefaultsLeft } from "./UvVisStep";
 
 /** A target that writes stand-in values, whatever its kind, says so in the Target list. */
@@ -46,7 +47,7 @@ function methodText(name: string | null, basis: string | null, list: readonly { 
 }
 
 function uvVisLine(d: Draft, methods: MethodsOut | undefined): string | null {
-  const v = d.uvVis;
+  const v = propertySteps(d).uvVis;
   if (!v?.enabled) return null;
   if (!methods) return "then UV-Vis";
   const dv = methods.uv_vis_defaults;
@@ -58,6 +59,15 @@ function uvVisLine(d: Draft, methods: MethodsOut | undefined): string | null {
   const nm = v.minWavelengthNm !== null && Number.isFinite(v.minWavelengthNm) ? `, down to ${v.minWavelengthNm} nm` : "";
   const where = v.solvent === null ? "in the gas phase" : `in ${v.solvent}`;
   return `then UV-Vis: ${method}, ${count}${nm}, ${where}`;
+}
+
+function nmrLine(d: Draft, methods: MethodsOut | undefined): string | null {
+  const v = propertySteps(d).nmr;
+  if (!v?.enabled) return null;
+  if (!methods) return "then NMR shifts";
+  const name = v.method ?? String(methods.nmr_defaults.method?.value ?? "");
+  const method = methods.nmr_methods.find((m) => m.name === name)?.display ?? name;
+  return `then NMR shifts: ${method}/${nmrBasisName(methods)}, ${v.conformerSearch ? "averaged over the conformers of each molecule" : "at this structure"}`;
 }
 
 /** A script's time limit in words; null is the service's provisional default of one day. */
@@ -86,22 +96,26 @@ export function summaryLines(d: Draft, methods: MethodsOut | undefined, targets:
     : d.method ?? "the default method";
   const target = targets?.find((t) => t.name === d.target);
   const uv = uvVisLine(d, methods);
+  const nmr = nmrLine(d, methods);
   return [
     moleculesLine(d),
     `${TASK_LABEL[d.task]}, ${method}`,
     ...(uv ? [uv] : []),
+    ...(nmr ? [nmr] : []),
     `Runs on ${target ? targetLabel(target) : d.target}, ${DEVICE_WORDS[d.device]}`,
   ];
 }
 
-/** How many settings the job leaves at provisional defaults: the calculation's, and the UV-Vis step's when it is on.
+/** How many settings the job leaves at provisional defaults: the calculation's, and those of the UV-Vis and NMR steps when they are on.
  *  The same lists as the form's provisional defaults panels. */
 export function provisionalTotal(d: Draft, methods: MethodsOut): number {
   // A script job's only provisional default is its time limit, left empty for one day.
   if (d.mode === "script") return (d.script ?? emptyScript()).timeLimitMinutes === null ? 1 : 0;
   const chosen = methods.methods.find((m) => m.name === (d.method ?? methods.default_method));
   const ground = defaultsLeftInPlace(methods, chosen, d.method, d.basis, d.task).length;
-  if (!d.uvVis?.enabled) return ground;
-  const uvMethod = methods.uv_vis_methods.find((m) => m.name === (d.uvVis!.method ?? String(methods.uv_vis_defaults.method?.value ?? "")));
-  return ground + uvVisDefaultsLeft(methods.uv_vis_defaults, d.uvVis, uvMethod?.basis_fixed ?? false).length;
+  const { uvVis, nmr } = propertySteps(d);
+  const nmrCount = nmr?.enabled ? nmrDefaultsLeft(methods.nmr_defaults, nmr).length : 0;
+  if (!uvVis?.enabled) return ground + nmrCount;
+  const uvMethod = methods.uv_vis_methods.find((m) => m.name === (uvVis.method ?? String(methods.uv_vis_defaults.method?.value ?? "")));
+  return ground + nmrCount + uvVisDefaultsLeft(methods.uv_vis_defaults, uvVis, uvMethod?.basis_fixed ?? false).length;
 }

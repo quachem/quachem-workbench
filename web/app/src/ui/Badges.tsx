@@ -5,11 +5,11 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import type { JobOut } from "../api/types";
 import { formatAgo, formatLocal } from "../format/time";
-import { finishedNotMinimum, GAS_PHASE, holdSentence, jobStatusText, notMinimumCause, notMinimumLabel, NOT_MINIMUM_HELP,
+import { finishedNotMinimum, GAS_PHASE, holdSentence, isExpectedSaddle, jobStatusText, notMinimumCause, notMinimumLabel, NOT_MINIMUM_HELP,
   NOT_MINIMUM_STATE_HELP, plainSetting, STATE_HELP } from "../format/labels";
 import { useLink } from "../live/LiveProvider";
 import { STUB_NOTICE } from "../chem/stub";
-import { useSettingLabels } from "./useSettingLabels";
+import { useSettingLabelState } from "./useSettingLabels";
 
 export type StatusTone = "ok" | "busy" | "idle" | "warning" | "error" | "review" | "standin";
 
@@ -41,7 +41,7 @@ export function StatusBadge({ tone, title, icon, children, "data-testid": testId
 }
 
 export function StateBadge({ job }: { job: JobOut }) {
-  const help = finishedNotMinimum(job) ? NOT_MINIMUM_STATE_HELP : STATE_HELP[job.state];
+  const help = finishedNotMinimum(job) && job.task !== "ts" ? NOT_MINIMUM_STATE_HELP : STATE_HELP[job.state];
   return <StatusBadge tone={jobTone(job)} title={help} data-testid="state-badge">{jobStatusText(job)}</StatusBadge>;
 }
 
@@ -116,18 +116,21 @@ export function StateConfirmation({ job }: { job: JobOut }) {
  * with the imaginary modes' rows highlighted. Without the frequencies (a result with no frequency
  * analysis) it names only the count.
  */
-export function NotMinimum({ count, frequencies, residualGradient, onShowMode }: {
-  count: number | null; frequencies?: readonly number[]; residualGradient?: { is_stationary: boolean };
+export function NotMinimum({ count, task, frequencies, residualGradient, onShowMode }: {
+  count: number | null; task?: string | null; frequencies?: readonly number[]; residualGradient?: { is_stationary: boolean };
   onShowMode?: (modes: number[]) => void;
 }) {
   const imaginaryModes = (frequencies ?? []).flatMap((f, i) => f < 0 ? [i + 1] : []);
   const label = frequencies && residualGradient
-    ? `NOT A MINIMUM: ${notMinimumCause({ imaginary: frequencies.filter((f) => f < 0), gradientAbove: !residualGradient.is_stationary })}`
-    : notMinimumLabel(count);
+    ? notMinimumLabel(count, task, notMinimumCause({ imaginary: frequencies.filter((f) => f < 0), gradientAbove: !residualGradient.is_stationary }))
+    : notMinimumLabel(count, task);
+  if (isExpectedSaddle(task, count) && residualGradient?.is_stationary !== false) {
+    return <Marking tone="ok" role="note" data-testid="expected-saddle">{label.charAt(0).toUpperCase() + label.slice(1)}. The Transition state tab shows the mode and the reaction path.</Marking>;
+  }
   return (
     <Marking tone="error" role="note" data-testid="not-minimum">
       <strong>{label}</strong>
-      <p>{NOT_MINIMUM_HELP}</p>
+      {task !== "ts" && <p>{NOT_MINIMUM_HELP}</p>}
       {onShowMode && imaginaryModes.length > 0 && (
         <p><button type="button" className="cursor-pointer border-0 bg-transparent p-0 text-error underline"
           onClick={() => onShowMode(imaginaryModes)}>{imaginaryModes.length === 1 ? "Show this mode in the IR tab" : "Show these modes in the IR tab"}</button></p>
@@ -145,9 +148,12 @@ export function provisionalSummary(n: number): string {
 
 /** A job's settings left at provisional defaults: one quiet line, with the names behind a disclosure. */
 export function ProvisionalNote({ keys, onOpenProvenance }: { keys: readonly string[]; onOpenProvenance?: () => void }) {
-  const labels = useSettingLabels();
-  if (keys.length === 0) return null;
-  const names = keys.map((k) => plainSetting(k, labels));
+  const { labels, pending, failed } = useSettingLabelState();
+  // The names come from the service's method list: the note waits for it rather than showing raw keys, and
+  // when the list cannot be read it names only the settings it has a plain name for.
+  const named = failed ? keys.filter((k) => k in labels) : keys;
+  if (pending || named.length === 0) return null;
+  const names = named.map((k) => plainSetting(k, labels));
   return (
     <div data-provisional-note className="my-2 text-xs text-muted-foreground">
       <p className="m-0 flex flex-wrap items-baseline gap-x-2">

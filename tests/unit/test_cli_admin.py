@@ -28,6 +28,12 @@ def test_targets_set_changes_the_limit_and_the_run_windows(cli_client):
                                                        "sat,sun 00:00-24:00"]
 
 
+def test_targets_set_jobs_per_gpu_saves_how_many_jobs_share_a_gpu(cli_client):
+    code, body = _invoke("targets", "set", "local", "--jobs-per-gpu", "3")
+    assert code == 0
+    assert body["target"]["config"]["jobs_per_gpu"] == 3
+
+
 def test_targets_set_all_cpus_returns_to_the_default(cli_client):
     _invoke("targets", "set", "local", "--cpus-per-job", "4")
     code, body = _invoke("targets", "set", "local", "--all-cpus")

@@ -279,3 +279,23 @@
   border: 1px solid var(--control);
   border-radius: 4px;
 }
+.qcw-ligand-input {
+  width: 12em;
+  height: 28px;
+  padding: 0 8px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--control);
+  border-radius: 6px;
+  font: 12px var(--font-mono, monospace);
+}
+.qcw-fragment button[type="submit"] {
+  height: 28px;
+  padding: 0 10px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--control);
+  border-radius: 6px;
+  font: inherit;
+  cursor: pointer;
+}

@@ -23,6 +23,7 @@ import { repeatFiles } from "../editor/startFile";
 import { emptyMolecule, withEditedStructure } from "../submit/draft";
 import { handToNewJob } from "../submit/handoff";
 import { TableScroll } from "../ui/TableScroll";
+import { SavedScript } from "./SavedScript";
 
 /** `onShowMode` opens the IR tab with the given modes' rows highlighted. */
 export function ResultSummaryPanel({ out, onShowMode }: { out: ResultOut; onShowMode?: (modes: number[]) => void }) {
@@ -45,7 +46,7 @@ export function ResultSummaryPanel({ out, onShowMode }: { out: ResultOut; onShow
     <>
       {banner}
       <GasPhaseNote />
-      {s.is_minimum === false && <NotMinimum count={s.imaginary_count} frequencies={r.vibrations?.frequencies_cm1}
+      {s.is_minimum === false && <NotMinimum count={s.imaginary_count} task={r.provenance.task} frequencies={r.vibrations?.frequencies_cm1}
         residualGradient={r.vibrations?.residual_gradient} onShowMode={onShowMode} />}
       {s.warnings.map((w) => <Marking as="p" key={w} tone="warning" role="note">{w}</Marking>)}
       <dl className="my-3 grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-x-4 gap-y-3">
@@ -82,7 +83,7 @@ export function ExportPanel({ job, out, labels = {} }: { job: JobOut; out: Resul
       <div className="my-2">
         <PaperDownload fetchLink={() => api.jobPaper(job.job_id)}>Download for a paper (ZIP)</PaperDownload>
         <Hint>One ZIP with the structure, the summary, the full result, the frequencies scaled by the factor
-          saved on the IR tab, your measured peaks, the methods paragraph with its references, and a README
+          saved on the IR tab, your measured peaks,{out.script_refusal === null && " the PySCF script,"} the methods paragraph with its references, and a README
           that says what each file holds.</Hint>
       </div>
       {s.methods_paragraph && (
@@ -108,6 +109,7 @@ export function ExportPanel({ job, out, labels = {} }: { job: JobOut; out: Resul
         <Button type="button" variant="outline" onClick={() => downloadText(`${job.name}-result.json`,
           JSON.stringify(out, null, 2) + "\n", "application/json")}><Download />Download the full result (JSON)</Button>
       </div>
+      <SavedScript job={job} refusal={out.script_refusal} />
       <h2>Summary</h2>
       <CopyBlock as="pre" label="summary" text={text} className="mono overflow-auto rounded-md bg-head p-3 whitespace-pre-wrap">{text}</CopyBlock>
     </>
@@ -215,13 +217,24 @@ export function RunsIn({ p }: { p: Pick<Provenance, "image" | "environment" | "e
   );
 }
 
+/** Each engine package with its version, and the commit of a package installed from a
+ * repository, whose version alone does not identify it (shortened to 12 characters). */
+export function engineText(versions: Record<string, string>,
+                           commits: Record<string, string> = {}): string {
+  return Object.entries(versions).map(([k, v]) => {
+    const commit = commits[k];
+    return commit ? `${k} ${v} (commit ${commit === "unknown" ? "unknown" : commit.slice(0, 12)})`
+      : `${k} ${v}`;
+  }).join(", ");
+}
+
 export function ProvenancePanel({ job, out, labels = {} }: { job: JobOut; out: ResultOut; labels?: SettingLabels }) {
   const p = out.result.provenance;
   return (
     <>
       <Facts>
         <dt>Workbench</dt><dd>{p.workbench_version}</dd>
-        <dt>Engine</dt><dd>{Object.entries(p.engine_versions).map(([k, v]) => `${k} ${v}`).join(", ")}</dd>
+        <dt>Engine</dt><dd>{engineText(p.engine_versions, p.engine_commits)}</dd>
         <RunsIn p={p} />
         <dt>Device</dt><dd>{p.device ?? "none"}{p.gpu ? `: ${p.gpu.name}, driver ${p.gpu.driver_version}` : ""}{p.gpu_mode === "synchronous" ? ", synchronous kernel launches" : ""}</dd>
         <dt>Target</dt><dd>{p.target}</dd>
@@ -236,8 +249,10 @@ export function ProvenancePanel({ job, out, labels = {} }: { job: JobOut; out: R
         <table className="rows">
           <thead><tr><th>Setting</th><th>Value</th><th>Origin</th><th>Source</th></tr></thead>
           <tbody>
-            {Object.entries(p.settings).sort(([a], [b]) => a.localeCompare(b)).map(([key, s]) => (
-              <tr key={key}><td>{plainSetting(key, labels)}<span className="block font-mono text-xs text-muted-foreground">{key} in the input</span></td>
+            {[...Object.entries(p.settings).map(([key, s]) => ({ key, s, where: "in the input", input: key })),
+              ...Object.entries(p.settings_uv_vis ?? {}).map(([key, s]) => ({ key: `uv_vis.${key}`, s, where: "in [calculation.uv_vis]", input: key }))]
+              .sort((a, b) => a.key.localeCompare(b.key)).map(({ key, s, where, input }) => (
+              <tr key={key}><td>{plainSetting(key, labels)}<span className="block font-mono text-xs text-muted-foreground">{input} {where}</span></td>
                 <td className="mono break-all">{JSON.stringify(s.value)}</td>
                 <td>{ORIGIN_TEXT[s.origin]}{s.provisional ? ", provisional" : ""}</td><td>{s.source}</td></tr>
             ))}

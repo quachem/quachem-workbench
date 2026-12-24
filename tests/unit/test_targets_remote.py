@@ -91,6 +91,11 @@ def test_an_ssh_target_refuses_the_enroot_runtime():
         TargetConfig(name="ws", kind="ssh", remote=remote)
 
 
+def test_a_slurm_target_cannot_share_gpus_between_jobs_because_the_cluster_allocates_them():
+    with pytest.raises(ValidationError, match="jobs_per_gpu"):
+        _slurm(jobs_per_gpu=2)
+
+
 def test_a_slurm_target_cannot_list_gpu_devices_because_the_cluster_allocates_them():
     with pytest.raises(ValidationError, match="gpus_per_job"):
         _slurm(gpu_devices=("0",))
