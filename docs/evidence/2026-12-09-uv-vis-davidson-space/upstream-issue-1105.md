@@ -1,4 +1,4 @@
-DRAFT, not posted. Posting needs the developer's approval.
+Posted as [pyscf/gpu4pyscf#1105](https://github.com/pyscf/gpu4pyscf/issues/1105) on 12 December 2026, with the developer's approval. It was open with no comments on 23 December 2026. The draft it was posted from:
 
 Title: TDDFT on GPU misses benzene's bright E1u pair since MAX_SPACE_INC = None
 

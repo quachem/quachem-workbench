@@ -8,7 +8,7 @@ Tier A0 (`2026-12-09-validation-workstation-a-only`) failed five benzene cases b
 - For benzene with B3LYP/def2-SVP and 8 roots, the initial guess has 10 vectors (the 8 lowest orbital gaps and their degenerate partners). After the first iteration the solver keeps 8 Ritz vectors, and the E1u pair's Ritz values start above them. The solver never expands toward the pair and converges on the higher states (`cpu-space-inc-none-davidson-log.txt`).
 - PySCF on the CPU misses the pair in the same way with `MAX_SPACE_INC = None`, and GPU4PySCF finds it with 20 (`cpu-space-inc.py` and `cpu-space-inc-output.txt`, `repro.py` and `repro-output.txt`). The engines' arithmetic agrees. The difference comes from this one setting.
 - A full diagonalisation of PySCF's A and B matrices (`exact.py`, `exact-output.txt`) gives 5.52472, 6.26971, 7.33247, 7.33247 and 7.58572 eV for the five lowest roots. At 8 roots the solver misses the pair with None and finds every root with 10, 12, 16 or 20. At 30 roots it finds every root both with 30 and with 60.
-- No GPU4PySCF issue reports this (searched 9 December 2026). A draft issue is in `DRAFT-upstream-issue.md`, not posted.
+- No GPU4PySCF issue reported this when we searched on 9 December 2026. We reported it as [pyscf/gpu4pyscf#1105](https://github.com/pyscf/gpu4pyscf/issues/1105) on 12 December 2026 (`upstream-issue-1105.md`).
 
 ## Fix
 
