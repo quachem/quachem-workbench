@@ -16,6 +16,7 @@ from ..core.ts_exports import NoPath, irc_csv, irc_xyz, mode_frames, scan_csv
 from ..core.units import HARTREE_TO_KJ_PER_MOL
 from ..jobs.manager import InvalidOperation
 from ..storage.base import NotFound
+from ..storage.paper import marked_stand_in
 from .app import Ctx, Who, _checked_id, _submit, errors, finished_result
 from .models import MAX_TARGET_NAME_CHARS, SubmissionOut
 
@@ -187,6 +188,7 @@ def job_mode(job_id: str, ctx: Ctx, who: Who,
         text = mode_frames(result.final_molecule, vib.normal_modes[index], frames, index=index)
     except NoPath as exc:
         raise NotFound(str(exc)) from exc
+    text = marked_stand_in(text, result, "xyz")
     return Response(content=text.encode("utf-8"), media_type="text/plain; charset=utf-8")
 
 
@@ -202,6 +204,7 @@ def job_irc(job_id: str, ctx: Ctx, who: Who,
         text = irc_csv(result) if format == "csv" else irc_xyz(result)
     except NoPath as exc:
         raise NotFound(f"job {job_id}: {exc}") from exc
+    text = marked_stand_in(text, result, format)
     media = "text/csv" if format == "csv" else "text/plain"
     return Response(content=text.encode("utf-8"), media_type=f"{media}; charset=utf-8")
 
@@ -241,7 +244,8 @@ def job_scan(job_id: str, ctx: Ctx, who: Who) -> ScanOut:
             responses={**errors(404, 409), **TEXT_RESPONSE})
 def job_scan_csv(job_id: str, ctx: Ctx, who: Who) -> Response:
     """A scan job's points as CSV, in grid order. 404 for a job without a scan."""
-    text = scan_csv(_scan_result(ctx, _checked_id(job_id, "job")))
+    result = _scan_result(ctx, _checked_id(job_id, "job"))
+    text = marked_stand_in(scan_csv(result), result, "csv")
     return Response(content=text.encode("utf-8"), media_type="text/csv; charset=utf-8")
 
 

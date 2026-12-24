@@ -3,7 +3,7 @@
 import { useMutation, useQueries, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Download, Plus } from "lucide-react";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Hint, Panel, PanelActions, PanelHead } from "@/components/app/layout";
 import { SetSchedule } from "@/components/job/SchedulePanel";
 import { Button } from "@/components/ui/button";
@@ -19,7 +19,6 @@ import { SetSpectra, type SetResult } from "../sets/SetSpectra";
 import { SideBySide } from "../sets/SideBySide";
 import { ScriptSetTable } from "../sets/ScriptSetTable";
 import { QmmmComparisonPanel } from "../sets/QmmmComparison";
-import { ReactionSetView } from "../sets/ReactionSetView";
 import { TrustLabel } from "../results/ScriptResultView";
 import { GAS_PHASE } from "../format/labels";
 import { ErrorNote, StateBadge, StubNotice } from "../ui/Badges";
@@ -27,6 +26,9 @@ import { ConfirmDialog } from "../ui/Dialog";
 import { resultSummaryText, setEnergiesCsv, structuresXyz } from "../chem/export";
 import { CopyBlock } from "../ui/CopyBlock";
 import { PaperDownload } from "../ui/PaperDownload";
+
+// The barrier view loads with the page of a reaction set, so other sets do not carry it.
+const ReactionSetView = lazy(() => import("../sets/ReactionSetView").then((m) => ({ default: m.ReactionSetView })));
 
 export function SetScreen({ setId }: { setId: string }) {
   const api = useApi();
@@ -83,7 +85,8 @@ export function SetScreen({ setId }: { setId: string }) {
       </> : isQmmm ? null : <Hint>{GAS_PHASE} Relative energies of tautomers can change between the gas phase and solution.</Hint>}
     </Panel>
     {isQmmm && <QmmmComparisonPanel comparison={comparison.data?.qmmm} />}
-    {set.data?.set_kind === "reaction" && <ReactionSetView setId={setId} />}
+    {set.data?.set_kind === "reaction" && <Suspense fallback={<p>Loading the barrier...</p>}>
+      <ReactionSetView setId={setId} name={name} jobs={jobs} standIn={standIn} /></Suspense>}
     {!isScripts && !isQmmm && <>
     {set.data?.set_kind !== "reaction" && groups.map((g) => <Ranking key={g.level} group={g} unit={unit} by={by} onBy={setBy} />)}
     <SideBySide results={results} groups={groups} unit={unit} />

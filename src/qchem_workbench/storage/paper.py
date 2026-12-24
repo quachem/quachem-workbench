@@ -33,7 +33,7 @@ import zipfile
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import IO
+from typing import IO, Literal
 
 from ..core.bundle import SCRIPT_LOG
 from ..core.isomers import IsomerGroup, compare, result_isomer_input
@@ -308,6 +308,21 @@ def _job_files(entry: PaperEntry, stem: str) -> Files:
     return files
 
 
+def marked_stand_in(text: str, result, kind: Literal["csv", "xyz"]) -> str:
+    """The file's text, with the stand-in label added when the stub engine wrote the result: a
+    comment line at the top of a CSV file, and the start of every frame's comment in an XYZ
+    file."""
+    if not is_stub(result):
+        return text
+    if kind == "csv":
+        return f"# {STAND_IN_LINE}\n{text}"
+    lines = text.splitlines()
+    frame = int(lines[0]) + 2
+    for i in range(1, len(lines), frame):
+        lines[i] = f"{STAND_IN_LINE} {lines[i]}"
+    return "\n".join(lines) + "\n"
+
+
 def _ts_files(stem: str, r) -> dict:
     """The transition-state and scan files: the IRC path as CSV and XYZ, the imaginary mode as
     an XYZ animation, and the scan as CSV (core/ts_exports.py)."""
@@ -315,15 +330,15 @@ def _ts_files(stem: str, r) -> dict:
 
     files = {}
     if r.irc is not None and r.irc.points:
-        files[f"{stem}-irc.csv"] = lambda: irc_csv(r)
-        files[f"{stem}-irc.xyz"] = lambda: irc_xyz(r)
+        files[f"{stem}-irc.csv"] = lambda: marked_stand_in(irc_csv(r), r, "csv")
+        files[f"{stem}-irc.xyz"] = lambda: marked_stand_in(irc_xyz(r), r, "xyz")
     vib = r.vibrations
     if (vib is not None and vib.normal_modes and r.final_molecule is not None
             and vib.stationary_point == "first-order saddle"):
-        files[f"{stem}-imaginary-mode.xyz"] = lambda: mode_frames(r.final_molecule,
-                                                                   vib.normal_modes[0])
+        files[f"{stem}-imaginary-mode.xyz"] = lambda: marked_stand_in(
+            mode_frames(r.final_molecule, vib.normal_modes[0]), r, "xyz")
     if r.scan is not None:
-        files[f"{stem}-scan.csv"] = lambda: scan_csv(r)
+        files[f"{stem}-scan.csv"] = lambda: marked_stand_in(scan_csv(r), r, "csv")
     return files
 
 

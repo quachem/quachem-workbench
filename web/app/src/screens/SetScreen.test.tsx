@@ -166,4 +166,26 @@ describe("a reaction set", () => {
     const kcal = await screen.findByRole("table", { name: "Barriers in kcal/mol" });
     expect(within(kcal).getAllByRole("row")[1]!.textContent).toBe("E50.1940.429.77");
   });
+
+  it("shows the reason in place of a barrier when the service refuses one", async () => {
+    const refusal = "HNC was computed with b3lyp/def2-SVP and the transition state with hf/def2-SVP, so no barrier can be computed.";
+    const table = MockWorkbench.prototype.reactionTable;
+    const refused = vi.spyOn(MockWorkbench.prototype, "reactionTable").mockImplementation(async function (this: MockWorkbench, id, choices) {
+      return { ...await table.call(this, id, choices), rows: [], rates: [], diagram: [], refusal };
+    });
+    await setup("set-hcn");
+    expect((await screen.findByRole("alert")).textContent).toBe(refusal);
+    expect(screen.queryByRole("table", { name: "Barriers in kJ/mol" })).toBeNull();
+    expect(screen.queryByRole("img", { name: /Energy diagram/ })).toBeNull();
+    expect(screen.getByRole("table", { name: "Molecules of the reaction" })).toBeTruthy();
+    refused.mockRestore();
+  });
+
+  it("gives each molecule its role and the kind of stationary point its job found", async () => {
+    await setup("set-hcn");
+    const rows = within(await screen.findByRole("table", { name: "Molecules of the reaction" })).getAllByRole("row");
+    expect(rows).toHaveLength(4);
+    expect(rows[2]!.textContent).toContain("HCN isomerisation: transition stateTransition state1");
+    expect(rows[2]!.textContent).toContain("first-order saddle");
+  });
 });
