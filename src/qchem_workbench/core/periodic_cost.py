@@ -30,10 +30,12 @@ _MOLOPT = "gth-dzvp-molopt-sr"
 TESTED_SHARES: dict[tuple[str, str], float] = {
     (_MOLOPT, "H"): 0.4,  # LiH
     (_MOLOPT, "Li"): 0.51,  # LiH, whose cutoff at hydrogen's 0.4 is 0.51 of lithium's
+    (_MOLOPT, "C"): 0.4,  # diamond
     (_MOLOPT, "N"): 0.4,  # AlN
     (_MOLOPT, "F"): 0.5,  # LiF
     (_MOLOPT, "O"): 0.4,  # SiO2 in the fluorite structure
     (_MOLOPT, "Mg"): 0.5,  # MgO, without its forces
+    (_MOLOPT, "Ca"): 0.751,  # CaO, whose cutoff at oxygen's 0.4 is 0.75 of calcium's
     (_MOLOPT, "Zn"): 1.067,  # ZnO, whose cutoff at 0.8 of oxygen's is 1.067 of zinc's
     (_MOLOPT, "Si"): 0.4,  # Si
 }

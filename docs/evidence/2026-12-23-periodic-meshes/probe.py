@@ -19,7 +19,8 @@ Parts, each its own process; every line of output is a JSON object:
                      net force and the change between positions are errors of the mesh.
 
 Crystals: silicon diamond aln mgo lif lih nacl zno zns cao li2o sio2 (silicon dioxide in the fluorite
-structure, a small covalent oxide).
+structure, a small covalent oxide) lif-f (lithium fluoride with the fluorine off its site). The probe
+moves the first atom. The mesh puts no error on the force of a second atom in rock salt.
 """
 
 import json
@@ -48,6 +49,7 @@ CRYSTALS = {
     "aln": from_prototype("AlN", "zincblende", ["Al", "N"], 4.38),
     "mgo": from_prototype("MgO", "rocksalt", ["Mg", "O"], 4.21),
     "lif": from_prototype("LiF", "rocksalt", ["Li", "F"], 4.02),
+    "lif-f": from_prototype("LiF", "rocksalt", ["F", "Li"], 4.02),
     "lih": from_prototype("LiH", "rocksalt", ["Li", "H"], 4.08),
     "nacl": from_prototype("NaCl", "rocksalt", ["Na", "Cl"], 5.64),
     "cao": from_prototype("CaO", "rocksalt", ["Ca", "O"], 4.80),

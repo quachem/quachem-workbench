@@ -123,7 +123,8 @@ def test_every_default_share_passed_the_probe_and_so_did_the_share_below_it():
              / "probe.jsonl")
     rows = [json.loads(line) for line in probe.read_text(encoding="utf-8").splitlines()]
     crystal_of = {"H": "lih", "Li": "lih", "N": "aln", "F": "lif", "Si": "silicon",
-                  "O": "sio2", "Mg": "mgo", "Zn": "zno"}
+                  "O": "sio2", "Mg": "mgo", "Zn": "zno",
+                  "C": "diamond", "Ca": "cao"}
     assert {e for _, e in TESTED_SHARES} == set(crystal_of)
     for (basis, element), share in TESTED_SHARES.items():
         hartree = share * element_cutoff(basis, element)
