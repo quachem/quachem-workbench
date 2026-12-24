@@ -40,9 +40,10 @@ Each release has one entry, newest first, written from its GitHub release notes.
 ### Fixes
 
 - **UV-Vis spectra computed on a GPU could miss absorption bands, with no warning. If you ran UV-Vis jobs on a GPU with versions 0.3.0 to 0.8.0, please run them again for molecules with symmetry, and for any other molecule whose result you rely on.** The cause is a GPU4PySCF setting, present from its version 1.7.0, that makes its solver follow only the states it was asked for. The workbench and the scripts it saves now set it themselves.
-  - The known loss of a bright band is benzene with five states reported. With B3LYP/def2-SVP the GPU spectrum left out the pair of states at 7.33 eV (f = 0.593 each) and listed dark states in their place. PBE0 and CAM-B3LYP lost the pair too. The default job, which reports ten states with CAM-B3LYP/def2-TZVP, kept it.
-  - Every loss we found was in a symmetric molecule. Naphthalene lost only dark states, all among the extra ones that the workbench does not report. The one molecule we tested without symmetry, 1-phenylethanol, lost nothing, which does not prove that others are safe.
-  - The fault was found in full TDDFT, the default. In the Tamm-Dancoff approximation, benzene kept every state in the two jobs we tested.
+  - A bright band was lost only in benzene with five states reported. With B3LYP/def2-SVP the GPU spectrum left out the pair of states at 7.33 eV (f = 0.593 each) and listed dark states in their place. PBE0 and CAM-B3LYP lost the pair too.
+  - Dark states were lost in benzene and naphthalene at several numbers of states, including benzene with 15 reported, so asking for more states does not make a spectrum safe.
+  - At the default of ten reported states, nothing was lost in the structures we tested: benzene, benzene with its atoms moved by up to 0.005 and 0.05 Å, naphthalene and 1-phenylethanol. Every loss we found was in a symmetric molecule. These few tests do not prove that other molecules are safe.
+  - The fault was found in full TDDFT, the default. In the Tamm-Dancoff approximation, benzene lost nothing in the two jobs we tested.
   - CPU results showed no missing states in 569 saved jobs on 65 molecules.
   - The app now shows a note on a stored full-TDDFT GPU spectrum made before this version, on the job page, in `qcw jobs result` and in the download for a paper.
   - Evidence: `docs/evidence/2026-12-09-uv-vis-davidson-space`. Tests: `tests/engine/test_engine_excited_gpu.py`, `tests/unit/test_runner_excited.py`, `tests/unit/test_methods_text.py`, `tests/unit/test_paper.py`.

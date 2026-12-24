@@ -47,7 +47,8 @@ Benzene is the only molecule here with a bright pair of equal energy that a job 
 
 - **States of equal energy are not needed.** Naphthalene has no states that are equal by symmetry, and it loses single states.
 - **Every loss is in a symmetric molecule.** Moving benzene's atoms by 0.005 Å was enough to bring the pair back. A structure the workbench optimised can be closer to symmetric than that, and no run tested one.
-- **More states do not always help.** Benzene keeps every state at 13 and loses a dark pair at 18, one of them among the 15 reported.
+- **A bright band was lost only in benzene with five states reported.** Dark states were lost at several state counts, including benzene with 15 reported, where one of the two lost states belongs to the reported ones. Asking for more states is therefore not a safeguard.
+- **At the default of ten reported states, nothing was lost** in benzene, both distorted benzenes, naphthalene and 1-phenylethanol.
 - The Tamm-Dancoff approximation has a solver of its own, which moves on to higher states as the lower ones converge. It lost nothing in this one test.
 - One molecule without symmetry lost nothing. That does not show that others are safe.
 
