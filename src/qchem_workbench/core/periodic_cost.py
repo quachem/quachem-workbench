@@ -139,11 +139,11 @@ def periodic_size(structure: PeriodicStructure, basis: str,
 
 CpuIntegrator = Literal["FFTDF", "multigrid"]
 # Provisional: a semilocal SCF on the CPU uses PySCF's multigrid integrator from this many points of
-# the plane-wave mesh, and plane-wave density fitting (FFTDF) below it. On 8 threads FFTDF was
-# faster in diamond (35³ points: 46 s against 204 s) and silicon (41³, the largest mesh where it
-# was: 63 s against 88 s), and multigrid in magnesium oxide (99³, the smallest mesh where it was:
-# 469 s against 1345 s). The limit is about the geometric mean of 41³ and 99³, because nothing
-# between them has been timed (docs/evidence/2026-12-24-cpu-multigrid).
+# the plane-wave mesh, and plane-wave density fitting (FFTDF) below it. On 8 threads the SCF was
+# faster with FFTDF in diamond (35³ points: 46 s against 204 s) and silicon (41³: 63 s against
+# 88 s), and with multigrid in magnesium oxide (99³: 469 s against 1345 s). The limit is about the
+# geometric mean of 41³ and 99³. In whole single points at 8 or 9 k-points the two took the same
+# time at 65³; more k-points favour multigrid (docs/evidence/2026-12-24-cpu-multigrid).
 MULTIGRID_POINTS = 250_000
 
 

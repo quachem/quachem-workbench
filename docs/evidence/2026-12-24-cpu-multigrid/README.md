@@ -41,7 +41,7 @@ The potential matrix (`eval_mat`) and the pseudopotential use no such box, and G
 
 ## The probe
 
-`probe.py` ran on 8 threads of a cluster on 2026-12-24. The values come from the reports of the runs; the raw lines are not in this folder yet. Some variants of `terms mgo` had not finished when this was written.
+`probe.py` ran on 8 threads of a cluster on 2026-12-24. `results.jsonl` holds its output.
 
 **Which atoms get the box** (`boxes`): oxygen in magnesium oxide, on its meshes of 53, 59, 87 and 99 points, and fluorine in lithium fluoride. No atom in silicon, diamond, zinc sulfide or zinc oxide gets it. The box would have 0.577 of the width it needs on some meshes of magnesium oxide, lithium fluoride and zinc sulfide, and at least the full width in zinc oxide.
 
@@ -52,32 +52,54 @@ The potential matrix (`eval_mat`) and the pseudopotential use no such box, and G
 | FFTDF | -79.3453097755 | | 1345 | |
 | multigrid without the box | -79.3453097793 | -1.9e-9 | 468.7, 8 cycles | 968 MB |
 
-For the density of that SCF, the multigrid as PySCF ships it differs from FFTDF as follows. The energies are per atom.
+For the density of that SCF, each variant of the multigrid differs from FFTDF as follows. The electrons are those of the cell, and the energies are in hartree per atom.
 
-| Quantity | Difference |
-|---|---|
-| Electrons in the cell | -2.8e-4 |
-| Coulomb energy | -5.1e-5 hartree |
-| Exchange-correlation energy | +9.0e-5 hartree |
-| Pseudopotential energy | -4.8e-12 hartree |
-| Total | +3.8e-5 hartree |
+| Variant | Electrons | Coulomb | Exchange-correlation | Total |
+|---|---|---|---|---|
+| as PySCF ships it | -2.8e-4 | -5.1e-5 | 9.0e-5 | 3.8e-5 |
+| no boxes (the runner's) | 1.1e-12 | -1.1e-12 | -1.9e-9 | -1.9e-9 |
+| boxes that hold the sphere | 4.3e-10 | 3.6e-11 | -2.0e-9 | -2.0e-9 |
+| as shipped, precision 1e-11 | -1.2e-5 | -5.6e-6 | 4.6e-6 | -9.9e-7 |
+| no boxes, precision 1e-11 | -1.0e-13 | -1.1e-12 | -1.9e-9 | -1.9e-9 |
+| no boxes, `EXTRA_PREC` 1e-6 | 3.6e-15 | -1.0e-12 | -1.9e-9 | -1.9e-9 |
+| no boxes, two meshes | 2.1e-14 | -1.0e-12 | -1.9e-9 | -1.9e-9 |
 
-The electrons are missing from the density, and the pseudopotential, which uses no box, agrees. The total is the difference that the first runs found.
+The boxes are the cause: the electrons return when they are off or wide enough. The precision and the number of meshes change nothing once the boxes are off. The pseudopotential energy, which uses no box, agrees to 5.2e-12 in every variant.
+
+At the Γ point the multigrid without boxes differs by 2.3e-9 in total, and MultiGridNumInt2 by 1.4e-6, most of it exchange-correlation (1.3e-6).
 
 **Diamond** (`half`, 3 × 3 × 3 k-points, 35³ points): FFTDF on half of the k-points took 46.4 s. Multigrid took 204.0 s on all of them, 6.8e-10 hartree per atom from FFTDF, and 201.1 s on half of them.
 
+## The engine tests
+
+`tests/engine/test_engine_periodic_multigrid.py` ran the ten semilocal cases with the runner's multigrid on 2026-12-24 (commit 12c8b33, 8 threads) and compared them with the committed FFTDF values. All ten passed. The last column is the time of the FFTDF job that wrote the reference, which computes the same quantities.
+
+| Case | Mesh points | k-points | Energy (hartree/atom) | Forces (hartree/bohr) | Stress (hartree/bohr³) | Bands (eV) | Multigrid (s) | FFTDF (s) |
+|---|---|---|---|---|---|---|---|---|
+| silicon | 19,683 | 27 | 3.6e-10 | 2.1e-10 | 2.8e-12 | 4.8e-7 | 49 | 48 |
+| silicon-pbesol | 19,683 | 27 | 4.4e-10 | 4.2e-10 | 1.2e-12 | 4.8e-7 | 49 | 46 |
+| aluminium, smeared | 79,507 | 27 | 1.6e-9 | 2.8e-10 | 9.4e-12 | 2.9e-7 | 223 | 346 |
+| aln | 117,649 | 27 | 3.8e-9 | 3.2e-10 | 4.1e-11 | 3.4e-7 | 446 | 359 |
+| hbn | 173,143 | 9 | 4.2e-9 | 6.4e-8 | 6.6e-10 | 1.8e-5 | 1306 | 480 |
+| lif | 274,625 | 8 | 1.2e-9 | 6.3e-11 | 8.5e-12 | 1.2e-7 | 1553 | 1529 |
+| bn-layer | 310,985 | 9 | 1.1e-8 | 3.4e-9 | 1.6e-10 | 2.7e-6 | 346 | 278 |
+| zns | 912,673 | 8 | 8.0e-12 | 4.7e-12 | 1.2e-11 | 1.0e-8 | 2053 | 2173 |
+| mgo | 970,299 | 8 | 1.9e-9 | 7.2e-12 | 1.4e-11 | 8.5e-8 | 2472 | 3294 |
+| urea | 1,145,853 | 8 | 1.3e-10 | 1.7e-9 | 9.0e-12 | 9.0e-8 | 4084 | 6439 |
+
+The four short tests of the file pass as well: magnesium oxide keeps its electrons only without the boxes, the size rule, a restart, and the record of a job.
+
 ## What the runner does
 
-- **Size rule, provisional.** Multigrid from 250,000 points of the SCF's mesh, FFTDF below. It rests on the three crystals timed with both: diamond (42,875 points) and silicon (68,921) were faster with FFTDF, and magnesium oxide (970,299) with multigrid. The limit is about the geometric mean of the last two, because no crystal between them has been timed.
+- **Size rule, provisional.** Multigrid from 250,000 points of the SCF's mesh, FFTDF below. It is about the geometric mean of the meshes of silicon (68,921), whose SCF was faster with FFTDF, and magnesium oxide (970,299), whose SCF was faster with multigrid. The engine tests fit it roughly: at 8 or 9 k-points FFTDF was faster in hbn, 25% faster in bn-layer and equal in lif, and multigrid was faster in the three larger ones. A job at the default k-point density has many more k-points, which cost FFTDF much more than multigrid, so the crossing should then come at a smaller mesh. That has not been timed near the limit.
 - **The box.** `runner/periodic/scf.py` sets `R_RATIO_SUBLOOP` to 0. A PySCF without that constant gets FFTDF.
 - **All k-points.** Half of them save 3 s of 204 s in diamond, so the multigrid SCF keeps them all.
 - **Forces and stress** use FFTDF with the orbitals of the multigrid SCF, because PySCF has no multigrid gradient for k-points on the CPU. They are now most of a large job: about 3.6 of the 4.3 hours that the workbench estimates for quartz at the defaults, where the SCF took 46 minutes. No whole job has run this way yet.
-- **The time estimate** has its own term for the multigrid SCF: 15 s for each cycle, a part that grows with the mesh and one that grows with the mesh, the k-points and the basis functions. For the five measured SCFs it is within a factor of 2.1.
+- **The time estimate** has its own term for the multigrid SCF: 15 s for each cycle, a part that grows with the mesh and one that grows with the mesh, the k-points and the basis functions. For the five measured SCFs it is within a factor of 2.1. The estimate of a whole single point is 0.9 to 1.2 of the measured time for the mgo and bn-layer tests, and too short for zns (0.53), urea (0.44) and lif (0.42). The constants stay until whole jobs at the defaults show whether they are too short there too.
 
 ## What is not known
 
-- **Tests.** `tests/engine/test_engine_periodic_multigrid.py` compares the energy, bands, forces and stress of the ten semilocal cases with FFTDF. It has not run.
-- **Elements.** Only silicon, carbon, magnesium and oxygen have been compared so far.
+- **Elements.** The comparisons cover H, Li, B, C, N, O, F, Mg, Al, Si, S and Zn in the default basis set. Other elements and basis sets use the same code without a comparison.
 - **Memory.** The quartz SCF peaked at 10.1 GB, and the workbench's estimate for the job is 8.4 GB. PySCF fits part of its work to the memory it is given, so runs of quartz with 12 GB and 32 GB have to show what it needs.
 - **The cutoff shares** in `core/periodic_cost.py` were measured with FFTDF.
 - PySCF's developers have not been told about the box.

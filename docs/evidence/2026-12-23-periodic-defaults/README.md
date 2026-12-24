@@ -9,7 +9,7 @@
 | mgo | f7d9ac1 | 2 | 9 × 9 × 9 | 99³ | 36665 | 11.9 | completed, -79.45295268777396 hartree, PBE gap 4.611 eV |
 | quartz at the default cutoff | | 9 | 6 × 6 × 5 | 99 × 99 × 109 | | | not run |
 
-An SCF uses more memory when the job has it, so the peak does not measure what a job needs. Quartz had a limit of 32 GB and magnesium oxide one of 16 GB. Their rows come from the reports of the runs, and `results.jsonl` does not have their lines yet.
+An SCF uses more memory when the job has it, so the peak does not measure what a job needs. Quartz had a limit of 32 GB and magnesium oxide one of 16 GB. `results.jsonl` has the lines of all three.
 
 Magnesium oxide is the ordinary oxide that has to finish at the defaults, and it did. The largest crystal that has finished on a CPU is quartz, with 9 atoms, in 7.2 hours. The workbench's first estimate counted the SCF alone and gave less than half of what these three jobs took. `core/periodic_cost.py` now takes its constant from them and counts the forces and the stress. It gives 1.1 times the measured time for silicon, 0.9 for magnesium oxide and 1.2 for quartz.
 

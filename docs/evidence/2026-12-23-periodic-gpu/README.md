@@ -40,7 +40,7 @@ Two jobs at the default settings ran through the runner on 2026-12-24, with 4 GB
 | silicon | 2 | 7 × 7 × 7 | 42.8 | 348 | -7.895638668145059, CPU -7.895638680430797 | 0.631904, CPU 0.631903 | not recorded |
 | quartz | 9 | 6 × 6 × 5 | 67.0 | 25946, on a smaller mesh | -108.51454287447848 | 7.237545 | 1.39 GB |
 
-The values come from the report of the runs. The CPU and the GPU are different computers.
+The values come from the report of the runs. The CPU and the GPU are different computers. All 15 tests of the file passed again on 2026-12-24 at commit 12c8b33, after the CPU's SCF changed, on an RTX 3070 with a limit of 4 GB.
 
 ## Hybrids on the CPU
 

@@ -166,4 +166,14 @@ The energy changes by only 1.7e-7 hartree per atom when the crystal moves agains
 
 **Multigrid** (silicon, 3 × 3 × 3 k-points). PySCF's multigrid SCF on the CPU agrees with plane-wave fitting to 1.6e-10 hartree per atom, but it took 88.2 s against 62.8 s, so the runner keeps FFTDF for a mesh of this size. For large meshes it uses multigrid with a correction (`docs/evidence/2026-12-24-cpu-multigrid`).
 
-**Symmetry** (silicon, 4 × 4 × 4 k-points). PySCF's space-group symmetry left 8 of 64 k-points and took 83.9 s against 105.3 s. PySCF's own time reversal left 36 of 64 k-points and saved 17% of the time, because its density build evaluates the basis functions at all 64 (`nr_rks` in `pyscf/pbc/dft/numint.py`). `runner/periodic/time_reversal.py` uses the reduced set for the density as well. It has not run yet.
+**Symmetry** (silicon, 4 × 4 × 4 k-points). PySCF's space-group symmetry left 8 of 64 k-points and took 83.9 s against 105.3 s. PySCF's own time reversal left 36 of 64 k-points and saved 17% of the time, because its density build evaluates the basis functions at all 64 (`nr_rks` in `pyscf/pbc/dft/numint.py`). `runner/periodic/time_reversal.py` uses the reduced set for the density as well, and an engine test shows that its SCF equals PySCF's on all k-points.
+
+Magnesium oxide at 4 × 4 × 4 k-points gives the same picture on a large mesh (99³ points, FFTDF, 8 threads). The energies agree to 1e-13 hartree per atom.
+
+| PySCF's symmetry | k-points | SCF (s) |
+|---|---|---|
+| none | 64 | 4379 |
+| time reversal | 36 | 4027 |
+| space group | 8 | 3288 |
+
+The space group leaves an eighth of the k-points and saves 25% of the time, so the runner does not use it.
