@@ -43,7 +43,7 @@ def density_fitting(method: PeriodicMethod, device: Device) -> str:
     return FITTING[device, method.hybrid]
 
 
-def build_cell(structure: PeriodicStructure, resolved: ResolvedPeriodic):
+def build_cell(structure: PeriodicStructure, resolved: ResolvedPeriodic, device: Device = "cpu"):
     """PySCF's Cell of the structure, with every atom wrapped into it."""
     from pyscf.pbc import gto
 
@@ -54,7 +54,9 @@ def build_cell(structure: PeriodicStructure, resolved: ResolvedPeriodic):
     cell.atom = [(e, xyz) for e, xyz in zip(s.elements, s.coordinates_angstrom, strict=True)]
     cell.basis = resolved.value("basis")
     cell.pseudo = resolved.value("pseudopotential")
-    cell.precision, cell.ke_cutoff = CELL_PRECISION, resolved.value("pw_cutoff_hartree")
+    # The GPU computes the forces on the mesh of the SCF, where a dense mesh costs little.
+    cutoff = "pw_cutoff_hartree" if device == "cpu" else "force_cutoff_hartree"
+    cell.precision, cell.ke_cutoff = CELL_PRECISION, resolved.value(cutoff)
     cell.charge, cell.spin = s.charge, 0
     cell.verbose = 4
     if (memory := job_engine_memory()) is not None:

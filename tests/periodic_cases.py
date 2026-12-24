@@ -133,9 +133,12 @@ BN_LAYER = PeriodicStructure(
 # with the CPU engine. Γ, a zone-boundary point and a general point test the bands.
 SEMILOCAL_CASES = {
     "silicon": (off_site(SILICON), {"kmesh": (3, 3, 3)}),
+    "silicon-pbesol": (off_site(SILICON), {"kmesh": (3, 3, 3), "method": "pbesol-d3bj"}),
     "aln": (off_site(ALN), {"kmesh": (3, 3, 3)}),
     "hbn": (off_site(HBN), {"kmesh": (3, 3, 1)}),
     "urea": (off_site(UREA), {"kmesh": (2, 2, 2)}),
+    "bn-layer": (off_site(BN_LAYER), {"kmesh": (3, 3, 1)}),
+    "aluminium": (off_site(ALUMINIUM), {"kmesh": (3, 3, 3), "smearing": True}),
 }
 HYBRID_CASES = {f"{name}-{method}": (structure, method, {"kmesh": (2, 2, 2)})
                 for name, structure in (("silicon", SILICON), ("sic", SIC))

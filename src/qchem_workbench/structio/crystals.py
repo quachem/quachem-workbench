@@ -142,10 +142,11 @@ def adsorption_jobs(structure: PeriodicStructure, adsorbate: tuple[int, ...],
     if request.pw_cutoff_hartree is None:
         # The parts hold different elements, and their energies are subtracted, so all three use
         # the cutoff of the whole.
-        whole = prepare_periodic_job(parts[0][1], request).resolved.settings["pw_cutoff_hartree"]
+        whole = prepare_periodic_job(parts[0][1], request).resolved.settings
+        shared = {key: whole[key] for key in ("pw_cutoff_hartree", "force_cutoff_hartree")}
         jobs = [(role, prepare_periodic_job(s, request)) for role, s in parts]
         return [job.model_copy(update={"role": role, "resolved": job.resolved.model_copy(update={
-            "settings": {**job.resolved.settings, "pw_cutoff_hartree": whole}})})
+            "settings": {**job.resolved.settings, **shared}})})
                 for role, job in jobs]
     return [prepare_periodic_job(s, request).model_copy(update={"role": role})
             for role, s in parts]

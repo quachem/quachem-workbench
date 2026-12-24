@@ -37,7 +37,7 @@ def _scf(case: Case, structure: PeriodicStructure, mesh=None, *, hybrid_step=Fal
     from ...runner.periodic.scf import build_cell, build_kscf, run_kscf
 
     resolved = case.resolved()
-    cell = build_cell(structure, resolved)
+    cell = build_cell(structure, resolved, case.device)
     if mesh is not None:
         cell.mesh = mesh
     mf = build_kscf(cell, resolved, case.device, hybrid_step=hybrid_step)
@@ -100,7 +100,8 @@ def derivatives(case: Case, note) -> dict:
 
     resolved = case.resolved()
     mf, scf_energy = _scf(case, case.structure)
-    found = energy_forces_stress(mf, scf_energy, resolved.method)
+    found = energy_forces_stress(mf, scf_energy, resolved.method,
+                                 force_cutoff_hartree=resolved.value("force_cutoff_hartree"))
     shown = mf.cell.nelectron // 2 + EMPTY_BANDS_COMPARED
     bands = band_energies(mf, BAND_KPOINTS, resolved.value("overlap_threshold"))
     return {"energy_hartree": found.energy_hartree,
@@ -126,7 +127,9 @@ def differences(case: Case, note) -> dict:
 
     s = case.structure
     mf, scf_energy = _scf(case, s)
-    found = energy_forces_stress(mf, scf_energy, case.resolved().method)
+    resolved = case.resolved()
+    found = energy_forces_stress(mf, scf_energy, resolved.method,
+                                 force_cutoff_hartree=resolved.value("force_cutoff_hartree"))
     mesh, volume = [int(n) for n in mf.cell.mesh], float(mf.cell.vol)
     xyz, lattice = np.array(s.coordinates_angstrom), np.array(s.lattice_vectors_angstrom)
     u, strain = directions(len(xyz))

@@ -18,7 +18,7 @@ Parts, each its own process; every line of output is a JSON object:
                      of it, and averaged over positions of the crystal against the mesh. The
                      net force and the change between positions are errors of the mesh.
 
-Crystals: silicon aln mgo lif lih nacl zno cao sio2 (silicon dioxide in the fluorite structure, a
+Crystals: silicon diamond aln mgo lif lih nacl zno cao sio2 (silicon dioxide in the fluorite structure, a
 small covalent oxide).
 """
 
@@ -44,6 +44,7 @@ FRACTIONS = (1.0, 0.8, 0.6, 0.5, 0.4, 0.3, 0.2)  # of PySCF's cutoff
 SHIFT = (0.11, 0.07, 0.05)  # Å
 CRYSTALS = {
     "silicon": from_prototype("silicon", "diamond", ["Si"], 5.431),
+    "diamond": from_prototype("diamond", "diamond", ["C"], 3.567),
     "aln": from_prototype("AlN", "zincblende", ["Al", "N"], 4.38),
     "mgo": from_prototype("MgO", "rocksalt", ["Mg", "O"], 4.21),
     "lif": from_prototype("LiF", "rocksalt", ["Li", "F"], 4.02),

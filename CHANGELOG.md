@@ -21,7 +21,7 @@ Each release has one entry, newest first, written from its GitHub release notes.
 ### What does not work yet
 
 - Periodic DFT is unvalidated. Please check your work.
-- Periodic jobs run on the CPU only. Small crystals of light, soft elements such as silicon take minutes to hours. An oxide of two or three atoms can take a day or more, and larger oxides and molecular crystals are not practical yet.
+- Periodic jobs run on the CPU only. Small crystals of light, soft elements such as silicon take minutes to hours. By the workbench's estimate, an oxide of up to about ten atoms takes a night or longer, and larger oxides and most molecular crystals are not practical yet.
 
 ## 0.9.0 (early preview)
 

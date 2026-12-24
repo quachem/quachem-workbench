@@ -136,7 +136,8 @@ def refuse_without_memory(structure: PeriodicStructure, resolved: ResolvedPeriod
     """Fail before the first SCF when the job's memory cannot hold the arrays over the plane-wave
     mesh that its forces and stress need, because the job would otherwise run for hours first."""
     cost = periodic_cost(structure, resolved.value("basis"), resolved.value("kmesh"),
-                         resolved.value("pw_cutoff_hartree"))
+                         resolved.value("pw_cutoff_hartree"),
+                         resolved.value("force_cutoff_hartree"))
     if available_gb is None or cost.memory_gb <= available_gb:
         return
     mesh = " × ".join(str(n) for n in cost.size.pw_mesh)
@@ -188,7 +189,9 @@ def _properties(mf, structure: PeriodicStructure, resolved: ResolvedPeriodic, en
         fields["fermi_level_ev"] = fermi_level([e * HARTREE_TO_EV for e in found.energies],
                                                mf.cell.tot_electrons(), width.value)
     if evaluated is None:
-        evaluated = energy_forces_stress(mf, energy, resolved.method)
+        evaluated = energy_forces_stress(
+            mf, energy, resolved.method,
+            force_cutoff_hartree=resolved.value("force_cutoff_hartree"))
     warning = mesh_warning(evaluated.net_force_hartree_per_bohr
                            * HARTREE_PER_BOHR_TO_EV_PER_ANGSTROM)
     if warning is not None:
@@ -228,7 +231,7 @@ def _execute(structure: PeriodicStructure, resolved: ResolvedPeriodic, devices: 
         progress.stage("relaxation")
         relaxed = _relax(structure, resolved, device, fields, progress)
         structure = relaxed.structure
-    cell = build_cell(structure, resolved)
+    cell = build_cell(structure, resolved, device)
     engine["pw_mesh"] = tuple(int(n) for n in cell.mesh)
     engine["density_fitting"] = density_fitting(resolved.method, device)
     evaluated = None

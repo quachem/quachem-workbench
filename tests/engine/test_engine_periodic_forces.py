@@ -179,3 +179,12 @@ def test_the_stress_on_half_of_the_k_points_equals_pyscfs_own():
 
     mf, _, _ = converged(DISTORTED_SILICON, kmesh=(3, 2, 1))
     assert np.allclose(periodic_stress(mf), mf.Gradients().get_stress(), atol=1e-9)
+
+
+def test_a_denser_mesh_for_the_forces_alone_gives_the_same_forces():
+    mf, energy, resolved = converged(DISTORTED_SILICON)
+    usual, denser = (energy_forces_stress(mf, energy, resolved.method, with_stress=False,
+                                          force_cutoff_hartree=cutoff)
+                     for cutoff in (None, 145.3))
+    assert np.allclose(denser.forces_hartree_per_bohr, usual.forces_hartree_per_bohr, atol=2e-6)
+    assert not np.array_equal(denser.forces_hartree_per_bohr, usual.forces_hartree_per_bohr)

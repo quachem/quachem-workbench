@@ -55,7 +55,7 @@ class Evaluator:
         self._images = None
 
     def __call__(self, structure: PeriodicStructure) -> Evaluation:
-        cell = build_cell(structure, self.resolved)
+        cell = build_cell(structure, self.resolved, self.device)
         if self.mesh is None:
             self.mesh = [int(n) for n in cell.mesh]
         cell.mesh = self.mesh
@@ -75,7 +75,8 @@ class Evaluator:
         self._density, self._images = np.array(to_numpy(mf.make_rdm1())), images
         values = energy_forces_stress(
             mf, energy, self.resolved.method,
-            with_stress=self.resolved.task is PeriodicTask.RELAX_CELL)
+            with_stress=self.resolved.task is PeriodicTask.RELAX_CELL,
+            force_cutoff_hartree=self.resolved.value("force_cutoff_hartree"))
         return Evaluation(structure, mf, energy, values)
 
 

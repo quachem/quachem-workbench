@@ -16,7 +16,7 @@ from .crystal import BULK, PeriodicStructure, kmesh_for
 from .defaults import PERIODIC_DEFAULTS
 from .errors import InputError
 from .gth import BASIS_DISPLAY, basis_elements
-from .periodic_cost import cutoff_source, default_cutoff
+from .periodic_cost import cutoff_source, default_cutoff, default_force_cutoff
 from .setting import ResolvedSetting
 
 _USER = "Set in the job input"
@@ -240,6 +240,13 @@ def resolve_periodic(request: PeriodicRequest,
         _user(request.pw_cutoff_hartree) if request.pw_cutoff_hartree is not None
         else ResolvedSetting(value=default_cutoff(basis, structure.elements), origin="default",
                              source=cutoff_source(basis, structure.elements), provisional=True))
+    settings["force_cutoff_hartree"] = ResolvedSetting(
+        value=max(default_force_cutoff(basis, structure.elements),
+                  settings["pw_cutoff_hartree"].value),
+        origin="default", provisional=True,
+        source=("The cutoff of the mesh for the forces: the job's own, or a higher one for an "
+                "element whose forces need it (docs/evidence/2026-12-23-periodic-meshes). A job on "
+                "the GPU uses it for everything"))
     mesh, capped = _kmesh(structure, request.kmesh, request.kpoint_density,
                           "kpoint_density_angstrom")
     settings.update(mesh)

@@ -32,8 +32,13 @@ TESTED_SHARES: dict[tuple[str, str], float] = {
     (_MOLOPT, "Li"): 0.51,  # LiH, whose cutoff at hydrogen's 0.4 is 0.51 of lithium's
     (_MOLOPT, "N"): 0.4,  # AlN
     (_MOLOPT, "F"): 0.5,  # LiF
+    (_MOLOPT, "O"): 0.4,  # SiO2 in the fluorite structure
+    (_MOLOPT, "Mg"): 0.5,  # MgO, without its forces
     (_MOLOPT, "Si"): 0.4,  # Si
 }
+# The elements whose forces need a denser mesh than their energy, stress and gap, with the share for
+# the forces. PySCF's whole cutoff leaves an error of 5e-5 hartree/bohr in magnesium's.
+FORCE_SHARES: dict[tuple[str, str], float] = {(_MOLOPT, "Mg"): 1.0}
 
 
 @cache
@@ -69,6 +74,13 @@ def hardest_element(basis: str, elements: Iterable[str]) -> str:
 def default_cutoff(basis: str, elements: Iterable[str]) -> float:
     """The plane-wave cutoff in hartree of a job whose input gives none."""
     return round(default_element_cutoff(basis, hardest_element(basis, elements)), 1)
+
+
+def default_force_cutoff(basis: str, elements: Iterable[str]) -> float:
+    """The cutoff in hartree of the mesh for the forces, at least default_cutoff."""
+    elements = set(elements)
+    return max(default_cutoff(basis, elements), *(
+        round(FORCE_SHARES.get((basis, e), 0.0) * element_cutoff(basis, e), 1) for e in elements))
 
 
 def cutoff_source(basis: str, elements: Iterable[str]) -> str:
@@ -138,13 +150,14 @@ def scf_seconds(size: PeriodicSize, volume_angstrom3: float, kpoints: int) -> fl
                                    + MATRIX_SECONDS * used * size.basis_functions)
 
 
-def memory_gb(size: PeriodicSize, atoms: int) -> float:
+def memory_gb(size: PeriodicSize, atoms: int, force_points: int | None = None) -> float:
     """The least memory in GB that the forces and the stress need on the CPU: arrays over the
     whole mesh, counted from the code (docs/evidence/2026-12-23-periodic-meshes), and
-    BASE_MEMORY_GB for everything else. Provisional until a measured job confirms it."""
+    BASE_MEMORY_GB for everything else. force_points: the points of the mesh for the forces, when
+    it is another one. Provisional until a measured job confirms it."""
     stress = 1300 + 32 * size.basis_functions  # bytes for each point
     forces = 300 + 24 * atoms
-    return BASE_MEMORY_GB + size.points * max(stress, forces) / 1e9
+    return BASE_MEMORY_GB + max(size.points * stress, (force_points or size.points) * forces) / 1e9
 
 
 @dataclass(frozen=True)
@@ -179,7 +192,10 @@ def _duration(hours: float) -> str:
 
 
 def periodic_cost(structure: PeriodicStructure, basis: str, kmesh: Iterable[int],
-                  cutoff_hartree: float | None = None) -> PeriodicCost:
+                  cutoff_hartree: float | None = None,
+                  force_cutoff_hartree: float | None = None) -> PeriodicCost:
     size = periodic_size(structure, basis, cutoff_hartree)
-    return PeriodicCost(size, memory_gb(size, len(structure.elements)),
+    for_forces = None if force_cutoff_hartree is None else math.prod(
+        plane_wave_mesh(structure.lattice_vectors_angstrom, force_cutoff_hartree))
+    return PeriodicCost(size, memory_gb(size, len(structure.elements), for_forces),
                         scf_seconds(size, structure.volume_angstrom3, math.prod(kmesh)) / 3600)

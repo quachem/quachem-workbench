@@ -10,6 +10,7 @@ from periodic_cases import HBN, MGO, SILICON, UREA
 import qchem_workbench.core.periodic_cost as periodic_cost_module
 from qchem_workbench.core.periodic import PeriodicRequest, resolve_periodic
 from qchem_workbench.core.periodic_cost import (
+    FORCE_SHARES,
     TESTED_SHARES,
     PeriodicSize,
     element_cutoff,
@@ -33,12 +34,13 @@ def test_silicon_gets_the_cutoff_and_the_mesh_of_the_engine_run():
 
 def test_boron_nitride_gets_the_mesh_of_the_engine_run():
     recorded = json.loads((FIXTURES / "hbn.json").read_text(encoding="utf-8"))["pw_mesh"]
-    size = periodic_size(HBN, DZVP, element_cutoff(DZVP, "N"))
-    assert list(size.pw_mesh) == recorded == [61, 61, 159]
+    size = periodic_size(HBN, DZVP)
+    assert (size.hardest_element, list(size.pw_mesh)) == ("B", recorded)
+    assert recorded == [41, 41, 103]
 
 
 def test_magnesium_sets_the_mesh_of_magnesium_oxide():
-    size = periodic_size(MGO, DZVP)
+    size = periodic_size(MGO, DZVP, element_cutoff(DZVP, "Mg"))
     assert (size.hardest_element, size.pw_mesh) == ("Mg", (139, 139, 139))
     assert size.cutoff_hartree == pytest.approx(2911.9, abs=0.1)
 
@@ -52,10 +54,10 @@ def test_a_small_crystal_gets_no_warning():
 
 
 def test_a_job_that_needs_more_memory_than_its_target_gives_says_so_and_names_the_element():
-    cost = periodic_cost(UREA, DZVP, (5, 5, 6))
-    text = cost.warning(target_memory_gb=16)
-    assert text.startswith("O needs a dense plane-wave mesh, ")
-    assert "The target gives a job 16 GB, so the job would probably run out of memory." in text
+    cost = periodic_cost(MGO, DZVP, (9, 9, 9), element_cutoff(DZVP, "Mg"))
+    text = cost.warning(target_memory_gb=6)
+    assert text.startswith("Mg needs a dense plane-wave mesh, ")
+    assert "The target gives a job 6 GB, so the job would probably run out of memory." in text
     assert "run out of memory" not in cost.warning(target_memory_gb=64)
 
 
@@ -119,7 +121,8 @@ def test_every_default_share_passed_the_probe_and_so_did_the_share_below_it():
     probe = (Path(__file__).parents[2] / "docs" / "evidence" / "2026-12-23-periodic-meshes"
              / "probe.jsonl")
     rows = [json.loads(line) for line in probe.read_text(encoding="utf-8").splitlines()]
-    crystal_of = {"H": "lih", "Li": "lih", "N": "aln", "F": "lif", "Si": "silicon"}
+    crystal_of = {"H": "lih", "Li": "lih", "N": "aln", "F": "lif", "Si": "silicon",
+                  "O": "sio2", "Mg": "mgo"}
     assert {e for _, e in TESTED_SHARES} == set(crystal_of)
     for (basis, element), share in TESTED_SHARES.items():
         hartree = share * element_cutoff(basis, element)
@@ -130,6 +133,8 @@ def test_every_default_share_passed_the_probe_and_so_did_the_share_below_it():
         assert at_or_below[1]["cutoff_hartree"] == pytest.approx(hartree, rel=0.01), element
         for row in at_or_below:
             for key, limit in LIMITS.items():
+                if (basis, element) in FORCE_SHARES and "force" in key:
+                    continue  # its forces have a mesh of their own
                 assert abs(row[key]) <= limit, (element, row["fraction"], key)
 
 
@@ -141,3 +146,10 @@ def test_the_estimated_scf_time_is_within_a_factor_of_three_of_the_probes(
     size = PeriodicSize(functions, "", 0.0, (points, 1, 1))
     # The probe used all four k-points, so the estimate gets the mesh whose half has four.
     assert measured / 3 < scf_seconds(size, volume, 7) < measured * 3
+
+
+def test_only_the_forces_of_magnesium_get_a_denser_mesh():
+    mgo, silicon = (resolve_periodic(PeriodicRequest(), s) for s in (MGO, SILICON))
+    assert mgo.value("force_cutoff_hartree") == pytest.approx(2911.9, abs=0.1)
+    assert mgo.value("pw_cutoff_hartree") == pytest.approx(0.5 * 2911.9, abs=0.1)
+    assert silicon.value("force_cutoff_hartree") == silicon.value("pw_cutoff_hartree") == 58.1

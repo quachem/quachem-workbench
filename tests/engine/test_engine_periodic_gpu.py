@@ -16,6 +16,7 @@ from periodic_cases import (  # noqa: E402
     CASE_SETTINGS,
     HYBRID_CASES,
     SEMILOCAL_CASES,
+    SILICON,
 )
 
 from qchem_workbench.core.periodic import PeriodicRequest, resolve_periodic  # noqa: E402
@@ -39,7 +40,7 @@ def reference(name: str, structure) -> dict:
 def test_gpu_energy_forces_stress_and_bands_match_the_cpu(name):
     structure, settings = SEMILOCAL_CASES[name]
     cpu = reference(name, structure)
-    r = resolve_periodic(PeriodicRequest(**CASE_SETTINGS, **settings), structure)
+    r = resolve_periodic(PeriodicRequest(**{**CASE_SETTINGS, **settings}), structure)
     mf = build_kscf(build_cell(structure, r), r, "gpu")
     found = energy_forces_stress(mf, run_kscf(mf, r), r.method)
     bands = band_energies(mf, BAND_KPOINTS, r.value("overlap_threshold"))
@@ -71,3 +72,18 @@ def test_gpu_hybrid_energy_and_gap_match_the_cpu_plane_wave_reference(name):
                    "gap (eV)": abs(band_edges(mf).gap_ev - cpu["gap_ev"])}
     print(name, differences)
     assert differences["energy per atom"] < 1e-4 and differences["gap (eV)"] < 0.01
+
+
+@pytest.mark.gpu
+def test_a_cell_relaxation_on_the_gpu_ends_at_the_cpus_lattice_constant():
+    from qchem_workbench.runner.periodic.relax import Evaluator, relax
+
+    scale = 5.60 / 5.431
+    start = SILICON.moved(np.array(SILICON.coordinates_angstrom) * scale,
+                          np.array(SILICON.lattice_vectors_angstrom) * scale)
+    r = resolve_periodic(PeriodicRequest(task="relax-cell", method="pbe", basis="gth-szv",
+                                         kmesh=(2, 2, 2)), start)
+    volumes = [relax(start, r, Evaluator(r, device), lambda *_: None).structure.volume_angstrom3
+               for device in ("cpu", "gpu")]
+    print("volumes", volumes)
+    assert volumes[1] == pytest.approx(volumes[0], rel=1e-4)

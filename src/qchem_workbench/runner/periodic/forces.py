@@ -13,6 +13,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from ...core.periodic import PeriodicMethod
+from ...core.periodic_cost import plane_wave_mesh
 from ...core.units import BOHR_IN_ANGSTROM, HARTREE_TO_EV
 from ..engine import to_numpy
 from .gradient import periodic_gradient, periodic_stress
@@ -67,16 +68,21 @@ def _cpu_gradients() -> type:
 
 
 def energy_forces_stress(mf, energy: float, method: PeriodicMethod, *,
-                         with_stress: bool = True) -> EnergyForcesStress:
+                         with_stress: bool = True,
+                         force_cutoff_hartree: float | None = None) -> EnergyForcesStress:
     """The forces, and for a semilocal functional the stress, of the converged SCF `mf` whose
-    energy run_kscf returned."""
+    energy run_kscf returned. force_cutoff_hartree: compute the forces on the CPU on the mesh of
+    this cutoff when it is denser than the SCF's."""
     gradients = mf.Gradients()
     ours = isinstance(gradients, _cpu_gradients()) and not method.hybrid
     if ours:
         cell = mf.cell
         still = forces_vanish(cell.lattice_vectors() * BOHR_IN_ANGSTROM,
                               cell.get_scaled_atom_coords(), cell.atom_charges())
-        gradient = np.zeros((cell.natm, 3)) if still else periodic_gradient(mf)
+        lattice = cell.lattice_vectors() * BOHR_IN_ANGSTROM
+        mesh = None if force_cutoff_hartree is None else np.maximum(
+            cell.mesh, plane_wave_mesh(lattice, force_cutoff_hartree)).tolist()
+        gradient = np.zeros((cell.natm, 3)) if still else periodic_gradient(mf, mesh)
     else:
         gradient = to_numpy(gradients.kernel())
     stress = None
