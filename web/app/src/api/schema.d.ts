@@ -5830,6 +5830,10 @@ export interface components {
                 [key: string]: string;
             } | null;
             edit?: components["schemas"]["EditHistory"] | null;
+            /** Engine Commits */
+            engine_commits?: {
+                [key: string]: string;
+            };
             /**
              * Engine Patches
              * @default []

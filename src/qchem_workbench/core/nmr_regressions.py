@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from .nmr_level import NmrLevel, same_level
+from .nmr_level import NmrLevel, engine_mismatch, same_engine, same_level
 
 DATA_DIR = Path(__file__).parent / "data"
 REGRESSIONS_FILE = DATA_DIR / "nmr_regressions.json"
@@ -84,22 +84,20 @@ def load_regressions(path: Path = REGRESSIONS_FILE) -> list[Regression]:
 
 def regression_for(level: NmrLevel, nucleus: str,
                    path: Path = REGRESSIONS_FILE) -> tuple[Regression | None, str | None]:
-    """(regression, None) when one matches the level and the engine versions the level records
-    (LEVEL_PACKAGES); (None, plain reason) otherwise. The image or environment does not count:
-    the shieldings depend on those packages, not on how they were installed. Both the regression
-    and the result must record the versions."""
+    """(regression, None) when one matches the level, the engine versions the level records
+    (LEVEL_PACKAGES) and the pyscf-properties commit; (None, plain reason) otherwise. The image
+    or environment does not count: the shieldings depend on those packages, not on how they were
+    installed. Both the regression and the result must record the versions and the commit."""
     at_level = [r for r in load_regressions(path)
                 if r.nucleus == nucleus and same_level(r.level, level, versions=False)]
     if not at_level:
         return None, (f"The workbench has not fitted a regression for {level.label()} "
                       "yet.")
     for r in at_level:
-        if r.level.engine_versions and r.level.engine_versions == level.engine_versions:
+        if r.level.engine_versions and same_engine(r.level, level):
             return r, None
-    fitted = ", ".join(f"{k} {v}" for k, v in at_level[0].level.engine_versions) or "not recorded"
-    return None, (f"The workbench's regression for {level.label()} was fitted with other "
-                  f"versions of PySCF, pyscf-properties or basis-set-exchange ({fitted}), so "
-                  "it is not used for this result.")
+    return None, engine_mismatch(level, at_level[0].level,
+                                 f"the workbench's regression for {level.label()}")
 
 
 @dataclass(frozen=True)

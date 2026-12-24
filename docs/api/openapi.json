@@ -8763,6 +8763,13 @@
               }
             ]
           },
+          "engine_commits": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Engine Commits",
+            "type": "object"
+          },
           "engine_patches": {
             "default": [],
             "items": {

@@ -120,7 +120,22 @@ def _batch(args) -> int:
         else:
             failed = batch.run_jobs(args.runs, keys, None, args.retry_failed)
         return 3 if failed else 0
-    results = batch.gather(PROFILES[args.profile], Fetcher(args.cache), args.tiers, args.runs)
+    supplied = None
+    given = (args.supplied_commit, args.supplied_environment, args.supplied_source)
+    if any(given):
+        if not all(given) or "=" not in args.supplied_commit:
+            print("error: --supplied-commit PACKAGE=COMMIT, --supplied-environment and "
+                  "--supplied-source go together", file=sys.stderr)
+            return 2
+        package, _, commit = args.supplied_commit.partition("=")
+        try:
+            supplied = batch.SuppliedCommit(package, commit, args.supplied_environment,
+                                            args.supplied_source)
+        except ValueError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+    results = batch.gather(PROFILES[args.profile], Fetcher(args.cache), args.tiers, args.runs,
+                           supplied)
     print(f"wrote {write_results(results, args.runs)}; {results['batch']['jobs_not_run']} "
           "jobs have no outcome yet")
     if "rdkit_warning" in results["batch"]:
@@ -178,6 +193,16 @@ def main(argv: list[str] | None = None) -> int:
     gather.add_argument("--tiers", type=_tiers, default=TIERS)
     gather.add_argument("--cache", type=Path, default=DEFAULT_CACHE)
     gather.add_argument("--runs", type=Path, required=True)
+    gather.add_argument("--supplied-commit", metavar="PACKAGE=COMMIT", default=None,
+                        help="a package commit for results that record none, read by hand from "
+                             "the environment that ran them (with --supplied-environment and "
+                             "--supplied-source)")
+    gather.add_argument("--supplied-environment", default=None,
+                        help="the environment path the supplied commit applies to, as the "
+                             "results' provenance records it")
+    gather.add_argument("--supplied-source", default=None,
+                        help="where the supplied commit was read, for example the environment's "
+                             "direct_url.json and the date")
     report = sub.add_parser("report", help="write the report into docs/evidence")
     report.add_argument("--results", type=Path, required=True)
     report.add_argument("--evidence", type=Path, default=Path("docs/evidence"))

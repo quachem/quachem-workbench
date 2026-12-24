@@ -271,6 +271,11 @@ def _environment(results: dict) -> list[str]:
     lines.append(f"- Engine image digest: `{results['image_digest']}`.")
     # Jobs planned and run one by one (validation/batch.py) may run in several environments.
     lines += [f"- Engine `{e['key']}`: {e['where']}." for e in env.get("engines", [])]
+    supplied = (results.get("batch") or {}).get("supplied_commit")
+    if supplied:
+        lines.append(f"- {supplied['jobs']} jobs ran before the runner recorded package "
+                     f"commits; their {supplied['package']} commit {supplied['commit']} was "
+                     f"supplied by hand from {supplied['source']}.")
     if env.get("workbench_version"):
         lines.append(f"- Workbench version: {env['workbench_version']}.")
     if env.get("engine_versions"):

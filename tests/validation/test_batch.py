@@ -202,3 +202,58 @@ def test_tier_c_single_points_are_planned_once_their_optimisations_have_outcomes
     assert [j["label"] for j in second["to_do"]] == ["tms pbe0/pcsseg-2 single-point",
                                                       "acetone pbe0/pcsseg-2 single-point"]
     assert second["done"] == 2
+
+
+COMMIT = "4eee5a430fb47eca5962f36fdcaf75c2b87e7ede"
+
+
+def _save_in_environment(folder: Path, device: str, commits: dict, path="/cluster/env"):
+    from qchem_workbench.core.bundle import EngineEnvironment
+
+    _save(folder, [195.0] + [31.0] * 4, device)
+    result_path = folder / "bundle" / "output" / "result.json"
+    from qchem_workbench.core.result import read_result
+
+    result = read_result(result_path)
+    provenance = result.provenance.model_copy(update={
+        "image": None, "environment": EngineEnvironment(path=path), "engine_commits": commits})
+    result_path.write_text(result.model_copy(update={"provenance": provenance})
+                           .model_dump_json(), encoding="utf-8")
+
+
+def _two_saved(tmp_path, cpu_commits, gpu_commits, gpu_path="/cluster/env"):
+    _plan(tmp_path)
+    runs = tmp_path / "runs"
+    [cpu] = (runs / "todo-cpu.txt").read_text().split()
+    [gpu] = (runs / "todo-gpu.txt").read_text().split()
+    _save_in_environment(runs / "jobs" / cpu, "cpu", cpu_commits)
+    _save_in_environment(runs / "jobs" / gpu, "gpu", gpu_commits, gpu_path)
+    return runs, cpu, gpu
+
+
+SUPPLIED = batch.SuppliedCommit("pyscf-properties", COMMIT, "/cluster/env",
+                                "direct_url.json of the environment, read 2026-12-24")
+
+
+def test_a_supplied_commit_fills_in_results_from_its_environment_and_is_recorded(tmp_path):
+    runs, cpu, _ = _two_saved(tmp_path, {}, {}, gpu_path="/other/env")
+    runner = batch.BatchRunner(runs, SUPPLIED)
+    outcome = runner._supply(cpu, batch.read_outcome(runs / "jobs" / cpu))
+    assert outcome.result.provenance.engine_commits == {"pyscf-properties": COMMIT}
+    results = batch.gather(SMOKE, Fetcher(tmp_path / "cache"), ("nmr",), runs, SUPPLIED)
+    assert results["batch"]["supplied_commit"]["jobs"] == 1  # the other environment's job not
+
+
+def test_a_supplied_commit_never_replaces_a_recorded_one(tmp_path):
+    other = "0123456789abcdef0123456789abcdef01234567"
+    runs, cpu, _ = _two_saved(tmp_path, {"pyscf-properties": other}, {})
+    runner = batch.BatchRunner(runs, SUPPLIED)
+    outcome = runner._supply(cpu, batch.read_outcome(runs / "jobs" / cpu))
+    assert outcome.result.provenance.engine_commits == {"pyscf-properties": other}
+
+
+def test_a_supplied_commit_must_be_a_full_commit_with_its_source():
+    with pytest.raises(ValueError, match="40 lower-case"):
+        batch.SuppliedCommit("pyscf-properties", "4eee5a43", "/env", "somewhere")
+    with pytest.raises(ValueError, match="where the supplied commit was read"):
+        batch.SuppliedCommit("pyscf-properties", COMMIT, "/env", " ")

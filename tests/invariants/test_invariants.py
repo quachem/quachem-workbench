@@ -1739,6 +1739,7 @@ def test_on_windows_no_child_process_of_the_service_opens_a_console_window():
                      ("runner/script.py", "_start_and_wait"),
                      ("service/autostart.py", "apply_plan"),
                      ("service/inhibit.py", "_set_active"),
+                     ("validation/batch.py", "run_on_host"),
                      ("validation/jobs.py", "run_command"),
                      ("validation/service.py", "_run")}
     assert set(_WINDOW_ALLOWED) <= sites

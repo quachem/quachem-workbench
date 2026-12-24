@@ -22,10 +22,11 @@ in different environments meet in one results file, and the report names each en
 import json
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -40,6 +41,7 @@ from ..core.bundle import (
 )
 from ..core.ids import new_id
 from ..core.molecule import Molecule
+from ..core.processes import hidden_window_options
 from ..core.result import Result, read_result
 from .jobs import INPUT_FILE, JobOutcome, JobSpec, _write_atomically
 
@@ -84,11 +86,31 @@ def engine_label(result: Result) -> str:
     return engine_key(result.provenance)
 
 
+@dataclass(frozen=True)
+class SuppliedCommit:
+    """A package commit that results from before the runner recorded commits lack, supplied by
+    hand for the jobs that ran in one environment, with where the value was read. ``gather``
+    applies it only to results from that environment that record no commit for the package,
+    and the results say so."""
+
+    package: str
+    commit: str
+    environment: str  # the environment's path, as the results' provenance records it
+    source: str
+
+    def __post_init__(self):
+        if not re.fullmatch(r"[0-9a-f]{40}", self.commit):
+            raise ValueError(f"the supplied commit {self.commit!r} is not 40 lower-case "
+                             "hexadecimal digits")
+        if not self.source.strip():
+            raise ValueError("say where the supplied commit was read")
+
+
 class BatchRunner:
     """A runner for the tiers that answers each job from its saved outcome in the runs folder,
     and records the jobs that have none (``missing``), which ``plan`` writes out."""
 
-    def __init__(self, runs_dir: Path):
+    def __init__(self, runs_dir: Path, supplied: SuppliedCommit | None = None):
         self.runs_dir = Path(runs_dir).resolve()
         self.image_digest = "batch"
         self.environment: dict = {}
@@ -98,6 +120,8 @@ class BatchRunner:
         self.missing: list[JobSpec] = []
         self.engines: dict[str, str] = {}  # engine label -> where it ran, in words
         self._seen: set[str] = set()
+        self.supplied = supplied
+        self.supplied_to: set[str] = set()  # keys of the jobs the supplied commit was applied to
 
     def folder(self, spec: JobSpec) -> Path:
         return self.runs_dir / JOBS_DIR / batch_key(spec)
@@ -114,11 +138,25 @@ class BatchRunner:
         if key not in self._seen:
             self.jobs_reused += 1
             self._seen.add(key)
+        if outcome.result is not None and self.supplied is not None:
+            outcome = self._supply(key, outcome)
         if outcome.result is not None:
             self._record(outcome.result)
             self.job_times[key] = (outcome.result.provenance.started_at,
                                    outcome.result.provenance.finished_at)
         return outcome
+
+    def _supply(self, key: str, outcome: JobOutcome) -> JobOutcome:
+        s = self.supplied
+        p = outcome.result.provenance
+        if (p.environment is None or p.environment.path != s.environment
+                or s.package in p.engine_commits):
+            return outcome
+        self.supplied_to.add(key)
+        provenance = p.model_copy(update={"engine_commits": {**p.engine_commits,
+                                                             s.package: s.commit}})
+        return replace(outcome, result=outcome.result.model_copy(
+            update={"provenance": provenance}))
 
     def _record(self, result: Result) -> None:
         p = result.provenance
@@ -209,15 +247,22 @@ def plan(profile, fetcher, tiers: tuple[str, ...], runs_dir: Path) -> dict:
     return document
 
 
-def gather(profile, fetcher, tiers: tuple[str, ...], runs_dir: Path) -> dict:
+def gather(profile, fetcher, tiers: tuple[str, ...], runs_dir: Path,
+           supplied: SuppliedCommit | None = None) -> dict:
     """The results document of the profile from the saved outcomes. A job without an outcome
-    counts as failed with reason not_run, so the report lists it."""
+    counts as failed with reason not_run, so the report lists it. ``supplied`` fills in a
+    package commit that results from one environment lack, and the results record it."""
     from .suite import run_profile
 
-    runner = BatchRunner(runs_dir)
+    runner = BatchRunner(runs_dir, supplied)
     results = run_profile(profile, fetcher, runner, tiers)
     results["image_digest"] = runner.digest()
     results["batch"] = {"jobs_done": runner.jobs_reused, "jobs_not_run": len(runner.missing)}
+    if supplied is not None:
+        results["batch"]["supplied_commit"] = {
+            "package": supplied.package, "commit": supplied.commit,
+            "environment": supplied.environment, "source": supplied.source,
+            "jobs": len(runner.supplied_to)}
     planned = runner.runs_dir / PLAN_FILE
     if planned.is_file():
         version = json.loads(planned.read_text(encoding="utf-8")).get("rdkit_version")
@@ -282,7 +327,7 @@ def run_on_host(folder: Path, spec: JobSpec, log=print) -> dict:
     log(f"running {spec.tier} {spec.label} with {threads} threads on {platform.node()}")
     proc = subprocess.run([sys.executable, "-m", "qchem_workbench.runner", str(bundle_dir)],
                           env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                          encoding="utf-8", errors="replace")
+                          encoding="utf-8", errors="replace", **hidden_window_options())
     result_path = bundle_dir / OUTPUT_DIR / RESULT_FILE
     if proc.returncode in (0, 2) and result_path.is_file():
         result = read_result(result_path)
