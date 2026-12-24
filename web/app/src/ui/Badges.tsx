@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import type { JobOut } from "../api/types";
 import { formatAgo, formatLocal } from "../format/time";
 import { finishedNotMinimum, GAS_PHASE, holdSentence, jobStatusText, notMinimumCause, notMinimumLabel, NOT_MINIMUM_HELP,
-  NOT_MINIMUM_STATE_HELP, provisionalLine, STATE_HELP } from "../format/labels";
+  NOT_MINIMUM_STATE_HELP, plainSetting, STATE_HELP } from "../format/labels";
 import { useLink } from "../live/LiveProvider";
 import { STUB_NOTICE } from "../chem/stub";
 import { useSettingLabelState } from "./useSettingLabels";
@@ -138,16 +138,32 @@ export function NotMinimum({ count, frequencies, residualGradient, onShowMode }:
 
 /** The settings a job left at their provisional defaults, by their plain names. `onOpenProvenance`
  *  adds a link to the job's Provenance tab, which lists each setting with its source. */
+/** "1 setting is provisional, …" or "N settings are provisional, …". */
+export function provisionalSummary(n: number): string {
+  return n === 1 ? "1 setting is provisional, pending a chemist's review." : `${n} settings are provisional, pending a chemist's review.`;
+}
+
+/** A job's settings left at provisional defaults: one quiet line, with the names behind a disclosure. */
 export function ProvisionalNote({ keys, onOpenProvenance }: { keys: readonly string[]; onOpenProvenance?: () => void }) {
   const { labels, pending, failed } = useSettingLabelState();
   // The names come from the service's method list: the note waits for it rather than showing raw keys, and
   // when the list cannot be read it names only the settings it has a plain name for.
   const named = failed ? keys.filter((k) => k in labels) : keys;
   if (pending || named.length === 0) return null;
+  const names = named.map((k) => plainSetting(k, labels));
   return (
-    <p className="my-1 text-xs text-warning">{provisionalLine(named, labels)}
-      {onOpenProvenance && <> The <button type="button" className="cursor-pointer border-0 bg-transparent p-0 text-xs text-current underline" onClick={onOpenProvenance}>Provenance tab</button> lists each setting with its source.</>}
-    </p>
+    <div data-provisional-note className="my-2 text-xs text-muted-foreground">
+      <p className="m-0 flex flex-wrap items-baseline gap-x-2">
+        <span aria-hidden="true" className="inline-block size-2 shrink-0 translate-y-[-1px] rounded-full bg-dot-warning" />
+        <span>{provisionalSummary(keys.length)}</span>
+        {onOpenProvenance && <button type="button" className="cursor-pointer border-0 bg-transparent p-0 text-xs text-brand underline underline-offset-2"
+          onClick={onOpenProvenance}>See sources in Provenance</button>}
+      </p>
+      <details className="mt-1">
+        <summary className="w-fit text-text2 underline underline-offset-2">Show them</summary>
+        <p className="mt-1 mb-0" data-testid="provisional-names">{names.map((n, i) => i === 0 ? n.charAt(0).toUpperCase() + n.slice(1) : n).join(", ")}.</p>
+      </details>
+    </div>
   );
 }
 

@@ -43,6 +43,19 @@ citation = "D. Jacquemin, V. Wathelet, E. A. Perpète and C. Adamo, Extensive TD
 terms = "Experimental band maxima and solvents from the supporting information's Experiment columns transcribed into validation/data/uvvis_experiment.toml with this citation and each value's primary reference; the paper's TD-DFT values are not used, and the paper and its supporting information are not redistributed."
 terms_source = "https://pubs.acs.org/doi/suppl/10.1021/ct900298e"
 
+# Large-molecule references, queued (validation/large.py). They are listed here so that a run can
+# fetch them; no profile runs them yet. Checksums were measured on 2026-12-08.
+
+[dataset.l7]
+citation = "R. Sedlak, T. Janowski, M. Pitoňák, J. Řezáč, P. Pulay and P. Hobza, Accuracy of Quantum Chemical Methods for Large Noncovalent Complexes, J. Chem. Theory Comput. 2013, 9, 3364-3374, https://doi.org/10.1021/ct400036b; structures and reference energies from BEGDB dataset 40, http://www.begdb.org/index.php?action=oneDataset&id=40"
+terms = "BEGDB's terms state that its data were released by their authors free of all copyright restrictions and may be redistributed only with full reference to the original work. The suite downloads the structures at run time; the reference energies are transcribed into validation/data/l7.toml with this citation."
+terms_source = "http://www.begdb.org/index.php?action=license"
+
+[dataset.s30l]
+citation = "R. Sure and S. Grimme, Comprehensive Benchmark of Association (Free) Energies of Realistic Host-Guest Complexes, J. Chem. Theory Comput. 2015, 11, 3785-3801, https://doi.org/10.1021/acs.jctc.5b00296; geometries and reference energies from github.com/grimme-lab/benchmark-S30L at commit 71dadff95584512c864e6b2c3d8d09ea676a6b9d"
+terms = "The repository states no licence (checked 2026-12-08). Downloaded at run time from the pinned commit and cited; not redistributed. The publisher's supporting information refuses automated downloads."
+terms_source = "https://github.com/grimme-lab/benchmark-S30L/tree/71dadff95584512c864e6b2c3d8d09ea676a6b9d"
+
 # GMTKN55 serves these files over HTTP only: HTTPS connections to www.thch.uni-bonn.de were
 # refused on 2026-11-24. The recorded checksums protect the downloads.
 
@@ -1023,3 +1036,83 @@ key = "quest/json/MAIN/Water.json"
 url = "https://raw.githubusercontent.com/pfloos/QUESTDB/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/data/json/MAIN/Water.json"
 sha256 = "a59533efb9d2949b02da89eeb1fbb82f4f2d0dc221ccdcd6e1db45c95a7daec7"
 dataset = "quest"
+
+# Queued GMTKN55 subsets PCONF21 and MCONF (validation/large.py), measured on 2026-12-08.
+
+[[file]]
+key = "gmtkn55/PCONF21.tar"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/PCONF21.tar"
+sha256 = "4a8eece870a09162a0104900e9462d326695817739f65646028e8cc743411da7"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/CHARGE_MULTIPLICITY_PCONF21.txt"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/CHARGE_MULTIPLICITY_PCONF21.txt"
+sha256 = "5fb61f9c12c1b09ec3bb4a29d0b4612ab7de6beffdf4c3e21df720bde40c34ae"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/results/PCONF21/r2SCAN-3c.html"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/results/PCONF21/r2SCAN-3c/result.html"
+sha256 = "00c261f948bd0d374b4ed7f236b04a197d28de9add4497e0250f9f1a61c0bff6"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/results/PCONF21/PBE0.html"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/results/PCONF21/PBE0/result.html"
+sha256 = "f0740e607294fab173963fb638abeb5b2270a055dbf194cc50f0dbe6531fc4bb"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/MCONF.tar"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/MCONF.tar"
+sha256 = "daff145350adf942f306aaec9e76519fb4d9dc2e9bd0e8e70c00c49fdd72ed2a"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/CHARGE_MULTIPLICITY_MCONF.txt"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/CHARGE_MULTIPLICITY_MCONF.txt"
+sha256 = "a42cf58eaf32b24881d5e46ff65815a24986ba57a8efc9ef7cee79c54d28903d"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/results/MCONF/r2SCAN-3c.html"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/results/MCONF/r2SCAN-3c/result.html"
+sha256 = "e47dcfecdb78ce99799e912202e2afa7aa6460e7eda1834b6588fb55a81958d3"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/results/MCONF/PBE0.html"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/results/MCONF/PBE0/result.html"
+sha256 = "e062cfa64022423bec8b999aaf64f02503cda94574b8175cfd1a0f9991a3294d"
+dataset = "gmtkn55"
+
+# The S30L repository at its pinned commit, as GitHub serves it as a gzipped tar archive.
+
+[[file]]
+key = "s30l/benchmark-S30L-71dadff9.tar.gz"
+url = "https://codeload.github.com/grimme-lab/benchmark-S30L/tar.gz/71dadff95584512c864e6b2c3d8d09ea676a6b9d"
+sha256 = "157ad82f9a89726e823c7ecf8da27b5c34c29581c7109e9faaa0e77e3ca3b1d6"
+dataset = "s30l"
+
+# DELTA50's supporting information (CC BY 4.0), downloaded and checked on 2026-12-21: the measured
+# shifts in DELTA50_benchmark.xlsx and the coordinate tables in DELTA50-paper-SI.pdf.
+
+[[file]]
+key = "delta50/molecules-28-02449-s001.zip"
+url = "https://www.mdpi.com/article/10.3390/molecules28062449/s1"
+sha256 = "7d43142fd7bdff0cfc12287e43e029a1de7cc7ac117b135551f0b574f10eedcb"
+dataset = "delta50"
+
+# NMR references. docs/decisions.md, "NMR references and their programs", records what was read
+# from each source and the program behind each set of numbers.
+
+[dataset.teale2013]
+citation = "A. M. Teale, O. B. Lutnæs, T. Helgaker, D. J. Tozer and J. Gauss, Benchmarking density-functional theory calculations of NMR shielding constants and spin-rotation constants using accurate coupled-cluster calculations, J. Chem. Phys. 2013, 138, 024111, https://doi.org/10.1063/1.4773016"
+terms = "Published shieldings and geometries are to be transcribed into validation/data/nmr_teale2013.toml with this citation; the paper and its supporting information are not redistributed."
+terms_source = "https://doi.org/10.1063/1.4773016"
+
+[dataset.delta50]
+citation = "R. D. Cohen, J. S. Wood, Y.-H. Lam, A. V. Buevich, E. C. Sherer, M. Reibarkh, R. T. Williamson and G. E. Martin, DELTA50: A Highly Accurate Database of Experimental 1H and 13C NMR Chemical Shifts Applied to DFT Benchmarking, Molecules 2023, 28, 2449, https://doi.org/10.3390/molecules28062449 (experimental shifts only)"
+terms = "CC BY 4.0 (MDPI). The measured shifts and their assignments are transcribed into validation/data/nmr_delta50.toml with this citation; the suite downloads the supporting information at run time to check the transcription. The paper's computed values are not used."
+terms_source = "https://www.mdpi.com/1420-3049/28/6/2449"

@@ -62,9 +62,9 @@ DEFAULTS: dict[str, Default] = {
 # The settings the New job form lists as left at their defaults, in the order a researcher meets
 # them, with the tasks each applies to. The method is left out because the form shows it as its
 # own field. Every key of DEFAULTS is either here or in FORM_EXCLUDED (tests/unit/test_defaults.py).
-_ALL_TASKS = ("single-point", "opt", "freq", "opt-freq")
-_OPT_TASKS = ("opt", "opt-freq")
-_THERMO_TASKS = ("freq", "opt-freq")
+_ALL_TASKS = ("single-point", "opt", "freq", "opt-freq", "ts", "scan")
+_OPT_TASKS = ("opt", "opt-freq", "ts", "scan")
+_THERMO_TASKS = ("freq", "opt-freq", "ts")
 FORM_SETTINGS: dict[str, tuple[str, ...]] = {
     "basis": _ALL_TASKS, "grid_level": _ALL_TASKS, "scf_conv_tol": _ALL_TASKS,
     "scf_max_cycle": _ALL_TASKS, "optimizer": _OPT_TASKS, "opt_max_steps": _OPT_TASKS,
@@ -73,3 +73,25 @@ FORM_SETTINGS: dict[str, tuple[str, ...]] = {
     "ecp": _ALL_TASKS, "device": _ALL_TASKS,
 }
 FORM_EXCLUDED = frozenset({"method"})
+
+
+# The QM/MM defaults (docs/superpowers/specs/2026-12-08-qmmm-design.md, "Defaults"), all
+# provisional until the chemist collaborator reviews them and the size benchmark sets the limits.
+_QMMM_DESIGN = "QM/MM design of 2026-12-08, defaults table"
+QMMM_DEFAULTS: dict[str, Default] = {
+    "method": Default("wb97x-3c", "Müller et al., J. Chem. Phys. 2023, 158, 014103; runs on "
+                      f"the GPU in GPU4PySCF 1.9.2; {_QMMM_DESIGN}"),
+    "boundary_charges": Default("rcd", "Redistributed charge and dipole scheme, Lin and "
+                                "Truhlar, J. Phys. Chem. A 2005, 109, 3991; Sun and Ryde, J. "
+                                "Chem. Theory Comput. 2025, 21, 7711 found ComQum and ORCA "
+                                "agree to 1 kJ/mol with it"),
+    "movable_radius_angstrom": Default(5.0, "Workbench choice under the 6 Å of Sun and Ryde, "
+                                       "J. Chem. Theory Comput. 2025, 21, 7711; whole residues "
+                                       "and waters with an atom within the radius move"),
+    "max_quantum_atoms": Default(150, "Published active-site models use 50 to 150 quantum "
+                                 f"atoms; {_QMMM_DESIGN}; to be set by the size benchmark"),
+    "max_movable_atoms": Default(500, f"{_QMMM_DESIGN}; to be set by the size benchmark"),
+    "link_ratio": Default(0.714, "The ff14SB equilibrium lengths CT-HC 1.090 Å and CT-CT "
+                          "1.526 Å (1.090 / 1.526 = 0.714); Amber ff14SB, Maier et al., J. "
+                          "Chem. Theory Comput. 2015, 11, 3696"),
+}

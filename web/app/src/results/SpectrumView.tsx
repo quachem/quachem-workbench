@@ -2,6 +2,7 @@
 // from high to low, as in measured IR spectra. The predicted spectrum is drawn as sticks and a
 // broadened curve in the accent colour; measured peaks are dashed lines, and an imported measured
 // trace is a dashed curve scaled to the same height, both in the measured colour (workbench.css).
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useQuery } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -18,11 +19,12 @@ import { isStub } from "../chem/stub";
 import { downloadText } from "../ui/download";
 import type { IrAnnotations, JobOut, ResultOut } from "../api/types";
 import { useApi } from "../app/api-context";
-import { ScaleFactorChoice } from "./ScaleFactorChoice";
+import { ScaleFactorField } from "./ScaleFactorChoice";
 import { startingFactorFor } from "../chem/startingFactor";
 import { SpectrumHover } from "./SpectrumHover";
 import { niceTicks, niceTop, RangeControls, tickLabel, useMeasuredWidth, ZoomSurface, type Range } from "../ui/chart";
 import { saveText, useSavedIr } from "./useSavedIr";
+import { TableScroll } from "../ui/TableScroll";
 
 const H = 320;
 const PAD = { left: 64, right: 16, top: 12, bottom: 40 };
@@ -130,16 +132,18 @@ export function SpectrumView({ job, out, highlightModes = [] }: { job: JobOut; o
     <div className="spectrum">
       <div className="grid grid-cols-[repeat(auto-fit,minmax(340px,1fr))] gap-4">
         <div>
-          <Field label="Frequency scale factor" htmlFor={ids.factor}>
-            <Input id={ids.factor} inputMode="decimal" value={factorText} disabled={locked} onChange={(e) => chooseFactor(e.target.value)} /></Field>
-          <ScaleFactorChoice factor={factor} offers={offers} onChoose={(f) => chooseFactor(String(f))} />
-          <Hint>Calculated harmonic frequencies are usually a few percent higher than measured ones,
-            because real vibrations are anharmonic. A scale factor below 1 corrects for this (published
-            factors are typically 0.96 to 0.98); 1 shows the frequencies unscaled. You can type any factor.</Hint>
-          <Field label="Line width (FWHM, cm⁻¹)" htmlFor={ids.fwhm}>
-            <Input id={ids.fwhm} inputMode="decimal" value={fwhmText} disabled={locked} onChange={(e) => { changed.current = true; setFwhmText(e.target.value); }} /></Field>
-          <Hint>The width of each predicted band, so close bands stay apart. {DEFAULT_FWHM_CM1} cm⁻¹ is the
-            workbench&apos;s starting value (provisional).</Hint>
+          <ScaleFactorField id={ids.factor} text={factorText} disabled={locked} onText={(e) => chooseFactor(e.target.value)}
+            factor={factor} offers={offers} onChoose={(f) => chooseFactor(String(f))} />
+          <div className="my-2.5 flex flex-col gap-1.5">
+            <label htmlFor={ids.fwhm} className="text-[13px] font-medium text-foreground">Line width (FWHM, cm⁻¹)</label>
+            <div className="flex flex-wrap items-center gap-2">
+              <Input id={ids.fwhm} className="w-28" inputMode="decimal" value={fwhmText} disabled={locked}
+                onChange={(e) => { changed.current = true; setFwhmText(e.target.value); }} />
+              <Button type="button" size="sm" variant="outline" disabled={locked || fwhm === DEFAULT_FWHM_CM1}
+                onClick={() => { changed.current = true; setFwhmText(String(DEFAULT_FWHM_CM1)); }}>Reset to {DEFAULT_FWHM_CM1}</Button>
+            </div>
+            <Hint className="my-0">The width of each predicted band; {DEFAULT_FWHM_CM1} cm⁻¹ is a provisional default.</Hint>
+          </div>
           {!valid && <Marking as="p" tone="error" role="alert">The scale factor and line width must be
             positive numbers, and the range must run from a lower to a higher wavenumber.</Marking>}
         </div>
@@ -154,11 +158,9 @@ export function SpectrumView({ job, out, highlightModes = [] }: { job: JobOut; o
           {saved.readError && <Hint className="text-error" role="alert">The workbench could not read the IR data saved with
             the job: {saved.readError}</Hint>}
           <Fieldset legend="Measured spectrum file (JCAMP-DX, or two columns: wavenumber, value)">
-            <div className="my-1 flex flex-wrap items-center gap-4">
-              <label className="flex items-center gap-2"><input type="radio" name="trace-kind" checked={traceKind === "transmittance"} onChange={() => setTraceKind("transmittance")} /> Transmittance</label>
-              <label className="flex items-center gap-2"><input type="radio" name="trace-kind" checked={traceKind === "absorbance"} onChange={() => setTraceKind("absorbance")} /> Absorbance</label>
-            </div>
-            <input type="file" disabled={locked} accept=".jdx,.dx,.jcamp,.csv,.txt,.tsv,.dat" aria-label="Measured spectrum file" className="max-w-full text-[13px] text-text2 file:mr-3 file:h-8 file:cursor-pointer file:rounded-md file:border file:border-input file:bg-surface file:px-3 file:font-medium file:text-foreground hover:file:bg-head"
+            <SegmentedControl label="Measured quantity" name="trace-kind" size="sm" className="my-1" value={traceKind}
+              options={[{ value: "transmittance", label: "Transmittance" }, { value: "absorbance", label: "Absorbance" }]} onChange={setTraceKind} />
+            <input type="file" disabled={locked} accept=".jdx,.dx,.jcamp,.csv,.txt,.tsv,.dat" aria-label="Measured spectrum file" className="max-w-full text-[13px] text-text2"
               onChange={(e) => { const f = e.target.files?.[0]; if (f) void loadTrace(f); }} />
             {traceError && <Hint className="text-error" role="alert">{traceError}</Hint>}
             {trace && <Hint>Showing {trace.name}, scaled to the height of the plot.</Hint>}
@@ -229,20 +231,22 @@ export function SpectrumView({ job, out, highlightModes = [] }: { job: JobOut; o
           which a minimum would not have.</Marking>
       )}
       <h2>Modes</h2>
-      <table className="rows">
-        <thead><tr><th className="num">Mode</th><th className="num">Harmonic (cm⁻¹)</th><th className="num">Scaled (cm⁻¹)</th><th className="num">Intensity (km/mol)</th></tr></thead>
-        <tbody>
-          {modes.map((m) => {
-            const marked = highlightModes.includes(m.number);
-            return (
-            <tr key={m.number} ref={marked && m.number === highlightModes[0] ? highlighted : undefined}
-              data-highlighted={marked || undefined} className={marked ? "bg-error-bg font-semibold" : undefined}><td className="num">{m.number}</td>
-              <td className="num">{m.imaginary ? `${Math.abs(m.harmonic).toFixed(2)}i` : m.harmonic.toFixed(2)}</td>
-              <td className="num">{m.imaginary ? "" : m.scaled.toFixed(1)}</td><td className="num">{m.intensity.toFixed(1)}</td></tr>
-            );
-          })}
-        </tbody>
-      </table>
+      <TableScroll>
+        <table className="rows">
+          <thead><tr><th className="num">Mode</th><th className="num">Harmonic (cm⁻¹)</th><th className="num">Scaled (cm⁻¹)</th><th className="num">Intensity (km/mol)</th></tr></thead>
+          <tbody>
+            {modes.map((m) => {
+              const marked = highlightModes.includes(m.number);
+              return (
+              <tr key={m.number} ref={marked && m.number === highlightModes[0] ? highlighted : undefined}
+                data-highlighted={marked || undefined} className={marked ? "bg-error-bg font-semibold" : undefined}><td className="num">{m.number}</td>
+                <td className="num">{m.imaginary ? `${Math.abs(m.harmonic).toFixed(2)}i` : m.harmonic.toFixed(2)}</td>
+                <td className="num">{m.imaginary ? "" : m.scaled.toFixed(1)}</td><td className="num">{m.intensity.toFixed(1)}</td></tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </TableScroll>
       {matches.length > 0 && (
         <>
           <h2>Measured peaks and the predicted modes they pair with</h2>
@@ -251,16 +255,18 @@ export function SpectrumView({ job, out, highlightModes = [] }: { job: JobOut; o
             4000 cm⁻¹), within 60 cm⁻¹, as the job set&apos;s spectrum match does. A peak left unpaired names the nearest
             mode within 15 cm⁻¹, marked weak. The pairing helps you read the chart; you assign the bands yourself.
             These rules are provisional.</Hint>
-          <table className="rows">
-            <thead><tr><th className="num">Measured (cm⁻¹)</th><th>Intensity</th><th>Label</th><th className="num">Mode</th><th className="num">Predicted (cm⁻¹)</th><th className="num">Difference (cm⁻¹)</th></tr></thead>
-            <tbody>
-              {matches.map((m, i) => (
-                <tr key={i}><td className="num">{m.measured.wavenumber}</td><td>{m.measured.intensity ?? ""}</td><td>{m.measured.label}</td>
-                  <td className="num">{m.mode ? `${m.mode.number}${m.kind === "weak" ? " (weak)" : ""}` : NO_MODE_NEARBY}</td><td className="num">{m.mode ? m.mode.scaled.toFixed(1) : ""}</td>
-                  <td className="num">{m.difference === null ? "" : `${m.difference > 0 ? "+" : ""}${m.difference.toFixed(1)}`}</td></tr>
-              ))}
-            </tbody>
-          </table>
+          <TableScroll>
+            <table className="rows">
+              <thead><tr><th className="num">Measured (cm⁻¹)</th><th>Intensity</th><th>Label</th><th className="num">Mode</th><th className="num">Predicted (cm⁻¹)</th><th className="num">Difference (cm⁻¹)</th></tr></thead>
+              <tbody>
+                {matches.map((m, i) => (
+                  <tr key={i}><td className="num">{m.measured.wavenumber}</td><td>{m.measured.intensity ?? ""}</td><td>{m.measured.label}</td>
+                    <td className="num">{m.mode ? `${m.mode.number}${m.kind === "weak" ? " (weak)" : ""}` : NO_MODE_NEARBY}</td><td className="num">{m.mode ? m.mode.scaled.toFixed(1) : ""}</td>
+                    <td className="num">{m.difference === null ? "" : `${m.difference > 0 ? "+" : ""}${m.difference.toFixed(1)}`}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </TableScroll>
         </>
       )}
       <div className="mt-3 flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={!valid} onClick={() => downloadText(`${job.name}-frequencies.csv`,

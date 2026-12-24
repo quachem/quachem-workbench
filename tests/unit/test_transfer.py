@@ -1,4 +1,6 @@
 import io
+import shutil
+import subprocess
 import tarfile
 
 import pytest
@@ -35,6 +37,20 @@ def test_the_stage_in_archive_holds_the_files_and_the_empty_output_and_state_fol
     assert listed == [("output", tarfile.DIRTYPE, 0o755), ("qcw-state", tarfile.DIRTYPE, 0o755),
                       ("bundle.json", tarfile.REGTYPE, 0o644),
                       ("job.sh", tarfile.REGTYPE, 0o755)]
+
+
+def test_a_script_jobs_nested_files_extract_into_their_folders_with_tar(tmp_path):
+    files = {"bundle.json": (b"{}", 0o644), "script/run.py": (b"print(1)\n", 0o644),
+             "inputs/a.csv": (b"x\n", 0o644),
+             "structure/structure.xyz": (b"1\n\nH 0 0 0\n", 0o644)}
+    data = pack_stage_in(files)
+    tar = shutil.which("tar")
+    if tar is None:
+        pytest.skip("needs a tar command, as the remote host runs it")
+    subprocess.run([tar, "-xf", "-", "-C", "."], input=data, check=True, cwd=tmp_path)
+    assert ({p.relative_to(tmp_path).as_posix() for p in tmp_path.rglob("*") if p.is_file()},
+            (tmp_path / "script" / "run.py").read_bytes(), (tmp_path / "output").is_dir()) == (
+        set(files), b"print(1)\n", True)
 
 
 def test_stage_out_extracts_only_the_output_and_state_folders(tmp_path):

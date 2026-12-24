@@ -2,6 +2,7 @@
 // measured spectrum best (spec section 2, job 1, for a set). The curves use the job page's
 // broadening (chem/spectrum.ts), and the service scores the match (core/spectrum_match.py); the
 // score is provisional (docs/decisions.md, "Spectrum match score (provisional)").
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useMutation, useQueries } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
@@ -22,6 +23,7 @@ import { ErrorNote, Marking } from "../ui/Badges";
 import { downloadText } from "../ui/download";
 import { setSpectraCsv } from "../chem/export";
 import { niceTicks, niceTop, RangeControls, tickLabel, useMeasuredWidth, ZoomSurface, type Range } from "../ui/chart";
+import { TableScroll } from "../ui/TableScroll";
 
 const PAD = { left: 64, right: 16, top: 12, bottom: 40 };
 const FULL: Range = { from: 400, to: 4000 };
@@ -140,17 +142,11 @@ export function SetSpectra({ setId, results }: { setId: string; results: readonl
         <Field label="Line width (FWHM, cm⁻¹)" htmlFor={ids.fwhm}>
           <Input id={ids.fwhm} className="w-28" inputMode="decimal" value={fwhmText}
             onChange={(e) => { setFwhmText(e.target.value); match.reset(); }} /></Field>
-        <fieldset className="mb-1 flex items-center gap-4">
-          <legend className="sr-only">Layout</legend>
-          <label className="flex items-center gap-2"><input type="radio" name={ids.layout} checked={!stacked} onChange={() => setStacked(false)} /> Overlaid</label>
-          <label className="flex items-center gap-2"><input type="radio" name={ids.layout} checked={stacked} onChange={() => setStacked(true)} /> Stacked</label>
-        </fieldset>
+        <SegmentedControl label="Layout" name={ids.layout} size="sm" className="mb-1" value={stacked}
+          options={[{ value: false, label: "Overlaid" }, { value: true, label: "Stacked" }]} onChange={setStacked} />
         {!stacked && (
-          <fieldset className="mb-1 flex items-center gap-4">
-            <legend className="sr-only">Intensity scale</legend>
-            <label className="flex items-center gap-2"><input type="radio" name={ids.kind + "-scale"} checked={!relative} onChange={() => setRelative(false)} /> Intensity in km/mol</label>
-            <label className="flex items-center gap-2"><input type="radio" name={ids.kind + "-scale"} checked={relative} onChange={() => setRelative(true)} /> Each scaled to its strongest band</label>
-          </fieldset>
+          <SegmentedControl label="Intensity scale" name={ids.kind + "-scale"} size="sm" className="mb-1" value={relative}
+            options={[{ value: false, label: "Intensity in km/mol" }, { value: true, label: "Each scaled to its strongest band" }]} onChange={setRelative} />
         )}
       </div>
       {oneLevel && starts && common === null && (
@@ -248,11 +244,9 @@ export function SetSpectra({ setId, results }: { setId: string; results: readonl
         </div>
         <div>
           <Fieldset className="mt-2 mb-2" legend="Measured spectrum file (JCAMP-DX, or two columns: wavenumber, value)">
-            <div className="my-1 flex flex-wrap items-center gap-4">
-              <label className="flex items-center gap-2"><input type="radio" name={ids.kind} checked={traceKind === "transmittance"} onChange={() => setTraceKind("transmittance")} /> Transmittance</label>
-              <label className="flex items-center gap-2"><input type="radio" name={ids.kind} checked={traceKind === "absorbance"} onChange={() => setTraceKind("absorbance")} /> Absorbance</label>
-            </div>
-            <input type="file" accept=".jdx,.dx,.jcamp,.csv,.txt,.tsv,.dat" aria-label="Measured spectrum file for the set" className="max-w-full text-[13px] text-text2 file:mr-3 file:h-8 file:cursor-pointer file:rounded-md file:border file:border-input file:bg-surface file:px-3 file:font-medium file:text-foreground hover:file:bg-head"
+            <SegmentedControl label="Measured quantity" name={ids.kind} size="sm" className="my-1" value={traceKind}
+              options={[{ value: "transmittance", label: "Transmittance" }, { value: "absorbance", label: "Absorbance" }]} onChange={setTraceKind} />
+            <input type="file" accept=".jdx,.dx,.jcamp,.csv,.txt,.tsv,.dat" aria-label="Measured spectrum file for the set" className="max-w-full text-[13px] text-text2"
               onChange={(e) => { const f = e.target.files?.[0]; if (f) void loadTrace(f); }} />
             {traceError && <Hint className="text-error" role="alert">{traceError}</Hint>}
           </Fieldset>
@@ -264,19 +258,21 @@ export function SetSpectra({ setId, results }: { setId: string; results: readonl
       <ErrorNote error={match.error} />
       {match.data && match.variables && (
         <>
-          <table className="rows mt-3" aria-label="Match with the measured spectrum">
-            <caption className="py-1 text-left text-xs text-muted-foreground">Compared with {match.variables.label}, scale factor {match.variables.body.factor}, line width {match.variables.body.fwhm} cm⁻¹</caption>
-            <thead><tr><th className="num">Rank</th><th>Molecule</th><th className="num" title="Provisional until a chemist reviews how the workbench computes it.">Match score (0 to 1)</th></tr></thead>
-            <tbody>
-              {match.data.rows.map((r, i) => (
-                <tr key={r.job_id}>
-                  <td className="num">{r.score === null ? "" : i + 1}{r.job_id === match.data.best_job_id && <> <span className="ml-1 rounded-full bg-ok-bg px-2 py-0.5 font-sans text-xs text-ok">best match</span></>}</td>
-                  <td>{r.name}</td>
-                  <td className="num">{r.score === null ? r.reason : r.score.toFixed(2)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <TableScroll>
+            <table className="rows mt-3" aria-label="Match with the measured spectrum">
+              <caption className="py-1 text-left text-xs text-muted-foreground">Compared with {match.variables.label}, scale factor {match.variables.body.factor}, line width {match.variables.body.fwhm} cm⁻¹</caption>
+              <thead><tr><th className="num">Rank</th><th>Molecule</th><th className="num" title="Provisional until a chemist reviews how the workbench computes it.">Match score (0 to 1)</th></tr></thead>
+              <tbody>
+                {match.data.rows.map((r, i) => (
+                  <tr key={r.job_id}>
+                    <td className="num">{r.score === null ? "" : i + 1}{r.job_id === match.data.best_job_id && <> <span className="ml-1 rounded-full bg-ok-bg px-2 py-0.5 font-sans text-xs text-ok">best match</span></>}</td>
+                    <td>{r.name}</td>
+                    <td className="num">{r.score === null ? r.reason : r.score.toFixed(2)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableScroll>
           {match.data.best_note && <p className="my-2">{match.data.best_note}</p>}
           <Hint>{match.data.explanation}</Hint>
           <Hint>{match.data.note}</Hint>

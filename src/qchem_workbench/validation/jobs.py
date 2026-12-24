@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Literal
 
 from .. import __version__
-from ..core.bundle import OUTPUT_DIR, RESULT_FILE
+from ..core.bundle import OUTPUT_DIR, RESULT_FILE, engine_key
 from ..core.molecule import Molecule
 from ..core.result import Result, read_result
 
@@ -75,8 +75,10 @@ class JobSpec:
     label: str
     molecule: Molecule | str
     calculation: tuple[tuple[str, object], ...]  # sorted (key, value) pairs of [calculation]
-    # Sorted (key, value) pairs of [calculation.uv_vis], or None for a job without a UV-Vis step.
+    # Sorted (key, value) pairs of [calculation.uv_vis] and of [calculation.nmr], each None for a
+    # job without that step.
     uv_vis: tuple[tuple[str, object], ...] | None = None
+    nmr: tuple[tuple[str, object], ...] | None = None
 
     @property
     def device(self) -> str | None:
@@ -86,16 +88,18 @@ class JobSpec:
 
     @staticmethod
     def make(tier: str, label: str, molecule: Molecule | str, uv_vis: dict | None = None,
-             **calculation) -> "JobSpec":
+             nmr: dict | None = None, **calculation) -> "JobSpec":
         return JobSpec(tier, label, molecule, tuple(sorted(calculation.items())),
-                       None if uv_vis is None else tuple(sorted(uv_vis.items())))
+                       None if uv_vis is None else tuple(sorted(uv_vis.items())),
+                       None if nmr is None else tuple(sorted(nmr.items())))
 
     def input_toml(self) -> str:
         lines = ["# Written by the qchem-workbench validation suite.", "[calculation]"]
         lines += [f"{key} = {_toml_value(value, key)}" for key, value in self.calculation]
-        if self.uv_vis is not None:
-            lines += ["", "[calculation.uv_vis]"]
-            lines += [f"{key} = {_toml_value(value, key)}" for key, value in self.uv_vis]
+        for step, settings in (("uv_vis", self.uv_vis), ("nmr", self.nmr)):
+            if settings is not None:
+                lines += ["", f"[calculation.{step}]"]
+                lines += [f"{key} = {_toml_value(value, key)}" for key, value in settings]
         lines += ["", "[[molecule]]", f"name = {_toml_value(self.label)}"]
         if isinstance(self.molecule, str):
             lines.append(f"smiles = {_toml_value(self.molecule)}")
@@ -132,6 +136,10 @@ def job_problems(outcomes: dict[str, JobOutcome], *, check_device: bool = True) 
     for name, outcome in outcomes.items():
         result = outcome.result
         if outcome.status != "completed" or result is None:
+            if result is None and (outcome.failure or {}).get("reason") == "not_run":
+                # A job planned by validation/batch.py that has no outcome yet.
+                problems.append(f"the {name} job has not run yet")
+                continue
             failure = outcome.failure
             if failure is None and result is not None and result.failure is not None:
                 failure = {"reason": result.failure.reason, "message": result.failure.message}
@@ -436,9 +444,10 @@ class QcwRunner:
                 recorded = record["task"] if key == "task" else settings[key]["value"]
                 if recorded != value:
                     return False
-            for key, value in spec.uv_vis or ():
-                if record["uv_vis"][key]["value"] != value:
-                    return False
+            for step, given in (("uv_vis", spec.uv_vis), ("nmr", spec.nmr)):
+                for key, value in given or ():
+                    if record[step][key]["value"] != value:
+                        return False
         except (OSError, ValueError, KeyError, TypeError):
             return False
         return True
@@ -524,7 +533,7 @@ class QcwRunner:
     def _check_image(self, spec: JobSpec, result: Result) -> None:
         """The job's provenance must name the pinned image; a job that ran on another image
         (a moved tag, a service with another setting) must not enter the results."""
-        used = result.provenance.image.digest
+        used = engine_key(result.provenance)
         if used != self.image_digest:
             raise JobRunError(f"the job for {spec.label} ran on the engine image {used}, not "
                               f"the pinned image {self.image_digest}")

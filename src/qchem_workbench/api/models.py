@@ -6,7 +6,10 @@ The settings models are defined in service/settings.py, and the job, scheduler a
 in jobs/; this module imports them, so the contract always describes the types the service uses.
 """
 
+import base64
+import binascii
 import functools
+import math
 import re
 from collections.abc import Mapping, Sequence
 from datetime import datetime
@@ -16,8 +19,10 @@ from typing import Annotated, Any, Literal
 from pydantic import (
     AfterValidator,
     BaseModel,
+    BeforeValidator,
     ConfigDict,
     Field,
+    PlainSerializer,
     RootModel,
     SecretStr,
     WithJsonSchema,
@@ -27,9 +32,11 @@ from pydantic import (
 from ..core.bundle import OUTPUT_DIR, RESULT_FILE
 from ..core.calculation import Device, Task
 from ..core.citations import Citation
+from ..core.gpu_memory import MAX_LIMIT_GB, MIN_LIMIT_GB
 from ..core.ids import ID_PATTERN
 from ..core.isomers import IsomerGroup
 from ..core.methods import method_display
+from ..core.prepare_result import PreparationResult
 from ..core.progress import (
     TRAIL_ENERGIES,
     OptimisationThresholds,
@@ -39,14 +46,22 @@ from ..core.progress import (
     planned_stages,
     summary,
 )
-from ..core.result import Failure, FailureReason, Result, Thermochemistry, read_result
+from ..core.protein import ProteinSystem
+from ..core.qmmm import QmmmSetup
+from ..core.qmmm_compare import QmmmComparison
+from ..core.qmmm_result import QmmmResult
+from ..core.result import Failure, FailureReason, Result, Thermochemistry
+from ..core.script import FILE_NAME, INPUTS_MAX_BYTES, INPUTS_MAX_FILES, ScriptInput, ScriptJob
+from ..core.script_result import TRUST_LABEL, ScriptFailureReason, ScriptResult, read_job_result
 from ..core.spectrum import DEFAULT_FWHM_EV
 from ..core.spectrum_files import uv_vis_description
+from ..core.validation_status import UnvalidatedCapability
 from ..jobs.approval import ApprovalLimits as ApprovalLimits  # re-exported for the contract tests
 from ..jobs.manager import Confirmation, JobView
 from ..jobs.model import Approval, JobFailure, JobState, LateStart, Outcome, Route, StateEntry
 from ..jobs.scheduler import HoldCode
 from ..jobs.targets import LOCAL_IMAGE_PATTERN, RemoteConfig, TargetConfig
+from ..service.policy import AgentApprovalState, ScriptJobsState
 from ..service.settings import NotificationSettings
 from ..service.settings import Settings as Settings  # re-exported for the contract tests
 from ..storage.annotations import (
@@ -122,13 +137,58 @@ XyzFiles = Annotated[dict[RelativeFilePath, FileText], WithJsonSchema({
                    "xyz_file gives, such as geoms/water.xyz: names of at most 255 characters "
                    "joined by '/', without '.' or '..', an empty part, a leading '/', a drive "
                    "letter, a ':' or a backslash."})]
+# A script job's script and input files in a request body: at most 21 (the script and 20
+# inputs), each keyed by its plain file name and sent as base64 text, which the service decodes
+# once when it reads the body. The longest value is the base64 text of the 10 MiB of inputs.
+MAX_SCRIPT_FILES = INPUTS_MAX_FILES + 1
+MAX_BASE64_CHARS = 4 * math.ceil(INPUTS_MAX_BYTES / 3)
+
+
+def _decode_base64(value: Any) -> Any:
+    """A base64 text decoded to its bytes. Anything that is not base64 is refused, whitespace
+    and missing padding included, so each value has exactly one reading."""
+    if not isinstance(value, str):
+        return value  # pydantic's bytes check then refuses it
+    if len(value) > MAX_BASE64_CHARS:
+        raise ValueError(f"a script file is at most {MAX_BASE64_CHARS} characters of base64 "
+                         "text")
+    try:
+        return base64.b64decode(value.encode("ascii"), validate=True)
+    except (UnicodeEncodeError, binascii.Error) as exc:
+        raise ValueError(f"a script file must be sent as base64 text ({exc})") from None
+
+
+def _script_file_name(name: str) -> str:
+    if FILE_NAME.fullmatch(name) is None:
+        raise ValueError(f"{name!r} is not a script or input file name; a name is 1 to 100 "
+                         "letters, digits, '.', '_' or '-', starting with a letter or digit, "
+                         "without a folder")
+    return name
+
+
+Base64File = Annotated[bytes, BeforeValidator(_decode_base64),
+                       PlainSerializer(lambda data: base64.b64encode(data).decode("ascii"),
+                                       return_type=str, when_used="json")]
+ScriptFileName = Annotated[str, AfterValidator(_script_file_name)]
+ScriptFiles = Annotated[dict[ScriptFileName, Base64File], WithJsonSchema({
+    "type": "object", "maxProperties": MAX_SCRIPT_FILES,
+    "propertyNames": {"type": "string", "pattern": FILE_NAME.pattern},
+    "additionalProperties": {"type": "string", "contentEncoding": "base64",
+                             "maxLength": MAX_BASE64_CHARS},
+    "description": "A script job's script and input files, each keyed by the file name the "
+                   "[script] table gives (file and inputs) and sent as base64 text: at most "
+                   "21 files, the script up to 256 KiB and the inputs up to 10 MiB together. "
+                   "Names are 1 to 100 letters, digits, '.', '_' or '-', starting with a "
+                   "letter or digit."})]
 # Job and job-set IDs in a request body follow the same rule as IDs in a path (core/ids.py).
 Id = Annotated[str, Field(min_length=1, max_length=MAX_ID_CHARS, pattern=ID_PATTERN)]
 Priority = Annotated[int, Field(ge=-MAX_PRIORITY, le=MAX_PRIORITY)]
 
 
 ErrorReason = Literal["not_ready", "settings_unusable", "keyring_unavailable",
-                      "engine_unavailable", "storage_full", "editor_sessions_full"]
+                      "engine_unavailable", "storage_full", "editor_sessions_full",
+                      "agent_script_approval_forced_by_policy", "script_jobs_off",
+                      "script_jobs_off_by_policy"]
 
 
 class ErrorOut(BaseModel):
@@ -136,7 +196,8 @@ class ErrorOut(BaseModel):
     found, 409 not possible in the current state, 413 body too large, 422 invalid input or
     setting, 500 the service failed (the message names a stored file at fault), 503 service not
     ready, settings unusable or engine unavailable, 507 storage full. A 503 or 507 also carries
-    reason, so a client can tell its causes apart without reading the message."""
+    reason, so a client can tell its causes apart without reading the message, and so does a
+    409 that a setting or the administrator's policy file causes."""
 
     detail: str
     reason: ErrorReason | None = Field(default=None, description=(
@@ -144,7 +205,12 @@ class ErrorOut(BaseModel):
         "(settings.json cannot be used), keyring_unavailable (the system keyring cannot store "
         "or read the SMTP password), engine_unavailable (a target's engine cannot be reached), "
         "storage_full (a disk is full), editor_sessions_full (every editor session slot holds a "
-        "session used in the last 30 minutes). Absent on other errors."))
+        "session used in the last 30 minutes). Why a 409 happened: "
+        "agent_script_approval_forced_by_policy (the administrator's policy file requires the "
+        "approval of scripts that agents submit), script_jobs_off (a script job was submitted "
+        "while script jobs are switched off in Settings or by the policy file), "
+        "script_jobs_off_by_policy (the policy file switches script jobs off, so they cannot be "
+        "switched on). Absent on other errors."))
 
 
 # ---------------------------------------------------------------------------------------------
@@ -165,7 +231,11 @@ class ProgressOut(BaseModel):
         "without a step, its first SCF and gradient are under way. final_scf: the SCF on the "
         "optimised structure. hessian: the Hessian of a frequency calculation. ir_intensities: "
         "the dipole derivatives that give the IR intensities. excited_states: the UV-Vis "
-        "step's SCF and excited states."))
+        "step's SCF and excited states. script: a script job's script is running. ts_hessian: "
+        "the Hessian at a transition-state guess. ts_search: the transition-state search, with "
+        "steps like an optimisation. irc: the reaction path from the saddle point in both "
+        "directions. irc_ends: the optimisations of the path's two ends. scan: a relaxed "
+        "scan."))
     step: int | None = Field(description=(
         "The optimisation step reached, counting each energy and gradient evaluation from 1 for "
         "the starting structure; null outside the optimisation."))
@@ -179,6 +249,9 @@ class ProgressOut(BaseModel):
         "The root mean square of the per-atom gradient norms."))
     thresholds: OptimisationThresholds | None = Field(description=(
         "The optimiser's convergence thresholds; null outside the optimisation."))
+    message: str | None = Field(default=None, description=(
+        "The latest message a script job's script sent through qcw_script.progress (at most "
+        "one every five seconds, cut to 200 characters); null for a preset job."))
     at: datetime = Field(description="When the engine reported this progress (UTC).")
     summary: str = Field(description=(
         "The progress as one plain line, for example 'optimisation step 12: energy "
@@ -190,7 +263,8 @@ class ProgressOut(BaseModel):
     stage_count: int = Field(description=(
         "How many stages the job runs: 1 for a single point, 2 for an optimisation, 3 for a "
         "frequency calculation and 4 for an optimisation then frequencies, and 1 more when "
-        "the job has a UV-Vis step, whose excited_states stage runs last."))
+        "the job has a UV-Vis step, whose excited_states stage runs last. A script job has "
+        "1 stage, script."))
     stage_started_at: datetime = Field(description=(
         "When the engine reported the start of this stage, on the service's clock (UTC). The "
         "engine's own record times are moved onto that clock when the service reads them, so "
@@ -211,10 +285,10 @@ class ProgressOut(BaseModel):
 
 def progress_out(record: ProgressRecord, trail: ProgressTrail, task: str,
                  history: Sequence[StateEntry], measured_at: datetime,
-                 uv_vis: bool = False) -> ProgressOut:
+                 uv_vis: bool = False, nmr: bool = False) -> ProgressOut:
     """The latest progress of a running job, with its place among the job's stages, from the
-    trail the job manager keeps; uv_vis: the job has a UV-Vis step."""
-    stages = planned_stages(task, uv_vis)
+    trail the job manager keeps; uv_vis and nmr: the job has a UV-Vis or an NMR step."""
+    stages = planned_stages(task, uv_vis, nmr)
     started = [h.at for h in history if h.state == JobState.RUNNING]
     return ProgressOut(**record.model_dump(exclude={"schema_version"}), summary=summary(record),
                        stage_index=(stages.index(record.stage) + 1 if record.stage in stages
@@ -228,9 +302,27 @@ def progress_out(record: ProgressRecord, trail: ProgressTrail, task: str,
 def view_progress(view: JobView) -> ProgressOut | None:
     if view.progress is None or view.trail is None or view.viewed_at is None:
         return None
-    return progress_out(view.progress, view.trail, view.spec.calculation.task,
-                        view.status.history, view.viewed_at,
-                        uv_vis=view.spec.calculation.uv_vis is not None)
+    calc = view.spec.calculation
+    if calc is None:  # a script job
+        return progress_out(view.progress, view.trail, "script", view.status.history,
+                            view.viewed_at)
+    return progress_out(view.progress, view.trail, calc.task, view.status.history,
+                        view.viewed_at, uv_vis=calc.uv_vis is not None,
+                        nmr=calc.nmr is not None)
+
+
+JobKind = Literal["calculation", "script", "qmmm", "prepare-protein"]
+
+
+class ScriptSummaryOut(BaseModel):
+    """The script of a script job: its name, hash, device, input files and time limit."""
+
+    name: str = Field(description="The script's file name, ending in .py.")
+    sha256: str = Field(description="The SHA-256 of the script's text as UTF-8.")
+    device: Literal["cpu", "gpu"]
+    inputs: list[str] = Field(description="The names of the script's input files, in order.")
+    time_limit_minutes: int = Field(description=(
+        "The time after which the workbench stops the script."))
 
 
 class JobOut(BaseModel):
@@ -241,10 +333,18 @@ class JobOut(BaseModel):
     set_name: str | None = Field(description=(
         "The name of the job's set; null for a job outside a set."))
     name: str
+    kind: JobKind = Field(description=(
+        "calculation: a calculation the workbench sets up (task, method and basis). script: "
+        "the researcher's own PySCF script (script), whose task, method, basis and "
+        "method_display are null. qmmm: a QM/MM calculation on a protein system, whose task, "
+        "method and basis are its quantum region's and which has no molecule. prepare-protein: a "
+        "protein preparation, whose task, method and basis are null."))
+    script: ScriptSummaryOut | None = Field(description=(
+        "The script of a script job; null for a calculation."))
     target: str
-    task: Task
-    method: str
-    basis: str
+    task: Task | None
+    method: str | None
+    basis: str | None
     route: Route
     actor: str | None
     created_at: datetime
@@ -254,9 +354,9 @@ class JobOut(BaseModel):
     priority: int
     position: float
     not_before: datetime | None
-    method_display: str = Field(description=(
+    method_display: str | None = Field(description=(
         "The method and basis set as researchers write them: r2SCAN-3c for a composite method, "
-        "B3LYP-D3(BJ)/def2-TZVP otherwise."))
+        "B3LYP-D3(BJ)/def2-TZVP otherwise. Null for a script job."))
     uv_vis_display: str | None = Field(description=(
         "A short description of the job's UV-Vis step, such as \"UV-Vis, 10 singlet states, "
         "CAM-B3LYP/def2-TZVP, in ethanol (IEF-PCM)\": the number and spin of the states, the "
@@ -272,6 +372,11 @@ class JobOut(BaseModel):
     submission_reasons: list[str] = Field(description=(
         "Why the job's submission waits as a whole, such as how many jobs it holds; the same on "
         "every job of the submission."))
+    approval_skipped: Literal["agent_script_approval_off"] | None = Field(
+        default=None, description=(
+            "agent_script_approval_off: the job is a script that a request with an actor label "
+            "submitted, and it started without approval because the researcher had turned the "
+            "approval of agent scripts off. Null otherwise."))
     cancel_requested: bool
     depends_on: list[str]
     depends_on_names: list[str] = Field(description=(
@@ -311,16 +416,23 @@ class JobOut(BaseModel):
         "normal optimised structure."))
     imaginary_count: int | None = Field(description=(
         "How many imaginary frequencies the result has; null when is_minimum is null."))
-    outcome_reason: FailureReason | None = Field(default=None, description=(
+    outcome_reason: FailureReason | ScriptFailureReason | None = Field(default=None, description=(
         "For a finished job whose outcome is \"failed\": the reason in the result's own "
         "failure, for example gpu_unavailable when CUDA refused the GPU before the calculation "
-        "started. Null otherwise, and when the result cannot be read."))
+        "started, or script_exited_with_error for a script job. Null otherwise, and when the "
+        "result cannot be read."))
     progress: ProgressOut | None = Field(description=(
         "The latest progress of a submitted or running job, as the service last read it. Null "
         "before the job reports any, after it has ended (its result says how it ended), and "
         "after a service start until the first status check reads it. While the job's target "
         "cannot be reached the last known progress stays, with the job's last_confirmed_at. "
         "Each new reading is also sent as a \"progress\" event on GET /events."))
+    unvalidated: list[UnvalidatedCapability] = Field(description=(
+        "The capabilities the job uses that the validation suite has not yet shown correct, "
+        "each with the note the job carries, such as \"UV-Vis spectra are unvalidated. Please "
+        "check your work.\" The list is recorded when the job is submitted; "
+        "docs/validation-status.md lists every capability. The result's summary repeats the "
+        "notes among its warnings."))
 
 
 @functools.lru_cache(maxsize=4096)
@@ -329,9 +441,10 @@ def _minimum_from_file(path: str, result_id: str) -> tuple[bool | None, int | No
     finished event, read from its result once. A result is never changed after it is written,
     so the result ID is a safe cache key."""
     try:
-        vib = read_result(Path(path)).vibrations
+        result = read_job_result(Path(path))
     except Exception:  # an unreadable result: the job's result route reports the problem
         return None, None
+    vib = result.vibrations if isinstance(result, Result) else None  # a script makes no claim
     return (vib.is_minimum, vib.imaginary_count) if vib else (None, None)
 
 
@@ -340,7 +453,7 @@ def _failure_reason_from_file(path: str, result_id: str) -> str | None:
     """The failure reason of a failed result, read once; result_id is the cache key, as in
     _minimum_from_file."""
     try:
-        failure = read_result(Path(path)).failure
+        failure = read_job_result(Path(path)).failure
     except Exception:  # an unreadable result: the job's result route reports the problem
         return None
     return failure.reason if failure else None
@@ -362,6 +475,12 @@ def _minimum(status, result_file: Path) -> tuple[bool | None, int | None]:
     if not result_file.is_file():
         return None, None
     return _minimum_from_file(str(result_file), status.result_id or "")
+
+
+def script_summary(script: ScriptJob) -> ScriptSummaryOut:
+    return ScriptSummaryOut(name=script.name, sha256=script.sha256, device=script.device,
+                            inputs=[i.name for i in script.inputs],
+                            time_limit_minutes=script.time_limit_minutes.value)
 
 
 def job_out(view: JobView, storage: FolderStorage,
@@ -392,22 +511,34 @@ def job_out(view: JobView, storage: FolderStorage,
     if spec.set_id is not None:
         set_name = (set_names[spec.set_id] if set_names is not None and spec.set_id in set_names
                     else storage.job_set(spec.set_id).name)
-    calc = spec.calculation
+    calc, script = spec.calculation, spec.script
     result_file = bundle / OUTPUT_DIR / RESULT_FILE
     is_minimum, imaginary_count = _minimum(status, result_file)
+    if calc is not None:
+        method, basis = calc.value("method"), calc.value("basis")
+        calculation = {"task": calc.task, "method": method, "basis": basis,
+                       "method_display": method_display(method, basis),
+                       "uv_vis_display": (uv_vis_description(calc.uv_vis)
+                                          if calc.uv_vis is not None else None)}
+        provisional = (spec.qmmm.resolved(calc).provisional_defaults()
+                       if spec.qmmm is not None else calc.provisional_defaults())
+    else:
+        calculation = {"task": None, "method": None, "basis": None, "method_display": None,
+                       "uv_vis_display": None}
+        provisional = (["time_limit_minutes"] if script is not None
+                       and script.time_limit_minutes.provisional else [])
     return JobOut(
         job_id=spec.job_id, project_id=spec.project_id, project_name=project_name,
-        set_id=spec.set_id, set_name=set_name, name=spec.name,
-        target=spec.target, task=calc.task, method=calc.value("method"),
-        basis=calc.value("basis"),
-        method_display=method_display(calc.value("method"), calc.value("basis")),
-        uv_vis_display=uv_vis_description(calc.uv_vis) if calc.uv_vis is not None else None,
+        set_id=spec.set_id, set_name=set_name, name=spec.name, kind=spec.kind,
+        script=script_summary(script) if script is not None else None,
+        target=spec.target, **calculation,
         route=spec.route, actor=spec.actor,
         created_at=spec.created_at, state=status.state, outcome=status.outcome,
         failure=status.failure, priority=status.priority, position=status.position,
         not_before=status.not_before, approval=status.approval,
         approval_reasons=list(spec.approval_reasons), submission_id=spec.submission_id,
-        submission_reasons=list(spec.submission_reasons), cancel_requested=status.cancel_requested,
+        submission_reasons=list(spec.submission_reasons),
+        approval_skipped=spec.approval_skipped, cancel_requested=status.cancel_requested,
         depends_on=list(spec.depends_on), depends_on_names=[job_names[d] for d in spec.depends_on],
         rerun_of=spec.rerun_of,
         holds=[HoldOut(code=h.code, message=h.message) for h in view.holds],
@@ -415,12 +546,13 @@ def job_out(view: JobView, storage: FolderStorage,
         confirmed_current=view.confirmed_current, confirmation=view.confirmation,
         last_confirmed_at=view.last_confirmed_at,
         unconfirmed_reason=view.unconfirmed_reason, begin_at=status.begin_at,
-        provisional_defaults=calc.provisional_defaults(), bundle_dir=str(bundle),
+        provisional_defaults=provisional, bundle_dir=str(bundle),
         remote_folder=status.remote_folder,
         result_available=result_file.is_file(), is_minimum=is_minimum,
         imaginary_count=imaginary_count,
         outcome_reason=_outcome_reason(status, result_file),
         progress=view_progress(view),
+        unvalidated=list(spec.unvalidated_notes()),
     )
 
 
@@ -501,6 +633,7 @@ class SubmissionIn(BaseModel):
     after: list[Id] = Field(default_factory=list, max_length=MAX_DEPENDENCIES)
     priority: Priority = 0
     set_name: str | None = Field(default=None, min_length=1, max_length=MAX_NAME_CHARS)
+    script_files: ScriptFiles = Field(default_factory=dict, max_length=MAX_SCRIPT_FILES)
 
 
 class SubmissionOut(BaseModel):
@@ -528,6 +661,12 @@ class SetOut(BaseModel):
     created_at: datetime
     route: Route
     actor: str | None
+    kind: JobKind = Field(description=(
+        "script when the set's jobs run a script, which has no energy comparison; calculation "
+        "otherwise."))
+    set_kind: Literal["plain", "nmr", "reaction"] = Field(default="plain", description=(
+        "nmr for an NMR set of candidates and conformers, reaction for a reaction set whose "
+        "barrier table GET /sets/{set_id}/reaction serves, plain otherwise."))
     jobs: list[JobOut]
 
 
@@ -572,6 +711,9 @@ class SetSummaryOut(BaseModel):
     created_at: datetime
     route: Route
     actor: str | None
+    kind: JobKind = Field(description=(
+        "script when the set's jobs run a script, which has no energy comparison; calculation "
+        "otherwise."))
     job_count: int = Field(description="How many jobs the set holds, matching or not.")
     state_counts: StateCounts = Field(description=(
         "How many of the set's jobs are in each state, counted over every job of the set."))
@@ -582,7 +724,7 @@ class SetSummaryOut(BaseModel):
         "The targets of the set's jobs, every job counted, in the order of submission."))
     calculations: list[SetCalculation] = Field(description=(
         "The different calculations of the set's jobs, every job counted, in the order of "
-        "submission."))
+        "submission; empty for a set of script jobs."))
     members: list[JobOut] | None = Field(description=(
         "With a state filter or a search: the set's jobs that match, in the order of their "
         "submission. Null without either, so the listing stays small; GET /sets/{set_id} "
@@ -631,15 +773,146 @@ class ResultSummary(BaseModel):
     stand_in: bool = Field(description="True when the stub engine wrote the result: its values "
                                        "are stand-ins and no calculation was run.")
     ground_state_kept: bool = Field(description=(
-        "True for a failed result whose ground-state task finished and whose UV-Vis step then "
-        "failed: it keeps the structure, energies, dipole, orbitals, frequencies and "
+        "True for a failed result whose ground-state task finished and whose UV-Vis or NMR "
+        "step then failed: it keeps the structure, energies, dipole, orbitals, frequencies and "
         "thermochemistry, and the failure names the step."))
+    failed_step: Literal["UV-Vis", "NMR"] | None = Field(default=None, description=(
+        "The step that failed when ground_state_kept is true; null otherwise."))
 
 
 class ResultOut(BaseModel):
+    """A preset calculation's result with its summary."""
+
+    kind: Literal["calculation"] = "calculation"
     job_id: str
     summary: ResultSummary
+    script_refusal: str | None = Field(description=(
+        "Why the workbench cannot save this job as a PySCF script (GET /jobs/{job_id}/script), "
+        "or null when it can."))
     result: Result
+
+
+class ScriptResultOut(BaseModel):
+    """A script job's result: how the script ended, the energies, structures and values it
+    reported, the files it wrote and the provenance of the run. The workbench makes no claim
+    about a script's method or its results, so every place that shows one carries
+    trust_label."""
+
+    kind: Literal["script"] = "script"
+    job_id: str
+    trust_label: Literal["Computed by your script"] = TRUST_LABEL
+    unvalidated_notes: list[str] = Field(description=(
+        "The notes of the job's unvalidated capabilities, such as \"Your own scripts are "
+        "unvalidated. Please check your work.\" (docs/validation-status.md)."))
+    stand_in: bool = Field(description=(
+        "True when the demonstration target's stub engine wrote the result: no script was "
+        "run, and its energy, structure and file are stand-ins."))
+    result: ScriptResult
+
+
+class QmmmResultOut(BaseModel):
+    """A QM/MM job's result: the energy and its parts, the quantum region's orbitals, the
+    optimisation, the boundary, the partition hash and the provenance."""
+
+    kind: Literal["qmmm"] = "qmmm"
+    job_id: str
+    unvalidated_notes: list[str] = Field(description=(
+        "The notes of the job's unvalidated capabilities, such as \"QM/MM is unvalidated. "
+        "Please check your work.\" (docs/validation-status.md)."))
+    result: QmmmResult
+
+
+class QmmmCheckIn(BaseModel):
+    """A protein system and a QM/MM setup on it, as the 3D editor holds them while the
+    researcher selects the quantum region."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    system: ProteinSystem
+    setup: QmmmSetup
+    movable_radius_angstrom: float | None = Field(default=None, ge=0, le=20, description=(
+        "The movable radius of the job; null takes the QM/MM default."))
+
+
+class QmmmCheckOut(BaseModel):
+    problems: list[str] = Field(description=(
+        "Every reason a QM/MM job would refuse the setup, in plain words; empty when it can "
+        "run."))
+    metal_note: str | None = Field(description=(
+        "\"Metals are unvalidated. Please check your work.\" when the quantum region holds a "
+        "metal; null otherwise."))
+    open_shell_note: str | None = Field(default=None, description=(
+        "A warning when the quantum region holds a transition metal of groups 3 to 11 in a "
+        "high-spin state (multiplicity above 2), which the engine's own test could not "
+        "converge for iron(II); null otherwise. The job still runs."))
+    boundary_bonds: list[tuple[int, int]] = Field(description=(
+        "Each cut bond as (quantum atom, classical atom), by atom index."))
+    movable_atoms: list[int] = Field(description="The atoms an optimisation would move.")
+
+
+class PreparationResultOut(BaseModel):
+    """A protein preparation's result: the pKa values and states, the chain breaks, the removed
+    heterogens and the warnings. GET /jobs/{job_id}/system serves the prepared system."""
+
+    kind: Literal["prepare-protein"] = "prepare-protein"
+    job_id: str
+    unvalidated_notes: list[str]
+    result: PreparationResult
+
+
+AnyResultOut = Annotated[ResultOut | ScriptResultOut | QmmmResultOut | PreparationResultOut,
+                         Field(discriminator="kind")]
+
+
+class OutputFileOut(BaseModel):
+    """A file a script job wrote, by its path relative to output/files, or its log,
+    script.log."""
+
+    path: str
+    bytes: int
+    sha256: str
+
+
+class ScriptFilesOut(BaseModel):
+    job_id: str
+    trust_label: Literal["Computed by your script"] = TRUST_LABEL
+    unvalidated_notes: list[str] = Field(description=(
+        "The notes of the job's unvalidated capabilities, as on GET /jobs/{job_id}/result."))
+    files: list[OutputFileOut] = Field(description=(
+        "The files the script wrote, as its result lists them, then script.log, the script's "
+        "output, when the job folder holds it. GET /jobs/{job_id}/files/{path} downloads "
+        "each."))
+
+
+class ScriptTemplateOut(BaseModel):
+    """A starter template for a script job, made from a preset (script_templates/)."""
+
+    id: str
+    title: str
+    description: str
+    file_name: str = Field(description="The name the template is saved under, such as "
+                                       "single_point.py.")
+    text: str
+    needs_structure: bool = Field(description="True when the script reads the job's structure, "
+                                              "so the job needs a molecule.")
+    device: Literal["cpu", "gpu"]
+
+
+class ScriptOut(BaseModel):
+    """A job's script: a script job's own, with its input files by size and SHA-256, or the
+    PySCF script the workbench writes for a finished calculation."""
+
+    job_id: str
+    origin: Literal["submitted", "generated"] = Field(description=(
+        "submitted: the script the job runs. generated: the plain PySCF script that runs the "
+        "same calculation as this job, written from the job's result."))
+    name: str
+    text: str
+    sha256: str
+    device: Literal["cpu", "gpu"]
+    time_limit_minutes: int = Field(description=(
+        "The job's time limit; for a generated script, the default of a new script job."))
+    inputs: list[ScriptInput]
 
 
 class PriorityIn(BaseModel):
@@ -722,6 +995,12 @@ class RemoteFactsOut(BaseModel):
     cpus: int
     tools: list[str]
     gpus: list[str]
+    arch: str | None = Field(default=None, description=(
+        "The login host's architecture as uname -m reports it (x86_64, aarch64); null before "
+        "the probe reports it."))
+    registry_reachable: bool | None = Field(default=None, description=(
+        "Whether GHCR (ghcr.io) answered from the login host; null when the host has no curl. "
+        "The login host's answer says nothing about the compute nodes."))
 
 
 class AutomationCheckOut(BaseModel):
@@ -780,6 +1059,72 @@ class ImageStateOut(BaseModel):
     updated_at: datetime | None
     build_job: str | None = Field(description="The Slurm job ID of a build on a cluster, from "
                                               "its submission on; None on a workstation")
+    variant: str | None = Field(default=None, description=(
+        "The engine image variant the target's image_variant setting chooses (cpu, gpu, "
+        "cpu-full, gpu-full); null for auto before the probe has reported the architecture, "
+        "and for a target with the stand-in engine."))
+    variant_note: str | None = Field(default=None, description=(
+        "Why the chosen variant differs from what the hardware could use; null otherwise."))
+    built_variant: str | None = Field(default=None, description=(
+        "The variant of the image the workbench last put on the target, from its label; null "
+        "when it is not known."))
+
+
+class EnvironmentSetupOut(BaseModel):
+    """The last setup of the target's environment that this service ran, with its output."""
+
+    state: Literal["idle", "running", "succeeded", "failed"]
+    commands: list[str]
+    output: list[str] = Field(description="The setup's output so far, its last 400 lines.")
+    started_at: datetime | None
+    finished_at: datetime | None
+    exit_status: int | None
+    message: str
+
+
+class EnvironmentOut(BaseModel):
+    """The cluster's own Python and PySCF on a target with runtime "cluster"
+    (remote/environment.py). POST /api/v1/targets/{name}/environment/check checks it again, and
+    POST /api/v1/targets/{name}/environment/setup runs the proposed commands."""
+
+    state: Literal["unchecked", "ready", "not_set_up", "problem"]
+    message: str
+    checked_at: datetime | None
+    home: str | None
+    environment: str | None = Field(description="The environment jobs activate, an absolute "
+                                                "path; null before the first check.")
+    module_system: Literal["lmod", "environment-modules"] | None
+    python_modules: list[str]
+    wheelhouse: bool = Field(description="Whether pip on the cluster is set up for a site wheel "
+                                         "collection.")
+    python_version: str | None
+    packages: dict[str, str]
+    made_with: Literal["cluster", "uv"] | None = Field(description=(
+        "How ~/quachem/env was made, read from its base Python: uv (under ~/quachem/python) or "
+        "cluster (a module or the system's python3); null when it was not found or the target "
+        "names its own environment. The target's remote.setup says which way it should be made."))
+    machine: str | None = Field(description="The login node's `uname -m`.")
+    reaches_github: bool | None = Field(description=(
+        "Whether the login node reached github.com, which the uv setup downloads uv and Python "
+        "from; null when it was not tested."))
+    reaches_pypi: bool | None = Field(description=(
+        "Whether the login node reached pypi.org; null when it was not tested."))
+    setup_commands: list[str] = Field(description=(
+        "The commands that set up ~/quachem/env, for a target that uses it; empty for a target "
+        "with its own environment or when setup_problem says why none can be proposed."))
+    setup_modules: list[str]
+    setup_problem: str | None
+    limits: list[str] = Field(description=(
+        "What the environment's package versions cannot run, in plain sentences, for a ready "
+        "environment; for example UV-Vis with a solvent below PySCF 2.15."))
+    setup: EnvironmentSetupOut
+
+
+class JobScriptOut(BaseModel):
+    """The batch or launch script the workbench wrote for a remote job."""
+
+    job_id: str
+    text: str
 
 
 class AutomationKeyIn(BaseModel):
@@ -817,6 +1162,12 @@ class ImageBuildIn(BaseModel):
                               description="The local engine image, a Docker reference that "
                                           "starts with a letter or digit; default: the "
                                           "engine_image setting")
+    variant: Literal["auto", "cpu", "gpu", "cpu-full", "gpu-full"] = Field(
+        default="auto", description=(
+            "The engine image variant to put on the target; auto uses the target's "
+            "image_variant setting, or chooses from its architecture and GPUs. The target "
+            "fetches the published image of this variant for its architecture from GHCR where "
+            "it can, and otherwise the workbench uploads it from this computer."))
 
 
 class AutomationGuardOut(BaseModel):
@@ -856,6 +1207,9 @@ class TargetOut(BaseModel):
         "Set while the automation host's guard is outdated: it refused the progress read or "
         "the sacct that lists job steps. Null otherwise, including for a target without an "
         "automation host."))
+    environment: EnvironmentOut | None = Field(default=None, description=(
+        "The cluster's own Python and PySCF, for a target with runtime cluster; null for any "
+        "other target."))
 
 
 class TargetPatch(BaseModel):
@@ -870,12 +1224,14 @@ class TargetPatch(BaseModel):
     run_windows: list[Annotated[str, Field(min_length=1, max_length=MAX_WINDOW_CHARS)]] | None = (
         Field(default=None, max_length=MAX_TARGET_LIST_ITEMS))
     min_free_disk_mb: int | None = Field(default=None, ge=0)
+    # Each GPU job's share of its GPU's memory, in GB; clear it for the default.
+    gpu_memory_gb: float | None = Field(default=None, ge=MIN_LIMIT_GB, le=MAX_LIMIT_GB)
     engine: Literal["real", "stub"] | None = None
     # The whole remote settings of an SSH or Slurm target; the kind cannot change.
     remote: RemoteConfig | None = None
-    # Settings to return to their defaults (every CPU, every GPU).
-    clear: list[Literal["cpus_per_job", "gpu_devices"]] = Field(default_factory=list,
-                                                                 max_length=2)
+    # Settings to return to their defaults (every CPU, every GPU, the default GPU memory share).
+    clear: list[Literal["cpus_per_job", "gpu_devices", "gpu_memory_gb"]] = Field(
+        default_factory=list, max_length=3)
 
 
 class SettingsPatch(BaseModel):
@@ -892,6 +1248,23 @@ class SettingsPatch(BaseModel):
     # Recorded by qcw service install and uninstall, which set up the autostart itself;
     # changing it alone installs nothing.
     start_mode: Literal["none", "login", "boot"] | None = None
+
+
+class ScriptSwitchesOut(BaseModel):
+    """The settings for script jobs as they apply now, after the administrator's policy file."""
+
+    script_jobs: ScriptJobsState = Field(description=(
+        "on: script jobs are accepted and run. off: the researcher switched them off in "
+        "Settings. off_by_policy: the administrator's policy file switches them off, whatever "
+        "the researcher's setting says. While they are off, a script submission is refused "
+        "with 409 and a queued script job waits; a running one continues."))
+    agent_script_approval: AgentApprovalState = Field(description=(
+        "on: a script that a request with an actor label submits waits for the researcher's "
+        "approval. off: the researcher turned that approval off. forced_by_policy: the "
+        "administrator's policy file requires it, whatever the researcher's setting says."))
+    policy_problem: str | None = Field(description=(
+        "Why the administrator's policy file could not be used, in which case the workbench "
+        "applies every restriction the file can make; null when it was read or is absent."))
 
 
 class ServiceOut(BaseModel):
@@ -914,6 +1287,8 @@ class ServiceOut(BaseModel):
     default_projects_folder: str = Field(description=(
         "The folder the service puts a new project in when neither the request nor the "
         "projects_root setting names one."))
+    scripts: ScriptSwitchesOut = Field(description=(
+        "The settings for script jobs as they apply now, after the policy file."))
 
 
 class StopOut(BaseModel):
@@ -933,6 +1308,22 @@ class RebuildOut(BaseModel):
     jobs: int
     sets: int
     problems: list[str]
+
+
+class EnabledIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool
+
+
+class ApproveIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    stop_asking_for_agent_scripts: bool = Field(default=False, description=(
+        "True turns the approval of scripts that agents submit off together with this "
+        "approval, as PUT /settings/agent-script-approval with enabled false does: refused with "
+        "403 for a request with an actor label and 409 while the administrator's policy file "
+        "requires the approval, and then nothing is approved."))
 
 
 class PasswordIn(BaseModel):
@@ -1035,7 +1426,13 @@ class ComparisonOut(BaseModel):
     review (docs/decisions.md, "Job-set comparison (provisional)")."""
 
     groups: list[IsomerGroup]
-    gas_phase: Literal["All results are gas-phase values."]
+    gas_phase: Literal["All results are gas-phase values."] | None = Field(description=(
+        "The phase statement of a gas-phase set; null for a QM/MM set, whose comparison is in "
+        "qmmm."))
+    qmmm: QmmmComparison | None = Field(default=None, description=(
+        "A QM/MM set's comparison: one group per partition hash, each job's total energy "
+        "relative to the lowest of its group in kJ/mol, labelled one structure each; null for "
+        "other sets."))
     stand_in: bool = Field(description="True when the stub engine wrote any of the results: "
                                        "their values are stand-ins and no calculation was run.")
     methods_paragraph: str | None = Field(description=(

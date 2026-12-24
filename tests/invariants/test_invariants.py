@@ -7,13 +7,13 @@ from itertools import pairwise
 
 import pytest
 from conftest import MST
-from helpers import excited_block, excited_state, uv_result_for
+from helpers import excited_block, excited_state, nmr_block, nmr_result_for, uv_result_for
 from pydantic import ValidationError
 
 from qchem_workbench.core.calculation import CalculationRequest, Task, resolve
 from qchem_workbench.core.citations import CITATIONS
 from qchem_workbench.core.defaults import DEFAULTS
-from qchem_workbench.core.methods import METHODS, UV_VIS_METHODS
+from qchem_workbench.core.methods import METHODS, NMR_METHODS, UV_VIS_METHODS
 from qchem_workbench.core.methods_text import methods_paragraph
 from qchem_workbench.core.result import Result, Vibrations, write_result
 from qchem_workbench.core.spectrum import UvVisDisplay
@@ -55,10 +55,13 @@ def test_every_method_grid_level_for_hessians_records_its_source_and_is_provisio
 
 
 def test_a_grid_level_set_in_the_job_input_is_never_replaced_by_a_method_default():
+    scan = {"coordinates": [{"kind": "distance", "atoms": [1, 2], "start": 1.0, "stop": 1.2,
+                             "points": 3}]}
     for name in METHODS:
         for task in Task:
-            grid = resolve(CalculationRequest(task=task, method=name, grid_level=2)).settings[
-                "grid_level"]
+            extra = {"scan": scan} if task is Task.SCAN else {}
+            grid = resolve(CalculationRequest(task=task, method=name, grid_level=2,
+                                              **extra)).settings["grid_level"]
             assert grid.value == 2 and grid.origin == "user", (name, task)
 
 
@@ -86,12 +89,25 @@ def test_a_result_cannot_be_created_without_an_image_digest(completed_result, di
         Result.model_validate(data)
 
 
+def test_a_result_names_exactly_one_of_the_image_and_the_environment_record(completed_result):
+    data = completed_result.model_dump()
+    data["provenance"]["image"] = None
+    with pytest.raises(ValidationError, match="either the engine image or the host's"):
+        Result.model_validate(data)
+    data["provenance"]["environment"] = {"modules": ["python/3.12.4"],
+                                         "path": "/home/u/quachem/env",
+                                         "python": "/home/u/quachem/env/bin/python",
+                                         "python_version": "3.12.4",
+                                         "packages": {"pyscf": "2.14.0"}}
+    assert Result.model_validate(data).provenance.environment.packages == {"pyscf": "2.14.0"}
+
+
 def test_every_ground_state_result_is_labelled_as_a_gas_phase_value(completed_result):
     assert completed_result.phase == "gas"
     assert '"phase": "gas"' in completed_result.model_dump_json(indent=2)
 
 
-def test_every_result_records_the_image_engine_versions_and_every_resolved_setting(
+def test_every_result_records_the_image_or_environment_engine_versions_and_every_setting(
     completed_result,
 ):
     prov = completed_result.provenance
@@ -259,7 +275,11 @@ def test_only_a_browser_session_can_approve_or_reject_jobs_or_change_approval_li
         assert paths[path][method]["security"] == [{"browserSession": []}], path
     for path, item in paths.items():
         for method in item:
-            if "approval" in path and method != "get":
+            # Any credential may turn the approval of agent scripts on; the route refuses to
+            # turn it off for anything but a browser session without an actor label
+            # (test_an_agent_labelled_request_can_never_switch_off_the_approval_of_scripts).
+            if ("approval" in path and method != "get"
+                    and path != "/api/v1/settings/agent-script-approval"):
                 assert (method, path) in BROWSER_ONLY_ROUTES, path
 
 
@@ -761,8 +781,9 @@ def test_no_command_waits_for_input_when_run_by_an_agent_a_script_or_without_a_c
     null device or a closed pipe), and in a console (a new Windows console, or a POSIX
     pseudo-terminal) with QCW_ACTOR set, with --actor or --no-input before or after the
     command's name, with QCW_NO_INPUT=1 or with
-    --json, it never reads standard input, prints the restart commands and exits 0 within the
-    60 s each run has. The test that follows shows that the same console run without any of
+    --json, it never reads standard input, prints the restart commands and exits within the
+    60 s each run has: 0, or with an actor label not 0, because the service refuses a sign-in
+    code to a labelled request. The test that follows shows that the same console run without any of
     them asks, so these runs reach the question."""
     import subprocess
 
@@ -796,7 +817,8 @@ def test_no_command_waits_for_input_when_run_by_an_agent_a_script_or_without_a_c
         assert lines[1:3] == hints
         assert lines[3].startswith("file:")
     for route, run in zip(in_console, runs[2:], strict=True):
-        assert (route, run.returncode, run.asked) == (route, 0, False)
+        labelled = route in ("QCW_ACTOR", "--actor before", "--actor after")
+        assert (route, run.returncode == 0, run.asked) == (route, not labelled, False)
         if run.output is not None:  # POSIX: the pseudo-terminal's text
             assert "Restart the service with this install's code?" not in run.output, route
             if route != "--json":
@@ -906,6 +928,124 @@ def test_a_command_line_job_above_the_approval_limits_never_starts_before_the_re
     api_env.browser().post(f"/api/v1/approvals/{ids[0]}/approve")
     api_env.tick()
     assert [job for job, _ in api_env.executor.submitted] == [ids[0]]
+
+
+def test_a_script_submitted_with_an_actor_label_never_starts_before_the_researcher_approves_it(
+    manager_env,
+):
+    from conftest import script_request
+
+    manager = manager_env.manager()
+    [view] = manager.submit(script_request(manager_env.project_id, "run.py", "print(1)\n",
+                                           actor="agent"))
+    for _ in range(10):
+        manager_env.tick(manager)
+    assert manager_env.executor.submitted == []
+    manager.approve(view.spec.job_id, route="interface")
+    manager_env.tick(manager)
+    assert [job for job, _ in manager_env.executor.submitted] == [view.spec.job_id]
+
+
+def test_an_agent_labelled_request_can_never_switch_off_the_approval_of_scripts(api_env):
+    from conftest import script_request
+
+    [view] = api_env.ctx.manager.submit(script_request(
+        api_env.project_id, "run.py", "print(1)\n", actor="agent"))
+    job, submission = view.spec.job_id, view.spec.submission_id
+    stop = {"stop_asking_for_agent_scripts": True}
+    browser = api_env.browser()
+    attempts = [
+        (client, method, path, body, headers)
+        for client, headers in ((api_env.client, api_env.auth("agent")),
+                                (api_env.client, api_env.auth()),
+                                (browser, {"X-QCW-Actor": "agent"}))
+        for method, path, body in (
+            ("put", "/api/v1/settings/agent-script-approval", {"enabled": False}),
+            ("post", f"/api/v1/approvals/{job}/approve", stop),
+            ("post", f"/api/v1/approvals/submissions/{submission}/approve", stop))]
+    for client, method, path, body, headers in attempts:
+        r = getattr(client, method)(path, json=body, headers=headers)
+        assert r.status_code == 403, (path, headers)
+    assert api_env.ctx.settings.load().agent_script_approval is True
+    assert api_env.ctx.manager.view(job).status.approval == "pending"
+    for _ in range(3):
+        api_env.tick()
+    assert api_env.executor.submitted == []
+
+
+def test_an_agent_labelled_request_can_never_sign_in_a_browser_session(api_env):
+    # The whole route an agent with the token and an actor label would take: get a sign-in
+    # code, redeem it, and use the session to switch off the approval of scripts.
+    from fastapi.testclient import TestClient
+
+    r = api_env.client.post("/api/v1/auth/browser-code", headers=api_env.auth("agent"))
+    if r.status_code == 200:
+        page = open(r.json()["path"], encoding="utf-8").read()
+        code = page.split("code=")[1].split("&")[0]
+        signed_in = api_env.client.get("/auth/browser", params={"code": code})
+        key = signed_in.text.split('name="qcw-session-key" content="')[1].split('"')[0]
+        browser = TestClient(api_env.client.app, base_url="http://127.0.0.1:8765",
+                             headers={"Origin": "http://127.0.0.1:8765",
+                                      "X-QCW-Session-Key": key})
+        browser.cookies.set("qcw_session", signed_in.cookies["qcw_session"])
+        browser.put("/api/v1/settings/agent-script-approval", json={"enabled": False})
+    assert r.status_code == 403
+    assert api_env.ctx.settings.load().agent_script_approval is True
+
+
+def test_while_script_jobs_are_switched_off_no_script_job_is_accepted_or_started(api_env):
+    from conftest import script_request
+
+    from qchem_workbench.jobs.manager import StateConflict
+    from qchem_workbench.service.policy import Policy
+
+    def submit():
+        return api_env.ctx.manager.submit(script_request(api_env.project_id, "run.py",
+                                                         "print(1)" + chr(10)))
+
+    [queued] = submit()
+    for switch_off in (lambda: api_env.ctx.settings.update(script_jobs=False),
+                       lambda: setattr(api_env.ctx, "policy", Policy(script_jobs=False))):
+        api_env.ctx.settings.update(script_jobs=True)
+        api_env.ctx.policy = Policy()
+        switch_off()
+        with pytest.raises(StateConflict):
+            submit()
+        for _ in range(5):
+            api_env.tick()
+        assert api_env.executor.submitted == []
+    assert api_env.ctx.storage.job_count() == 1
+    assert api_env.ctx.manager.view(queued.spec.job_id).status.state == "queued"
+
+
+def test_a_script_jobs_download_serves_only_the_files_its_result_lists_and_never_follows_a_link(
+        api_env):
+    import os
+
+    from conftest import script_request
+    from helpers import script_result
+
+    [view] = api_env.ctx.manager.submit(script_request(api_env.project_id, "run.py",
+                                                       "print(1)" + chr(10)))
+    job = view.spec.job_id
+    api_env.tick()
+    out = api_env.executor.bundles[job] / "output"
+    (out / "files").mkdir(parents=True)
+    (out / "files" / "out.txt").write_bytes(b"abc")
+    api_env.executor.finish(job, script_result())
+    api_env.tick()
+    base = f"/api/v1/jobs/{job}/files/"
+    for name in ("result.json", "..%2Fresult.json", "%2E%2E%2Fresult.json", "%2Fetc%2Fpasswd",
+                 "..%5Cresult.json", "files%2F..%2Fresult.json", "engine.log"):
+        assert api_env.client.get(base + name, headers=api_env.auth()).status_code == 404, name
+    assert api_env.client.get(base + "out.txt", headers=api_env.auth()).content == b"abc"
+    (out / "files" / "out.txt").unlink()
+    try:
+        os.symlink(out / "result.json", out / "files" / "out.txt")
+    except OSError:  # Windows without the symbolic-link privilege; Linux runs this part
+        return
+    r = api_env.client.get(base + "out.txt", headers=api_env.auth())
+    assert r.status_code == 409 and b"result_id" not in r.content
 
 
 def test_every_job_and_edit_made_through_the_api_records_the_route_of_its_credential(api_env,
@@ -1510,9 +1650,9 @@ def test_no_api_operation_is_both_browser_only_and_editor_window_only():
 
 # Launches that may start a child without hidden_window_options, each with its reason.
 _WINDOW_ALLOWED = {
-    ("cli/main.py", "engine_build"): "qcw engine build runs only in the researcher's own "
-    "terminal, where docker build shares that terminal's console, so Ctrl+C reaches it and no "
-    "new window opens",
+    ("cli/main.py", "_stream_docker"): "qcw engine build runs only in the researcher's own "
+    "terminal, where docker pull or docker build shares that terminal's console, so Ctrl+C "
+    "reaches it and no new window opens",
     ("validation/jobs.py", "run_command"): "the validation suite runs in the researcher's own "
     "terminal and starts qcw run in a new process group that shares that terminal's console, so "
     "that CTRL_BREAK reaches qcw run and it cancels its jobs; CREATE_NO_WINDOW would give the "
@@ -1614,16 +1754,22 @@ def test_on_windows_no_child_process_of_the_service_opens_a_console_window():
     # The check found every launch site the workbench has; a new one is added here on purpose.
     assert sites == {("cli/client.py", "start_detached"),
                      ("cli/interface_build.py", "ensure_current"),
-                     ("cli/main.py", "engine_build"),
+                     ("cli/main.py", "_docker_text"),
+                     ("cli/main.py", "_stream_docker"),
                      ("executors/local.py", "_default_runner"),
                      ("remote/images.py", "_check_disk"),
                      ("remote/images.py", "_export_local"),
                      ("remote/images.py", "_image_environment"),
                      ("remote/images.py", "_local_image_id"),
-                     ("remote/images.py", "_write_local"),
+                     ("remote/images.py", "_local_arch"),
+                     ("remote/images.py", "_local_variant"),
+                     ("remote/images.py", "_pull_local"),
+                     ("remote/images.py", "_run_stoppable"),
                      ("runner/device.py", "probe_gpu_detailed"),
+                     ("runner/script.py", "_start_and_wait"),
                      ("service/autostart.py", "apply_plan"),
                      ("service/inhibit.py", "_set_active"),
+                     ("validation/batch.py", "run_on_host"),
                      ("validation/jobs.py", "run_command"),
                      ("validation/service.py", "_run")}
     assert set(_WINDOW_ALLOWED) <= sites
@@ -1943,3 +2089,181 @@ def test_no_uv_vis_file_is_written_for_a_result_without_finished_excited_states(
                            basis="def2-svp", result=result)
         archive = paper_zip([entry], set_name=None)
         assert not [n for n in zipfile.ZipFile(archive.file).namelist() if "uv-vis" in n]
+
+
+def test_a_structure_is_presented_as_a_transition_state_only_with_exactly_one_imaginary_frequency_and_a_stationary_gradient():  # noqa: E501
+    from qchem_workbench.core.stationary import classify_stationary_point
+
+    for freqs, stationary, expected in (
+        ((-1199.7, 2267.3), True, True),
+        ((-1199.7, -30.0), True, False),
+        ((-1199.7, 2267.3), False, False),
+        ((2267.3,), True, False),
+    ):
+        assert (classify_stationary_point(freqs, stationary) == "first-order saddle") is expected
+
+
+def test_thermochemistry_at_a_transition_state_leaves_out_the_imaginary_mode():
+    from helpers import ts_result
+
+    r = ts_result(frequencies=(-1199.7, 2267.3, 2902.4), thermochemistry=True)
+    assert r.thermochemistry.excluded_imaginary_cm1 == r.vibrations.frequencies_cm1[0] < 0
+
+
+def test_a_methods_paragraph_never_says_a_transition_state_connects_a_reactant_and_product_by_itself():  # noqa: E501
+    from helpers import ts_result
+
+    for irc in (False, True):
+        assert "correspond to the reactant and product" not in methods_paragraph(
+            ts_result(frequencies=(-1199.7, 2267.3, 2902.4), irc=irc))
+
+
+def test_a_barrier_is_computed_only_from_jobs_at_the_same_method_basis_set_and_grid_level():
+    from helpers import hcn_set, minimum_result
+
+    from qchem_workbench.core.reaction_sets import Choices, barrier_table
+
+    for change in ({"method": "b3lyp-d3bj", "basis": "def2-svp"}, {"basis": "def2-tzvp"}):
+        members = hcn_set()
+        members[0] = (members[0][0], minimum_result("HCN", -92.8013889099, **change), "HCN",
+                      "completed")
+        assert barrier_table("s", members, Choices()).rows == ()
+
+
+def test_a_transition_state_is_described_as_connecting_a_reactant_and_a_product_only_after_an_irc_and_an_end_point_comparison():  # noqa: E501
+    from helpers import hcn_set
+
+    from qchem_workbench.core.reaction_sets import Choices, barrier_table
+
+    t = barrier_table("s", hcn_set(irc=False), Choices())
+    assert t.connection.verdict == "not checked"
+    assert "correspond to the reactant and product" not in t.methods_sentences
+
+
+def test_every_nmr_method_records_its_source_citations_caveats_and_gpu_evidence():
+    for name, m in NMR_METHODS.items():
+        assert m.source.strip() and m.notes.strip() and m.gpu_source.strip(), name
+        assert all(k in CITATIONS for k in m.citations), name
+        assert m.gpu_supported or not m.gpu_enabled, name
+
+
+def test_every_ground_state_method_either_maps_to_an_nmr_method_or_says_why_not():
+    for name, spec in METHODS.items():
+        assert (spec.nmr in NMR_METHODS) != bool(spec.nmr_refusal.strip()), name
+
+
+def test_every_nmr_result_records_the_structure_it_was_computed_at_and_that_is_the_final_structure(
+    water,
+):
+    isos = [330.0, 31.0, 31.0]
+    assert nmr_result_for(water, nmr_block(water, isos)).nmr.molecule_hash == water.content_hash
+    with pytest.raises(ValidationError):
+        nmr_result_for(water, nmr_block(water, isos, molecule_hash="sha256:" + "b" * 64))
+
+
+def test_a_tms_reference_is_reused_only_at_the_same_level():
+    from qchem_workbench.core.nmr_level import level_of_calculation, same_level
+
+    def level(**nmr):
+        return level_of_calculation(resolve(CalculationRequest(task=Task.OPT, nmr=nmr)))
+
+    assert same_level(level(), level())
+    for change in ({"basis": "pcsseg-1"}, {"method": "pbe0"}, {"grid_level": 4}):
+        assert not same_level(level(), level(**change)), change
+
+
+def _acetone_shifts(tms_level="B3LYP/pcSseg-2 at r2SCAN-3c structures"):
+    from qchem_workbench.chem.nmr_equivalence import equivalence_groups
+    from qchem_workbench.chem.smiles import molecule_from_smiles
+    from qchem_workbench.core.nmr_shifts import TmsConversion, shifts_for
+
+    acetone = molecule_from_smiles("CC(C)=O", name="acetone")
+    result = nmr_result_for(acetone, nmr_block(
+        acetone, [180.0, 0.0, 180.0, -400.0, 29.9, 29.9, 29.9, 29.9, 29.9, 30.2]))
+    tms = TmsConversion(job_id="J-TMS", result_id="R-TMS", level=tms_level, sigma_h_ppm=31.8,
+                        sigma_c_ppm=184.0)
+    return shifts_for(result, {"H": tms, "C": tms}, equivalence_groups(acetone).groups,
+                      job_id="J1")
+
+
+def test_every_chemical_shift_records_the_conversion_that_produced_it():
+    s = _acetone_shifts()
+    for a in s.atoms:
+        if a.shift_ppm is not None:
+            assert a.element in s.conversions
+
+
+def test_a_shift_is_never_computed_from_a_tms_reference_at_a_different_level():
+    with pytest.raises(ValueError):
+        _acetone_shifts("PBE0/pcSseg-2 at r2SCAN-3c structures")
+
+
+def test_every_published_nmr_regression_names_its_source_and_the_program_its_authors_used():
+    import tomllib
+
+    from qchem_workbench.core.nmr_regressions import PUBLISHED_REGRESSIONS_FILE
+
+    rows = tomllib.loads(PUBLISHED_REGRESSIONS_FILE.read_text("utf-8")).get("regression", [])
+    assert all(r["source"].strip() and r["citation"].strip() and r["program"].strip()
+               and "not stated" not in r["program"] for r in rows)
+
+
+def test_every_shift_shown_is_labelled_as_a_gas_phase_value():
+    s = _acetone_shifts()
+    assert s.phase == "gas" and any("gas-phase" in n for n in s.notes)
+
+
+def test_every_nmr_methods_paragraph_states_the_conversion_of_each_nucleus():
+    from qchem_workbench.chem.smiles import molecule_from_smiles
+    from qchem_workbench.core.nmr_shifts import NmrDisplay, RegressionConversion, TmsConversion
+
+    m = molecule_from_smiles("CC(C)=O", name="acetone")
+    result = nmr_result_for(m, nmr_block(m, [30.0] * len(m.elements)))
+    tms = TmsConversion(job_id="J", result_id="R", level="B3LYP/pcSseg-2 at r2SCAN-3c structures",
+                        sigma_h_ppm=31.8, sigma_c_ppm=184.0)
+    reg = RegressionConversion(kind="regression", nucleus="H", slope=-1.05, intercept=31.9,
+                               rmsd_ppm=0.1, source="fit")
+    assert "tetramethylsilane" in methods_paragraph(
+        result, nmr_display=NmrDisplay(conversions={"H": tms, "C": tms}))
+    text = methods_paragraph(result, nmr_display=NmrDisplay(conversions={"H": reg, "C": tms}))
+    assert "linear regression" in text and "13C chemical shifts were obtained relative to" in text
+
+
+def test_a_conformer_average_never_weights_a_conformer_twice():
+    from test_nmr_sets import GROUPS, TMS_BOTH, two_conformers
+
+    from qchem_workbench.core.nmr_sets import average_candidate
+
+    avg = average_candidate("butanol", two_conformers(0.1, same_structure=True), TMS_BOTH, GROUPS)
+    assert sum(r.weight or 0 for r in avg.conformers) == pytest.approx(1.0)
+    assert sum(1 for r in avg.conformers if r.weight) == 1
+
+
+def test_a_saved_script_never_names_the_target_the_actor_or_a_path(water):
+    import re
+
+    from conftest import make_provenance
+
+    from qchem_workbench.core.bundle import EngineEnvironment, EngineImage
+    from qchem_workbench.core.result import Result
+    from qchem_workbench.saved_script import save_as_script
+
+    digest = "sha256:" + "a" * 64
+    places = [{"image": EngineImage(reference="/project/private/engine.sif", digest=digest)},
+              {"image": EngineImage(reference="registry.private/engine:1", digest=digest)},
+              {"image": None, "environment": EngineEnvironment(
+                  modules=("private/1.0",), path="/home/private/venv",
+                  python="/home/private/venv/bin/python",
+                  packages={"pyscf": "2.15.1+private"})}]
+    for place in places:
+        for device in ("cpu", "gpu"):
+            for method in METHODS:
+                record = make_provenance(water, task=Task.SINGLE_POINT, method=method).model_copy(
+                    update={"target": "private-cluster", "actor": "private-agent", "ecp": {},
+                            "device": device, "engine_versions": {"pyscf": "2.15.1+private"},
+                            **place})
+                result = Result(result_id="r", job_id="j", status="completed", energy_hartree=-1.0,
+                                final_molecule=water, scf_converged=True, provenance=record)
+                text = save_as_script("water", water, result).text
+                assert "private" not in text
+                assert not re.search(r"[A-Za-z]:\\\\|/(?:home|project|scratch|users)/", text, re.I)

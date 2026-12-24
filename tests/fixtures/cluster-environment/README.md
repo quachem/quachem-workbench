@@ -1,0 +1,3 @@
+# A university Slurm cluster's environment, 2026-12-12
+
+Output on a login node of a university Slurm cluster with the Alliance software stack, unedited: `module -t avail python` and `module -t avail scipy-stack` (Lmod 9.4.5), `avail_wheels pyscf geometric pyscf-dispersion pydantic basis-set-exchange dftd4 gpu4pyscf cupy` (avail-wheels.txt) and `avail_wheels numpy scipy h5py pydantic_core cupy` (avail-wheels-dependencies.txt). The site has no dftd4 wheel for Python 3.14, so the setup chooses python/3.13.2. `module load python/3.12`, `3.13` and `3.14` with `scipy-stack` each loaded and imported NumPy 2.4.2 and SciPy 1.17.0. `tests/unit/test_cluster_software.py` runs the environment check's own filters over these files.

@@ -12,9 +12,20 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from ..core.bundle import check_job_contents
 from ..core.calculation import ResolvedCalculation
 from ..core.edit_history import EditHistory
 from ..core.molecule import Molecule
+from ..core.prepare import PrepareJob
+from ..core.qmmm_job import QmmmJob
+from ..core.script import ScriptJob
+from ..core.validation_status import (
+    UnvalidatedCapability,
+    custom_script_capabilities,
+    preparation_capabilities,
+    qmmm_capabilities,
+    unvalidated_capabilities,
+)
 
 # Who asked for a job or an edit: the credential the request carried decides (Plan 2b).
 Route = Literal["cli", "interface"]
@@ -42,7 +53,10 @@ JobFailureReason = Literal[
     # Plan 3: remote targets. The scheduler's reasons are read from sacct or scontrol.
     "scheduler_time_limit", "scheduler_out_of_memory", "scheduler_node_failure",
     "scheduler_preempted", "scheduler_deadline", "scheduler_failed",
-    "remote_record_missing", "remote_process_vanished"]
+    "remote_record_missing", "remote_process_vanished",
+    # A target that runs the cluster's own software (remote/jobscript.py, ENV_EXIT_CODES).
+    "environment_module_missing", "environment_missing", "runner_files_damaged",
+    "environment_packages_missing", "environment_too_old"]
 
 
 class JobFailure(BaseModel):
@@ -65,8 +79,18 @@ class JobSpec(BaseModel):
     set_id: str | None = None
     name: str
     created_at: datetime
-    molecule: Molecule
-    calculation: ResolvedCalculation
+    # A calculation job has a molecule and a calculation. A script job has a script and may have
+    # a molecule, which its bundle carries as structure files (core/bundle.py).
+    molecule: Molecule | None
+    calculation: ResolvedCalculation | None
+    # Left out of job.json when None, so a calculation job's record keeps its earlier form.
+    script: ScriptJob | None = Field(default=None, exclude_if=lambda v: v is None)
+    # A QM/MM job's setup, settings and the SHA-256 of its files; its calculation is the
+    # quantum region's, and it has no molecule. Left out of job.json when None.
+    qmmm: QmmmJob | None = Field(default=None, exclude_if=lambda v: v is None)
+    # A protein preparation's request and structure file; such a job has no calculation,
+    # script or molecule. Left out of job.json when None.
+    prepare: PrepareJob | None = Field(default=None, exclude_if=lambda v: v is None)
     target: str
     route: Route
     actor: str | None = None
@@ -85,6 +109,27 @@ class JobSpec(BaseModel):
     # adds it to the result's provenance when it serves or exports the result; the job bundle does
     # not carry it (core/edit_history.py).
     edit: EditHistory | None = None
+    # Why a script job from an agent did not wait for approval: the researcher turned the
+    # approval of agent scripts off (Settings.agent_script_approval). Left out of job.json when
+    # None.
+    approval_skipped: Literal["agent_script_approval_off"] | None = Field(
+        default=None, exclude_if=lambda v: v is None)
+    # The capabilities the job uses that validation had not shown correct when it was submitted,
+    # each with its note (core/validation_status.py). None for a job recorded before the field
+    # existed; unvalidated_notes() works its list out then.
+    unvalidated: tuple[UnvalidatedCapability, ...] | None = None
+
+    def unvalidated_notes(self) -> tuple[UnvalidatedCapability, ...]:
+        if self.unvalidated is not None:
+            return self.unvalidated
+        if self.script is not None:
+            return custom_script_capabilities()
+        if self.qmmm is not None:
+            return qmmm_capabilities(self.calculation, self.qmmm)
+        if self.prepare is not None:
+            return preparation_capabilities()
+        return unvalidated_capabilities(self.calculation, self.molecule.elements,
+                                        (self.molecule.charge,), (len(self.molecule.elements),))
 
     @model_validator(mode="after")
     def _aware_times(self) -> "JobSpec":
@@ -92,7 +137,17 @@ class JobSpec(BaseModel):
             value = getattr(self, name)
             if value is not None and value.utcoffset() is None:
                 raise ValueError(f"{name} must carry a time zone")
+        check_job_contents(self.molecule, self.calculation, self.script, self.qmmm,
+                           self.prepare)
         return self
+
+    @property
+    def kind(self) -> Literal["calculation", "script", "qmmm", "prepare-protein"]:
+        if self.prepare is not None:
+            return "prepare-protein"
+        if self.qmmm is not None:
+            return "qmmm"
+        return "script" if self.script is not None else "calculation"
 
 
 EventKind = Literal["created", "state", "submit_started", "cancel_requested", "priority",

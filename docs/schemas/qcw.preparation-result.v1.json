@@ -1,0 +1,564 @@
+{
+  "$defs": {
+    "ChainBreak": {
+      "additionalProperties": false,
+      "properties": {
+        "after_residue": {
+          "title": "After Residue",
+          "type": "integer"
+        },
+        "before_residue": {
+          "title": "Before Residue",
+          "type": "integer"
+        },
+        "chain": {
+          "title": "Chain",
+          "type": "string"
+        }
+      },
+      "required": [
+        "chain",
+        "after_residue",
+        "before_residue"
+      ],
+      "title": "ChainBreak",
+      "type": "object"
+    },
+    "EngineEnvironment": {
+      "additionalProperties": false,
+      "description": "The host's own Python environment, which runs a job on a target with runtime \"cluster\"\nin place of the engine image (docs/decisions.md, \"Cluster software on Slurm\"). The bundle\nnames the modules and the environment the job script loads; the runner adds the\ninterpreter, the Python version and every installed package with its version, which the\nresult records.",
+      "properties": {
+        "kind": {
+          "default": "venv",
+          "enum": [
+            "venv",
+            "conda"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "modules": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Modules",
+          "type": "array"
+        },
+        "packages": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Packages",
+          "type": "object"
+        },
+        "path": {
+          "description": "The venv or conda environment, an absolute path on the host.",
+          "minLength": 1,
+          "title": "Path",
+          "type": "string"
+        },
+        "python": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The interpreter that ran the job.",
+          "title": "Python"
+        },
+        "python_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Python Version"
+        },
+        "setup": {
+          "anyOf": [
+            {
+              "enum": [
+                "cluster",
+                "uv",
+                "own"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "How the environment was made: cluster (the workbench's setup from the cluster's python module and packages), uv (the workbench's setup with uv, its own Python and the engine image's locked packages) or own (an environment the researcher named). None for results from before the workbench recorded it.",
+          "title": "Setup"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "title": "EngineEnvironment",
+      "type": "object"
+    },
+    "EngineImage": {
+      "properties": {
+        "digest": {
+          "title": "Digest",
+          "type": "string"
+        },
+        "reference": {
+          "title": "Reference",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reference",
+        "digest"
+      ],
+      "title": "EngineImage",
+      "type": "object"
+    },
+    "Failure": {
+      "properties": {
+        "last_energy_hartree": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Last Energy Hartree"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "reason": {
+          "enum": [
+            "scf_not_converged",
+            "optimisation_not_converged",
+            "gpu_out_of_memory",
+            "device_unavailable",
+            "gpu_unavailable",
+            "engine_error",
+            "engine_crashed",
+            "engine_patch_record_invalid",
+            "excited_states_not_converged",
+            "ground_state_unstable",
+            "engine_version_unsupported",
+            "qmmm_setup_invalid",
+            "ts_search_not_converged",
+            "scan_not_converged",
+            "nmr_not_converged"
+          ],
+          "title": "Reason",
+          "type": "string"
+        },
+        "suggestions": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Suggestions",
+          "type": "array"
+        }
+      },
+      "required": [
+        "reason",
+        "message"
+      ],
+      "title": "Failure",
+      "type": "object"
+    },
+    "PkaEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "chain": {
+          "title": "Chain",
+          "type": "string"
+        },
+        "pka": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Pka"
+        },
+        "residue": {
+          "title": "Residue",
+          "type": "string"
+        },
+        "residue_number": {
+          "title": "Residue Number",
+          "type": "integer"
+        },
+        "source": {
+          "enum": [
+            "propka",
+            "researcher"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "state": {
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "chain",
+        "residue_number",
+        "residue",
+        "pka",
+        "state",
+        "source"
+      ],
+      "title": "PkaEntry",
+      "type": "object"
+    },
+    "PreparationProvenance": {
+      "additionalProperties": false,
+      "properties": {
+        "actor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Actor"
+        },
+        "engine_versions": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Engine Versions",
+          "type": "object"
+        },
+        "environment": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EngineEnvironment"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "finished_at": {
+          "format": "date-time",
+          "title": "Finished At",
+          "type": "string"
+        },
+        "image": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EngineImage"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "request": {
+          "$ref": "#/$defs/PrepareRequest"
+        },
+        "restraint_kj_per_mol_a2": {
+          "default": 41.84,
+          "title": "Restraint Kj Per Mol A2",
+          "type": "number"
+        },
+        "route": {
+          "enum": [
+            "cli",
+            "interface"
+          ],
+          "title": "Route",
+          "type": "string"
+        },
+        "started_at": {
+          "format": "date-time",
+          "title": "Started At",
+          "type": "string"
+        },
+        "structure_sha256": {
+          "title": "Structure Sha256",
+          "type": "string"
+        },
+        "target": {
+          "title": "Target",
+          "type": "string"
+        },
+        "water_layer_angstrom": {
+          "default": 8.0,
+          "title": "Water Layer Angstrom",
+          "type": "number"
+        },
+        "workbench_version": {
+          "title": "Workbench Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workbench_version",
+        "engine_versions",
+        "request",
+        "structure_sha256",
+        "target",
+        "route",
+        "actor",
+        "started_at",
+        "finished_at"
+      ],
+      "title": "PreparationProvenance",
+      "type": "object"
+    },
+    "PreparationResult": {
+      "additionalProperties": false,
+      "properties": {
+        "atom_count": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Atom Count"
+        },
+        "chain_breaks": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ChainBreak"
+          },
+          "title": "Chain Breaks",
+          "type": "array"
+        },
+        "failure": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Failure"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "job_id": {
+          "title": "Job Id",
+          "type": "string"
+        },
+        "kind": {
+          "const": "prepare-protein",
+          "default": "prepare-protein",
+          "title": "Kind",
+          "type": "string"
+        },
+        "protonation": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/PkaEntry"
+          },
+          "title": "Protonation",
+          "type": "array"
+        },
+        "provenance": {
+          "$ref": "#/$defs/PreparationProvenance"
+        },
+        "removed_heterogens": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Removed Heterogens",
+          "type": "array"
+        },
+        "result_id": {
+          "title": "Result Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "status": {
+          "enum": [
+            "completed",
+            "failed"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "system_hash": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "System Hash"
+        },
+        "warnings": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        },
+        "water_count": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Water Count"
+        }
+      },
+      "required": [
+        "result_id",
+        "job_id",
+        "status",
+        "provenance"
+      ],
+      "title": "PreparationResult",
+      "type": "object"
+    },
+    "PrepareRequest": {
+      "additionalProperties": false,
+      "description": "The [prepare] table of a job file.",
+      "properties": {
+        "force_field": {
+          "default": "amber-ff14sb-tip3p",
+          "enum": [
+            "amber-ff14sb-tip3p",
+            "amber-ff19sb-tip3p",
+            "amber-prmtop"
+          ],
+          "title": "Force Field",
+          "type": "string"
+        },
+        "ph": {
+          "default": 7.0,
+          "maximum": 14,
+          "minimum": 0,
+          "title": "Ph",
+          "type": "number"
+        },
+        "remove_waters": {
+          "default": false,
+          "title": "Remove Waters",
+          "type": "boolean"
+        },
+        "states": {
+          "items": {
+            "$ref": "#/$defs/ResidueState"
+          },
+          "title": "States",
+          "type": "array"
+        },
+        "structure": {
+          "title": "Structure",
+          "type": "string"
+        }
+      },
+      "required": [
+        "structure"
+      ],
+      "title": "PrepareRequest",
+      "type": "object"
+    },
+    "ResidueState": {
+      "additionalProperties": false,
+      "description": "A researcher's choice of state for one residue, for example A:57 HID.",
+      "properties": {
+        "chain": {
+          "title": "Chain",
+          "type": "string"
+        },
+        "residue_number": {
+          "title": "Residue Number",
+          "type": "integer"
+        },
+        "state": {
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "chain",
+        "residue_number",
+        "state"
+      ],
+      "title": "ResidueState",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "job_id": {
+      "title": "Job Id",
+      "type": "string"
+    },
+    "kind": {
+      "const": "prepare-protein",
+      "title": "Kind",
+      "type": "string"
+    },
+    "result": {
+      "$ref": "#/$defs/PreparationResult"
+    },
+    "schema": {
+      "const": "qcw.preparation-result.v1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "unvalidated_notes": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Unvalidated Notes",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema",
+    "kind",
+    "job_id",
+    "unvalidated_notes",
+    "result"
+  ],
+  "title": "PreparationResultDocument",
+  "type": "object"
+}

@@ -78,3 +78,11 @@ def test_a_failed_uv_vis_step_adds_no_uv_vis_warnings_to_the_summary(uv_result_p
     summary = result_summary(step_failed_result(uv_result_pcm))
     assert summary["warnings"] == []
     assert "excitation" not in summary["methods_paragraph"].lower()
+
+
+def test_a_cpu_fallback_warning_in_the_provenance_is_listed_with_the_warnings(completed_result):
+    warning = ("The calculation ran on the CPU although the target gave the job a GPU, because "
+               "no NVIDIA GPU was found.")
+    prov = completed_result.provenance.model_copy(update={"device_warning": warning})
+    summary = result_summary(completed_result.model_copy(update={"provenance": prov}))
+    assert summary["warnings"] == [warning]

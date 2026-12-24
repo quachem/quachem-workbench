@@ -40,6 +40,7 @@ from ..api.events import EventBus
 from ..chem.pubchem import PubChemClient
 from ..jobs.manager import JobManager
 from ..jobs.targets import TargetConfig, build_executors, load_targets, save_targets
+from ..remote.environment import EnvironmentService
 from ..remote.hub import ConnectionHub
 from ..remote.images import ImageProvisioner
 from ..remote.services import RemoteServices
@@ -48,6 +49,7 @@ from ..storage.folders import FolderStorage
 from .auth import Credentials
 from .home import Home
 from .lock import InstanceLock
+from .policy import load_policy
 from .settings import SettingsStore, SettingsUnusable
 from .signin import SignInFiles, default_signin_folder
 
@@ -193,7 +195,16 @@ def build_service(home: Home, *, executors=None, inhibitor=None, notifier=None,
         for config in targets.values():  # executors given by a test: the hub still knows them
             if config.remote is not None:
                 hub.set_config(config)
-    manager = JobManager(storage, executors, targets, tick_seconds=tick_seconds)
+    def reference_folder() -> Path:
+        """Where the "NMR references" project is created: the researcher's projects folder."""
+        from ..jobs.references import REFERENCE_FOLDER_NAME
+        from .home import default_projects_root
+
+        root = settings_store.load().projects_root
+        return (Path(root) if root else default_projects_root()) / REFERENCE_FOLDER_NAME
+
+    manager = JobManager(storage, executors, targets, tick_seconds=tick_seconds,
+                         reference_folder=reference_folder)
     port = settings.port
     if port == 0 or not _port_free(port):
         if port:
@@ -214,6 +225,11 @@ def build_service(home: Home, *, executors=None, inhibitor=None, notifier=None,
                      sign_in_files=SignInFiles(signin_folder or default_signin_folder(home.root),
                                                port=port))
     ctx.sign_in_files.remove_all()  # files of codes from an earlier run
+    ctx.policy, ctx.policy_problem = load_policy()
+    if ctx.policy_problem is not None:
+        log.error("%s; the workbench applies every restriction the policy file can make",
+                  ctx.policy_problem)
+    manager.script_rules = ctx.script_rules
     publish_jobs(ctx)
     manager.notice_listeners.append(notifier.send)
 
@@ -232,7 +248,26 @@ def build_service(home: Home, *, executors=None, inhibitor=None, notifier=None,
                 save_targets(home.targets, {**saved, name: updated})
             hub.set_config(updated)
 
-    ctx.remote = RemoteServices(hub=hub, images=ImageProvisioner(hub, on_ready=image_loaded))
+    def environment_set_up(name: str, plan) -> None:
+        # The setup chose the modules and made ~/quachem/env: record them as the target's.
+        with ctx.targets_lock:
+            config = ctx.manager.targets.get(name)
+            if config is None or config.remote is None:
+                return
+            updated = TargetConfig.model_validate({
+                **config.model_dump(), "remote": {**config.remote.model_dump(),
+                                                  "modules": list(plan.modules),
+                                                  "environment": None,
+                                                  "environment_kind": "venv"}})
+            saved = load_targets(home.targets)
+            ctx.manager.set_target(updated)
+            if name in saved:
+                save_targets(home.targets, {**saved, name: updated})
+            hub.set_config(updated)
+
+    ctx.remote = RemoteServices(hub=hub, images=ImageProvisioner(hub, on_ready=image_loaded),
+                                environments=EnvironmentService(hub,
+                                                                on_setup=environment_set_up))
     start_target_events(ctx)
     # A build recorded as running when the last service stopped is followed again.
     ctx.remote.images.resume()

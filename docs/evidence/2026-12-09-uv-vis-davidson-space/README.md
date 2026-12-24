@@ -1,6 +1,6 @@
 # UV-Vis: the Davidson solve missed benzene's bright E1u pair on the GPU, 2026-12-09
 
-Tier A0 (`2026-12-09-validation-workstation-a-only`) failed five benzene cases because the GPU spectra had no bright E1u pair, which the CPU spectra had. The cause is in the Davidson solver's settings, and the fix is in `runner/excited.py` (`davidson_space_inc`, recorded in `docs/decisions.md`, "UV-Vis step: the Davidson solve").
+Tier A0 (`2026-12-09-validation-workstation-a-only`) failed five benzene cases because the GPU spectra had no bright E1u pair, which the CPU spectra had. The cause is in the Davidson solver's settings, and the fix is in `runner/excited.py` (`davidson_space_inc`, now in `core/uvvis.py`, recorded in `docs/decisions.md`, "UV-Vis step: the Davidson solve").
 
 ## Cause
 
@@ -14,6 +14,20 @@ Tier A0 (`2026-12-09-validation-workstation-a-only`) failed five benzene cases b
 
 - The step sets the engine's `MAX_SPACE_INC` to twice its roots, and at least 20, for each TD calculation on both devices, and then restores the engine's value. At ten roots or fewer this is PySCF's own value, so CPU jobs of that size run as before. Twice the roots is a workbench choice, provisional; the step's three extra roots cover a root missed at the top of the list, and they do not cover one missed in the middle.
 - Unit tests check the value and its restoration after a solve and after an error (`tests/unit/test_runner_excited.py`). Engine tests check that benzene's B3LYP singlets match the full diagonalisation on each device, with the E1u pair at f = 0.593, and that the GPU and the CPU agree for TDDFT and TDA (`engine-tests-benzene.txt`: 4 passed, largest difference 2.7e-6 eV).
+
+## How far the fault reached
+
+On 23 December 2026 `compare-saved-jobs.py` compared the states of the validation jobs saved on 8 to 11 December, job by job, without running anything. `saved-jobs.txt` is its output. The pre-fix image is `qcw-engine:0.4.0`, whose TD solve is the one in releases 0.3.0 to 0.8.0: all of them pin GPU4PySCF 1.9.2 and none sets `MAX_SPACE_INC`.
+
+- **GPU, before the fix:** 90 jobs on 14 molecules of up to 12 atoms, with at most 13 states computed. The five benzene jobs above are the only ones with a missing state. Of benzene's ten jobs, ωB97X-3c and HF in both phases and CAM-B3LYP in ethanol have the pair.
+- **CPU, before the fix:** no state is missing in 569 jobs on 65 molecules, with at most 53 states computed. Benzene has the pair in all ten of its jobs.
+- **GPU, after the fix:** no state is missing against the CPU in 168 jobs on 64 molecules, with at most 34 states computed. Of these, 138 are tier B jobs with CAM-B3LYP and PBE0 in def2-TZVP. The largest difference is 1.2e-4 eV.
+
+Benzene is the only molecule here with a bright pair of equal energy that a job asked for, and no pre-fix GPU job tested another number of states for it. These jobs therefore do not show which other molecules a GPU spectrum from those releases is wrong for.
+
+**The merged code, 23 December 2026.** `test_benzene_b3lyp_tddft_finds_the_bright_degenerate_e1u_pair_on_each_device[gpu]` ran on the RTX 3070 in the engine image, with the source mounted. The code of the main branch before the merge (`a7f0156`) failed it: its states 3 to 5 were 7.58572, 7.58574 and 7.76690 eV, so the pair at 7.33247 eV was missing. The merged code passed.
+
+**What GPU4PySCF 1.9.2's code says.** For TDDFT the solver starts from the N lowest orbital gaps and any within 1e-3 hartree of the last one, and it then improves only the N lowest approximate states. Benzene starts with ten vectors for N = 8, so two of them are set aside in the first cycle. The code does not need two states of equal energy for this: a single state that others overtake in a later cycle is set aside in the same way. In a molecule without symmetry such a state mixes into the ones being improved and can come back, but the code does not guarantee it. `reach.py` measures these cases on the GPU, and it has not run yet.
 
 ## Tiers A0 and A1 after the fix
 

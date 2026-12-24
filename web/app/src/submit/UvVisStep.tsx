@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useState } from "react";
 import { Field, Hint } from "@/components/app/layout";
 import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { SelectBox, SelectBoxItem } from "@/components/ui/select";
 import type { MethodsOut } from "../api/types";
 import { useApi } from "../app/api-context";
 import { ErrorNote } from "../ui/Badges";
@@ -42,10 +42,6 @@ export function uvVisDefaultsLeft(defaults: Defaults, v: UvVisChoice, basisFixed
 }
 
 /** A checkbox drawn as a switch: the track is the input itself and the knob its ::before. */
-const SWITCH = "relative mt-0.5 h-5 w-9 shrink-0 appearance-none rounded-full bg-input transition-colors checked:bg-primary " +
-  "before:absolute before:top-0.5 before:left-0.5 before:size-4 before:rounded-full before:bg-surface before:shadow-sm " +
-  "before:transition-transform before:content-[''] checked:before:translate-x-4";
-
 const CHOICE_BUTTON = "w-full cursor-pointer border-0 bg-transparent px-2 py-1 text-left hover:bg-brand-tint aria-pressed:bg-brand-tint aria-pressed:font-medium";
 
 export function UvVisStep({ value: v, molecules, onChange, onBasisProblem }: {
@@ -76,10 +72,10 @@ export function UvVisStep({ value: v, molecules, onChange, onBasisProblem }: {
   return (
     <div className="@container">
       <div className="grid gap-2 @min-[640px]:grid-cols-2">
-        <label className="flex cursor-pointer items-start gap-3 rounded-md border border-border p-2.5 has-[:checked]:border-brand has-[:checked]:bg-brand-tint">
+        <label className="option-card">
           <span className="flex-1"><strong id={ids.title}>UV-Vis spectrum</strong><br />
             <Hint as="span" id={ids.description}>Excited states and the predicted UV-Vis spectrum, computed after the structure is ready.</Hint></span>
-          <input id={ids.box} type="checkbox" role="switch" className={SWITCH} checked={v.enabled} aria-labelledby={ids.title}
+          <input id={ids.box} type="checkbox" role="switch" className="mt-0.5" checked={v.enabled} aria-labelledby={ids.title}
             aria-describedby={ids.description} onChange={(e) => set({ enabled: e.target.checked })} />
         </label>
       </div>
@@ -88,10 +84,10 @@ export function UvVisStep({ value: v, molecules, onChange, onBasisProblem }: {
         <div role="group" aria-label="UV-Vis settings" className="mt-3 grid gap-x-5 border-l-2 border-brand pl-4 @min-[640px]:grid-cols-2">
           <div>
             <Field label="UV-Vis method" htmlFor={ids.method}>
-              <NativeSelect id={ids.method} value={v.method ?? ""} onChange={(e) => set({ method: e.target.value || null, basis: null })}>
-                <NativeSelectOption value="">Default: {data.uv_vis_methods.find((m) => m.name === defaultMethod)?.display ?? defaultMethod}{provisionalMark(dv.method)}</NativeSelectOption>
-                {data.uv_vis_methods.filter((m) => m.name !== defaultMethod).map((m) => <NativeSelectOption key={m.name} value={m.name}>{m.display}</NativeSelectOption>)}
-              </NativeSelect></Field>
+              <SelectBox id={ids.method} value={v.method ?? ""} onValueChange={(value) => set({ method: value || null, basis: null })}>
+                <SelectBoxItem value="">Default: {data.uv_vis_methods.find((m) => m.name === defaultMethod)?.display ?? defaultMethod}{provisionalMark(dv.method)}</SelectBoxItem>
+                {data.uv_vis_methods.filter((m) => m.name !== defaultMethod).map((m) => <SelectBoxItem key={m.name} value={m.name}>{m.display}</SelectBoxItem>)}
+              </SelectBox></Field>
             {chosen && <Hint>{chosen.notes}</Hint>}
             {data.uv_vis_refused.length > 0 && (
               <details className="my-1 text-xs text-muted-foreground">
@@ -118,17 +114,17 @@ export function UvVisStep({ value: v, molecules, onChange, onBasisProblem }: {
             <Input id={ids.nm} className="w-24" inputMode="decimal" value={nmText}
               onChange={(e) => { setNmText(e.target.value); set({ minWavelengthNm: parseNumber(e.target.value) }); }} /></Field>
           <Field label="Spin" htmlFor={ids.spin}>
-            <NativeSelect id={ids.spin} value={v.spin ?? ""} onChange={(e) => set({ spin: (e.target.value || null) as UvVisChoice["spin"] })}>
-              <NativeSelectOption value="">Default: {SPIN[defaultSpin] ?? defaultSpin}{provisionalMark(dv.spin)}</NativeSelectOption>
-              <NativeSelectOption value="triplet">{SPIN.triplet}</NativeSelectOption>
-              <NativeSelectOption value="both">{SPIN.both}</NativeSelectOption>
-            </NativeSelect></Field>
+            <SelectBox id={ids.spin} value={v.spin ?? ""} onValueChange={(value) => set({ spin: (value || null) as UvVisChoice["spin"] })}>
+              <SelectBoxItem value="">Default: {SPIN[defaultSpin] ?? defaultSpin}{provisionalMark(dv.spin)}</SelectBoxItem>
+              <SelectBoxItem value="triplet">{SPIN.triplet}</SelectBoxItem>
+              <SelectBoxItem value="both">{SPIN.both}</SelectBoxItem>
+            </SelectBox></Field>
           <Field label="Approximation" htmlFor={ids.approximation}>
-            <NativeSelect id={ids.approximation} value={v.approximation ?? ""}
-              onChange={(e) => set({ approximation: (e.target.value || null) as UvVisChoice["approximation"] })}>
-              <NativeSelectOption value="">Default: {APPROXIMATION[defaultApproximation] ?? defaultApproximation}{provisionalMark(dv.approximation)}</NativeSelectOption>
-              <NativeSelectOption value="tda">{APPROXIMATION.tda}</NativeSelectOption>
-            </NativeSelect></Field>
+            <SelectBox id={ids.approximation} value={v.approximation ?? ""}
+              onValueChange={(value) => set({ approximation: (value || null) as UvVisChoice["approximation"] })}>
+              <SelectBoxItem value="">Default: {APPROXIMATION[defaultApproximation] ?? defaultApproximation}{provisionalMark(dv.approximation)}</SelectBoxItem>
+              <SelectBoxItem value="tda">{APPROXIMATION.tda}</SelectBoxItem>
+            </SelectBox></Field>
           <div className="@min-[640px]:col-span-2">
             <Field label="Solvent of your measurement" htmlFor={ids.search}
               hint={v.solvent === null ? "None (gas phase) is chosen. Pick the solvent of your measurement to compare the spectrum with it." : `Chosen: ${v.solvent}, with the ${solventModel} solvent model.`}>

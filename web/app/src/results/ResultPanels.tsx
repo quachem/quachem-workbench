@@ -1,7 +1,7 @@
 // The result of one job: its summary with the chemistry markings, the export for a paper
 // (spec section 2, job 3) and its provenance (spec section 4).
 import { Download } from "lucide-react";
-import type { JobOut, ResultOut } from "../api/types";
+import type { JobOut, Provenance, ResultOut } from "../api/types";
 import { Facts, Hint } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
 import { CopyBlock } from "../ui/CopyBlock";
@@ -22,6 +22,8 @@ import { editedOrigin, EditorDialog } from "../editor/EditorDialog";
 import { repeatFiles } from "../editor/startFile";
 import { emptyMolecule, withEditedStructure } from "../submit/draft";
 import { handToNewJob } from "../submit/handoff";
+import { TableScroll } from "../ui/TableScroll";
+import { SavedScript } from "./SavedScript";
 
 /** `onShowMode` opens the IR tab with the given modes' rows highlighted. */
 export function ResultSummaryPanel({ out, onShowMode }: { out: ResultOut; onShowMode?: (modes: number[]) => void }) {
@@ -31,7 +33,7 @@ export function ResultSummaryPanel({ out, onShowMode }: { out: ResultOut; onShow
   const banner = failure && (
     <Marking tone="error" role="alert">
       {/* gpu_unavailable: CUDA refused the GPU before any calculation ran (runner/run.py). */}
-      <strong>{s.ground_state_kept ? "The UV-Vis step failed" : failure.reason === "gpu_unavailable" ? "The job stopped before the calculation started" : "The calculation failed"}: {failure.message}</strong>
+      <strong>{s.ground_state_kept ? `The ${s.failed_step ?? "UV-Vis"} step failed` : failure.reason === "gpu_unavailable" ? "The job stopped before the calculation started" : "The calculation failed"}: {failure.message}</strong>
       {s.ground_state_kept && <p>The ground-state calculation finished, so its results are shown below.</p>}
       {failure.last_energy_hartree != null && <p>Last energy: {formatHartree(failure.last_energy_hartree)}</p>}
       {failure.suggestions && failure.suggestions.length > 0 && (
@@ -77,11 +79,11 @@ export function ExportPanel({ job, out, labels = {} }: { job: JobOut; out: Resul
   return (
     <>
       <GasPhaseNote />
-      {s.ground_state_kept && <Marking as="p" tone="warning" role="note">The UV-Vis step of this job failed. The downloads below hold its ground-state results, which are complete.</Marking>}
+      {s.ground_state_kept && <Marking as="p" tone="warning" role="note">The {s.failed_step ?? "UV-Vis"} step of this job failed. The downloads below hold its ground-state results, which are complete.</Marking>}
       <div className="my-2">
         <PaperDownload fetchLink={() => api.jobPaper(job.job_id)}>Download for a paper (ZIP)</PaperDownload>
         <Hint>One ZIP with the structure, the summary, the full result, the frequencies scaled by the factor
-          saved on the IR tab, your measured peaks, the methods paragraph with its references, and a README
+          saved on the IR tab, your measured peaks,{out.script_refusal === null && " the PySCF script,"} the methods paragraph with its references, and a README
           that says what each file holds.</Hint>
       </div>
       {s.methods_paragraph && (
@@ -107,6 +109,7 @@ export function ExportPanel({ job, out, labels = {} }: { job: JobOut; out: Resul
         <Button type="button" variant="outline" onClick={() => downloadText(`${job.name}-result.json`,
           JSON.stringify(out, null, 2) + "\n", "application/json")}><Download />Download the full result (JSON)</Button>
       </div>
+      <SavedScript job={job} refusal={out.script_refusal} />
       <h2>Summary</h2>
       <CopyBlock as="pre" label="summary" text={text} className="mono overflow-auto rounded-md bg-head p-3 whitespace-pre-wrap">{text}</CopyBlock>
     </>
@@ -137,15 +140,17 @@ export function StructurePanel({ job, out }: { job: JobOut; out: ResultOut }) {
         </div>
         {editing && <EditorDialog open={{ structures: [{ ...m, name: m.name ?? job.name, name_chosen: false } as StructureIn] }} onClose={() => setEditing(false)} onUse={useEdited} />}
       </div>
-      <table className="rows self-start" aria-label="Coordinates in ångström">
-        <thead><tr><th className="num">Atom</th><th>Element</th><th className="num">x (Å)</th><th className="num">y (Å)</th><th className="num">z (Å)</th></tr></thead>
-        <tbody>
-          {m.elements.map((e, i) => (
-            <tr key={i}><td className="num">{i + 1}</td><td>{e}</td>
-              {m.coordinates_angstrom[i]!.map((c, k) => <td key={k} className="num mono">{c.toFixed(5)}</td>)}</tr>
-          ))}
-        </tbody>
-      </table>
+      <TableScroll className="self-start">
+        <table className="rows" aria-label="Coordinates in ångström">
+          <thead><tr><th className="num">Atom</th><th>Element</th><th className="num">x (Å)</th><th className="num">y (Å)</th><th className="num">z (Å)</th></tr></thead>
+          <tbody>
+            {m.elements.map((e, i) => (
+              <tr key={i}><td className="num">{i + 1}</td><td>{e}</td>
+                {m.coordinates_angstrom[i]!.map((c, k) => <td key={k} className="num mono">{c.toFixed(5)}</td>)}</tr>
+            ))}
+          </tbody>
+        </table>
+      </TableScroll>
     </div>
   );
 }
@@ -189,14 +194,48 @@ function EditHistoryFacts({ edit, jobCharge }: { edit: EditHistory; jobCharge: n
   );
 }
 
+/** Where a result ran: the engine image and its digest, or the cluster's own environment. */
+export function RunsIn({ p }: { p: Pick<Provenance, "image" | "environment" | "engine_variant"> }) {
+  if (p.image) {
+    return <><dt>Container image</dt><dd className="mono">{p.image.reference} ({p.image.digest}){p.engine_variant ? `, ${p.engine_variant} variant` : ""}</dd></>;
+  }
+  const env = p.environment;
+  if (!env) return null;
+  return (
+    <>
+      <dt>Cluster software</dt>
+      <dd>
+        <span className="mono break-all">{env.path}</span> ({env.kind}){env.python_version ? `, Python ${env.python_version}` : ""}
+        {env.modules.length > 0 && <span className="block">Modules: <span className="mono">{env.modules.join(" ")}</span></span>}
+        {env.python && <span className="block">Interpreter: <span className="mono break-all">{env.python}</span></span>}
+        {Object.keys(env.packages ?? {}).length > 0 && (
+          <details><summary>{Object.keys(env.packages ?? {}).length} packages</summary>
+            <ul className="mono text-xs">{Object.entries(env.packages ?? {}).map(([k, v]) => <li key={k}>{k} {v}</li>)}</ul></details>
+        )}
+      </dd>
+    </>
+  );
+}
+
+/** Each engine package with its version, and the commit of a package installed from a
+ * repository, whose version alone does not identify it (shortened to 12 characters). */
+export function engineText(versions: Record<string, string>,
+                           commits: Record<string, string> = {}): string {
+  return Object.entries(versions).map(([k, v]) => {
+    const commit = commits[k];
+    return commit ? `${k} ${v} (commit ${commit === "unknown" ? "unknown" : commit.slice(0, 12)})`
+      : `${k} ${v}`;
+  }).join(", ");
+}
+
 export function ProvenancePanel({ job, out, labels = {} }: { job: JobOut; out: ResultOut; labels?: SettingLabels }) {
   const p = out.result.provenance;
   return (
     <>
       <Facts>
         <dt>Workbench</dt><dd>{p.workbench_version}</dd>
-        <dt>Engine</dt><dd>{Object.entries(p.engine_versions).map(([k, v]) => `${k} ${v}`).join(", ")}</dd>
-        <dt>Container image</dt><dd className="mono">{p.image.reference} ({p.image.digest})</dd>
+        <dt>Engine</dt><dd>{engineText(p.engine_versions, p.engine_commits)}</dd>
+        <RunsIn p={p} />
         <dt>Device</dt><dd>{p.device ?? "none"}{p.gpu ? `: ${p.gpu.name}, driver ${p.gpu.driver_version}` : ""}{p.gpu_mode === "synchronous" ? ", synchronous kernel launches" : ""}</dd>
         <dt>Target</dt><dd>{p.target}</dd>
         <dt>Route</dt><dd>{p.route === "cli" ? "command line" : "interface"}{p.actor ? `, actor ${p.actor}` : ""}</dd>
@@ -206,18 +245,20 @@ export function ProvenancePanel({ job, out, labels = {} }: { job: JobOut; out: R
       </Facts>
       {p.edit && <EditHistoryFacts edit={p.edit} jobCharge={out.result.final_molecule?.charge ?? null} />}
       <h2>Resolved settings</h2>
-      <table className="rows">
-        <thead><tr><th>Setting</th><th>Value</th><th>Origin</th><th>Source</th></tr></thead>
-        <tbody>
-          {[...Object.entries(p.settings).map(([key, s]) => ({ key, s, where: "in the input", input: undefined as string | undefined })),
-            ...Object.entries(p.settings_uv_vis ?? {}).map(([key, s]) => ({ key: `uv_vis.${key}`, s, where: `in [calculation.uv_vis]`, input: key }))]
-            .sort((a, b) => a.key.localeCompare(b.key)).map(({ key, s, where, input }) => (
-            <tr key={key}><td>{plainSetting(key, labels)}<span className="block font-mono text-xs text-muted-foreground">{input ?? key} {where}</span></td>
-              <td className="mono break-all">{JSON.stringify(s.value)}</td>
-              <td>{ORIGIN_TEXT[s.origin]}{s.provisional ? ", provisional" : ""}</td><td>{s.source}</td></tr>
-          ))}
-        </tbody>
-      </table>
+      <TableScroll>
+        <table className="rows">
+          <thead><tr><th>Setting</th><th>Value</th><th>Origin</th><th>Source</th></tr></thead>
+          <tbody>
+            {[...Object.entries(p.settings).map(([key, s]) => ({ key, s, where: "in the input", input: key })),
+              ...Object.entries(p.settings_uv_vis ?? {}).map(([key, s]) => ({ key: `uv_vis.${key}`, s, where: "in [calculation.uv_vis]", input: key }))]
+              .sort((a, b) => a.key.localeCompare(b.key)).map(({ key, s, where, input }) => (
+              <tr key={key}><td>{plainSetting(key, labels)}<span className="block font-mono text-xs text-muted-foreground">{input} {where}</span></td>
+                <td className="mono break-all">{JSON.stringify(s.value)}</td>
+                <td>{ORIGIN_TEXT[s.origin]}{s.provisional ? ", provisional" : ""}</td><td>{s.source}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </TableScroll>
     </>
   );
 }

@@ -156,9 +156,324 @@
       "title": "Molecule",
       "type": "object"
     },
+    "PrepareJob": {
+      "additionalProperties": false,
+      "description": "The preparation part of a job record and bundle: the request and the structure file's\nSHA-256; the job folder and the bundle keep the file in prepare/.",
+      "properties": {
+        "request": {
+          "$ref": "#/$defs/PrepareRequest"
+        },
+        "structure": {
+          "$ref": "#/$defs/QmmmFile"
+        }
+      },
+      "required": [
+        "request",
+        "structure"
+      ],
+      "title": "PrepareJob",
+      "type": "object"
+    },
+    "PrepareRequest": {
+      "additionalProperties": false,
+      "description": "The [prepare] table of a job file.",
+      "properties": {
+        "force_field": {
+          "default": "amber-ff14sb-tip3p",
+          "enum": [
+            "amber-ff14sb-tip3p",
+            "amber-ff19sb-tip3p",
+            "amber-prmtop"
+          ],
+          "title": "Force Field",
+          "type": "string"
+        },
+        "ph": {
+          "default": 7.0,
+          "maximum": 14,
+          "minimum": 0,
+          "title": "Ph",
+          "type": "number"
+        },
+        "remove_waters": {
+          "default": false,
+          "title": "Remove Waters",
+          "type": "boolean"
+        },
+        "states": {
+          "items": {
+            "$ref": "#/$defs/ResidueState"
+          },
+          "title": "States",
+          "type": "array"
+        },
+        "structure": {
+          "title": "Structure",
+          "type": "string"
+        }
+      },
+      "required": [
+        "structure"
+      ],
+      "title": "PrepareRequest",
+      "type": "object"
+    },
+    "QmmmFile": {
+      "additionalProperties": false,
+      "properties": {
+        "bytes": {
+          "minimum": 0,
+          "title": "Bytes",
+          "type": "integer"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "bytes",
+        "sha256"
+      ],
+      "title": "QmmmFile",
+      "type": "object"
+    },
+    "QmmmJob": {
+      "additionalProperties": false,
+      "description": "The QM/MM part of a job record and bundle.",
+      "properties": {
+        "metal_note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Metal Note"
+        },
+        "open_shell_note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Open Shell Note"
+        },
+        "settings": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ResolvedSetting"
+          },
+          "title": "Settings",
+          "type": "object"
+        },
+        "setup": {
+          "$ref": "#/$defs/QmmmSetup"
+        },
+        "system": {
+          "$ref": "#/$defs/QmmmFile"
+        },
+        "topology": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/QmmmFile"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "setup",
+        "settings",
+        "system"
+      ],
+      "title": "QmmmJob",
+      "type": "object"
+    },
+    "QmmmSetup": {
+      "additionalProperties": false,
+      "description": "The researcher's selection on one ProteinSystem, named by its content hash.",
+      "properties": {
+        "charge": {
+          "maximum": 100,
+          "minimum": -100,
+          "title": "Charge",
+          "type": "integer"
+        },
+        "movable_atoms": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Movable Atoms"
+        },
+        "multiplicity": {
+          "default": 1,
+          "maximum": 20,
+          "minimum": 1,
+          "title": "Multiplicity",
+          "type": "integer"
+        },
+        "quantum_atoms": {
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 1,
+          "title": "Quantum Atoms",
+          "type": "array"
+        },
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "system_hash": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "System Hash",
+          "type": "string"
+        }
+      },
+      "required": [
+        "system_hash",
+        "quantum_atoms",
+        "charge"
+      ],
+      "title": "QmmmSetup",
+      "type": "object"
+    },
+    "Residue": {
+      "additionalProperties": false,
+      "description": "A residue as a PDB or mmCIF file names it.",
+      "properties": {
+        "chain": {
+          "default": "A",
+          "maxLength": 4,
+          "title": "Chain",
+          "type": "string"
+        },
+        "hetero": {
+          "default": false,
+          "title": "Hetero",
+          "type": "boolean"
+        },
+        "insertion": {
+          "default": "",
+          "maxLength": 1,
+          "title": "Insertion",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 8,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "number": {
+          "maximum": 999999,
+          "minimum": -99999,
+          "title": "Number",
+          "type": "integer"
+        },
+        "secondary": {
+          "default": "none",
+          "enum": [
+            "helix",
+            "strand",
+            "none"
+          ],
+          "title": "Secondary",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "number"
+      ],
+      "title": "Residue",
+      "type": "object"
+    },
+    "ResidueState": {
+      "additionalProperties": false,
+      "description": "A researcher's choice of state for one residue, for example A:57 HID.",
+      "properties": {
+        "chain": {
+          "title": "Chain",
+          "type": "string"
+        },
+        "residue_number": {
+          "title": "Residue Number",
+          "type": "integer"
+        },
+        "state": {
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "chain",
+        "residue_number",
+        "state"
+      ],
+      "title": "ResidueState",
+      "type": "object"
+    },
     "ResolvedCalculation": {
       "description": "Every setting made explicit, with where its value came from.",
       "properties": {
+        "nmr": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/ResolvedSetting"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Nmr"
+        },
+        "scan": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/ResolvedSetting"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Scan"
+        },
         "settings": {
           "additionalProperties": {
             "$ref": "#/$defs/ResolvedSetting"
@@ -168,6 +483,21 @@
         },
         "task": {
           "$ref": "#/$defs/Task"
+        },
+        "ts": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/ResolvedSetting"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ts"
         },
         "uv_vis": {
           "anyOf": [
@@ -224,10 +554,144 @@
       "title": "ResolvedSetting",
       "type": "object"
     },
+    "ScriptInput": {
+      "additionalProperties": false,
+      "description": "One input file of a script job, recorded by its size and hash.",
+      "properties": {
+        "bytes": {
+          "minimum": 0,
+          "title": "Bytes",
+          "type": "integer"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "bytes",
+        "sha256"
+      ],
+      "title": "ScriptInput",
+      "type": "object"
+    },
+    "ScriptJob": {
+      "additionalProperties": false,
+      "description": "A resolved script job: the script text and hash, its inputs, the device and the time\nlimit. A job record stores it, and the runner runs it.",
+      "properties": {
+        "device": {
+          "enum": [
+            "cpu",
+            "gpu"
+          ],
+          "title": "Device",
+          "type": "string"
+        },
+        "inputs": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ScriptInput"
+          },
+          "title": "Inputs",
+          "type": "array"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "sha256": {
+          "title": "Sha256",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "time_limit_minutes": {
+          "$ref": "#/$defs/ResolvedSetting"
+        }
+      },
+      "required": [
+        "name",
+        "text",
+        "sha256",
+        "device",
+        "time_limit_minutes"
+      ],
+      "title": "ScriptJob",
+      "type": "object"
+    },
     "StructureRecord": {
       "additionalProperties": false,
-      "description": "A structure in the molecule record format (the fields of Molecule, schema_version 1)\nwithout Molecule's version 1 checks, so it may also hold a structure version 1 cannot compute,\nsuch as an empty one or one with an odd electron count. It keeps the bonds with their orders,\nand JSON writes and reads its coordinates back as the same floats. A job keeps the structure\nthe 3D editor started from in this form (core/edit_history.py), and the editor opens a .json\nfile that holds one (editor/files.py).",
+      "description": "A structure in the molecule record format (the fields of Molecule) without Molecule's\nversion 1 checks, so it may also hold a structure version 1 cannot compute, such as an empty\none or one with an odd electron count. It keeps the bonds with their orders, and JSON writes\nand reads its coordinates back as the same floats. A job keeps the structure the 3D editor\nstarted from in this form (core/edit_history.py), and the editor opens a .json file that\nholds one (editor/files.py).\n\nVersion 2 adds optional atom names, residues, B-factors, named groups and a lattice with its\nperiodic directions. A record without them is version 1 and is written exactly as before;\nthe version follows from the fields, whatever schema_version the input gave.",
       "properties": {
+        "atom_names": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 20000,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Atom Names"
+        },
+        "b_factors": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 20000,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "B Factors"
+        },
+        "bond_images": {
+          "anyOf": [
+            {
+              "items": {
+                "maxItems": 3,
+                "minItems": 3,
+                "prefixItems": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ],
+                "type": "array"
+              },
+              "maxItems": 80000,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Bond Images"
+        },
         "bonds": {
           "anyOf": [
             {
@@ -293,6 +757,88 @@
           "title": "Elements",
           "type": "array"
         },
+        "groups": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Groups"
+        },
+        "lattice": {
+          "anyOf": [
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "type": "array"
+                },
+                {
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "type": "array"
+                },
+                {
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "type": "array"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lattice"
+        },
         "multiplicity": {
           "default": 1,
           "maximum": 1000,
@@ -324,9 +870,69 @@
           "default": null,
           "title": "Parent Hash"
         },
+        "pbc": {
+          "anyOf": [
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "boolean"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pbc"
+        },
+        "residue_index": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "integer"
+              },
+              "maxItems": 20000,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Residue Index"
+        },
+        "residues": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/Residue"
+              },
+              "maxItems": 20000,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Residues"
+        },
         "schema_version": {
-          "const": 1,
           "default": 1,
+          "enum": [
+            1,
+            2
+          ],
           "title": "Schema Version",
           "type": "integer"
         }
@@ -343,10 +949,32 @@
         "single-point",
         "opt",
         "freq",
-        "opt-freq"
+        "opt-freq",
+        "ts",
+        "scan"
       ],
       "title": "Task",
       "type": "string"
+    },
+    "UnvalidatedCapability": {
+      "additionalProperties": false,
+      "description": "A capability a job uses that the validation suite has not yet shown correct, and the note\nthe job carries for it.",
+      "properties": {
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "note": {
+          "title": "Note",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "note"
+      ],
+      "title": "UnvalidatedCapability",
+      "type": "object"
     }
   },
   "additionalProperties": false,
@@ -371,8 +999,28 @@
       "title": "Approval Reasons",
       "type": "array"
     },
+    "approval_skipped": {
+      "anyOf": [
+        {
+          "const": "agent_script_approval_off",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Approval Skipped"
+    },
     "calculation": {
-      "$ref": "#/$defs/ResolvedCalculation"
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ResolvedCalculation"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "created_at": {
       "format": "date-time",
@@ -403,7 +1051,14 @@
       "type": "string"
     },
     "molecule": {
-      "$ref": "#/$defs/Molecule"
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Molecule"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "name": {
       "title": "Name",
@@ -426,6 +1081,17 @@
       "title": "Position",
       "type": "number"
     },
+    "prepare": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PrepareJob"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
     "priority": {
       "default": 0,
       "title": "Priority",
@@ -434,6 +1100,17 @@
     "project_id": {
       "title": "Project Id",
       "type": "string"
+    },
+    "qmmm": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/QmmmJob"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "rerun_of": {
       "anyOf": [
@@ -460,6 +1137,17 @@
       "default": 1,
       "title": "Schema Version",
       "type": "integer"
+    },
+    "script": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ScriptJob"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "set_id": {
       "anyOf": [
@@ -496,6 +1184,21 @@
     "target": {
       "title": "Target",
       "type": "string"
+    },
+    "unvalidated": {
+      "anyOf": [
+        {
+          "items": {
+            "$ref": "#/$defs/UnvalidatedCapability"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Unvalidated"
     }
   },
   "required": [

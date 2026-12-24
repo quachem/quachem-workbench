@@ -15,7 +15,10 @@ dependencies = ["pydantic>=2.14,<3"]
 [project.optional-dependencies]
 app = ["typer>=0.29,<1", "rdkit>=2026.9", "fastapi>=0.165,<1", "uvicorn>=0.54,<1",
        "httpx>=0.28,<1", "platformdirs>=4.14,<5", "desktop-notifier>=6.2,<7",
-       "keyring>=25.7,<26", "numpy>=2.5.5,<3", "asyncssh[bcrypt]>=2.24,<3"]
+       "keyring>=25.7,<26", "numpy>=2.5.5,<3", "asyncssh[bcrypt]>=2.24,<3",
+       # The 3D editor's file formats, crystal cells and protein protonation
+       # (docs/superpowers/specs/2026-12-08-editors-for-rd-design.md).
+       "gemmi>=0.7.5,<0.8", "spglib>=2.8.0,<3", "pdb2pqr>=3.8.0,<4", "propka>=3.5.1,<4"]
 # The validation suite reads the text layer of the Shimanouchi PDF (pypdf, BSD-3-Clause).
 validation = ["pypdf>=6.13,<7"]
 
@@ -29,10 +32,16 @@ dev = ["pytest>=9.2", "ruff>=0.17", "tzdata>=2026.6", "jsonschema>=4.26"]
 path = "src/qchem_workbench/__init__.py"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/qchem_workbench"]
+packages = ["src/qchem_workbench", "src/qcw_script"]
 artifacts = ["src/qchem_workbench/core/basis_coverage.json", "src/qchem_workbench/core/solvents.json", "src/qchem_workbench/cli/guide.md",
              "src/qchem_workbench/api/static/signin.js",
              "src/qchem_workbench/api/static/signin.css"]
+
+# The engine image's core locks, which the uv setup of a cluster target installs
+# (remote/runner_files.py). container/engine stays their one source.
+[tool.hatch.build.targets.wheel.force-include]
+"container/engine/build.lock" = "qchem_workbench/engine_locks/build.lock"
+"container/engine/requirements.lock" = "qchem_workbench/engine_locks/requirements.lock"
 
 # hatch_build.py adds the interface bundle (web/app/dist, from `npm run build` in web/) as
 # qchem_workbench/web, and stops a wheel or source archive built without it.

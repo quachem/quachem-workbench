@@ -9,6 +9,8 @@ import { Facts, Fieldset } from "@/components/app/layout";
 import type { JobOut, ProgressOut } from "../api/types";
 import { formatDuration, formatLocal } from "../format/time";
 import { useLink } from "../live/LiveProvider";
+import { OptimisationChart } from "../results/OptimisationChart";
+import { gradientAgainst, MAX_FORCE, RMS_FORCE } from "../results/optimisation";
 import { Sparkline } from "./Sparkline";
 import { useNow } from "./useNow";
 
@@ -17,7 +19,9 @@ const ENDED: readonly JobOut["state"][] = ["finished", "failed", "cancelled"];
 const STAGE_LABEL: Record<ProgressOut["stage"], string> = {
   scf: "SCF on the starting structure", optimisation: "Geometry optimisation",
   final_scf: "SCF on the optimised structure", hessian: "Frequencies (Hessian)", ir_intensities: "IR intensities",
-  excited_states: "UV-Vis excited states",
+  excited_states: "UV-Vis excited states", nmr: "NMR shieldings", script: "Running your script",
+  ts_hessian: "Hessian at the starting structure", ts_search: "Searching for the saddle point",
+  irc: "Following the reaction path", irc_ends: "Optimising the ends of the reaction path", scan: "Scanning",
 };
 
 /** Two significant figures: 3.4e-4. */
@@ -81,10 +85,7 @@ function LiveLine({ p }: { p: ProgressOut }) {
 }
 
 function Gradient({ label, value, threshold }: { label: string; value: number; threshold: number | undefined }) {
-  return (
-    <><dt>{label}</dt><dd>{sci(value)} hartree/bohr{threshold !== undefined &&
-      `, ${value < threshold ? "below" : "above"} the threshold of ${sci(threshold)}`}</dd></>
-  );
+  return <><dt>{label}</dt><dd>{gradientAgainst(value, threshold)}</dd></>;
 }
 
 export function ProgressPanel({ job }: { job: JobOut }) {
@@ -96,6 +97,7 @@ function LivePanel({ job, p }: { job: JobOut; p: ProgressOut }) {
   const { link } = useLink();
   const now = useServiceNow(p);
   const t = p.thresholds;
+  const energies = energyLine(p);
   const lastKnown = link !== "open" || job.confirmation !== "current";
   return (
     <Fieldset legend={lastKnown ? "Progress, last known" : "Progress"}>
@@ -103,18 +105,19 @@ function LivePanel({ job, p }: { job: JobOut; p: ProgressOut }) {
         <dt>Stage</dt><dd>{STAGE_LABEL[p.stage]}{p.stage_index !== null && ` (stage ${p.stage_index} of ${p.stage_count})`}</dd>
         <dt>Running for</dt><dd>{formatDuration(p.job_started_at, isoAt(now))}</dd>
         <dt>In this stage for</dt><dd>{formatDuration(p.stage_started_at, isoAt(now))}</dd>
+        {p.message && <><dt>Latest message from the script</dt><dd>{p.message}</dd></>}
         {p.step !== null && <><dt>Step</dt><dd>{p.step}</dd></>}
         {p.energy_hartree !== null && <><dt>Energy</dt><dd className="mono">{p.energy_hartree.toFixed(6)} hartree</dd></>}
         {p.energy_change_hartree !== null && <><dt>Energy change</dt>
           <dd>{change(p.energy_change_hartree)} hartree{t && ` (converged below ${sci(t.energy_hartree)})`}</dd></>}
         {p.max_gradient_hartree_per_bohr !== null &&
-          <Gradient label="Max gradient" value={p.max_gradient_hartree_per_bohr} threshold={t?.max_gradient_hartree_per_bohr} />}
+          <Gradient label={MAX_FORCE} value={p.max_gradient_hartree_per_bohr} threshold={t?.max_gradient_hartree_per_bohr} />}
         {p.rms_gradient_hartree_per_bohr !== null &&
-          <Gradient label="RMS gradient" value={p.rms_gradient_hartree_per_bohr} threshold={t?.rms_gradient_hartree_per_bohr} />}
-        {energyLine(p) && <><dt>{ENERGY_LINE}</dt>
-          <dd><Sparkline values={energyLine(p)!} label={`${ENERGY_LINE}, ${p.energies_hartree.length} steps`} width={240} height={48} /></dd></>}
+          <Gradient label={RMS_FORCE} value={p.rms_gradient_hartree_per_bohr} threshold={t?.rms_gradient_hartree_per_bohr} />}
         <dt>Reported</dt><dd>{formatLocal(p.at)}</dd>
       </Facts>
+      {energies && <OptimisationChart energiesHartree={energies}
+        firstStep={p.step === null ? 1 : Math.max(1, p.step - energies.length + 1)} />}
     </Fieldset>
   );
 }

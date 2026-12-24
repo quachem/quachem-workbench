@@ -1,0 +1,15 @@
+REMARK   1 HAND-WRITTEN TEST FIXTURE FOR QUACHEM WORKBENCH: GLY-ALA AND ONE WATER.
+REMARK   1 HEAVY-ATOM COORDINATES FROM RDKIT ETKDG (SEED 7) AND MMFF94.
+CRYST1    1.000    1.000    1.000  90.00  90.00  90.00 P 1           1
+ATOM      1  N   GLY A   1       2.599  -0.484   0.561  1.00 11.00           N
+ATOM      2  CA  GLY A   1       2.503   0.659  -0.374  1.00 12.00           C
+ATOM      3  C   GLY A   1       1.036   0.969  -0.689  1.00 13.00           C
+ATOM      4  O   GLY A   1       0.639   2.092  -0.982  1.00 14.00           O
+ATOM      5  N   ALA A   2       0.223  -0.145  -0.632  1.00 15.00           N
+ATOM      6  CA  ALA A   2      -1.226  -0.005  -0.579  1.00 16.00           C
+ATOM      7  C   ALA A   2      -1.644   0.255   0.870  1.00 17.00           C
+ATOM      8  O   ALA A   2      -0.973   0.055   1.873  1.00 18.00           O
+ATOM      9  CB  ALA A   2      -1.899  -1.268  -1.093  1.00 19.00           C
+ATOM     10  OXT ALA A   2      -2.904   0.725   0.979  1.00 20.00           O
+HETATM   11  O   HOH A 101       3.100   3.400   1.200  1.00 21.00           O
+END

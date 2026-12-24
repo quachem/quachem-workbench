@@ -71,9 +71,11 @@ def _print_target(t: dict) -> None:
     if c.get("jobs_per_gpu", 1) > 1:
         gpus += f", {c['jobs_per_gpu']} jobs per GPU"
     typer.echo(f"{t['name']} ({c['kind']}): {target_state(t)}")
+    gpu_memory = (f"{c['gpu_memory_gb']:g} GB of GPU memory per job"
+                  if c.get("gpu_memory_gb") else "GPU memory per job by default")
     typer.echo(f"  {t['running']} running, {t['queued']} queued; at most {c['max_concurrent']} "
-               f"at once; {cpus}; GPUs: {gpus}; starts {windows}; holds new jobs below "
-               f"{c['min_free_disk_mb']} MB free")
+               f"at once; {cpus}; GPUs: {gpus}; {gpu_memory}; starts {windows}; holds new jobs "
+               f"below {c['min_free_disk_mb']} MB free")
     connection = t.get("connection")
     if connection:
         # The prompts themselves appear only in the workbench window (spec section 4); the
@@ -100,6 +102,20 @@ def _print_target(t: dict) -> None:
     if t.get("image"):
         state = IMAGE_STATE_WORDS.get(t["image"]["state"], t["image"]["state"])
         typer.echo(f"  engine image {state}: {t['image']['message']}")
+        facts = (connection or {}).get("facts") or {}
+        if facts.get("arch") or t["image"].get("variant"):
+            variant = t["image"].get("variant") or "chosen once the target is checked"
+            typer.echo(f"  architecture {facts.get('arch') or 'not checked yet'}; image "
+                       f"variant {variant}")
+        if t["image"].get("variant_note"):
+            typer.echo(f"  {t['image']['variant_note']}")
+    environment = t.get("environment")
+    if environment:
+        typer.echo(f"  cluster software: {environment['message']}")
+        for limit in environment.get("limits", []):
+            typer.echo(f"  limit: {limit}")
+        if environment["state"] == "not_set_up":
+            typer.echo(f"  set it up with: qcw targets setup-env {t['name']}")
     if slurm and not slurm.get("mem_per_job"):
         typer.echo(f"  warning: jobs ask Slurm for no memory, so each gets the cluster's "
                    f"default, which can be as little as 500 MB. Set it with: qcw targets set "
@@ -148,6 +164,11 @@ def set_target(
     jobs_per_gpu: Annotated[int | None, typer.Option(help="GPU jobs that share one GPU at "
                                                           "once (1, the default, gives each "
                                                           "its own)")] = None,
+    gpu_memory: Annotated[float | None, typer.Option(
+        "--gpu-memory", help="GPU memory each GPU job may use, in GB, for example 4. The "
+                             "default leaves room for the desktop on the local target")] = None,
+    default_gpu_memory: Annotated[bool, typer.Option(
+        "--default-gpu-memory", help="Return to the default GPU memory per job")] = False,
     window: Annotated[list[str] | None, typer.Option("--window", help="A run window such as "
                       "'mon-fri 20:00-07:00'; repeat for several")] = None,
     no_windows: Annotated[bool, typer.Option("--no-windows", help="Allow starts at any time")
@@ -166,18 +187,60 @@ def set_target(
         "--remote-file", help="A JSON file with the whole remote settings of an SSH or Slurm "
                               "target, as qcw targets show --json prints them under "
                               "config.remote")] = None,
+    runtime: Annotated[str | None, typer.Option(
+        "--runtime", help="For a remote target: cluster (the host's own Python and PySCF), "
+                          "apptainer, enroot (Slurm) or docker (SSH workstation)")] = None,
+    module: Annotated[list[str] | None, typer.Option(
+        "--module", help="For a remote target: a module to load before each job, replacing "
+                         "the list; repeat for several")] = None,
+    no_modules: Annotated[bool, typer.Option("--no-modules", help="Load no modules")] = False,
+    environment: Annotated[str | None, typer.Option(
+        "--environment", help="With runtime cluster: your own venv or conda environment, an "
+                              "absolute path on the host")] = None,
+    managed_environment: Annotated[bool, typer.Option(
+        "--managed-environment", help="With runtime cluster: use ~/quachem/env, which qcw "
+                                      "targets setup-env makes")] = False,
+    environment_kind: Annotated[str | None, typer.Option(
+        "--environment-kind", help="venv or conda, the kind of --environment")] = None,
+    setup: Annotated[str | None, typer.Option(
+        "--setup", help="With runtime cluster: how qcw targets setup-env makes ~/quachem/env. "
+                        "cluster uses the cluster's python module and packages; uv installs "
+                        "uv, its own Python and the engine image's locked packages from the "
+                        "internet")] = None,
     actor: ActorOption = None, as_json: JsonOption = False,
 ) -> None:
+    if setup not in (None, "cluster", "uv"):
+        fail("--setup is cluster or uv", EXIT_INPUT, as_json)
+    if module and no_modules:
+        fail("give --module or --no-modules, not both", EXIT_INPUT, as_json)
+    if environment is not None and managed_environment:
+        fail("give --environment or --managed-environment, not both", EXIT_INPUT, as_json)
+    if environment_kind not in (None, "venv", "conda"):
+        fail("--environment-kind is venv or conda", EXIT_INPUT, as_json)
+    remote_changes: dict = {}
+    if runtime is not None:
+        remote_changes["runtime"] = runtime
+    if module or no_modules:
+        remote_changes["modules"] = module or []
+    if environment is not None or managed_environment:
+        remote_changes["environment"] = environment
+    if environment_kind is not None:
+        remote_changes["environment_kind"] = environment_kind
+    if setup is not None:
+        remote_changes["setup"] = setup
     if cpus_per_job is not None and all_cpus:
         fail("give --cpus-per-job or --all-cpus, not both", EXIT_INPUT, as_json)
     if gpu_devices is not None and all_gpus:
         fail("give --gpu-devices or --all-gpus, not both", EXIT_INPUT, as_json)
+    if gpu_memory is not None and default_gpu_memory:
+        fail("give --gpu-memory or --default-gpu-memory, not both", EXIT_INPUT, as_json)
     if window and no_windows:
         fail("give --window or --no-windows, not both", EXIT_INPUT, as_json)
     if mem is not None and no_mem:
         fail("give --mem or --no-mem, not both", EXIT_INPUT, as_json)
-    if (mem is not None or no_mem) and remote_file is not None:
-        fail("give --mem or --no-mem, or --remote-file, not both", EXIT_INPUT, as_json)
+    if (mem is not None or no_mem or remote_changes) and remote_file is not None:
+        fail("give --remote-file alone, or the remote options (--mem, --runtime, --module, "
+             "--environment, --setup), not both", EXIT_INPUT, as_json)
     body: dict = {"clear": []}
     if max_concurrent is not None:
         body["max_concurrent"] = max_concurrent
@@ -191,6 +254,10 @@ def set_target(
         body["clear"].append("gpu_devices")
     if jobs_per_gpu is not None:
         body["jobs_per_gpu"] = jobs_per_gpu
+    if gpu_memory is not None:
+        body["gpu_memory_gb"] = gpu_memory
+    if default_gpu_memory:
+        body["clear"].append("gpu_memory_gb")
     if window:
         body["run_windows"] = window
     if no_windows:
@@ -213,11 +280,25 @@ def set_target(
     client = common.service(actor, as_json)
     if mem is not None or no_mem:
         body["remote"] = _remote_with_mem(client, name, None if no_mem else mem, as_json)
+    if remote_changes:
+        remote = body.get("remote") or _remote_of(client, name, as_json)
+        body["remote"] = {**remote, **remote_changes}
     if body == {"clear": []}:
         fail("give at least one setting to change; qcw targets set --help lists them",
              EXIT_INPUT, as_json)
     target = api(as_json, lambda: client.patch(f"/targets/{quote(name, safe='')}", body))
     emit(document("qcw.target.v1", target=target), as_json, lambda: _print_target(target))
+
+
+def _remote_of(client, name: str, as_json: bool) -> dict:
+    """The target's current remote settings; only an SSH or Slurm target has them."""
+    targets = api(as_json, lambda: client.get("/targets"))
+    target = next((t for t in targets if t["name"] == name), None)
+    remote = (target or {}).get("config", {}).get("remote")
+    if not remote:
+        fail(f"the remote options are for an SSH or Slurm target, and {name!r} is not one",
+             EXIT_INPUT, as_json)
+    return remote
 
 
 def _remote_with_mem(client, name: str, mem: str | None, as_json: bool) -> dict:
@@ -249,6 +330,11 @@ def _print_settings(s: dict) -> None:
                        for k, v in s["approval"].items() if v not in (None, []))
     typer.echo(f"approval limits for command-line submissions: {limits or 'none'} "
                "(changed in the workbench window)")
+    typer.echo(f"script jobs: {'on' if s.get('script_jobs', True) else 'off'} (switched on only "
+               "in the workbench window)")
+    typer.echo("scripts that agents submit wait for approval: "
+               f"{'yes' if s.get('agent_script_approval', True) else 'no'} (turned off only in "
+               "the workbench window; the administrator's policy file can require it)")
 
 
 @settings_app.command("show", help="Show the settings. Example: qcw settings show --json")
@@ -296,7 +382,7 @@ def set_settings(
     if engine_image is not None:
         body["engine_image"] = engine_image
     if projects_root is not None:
-        body["projects_root"] = str(projects_root.resolve())
+        body["projects_root"] = str(common.folder_path(projects_root, as_json))
     if port is not None:
         body["port"] = port
     if name_lookup is not None:
@@ -409,6 +495,51 @@ def email_off(actor: ActorOption = None, as_json: JsonOption = False) -> None:
          lambda: _print_settings(settings))
 
 
+AGENT_APPROVAL_OFF_HERE = (
+    "only the workbench window can turn off the approval of scripts that agents submit; open it "
+    "with qcw open and turn it off in Settings")
+
+
+SCRIPT_JOBS_ON_HERE = ("only the workbench window can switch script jobs on; open it with qcw "
+                       "open and switch them on in Settings")
+
+
+@settings_app.command("script-jobs", help="Switch script jobs off: script submissions are "
+                      "refused and queued script jobs wait. Only the workbench window switches "
+                      "them on. Example: qcw settings script-jobs off")
+def script_jobs(
+    state: Annotated[str, typer.Argument(help="off (on is refused here: only the workbench "
+                                              "window switches script jobs on)")],
+    actor: ActorOption = None, as_json: JsonOption = False) -> None:
+    if state not in ("on", "off"):
+        fail(f"expected on or off, not {state!r}", EXIT_INPUT, as_json)
+    if state == "on":
+        fail(SCRIPT_JOBS_ON_HERE, EXIT_INPUT, as_json)
+    client = common.service(actor, as_json)
+    api(as_json, lambda: client.put("/settings/script-jobs", {"enabled": False}))
+    settings = api(as_json, lambda: client.get("/settings"))
+    emit(document("qcw.settings.v1", settings=settings), as_json,
+         lambda: typer.echo("script jobs are switched off"))
+
+
+@settings_app.command("agent-script-approval", help="Turn on the approval of scripts that "
+                      "agents submit, so each waits for the researcher. Only the workbench "
+                      "window turns it off. Example: qcw settings agent-script-approval on")
+def agent_script_approval(
+    state: Annotated[str, typer.Argument(help="on (off is refused here: only the workbench "
+                                              "window turns it off)")],
+    actor: ActorOption = None, as_json: JsonOption = False) -> None:
+    if state not in ("on", "off"):
+        fail(f"expected on or off, not {state!r}", EXIT_INPUT, as_json)
+    if state == "off":
+        fail(AGENT_APPROVAL_OFF_HERE, EXIT_INPUT, as_json)
+    client = common.service(actor, as_json)
+    api(as_json, lambda: client.put("/settings/agent-script-approval", {"enabled": True}))
+    settings = api(as_json, lambda: client.get("/settings"))
+    emit(document("qcw.settings.v1", settings=settings), as_json,
+         lambda: typer.echo("scripts that agents submit wait for your approval"))
+
+
 @settings_app.command("email-password", help="Store the SMTP password in the operating system's "
                       "keyring, read from an environment variable so that it never appears on "
                       "the command line. Example: qcw settings email-password --from-env "
@@ -483,6 +614,7 @@ def open_window(
     print_url: Annotated[bool, typer.Option("--print-url", help="Print the sign-in page's file "
                          "URL instead of opening a browser, for a browser started another way")
                          ] = False,
+    actor: ActorOption = None,
     as_json: JsonOption = False,
 ) -> None:
     # A service that is not running is started in the background through the same path as
@@ -492,7 +624,9 @@ def open_window(
     from .service_cmds import restart_in_background, stop_warning
     from .stale import offer_restart
 
-    client = common.service(None, as_json)
+    # The actor label goes with the request for the sign-in code, so the service refuses an
+    # agent's request (POST /auth/browser-code): the window is the researcher's own.
+    client = common.service(actor, as_json)
     started = bool(getattr(client, "started", False))
     if not started:
         service = api(as_json, lambda: client.get("/service"))
@@ -567,6 +701,11 @@ NoSshConfigOption = Annotated[bool, typer.Option("--no-ssh-config",
                                                  help="Do not read ~/.ssh/config")]
 StubOption = Annotated[bool, typer.Option("--stub", help="Run the stand-in engine, which needs "
                                                          "no image (demonstrations)")]
+ImageVariantOption = Annotated[str, typer.Option(
+    "--image-variant", help="The engine image: auto (chosen from the host's architecture and "
+                            "GPUs), cpu, gpu, or cpu-full or gpu-full with the QM/MM and "
+                            "Materials add-ons")]
+IMAGE_VARIANTS = ("auto", "cpu", "gpu", "cpu-full", "gpu-full")
 AutoReconnectOption = Annotated[bool, typer.Option(
     "--auto-reconnect", help="Reconnect by itself after a drop. Only for hosts that allow a "
                              "login with the key alone: an automatic attempt never answers a "
@@ -581,11 +720,14 @@ def _refuse_actor(actor: str | None, message: str, as_json: bool) -> None:
 
 
 def _remote(host, port, user, root, key, no_agent, no_ssh_config, modules, image,
-            auto_reconnect, poll_seconds=None, runtime="apptainer", slurm=None) -> dict:
+            auto_reconnect, poll_seconds=None, runtime="apptainer", slurm=None,
+            image_variant="auto", environment=None, environment_kind="venv") -> dict:
     remote = {"host": host, "port": port, "username": user, "remote_root": root,
               "identity_file": key, "use_agent": not no_agent,
               "use_ssh_config": not no_ssh_config, "modules": modules or [], "image": image,
-              "auto_reconnect": auto_reconnect, "runtime": runtime, "slurm": slurm}
+              "image_variant": image_variant,
+              "auto_reconnect": auto_reconnect, "runtime": runtime, "slurm": slurm,
+              "environment": environment, "environment_kind": environment_kind}
     if poll_seconds is not None:
         remote["poll_seconds"] = poll_seconds
         remote["max_poll_seconds"] = max(poll_seconds, 600.0)
@@ -598,12 +740,21 @@ def _created(actor: str | None, as_json: bool, body: dict) -> None:
     emit(document("qcw.target.v1", target=target), as_json, lambda: _print_target(target))
 
 
-@targets_app.command("add-slurm", help="Add a Slurm cluster reached over SSH, whose jobs run the "
-                     "engine with Apptainer, or with Pyxis and enroot (--runtime enroot). Jobs "
-                     "from the command line on it wait for your approval in the workbench "
-                     "window. Example: qcw targets add-slurm hpc "
-                     "--host hpc.example.org --user clg_x --root /home/clg_x/scratch/qcw "
-                     "--partition compute --module apptainer/1.4.5")
+EnvironmentOption = Annotated[str | None, typer.Option(
+    "--environment", help="With --runtime cluster: an absolute path of a venv or conda "
+                          "environment that holds PySCF on the host; default: the one "
+                          "qcw targets setup-env makes in ~/quachem/env")]
+EnvironmentKindOption = Annotated[str, typer.Option(
+    "--environment-kind", help="venv or conda, the kind of --environment")]
+
+
+@targets_app.command("add-slurm", help="Add a Slurm cluster reached over SSH. By default its "
+                     "jobs run with the cluster's own Python and PySCF modules (--runtime "
+                     "cluster; set up the environment with qcw targets setup-env). The engine "
+                     "image is optional: --runtime apptainer, or enroot for Pyxis. Jobs from "
+                     "the command line on it wait for your approval in the workbench window. "
+                     "Example: qcw targets add-slurm hpc --host hpc.example.org --user clg_x "
+                     "--root /home/clg_x/scratch/qcw --partition compute")
 def add_slurm(
     name: Annotated[str, typer.Argument(help="Target name: lower-case letters, digits, - and _")],
     host: HostOption, user: UserOption, root: RootOption,
@@ -624,9 +775,11 @@ def add_slurm(
     gpus: Annotated[int, typer.Option("--gpus", help="GPUs each GPU job asks for")] = 0,
     gpu_type: Annotated[str | None, typer.Option(help="GPU type for --gres, for example "
                                                       "a100")] = None,
-    runtime: Annotated[str, typer.Option(help="apptainer, or enroot for a cluster that runs "
-                                              "containers with Pyxis (srun "
-                                              "--container-image)")] = "apptainer",
+    runtime: Annotated[str, typer.Option(help="cluster (the cluster's own Python and PySCF "
+                                              "modules), apptainer, or enroot for a cluster "
+                                              "that runs containers with Pyxis (srun "
+                                              "--container-image)")] = "cluster",
+    environment: EnvironmentOption = None, environment_kind: EnvironmentKindOption = "venv",
     module: Annotated[list[str] | None, typer.Option("--module", help="A module to load before "
                                                      "the job runs; repeat for several")] = None,
     mail: Annotated[str | None, typer.Option("--mail", help="Send Slurm's own email notices to "
@@ -641,6 +794,7 @@ def add_slurm(
                                                    "path (enroot) on the cluster; default: the "
                                                    "one qcw targets image build makes")] = None,
     stub: StubOption = False, auto_reconnect: AutoReconnectOption = False,
+    image_variant: ImageVariantOption = "auto",
     poll_seconds: Annotated[float | None, typer.Option(help="Seconds between checks of the "
                                                             "jobs, at least 120")] = None,
     delayed_handover: Annotated[str, typer.Option(
@@ -651,8 +805,12 @@ def add_slurm(
 ) -> None:
     if delayed_handover not in ("early", "at-start"):
         fail("--delayed-handover is early or at-start", EXIT_INPUT, as_json)
-    if runtime not in ("apptainer", "enroot"):
-        fail("--runtime is apptainer or enroot", EXIT_INPUT, as_json)
+    if runtime not in ("cluster", "apptainer", "enroot"):
+        fail("--runtime is cluster, apptainer or enroot", EXIT_INPUT, as_json)
+    if environment_kind not in ("venv", "conda"):
+        fail("--environment-kind is venv or conda", EXIT_INPUT, as_json)
+    if image_variant not in IMAGE_VARIANTS:
+        fail("--image-variant is auto, cpu, gpu, cpu-full or gpu-full", EXIT_INPUT, as_json)
     slurm = {"partition": partition, "account": account, "time_limit": time_limit,
              "mem_per_job": None if no_mem else mem, "gpus_per_job": gpus, "gpu_type": gpu_type,
              "extra_directives": directive or [],
@@ -662,17 +820,22 @@ def add_slurm(
             "cpus_per_job": cpus_per_job, "max_concurrent": max_concurrent,
             "remote": _remote(host, port, user, root, key, no_agent, no_ssh_config, module,
                               image, auto_reconnect, poll_seconds, runtime=runtime,
-                              slurm=slurm)}
+                              slurm=slurm, image_variant=image_variant,
+                              environment=environment, environment_kind=environment_kind)}
     _created(actor, as_json, body)
 
 
 @targets_app.command("add-ssh", help="Add a Linux workstation reached over SSH, whose jobs run "
-                     "the engine with Docker or Apptainer. Example: qcw targets add-ssh ws "
+                     "the engine with Docker or Apptainer, or with the workstation's own Python "
+                     "and PySCF (--runtime cluster). Example: qcw targets add-ssh ws "
                      "--host ws.example.org --user alex --root /home/alex/qcw --runtime docker")
 def add_ssh(
     name: Annotated[str, typer.Argument(help="Target name: lower-case letters, digits, - and _")],
     host: HostOption, user: UserOption, root: RootOption,
-    runtime: Annotated[str, typer.Option(help="docker or apptainer")] = "docker",
+    runtime: Annotated[str, typer.Option(help="docker, apptainer, or cluster (the "
+                                              "workstation's own Python and PySCF)")
+                       ] = "docker",
+    environment: EnvironmentOption = None, environment_kind: EnvironmentKindOption = "venv",
     image: Annotated[str | None, typer.Option(help="The image on the workstation: a Docker "
                                                    "reference or an absolute SIF path")] = None,
     port: PortOption = 22, key: KeyOption = None, no_agent: NoAgentOption = False,
@@ -681,14 +844,21 @@ def add_ssh(
                                                      "for several")] = None,
     max_concurrent: Annotated[int, typer.Option(help="Jobs at once")] = 1,
     stub: StubOption = False, auto_reconnect: AutoReconnectOption = False,
+    image_variant: ImageVariantOption = "auto",
     as_json: JsonOption = False, actor: ActorOption = None,
 ) -> None:
-    if runtime not in ("docker", "apptainer"):
-        fail("--runtime is docker or apptainer", EXIT_INPUT, as_json)
+    if runtime not in ("docker", "apptainer", "cluster"):
+        fail("--runtime is docker, apptainer or cluster", EXIT_INPUT, as_json)
+    if environment_kind not in ("venv", "conda"):
+        fail("--environment-kind is venv or conda", EXIT_INPUT, as_json)
+    if image_variant not in IMAGE_VARIANTS:
+        fail("--image-variant is auto, cpu, gpu, cpu-full or gpu-full", EXIT_INPUT, as_json)
     body = {"name": name, "kind": "ssh", "engine": "stub" if stub else "real",
             "max_concurrent": max_concurrent,
             "remote": _remote(host, port, user, root, key, no_agent, no_ssh_config, module,
-                              image, auto_reconnect, runtime=runtime)}
+                              image, auto_reconnect, runtime=runtime,
+                              image_variant=image_variant, environment=environment,
+                              environment_kind=environment_kind)}
     _created(actor, as_json, body)
 
 
@@ -826,17 +996,25 @@ def automation_check(name: Annotated[str, typer.Argument(help="Target name")],
     emit(document("qcw.target.v1", target=target), as_json, lambda: _print_target(target))
 
 
-@image_app.command("build", help="Put the local engine image on a remote target over your "
-                   "login, in the background; qcw targets show follows it. On a cluster the "
-                   "build (apptainer build, or mksquashfs for enroot) runs as a Slurm job. "
-                   "Example: qcw targets image build hpc")
+@image_app.command("build", help="Put the engine image on a remote target over your login, "
+                   "in the background; qcw targets show follows it. The target downloads the "
+                   "published image for its architecture from GHCR where it can; otherwise the "
+                   "local image is uploaded. On a cluster the build (apptainer, or mksquashfs "
+                   "for enroot) runs as a Slurm job. Example: qcw targets image build hpc")
 def image_build(name: Annotated[str, typer.Argument(help="Target name")],
                 image: Annotated[str | None, typer.Option(
-                    help="Local engine image; default: the `engine_image` setting")] = None,
+                    help="Local engine image to upload when the target cannot download the "
+                         "published one; default: the `engine_image` setting")] = None,
+                variant: Annotated[str, typer.Option(
+                    help="The image variant: auto (the target's image_variant setting, or "
+                         "chosen from its architecture and GPUs), cpu, gpu, or cpu-full or "
+                         "gpu-full with the QM/MM and Materials add-ons")] = "auto",
                 as_json: JsonOption = False, actor: ActorOption = None) -> None:
+    if variant not in IMAGE_VARIANTS:
+        fail("--variant is auto, cpu, gpu, cpu-full or gpu-full", EXIT_INPUT, as_json)
     client = common.service(actor, as_json)
     target = api(as_json, lambda: client.post(f"/targets/{quote(name, safe='')}/image",
-                                              {"image": image}))
+                                              {"image": image, "variant": variant}))
     emit(document("qcw.target.v1", target=target), as_json,
          lambda: typer.echo(target["image"]["message"]))
 
@@ -850,6 +1028,112 @@ def image_cancel(name: Annotated[str, typer.Argument(help="Target name")],
     target = api(as_json, lambda: client.post(f"/targets/{quote(name, safe='')}/image/cancel"))
     emit(document("qcw.target.v1", target=target), as_json,
          lambda: typer.echo(target["image"]["message"]))
+
+
+# The cluster's own software (runtime cluster) --------------------------------------------
+
+# The developer's wording for the setup offer, which the targets page shows too.
+SETUP_QUESTION = ("Quachem would like to launch these modules in your home folder on the "
+                  "cluster. Do you want that? You can also run them manually.")
+SETUP_POLL_SECONDS = 2.0
+
+
+def _environment(target: dict, as_json: bool) -> dict:
+    environment = target.get("environment")
+    if environment is None:
+        fail(f"target {target['name']} does not run the cluster's own software; add it with "
+             "--runtime cluster, or change it with qcw targets set", EXIT_INPUT, as_json)
+    return environment
+
+
+@targets_app.command("check-env", help="Check the cluster's Python and PySCF on a target with "
+                     "runtime cluster, over your login: the modules, the site's wheel "
+                     "collection and the environment's package versions. It also copies the "
+                     "workbench's runner there when it is missing. Example: qcw targets "
+                     "check-env hpc")
+def check_env(name: Annotated[str, typer.Argument(help="Target name")],
+              as_json: JsonOption = False, actor: ActorOption = None) -> None:
+    client = common.service(actor, as_json)
+    target = api(as_json, lambda: client.post(
+        f"/targets/{quote(name, safe='')}/environment/check"))
+    emit(document("qcw.target.v1", target=target), as_json,
+         lambda: _print_target(target))
+
+
+@targets_app.command("setup-env", help="Set up ~/quachem/env on a target with runtime cluster. "
+                     "With the target's setup cluster (the default), the commands load the "
+                     "newest python module, make a venv and install PySCF and the packages the "
+                     "runner needs, from the site's wheel collection where there is one. With "
+                     "setup uv, they install uv, its own Python and the engine image's locked "
+                     "packages from the internet. --show prints the commands to run yourself "
+                     "instead. Example: qcw targets setup-env hpc --with uv --show")
+def setup_env(name: Annotated[str, typer.Argument(help="Target name")],
+              show: Annotated[bool, typer.Option("--show", help="Print the commands and run "
+                                                 "nothing")] = False,
+              yes: Annotated[bool, typer.Option("--yes", help="Run the commands without "
+                                                "asking")] = False,
+              with_: Annotated[str | None, typer.Option(
+                  "--with", help="cluster or uv: save this as the target's setup first, as qcw "
+                                 "targets set --setup does")] = None,
+              as_json: JsonOption = False, actor: ActorOption = None) -> None:
+    from .interaction import ask
+
+    if with_ not in (None, "cluster", "uv"):
+        fail("--with is cluster or uv", EXIT_INPUT, as_json)
+    client = common.service(actor, as_json)
+    target = _find(client, name, as_json)
+    _environment(target, as_json)
+    remote = target["config"]["remote"]
+    if with_ is not None and remote.get("setup") != with_:
+        target = api(as_json, lambda: client.patch(
+            f"/targets/{quote(name, safe='')}",
+            {"clear": [], "remote": {**remote, "setup": with_}}))
+    environment = _environment(target, as_json)
+    if environment["setup_problem"]:
+        fail(environment["setup_problem"], EXIT_SETUP, as_json)
+    commands = environment["setup_commands"]
+    if not commands:
+        fail(f"target {name} has its own environment; the workbench sets up only "
+             "~/quachem/env. Check it with qcw targets check-env", EXIT_INPUT, as_json)
+    host = target["config"]["remote"]["host"]
+    user = target["config"]["remote"]["username"]
+    if show:
+        emit(document("qcw.target.v1", target=target), as_json, lambda: [
+            typer.echo(f"Run these commands in a terminal on the cluster (ssh {user}@{host}), "
+                       f"then check with: qcw targets check-env {name}"), typer.echo(""),
+            *[typer.echo(c) for c in commands]])
+        return
+    if not yes:
+        typer.echo(SETUP_QUESTION)
+        typer.echo("")
+        for command in commands:
+            typer.echo(f"  {command}")
+        typer.echo("")
+        answer = ask("Run them now over your login?", actor=actor, as_json=as_json)
+        if answer is None:
+            fail("qcw targets setup-env runs commands on the cluster; pass --yes to run them, "
+                 "or --show to print them", EXIT_INPUT, as_json)
+        if not answer:
+            typer.echo(f"Nothing was run. Print the commands with: qcw targets setup-env "
+                       f"{name} --show")
+            return
+    target = api(as_json, lambda: client.post(
+        f"/targets/{quote(name, safe='')}/environment/setup"))
+    shown = 0
+    while True:
+        setup = target["environment"]["setup"]
+        if not as_json:
+            for line in setup["output"][shown:]:
+                typer.echo(line)
+            shown = len(setup["output"])
+        if setup["state"] != "running":
+            break
+        time.sleep(SETUP_POLL_SECONDS)
+        target = _find(client, name, as_json)
+    if setup["state"] == "failed":
+        fail(setup["message"], EXIT_ENGINE, as_json)
+    emit(document("qcw.target.v1", target=target), as_json,
+         lambda: typer.echo(setup["message"]))
 
 
 targets_app.add_typer(automation_app, name="automation")

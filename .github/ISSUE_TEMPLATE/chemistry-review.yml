@@ -1,45 +1,55 @@
 name: Chemistry review
-description: Tell us that a default setting, a method or a result looks wrong for the chemistry, or confirm one that looks right.
-title: "Chemistry review: "
+description: Answer one question about a chemistry default, or tell us a result looks wrong.
+title: "Chemistry check: "
 labels: ["chemistry review"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thank you for checking the chemistry. The checklist at https://quachem.org/docs/chemistry-review/ lists every default with its current value and the source the project recorded for it. You can quote an item's code from there below, for example A1 or D3.
+        Thank you for helping. One check is plenty, and a short answer is fine. This issue is public, and the project credits you by name on the [chemistry check page](https://quachem.org/check/) and beside the setting in the project's decision record.
   - type: input
     id: item
     attributes:
-      label: Which default, method or result?
-      description: The checklist code if there is one, or the method, setting or job result you are writing about.
-      placeholder: "B3, SCF convergence settings"
+      label: Checks
+      description: The codes and names of the checks you are answering, for example A1 Default method.
+      placeholder: "A1 Default method"
+    validations:
+      required: true
+  - type: dropdown
+    id: answer
+    attributes:
+      label: Your answer
+      options:
+        - It looks right
+        - I would change it
+        - Not sure, but I have a comment
     validations:
       required: true
   - type: textarea
-    id: now
+    id: comment
     attributes:
-      label: What the workbench does or shows
-      description: The current value, or the result you saw. For a result, give the molecule, method, basis set and task, and paste the methods paragraph if you have it.
-    validations:
-      required: true
-  - type: textarea
-    id: expected
-    attributes:
-      label: What you expected
-      description: The value or behaviour you would choose, and why. Write "agree" if the current value is fine.
-    validations:
-      required: true
-  - type: textarea
-    id: source
-    attributes:
-      label: Reference or source
-      description: A paper, a book, a database entry or the program documentation that supports your answer. A DOI or a link is enough.
+      label: Comment
+      description: What you would change and why, or anything else worth saying. A sentence or two is enough. For a result that looks wrong, give the molecule, method, basis set and job.
     validations:
       required: false
   - type: input
-    id: field
+    id: source
     attributes:
-      label: Your field
-      description: For example physical organic chemistry, spectroscopy or computational chemistry. This helps the project weigh answers that disagree. You do not need to give your name.
+      label: Reference
+      description: A paper, book or documentation page, if one comes to mind. A DOI or a link is enough.
+    validations:
+      required: false
+  - type: input
+    id: name
+    attributes:
+      label: Your name
+      description: As you would like it to appear in the credit.
+    validations:
+      required: true
+  - type: input
+    id: affiliation
+    attributes:
+      label: Your department or institution
+      description: Optional. It appears beside your name in the credit.
     validations:
       required: false

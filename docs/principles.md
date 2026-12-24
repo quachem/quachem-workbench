@@ -5,6 +5,7 @@ These rules govern how Quachem Workbench is built and what it claims. Every cont
 ## Claims and evidence
 
 - **Correctness claims need evidence.** The project states a capability only after a test or benchmark shows it, and the statement names that test or benchmark. The evidence is kept in `docs/evidence/` and the decision record.
+- **Validation does not gate a feature.** A feature ships when it works. Until a published validation report compares a capability with reference data, the workbench shows the note "<Feature> is unvalidated. Please check your work." wherever a researcher uses it: on the New job form, the approval screen and the job page, among the result's warnings and on the command line. Each feature gets its entry in the validation pipeline when it ships, naming its reference data, its tier and its status (queued, running or done), and [validation-status.md](validation-status.md) lists every entry. Calling a capability validated still needs that evidence.
 - **Validation is a deliverable.** The validation suite and its published results matter as much as the application and get the same care. Validation compares the workbench's results with published reference data and cites the source of each reference value.
 - **Chemistry defaults are provisional** until a chemist collaborator reviews them. Each default (method, basis set, grid, convergence setting) is marked as provisional and records its source, and `docs/chemist-review.md` lists them all for review.
 

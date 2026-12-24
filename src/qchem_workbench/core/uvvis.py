@@ -201,3 +201,32 @@ def uv_vis_defaults() -> dict[str, Default]:
                                "energy axis"),
             "shift_ev": Default(0.0, f"{_DISPLAY_SOURCE}: no shift unless the researcher sets "
                                 "one")}
+
+
+# The fewest Ritz vectors the Davidson solve of a TD calculation follows and expands in each
+# iteration: PySCF 2.15.1's MAX_SPACE_INC (pyscf/tdscf/_lr_eig.py), which the workbench applies
+# on both engines (davidson_space_inc), and which a saved script applies too.
+MIN_SPACE_INC = 20
+SPACE_INC_FACTOR = 2
+
+
+def davidson_space_inc(nstates: int) -> int:
+    """The MAX_SPACE_INC the step gives the engine's Davidson solver for nstates roots: twice the
+    roots, and at least MIN_SPACE_INC. Both engines' solvers follow max(nstates,
+    min(MAX_SPACE_INC, half the vector length)) Ritz vectors (eigh and real_eig in
+    pyscf/tdscf/_lr_eig.py and gpu4pyscf/tdscf/_lr_eig.py). GPU4PySCF 1.9.2 sets MAX_SPACE_INC
+    to None (pyscf/gpu4pyscf pull request 704), so its solver followed only the requested roots,
+    and a root whose Ritz value started above them was never expanded: benzene's bright E1u pair
+    was missing from GPU spectra (docs/evidence/2026-12-09-uv-vis-davidson-space). Twice the
+    roots is a workbench choice, provisional; at ten roots or fewer the value is PySCF's own."""
+    return max(MIN_SPACE_INC, SPACE_INC_FACTOR * nstates)
+
+
+# Provisional: when a reported state does not converge within the step's max_cycle Davidson
+# iterations, the step runs that spin again with RETRY_CYCLE_FACTOR times as many iterations
+# (300 for the default of 100), and if a state still does not converge, once more with
+# RETRY_EXTRA_STATES more roots as well, because a root that will not settle is often close to
+# one just above the computed window. Only the requested states are reported (docs/decisions.md,
+# "Retrying unconverged excited states").
+RETRY_CYCLE_FACTOR = 3
+RETRY_EXTRA_STATES = 5

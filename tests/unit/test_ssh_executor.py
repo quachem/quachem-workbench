@@ -1,7 +1,7 @@
 import time
 
 import pytest
-from conftest import JOB_A, JOB_B, login, make_bundle, ssh_target
+from conftest import JOB_A, JOB_B, login, make_bundle, make_script_bundle, ssh_target
 from remote_fakes import PASSWORD
 
 from qchem_workbench.core.bundle import OUTPUT_DIR, RESULT_FILE
@@ -18,6 +18,7 @@ from qchem_workbench.executors.ssh import SshWorkstationExecutor
 
 ROOT = "/home/clg_test/qcw"
 FOLDER_A = f"{ROOT}/jobs/{JOB_A}"
+DIGEST = "sha256:" + "d" * 64
 WS_A = Submission(job_id=JOB_A, handle=f"ws:{JOB_A}", remote_folder=FOLDER_A)
 
 
@@ -269,3 +270,47 @@ def test_a_job_that_records_itself_late_is_not_a_failed_submission_and_is_adopte
     with pytest.raises(EngineUnavailable, match="did not start within 10 s"):
         _submit(executor, bundles)
     assert executor.find_submission(JOB_A) == WS_A
+
+
+def _script_job_sh(hub, workstation, tmp_path, remote_clock, runtime):
+    """Submit a script job to a real-engine workstation target that allows the network, and
+    return the uploaded files and the launch script."""
+    if runtime == "docker":
+        workstation.docker_images["qcw-engine:0.1.0"] = DIGEST
+        remote_fields = {"isolate_network": False}
+    else:
+        image = f"{ROOT}/images/engine.sif"
+        workstation.path(image).parent.mkdir(parents=True)
+        workstation.path(image).write_bytes(b"not really an image")
+        remote_fields = {"runtime": "apptainer", "image": image, "isolate_network": False}
+    hub.set_config(ssh_target(workstation, remote_fields=remote_fields))
+    login(hub, "ws", {"Password: ": PASSWORD})
+    bundles = tmp_path / "bundles"
+    executor = SshWorkstationExecutor("ws", hub, lambda j: bundles / j, clock=remote_clock)
+    make_script_bundle(bundles / JOB_A, target="ws")
+    executor.submit(bundles / JOB_A, allocation=Allocation(cpus=4))
+    folder = workstation.job_folder(JOB_A)
+    return ({p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file()},
+            (folder / "job.sh").read_text())
+
+
+def test_a_workstation_script_job_uploads_its_script_inputs_and_structure(
+        hub, workstation, tmp_path, remote_clock):
+    uploaded, _ = _script_job_sh(hub, workstation, tmp_path, remote_clock, "docker")
+    assert {"bundle.json", "job.sh", "qcw-ws.sh", "script/run.py", "inputs/a.csv",
+            "structure/structure.xyz", "structure/structure.json"} <= uploaded
+
+
+def test_a_workstation_docker_script_job_has_a_read_only_bundle_and_no_cache(
+        hub, workstation, tmp_path, remote_clock):
+    _, job_sh = _script_job_sh(hub, workstation, tmp_path, remote_clock, "docker")
+    assert ("--network none --user" in job_sh, "--read-only --tmpfs /tmp:rw,exec,size=8g"
+            in job_sh, f"{FOLDER_A}:/bundle:ro" in job_sh, "qcw-cupy-cache" in job_sh) == (
+        True, True, True, False)
+
+
+def test_a_workstation_apptainer_script_job_has_no_network_even_when_the_target_allows_it(
+        hub, workstation, tmp_path, remote_clock):
+    _, job_sh = _script_job_sh(hub, workstation, tmp_path, remote_clock, "apptainer")
+    assert ("--net --network none" in job_sh, f"{FOLDER_A}:/bundle:ro" in job_sh,
+            f"{ROOT}/cache" in job_sh) == (True, True, False)

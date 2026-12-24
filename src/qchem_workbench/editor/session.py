@@ -59,10 +59,12 @@ def _atoms(state: EditorState) -> int:
 
 def _same_content(a: EditorState, b: EditorState) -> bool:
     """True when two states hold the same structures (atoms, coordinates, charge, multiplicity,
-    bonds and name), so an edit that produced the second from the first changed nothing."""
+    lattice, bonds, name, residues and groups), so an edit that produced the second from the
+    first changed nothing."""
     return a.active == b.active and len(a.entries) == len(b.entries) and all(
         x.id == y.id and x.structure.content_hash == y.structure.content_hash
         and x.structure.bonds == y.structure.bonds and x.structure.name == y.structure.name
+        and x.structure.annotations == y.structure.annotations
         for x, y in zip(a.entries, b.entries, strict=True))
 
 

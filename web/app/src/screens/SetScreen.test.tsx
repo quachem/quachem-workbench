@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from "@tanstack/react-router";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { MockWorkbench } from "../api/mock/mockApi";
@@ -24,6 +24,24 @@ async function setup(seeded?: string) {
     <LiveProvider api={mock}><RouterProvider router={router} /></LiveProvider></QueryClientProvider></ApiProvider>);
   return mock;
 }
+
+describe("scheduling a job set", () => {
+  it("applies a chosen time at once, then sends no start time when As soon as possible is chosen", async () => {
+    const mock = await setup();
+    const rescheduleSet = vi.spyOn(mock, "rescheduleSet");
+    const user = userEvent.setup();
+    const schedule = await screen.findByRole("group", { name: "Schedule the queued jobs of this set" });
+    expect(schedule.textContent).toContain("As soon as possible");
+    await user.click(within(schedule).getByRole("button", { name: "Change start time" }));
+    await user.click(screen.getByRole("radio", { name: "At a set time" }));
+    await user.click(within(screen.getByRole("dialog", { name: "Choose a date and time" })).getByRole("button", { name: "Set" }));
+    await waitFor(() => expect(rescheduleSet).toHaveBeenCalledTimes(1));
+    expect(rescheduleSet.mock.calls[0]![1]).toEqual(expect.any(String));
+    await user.click(screen.getByRole("button", { name: "Change start time" }));
+    await user.click(within(screen.getByRole("dialog", { name: "Choose a date and time" })).getByRole("radio", { name: "As soon as possible" }));
+    await waitFor(() => expect(rescheduleSet).toHaveBeenLastCalledWith(expect.any(String), null));
+  });
+});
 
 describe("cancelling a job set", () => {
   it("cancels the set only after the researcher confirms", async () => {
@@ -98,5 +116,54 @@ describe("a job set's Export section", () => {
     const setPaper = vi.spyOn(mock, "setPaper");
     await userEvent.click(await screen.findByRole("button", { name: "Download for a paper (ZIP)" }));
     expect(setPaper).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a set of script jobs", () => {
+  it("shows one row per job and one column per reported label, with the trust label and no energy ranking", async () => {
+    const clock = { t: Date.parse("2026-11-24T09:00:00Z"), now() { return this.t; } };
+    const mock = new MockWorkbench({ clock });
+    const text = 'import qcw_script as qcw\n';
+    const { set_id } = await mock.submit({ project: "prj-teaching", input_toml: '[script]\nfile = "s.py"\n\n' +
+      '[[molecule]]\nname = "a"\nsmiles = "C"\n\n[[molecule]]\nname = "b"\nsmiles = "O"\n', script_files: { "s.py": btoa(text) },
+    files: {}, target: "stub", device: null, not_before: null, after: [], priority: 0, set_name: "two scripts" });
+    for (let i = 0; i < 4; i++) {
+      clock.t += 200_000;
+      mock.tick();
+    }
+    expect((await mock.set(set_id!)).jobs.map((j) => [j.state, j.kind])).toEqual([["finished", "script"], ["finished", "script"]]);
+    const comparison = vi.spyOn(mock, "setComparison");
+    const root = createRootRoute({ component: Outlet });
+    const page = createRoute({ getParentRoute: () => root, path: "/sets/$setId",
+      component: function Route() { return <SetScreen setId={page.useParams().setId} />; } });
+    const others = ["/jobs/$jobId", "/projects/$projectId", "/projects"].map((path) =>
+      createRoute({ getParentRoute: () => root, path, component: () => null }));
+    const router = createRouter({ routeTree: root.addChildren([page, ...others]),
+      history: createMemoryHistory({ initialEntries: [`/sets/${set_id}`] }) });
+    render(<ApiProvider api={mock}><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <LiveProvider api={mock}><RouterProvider router={router} /></LiveProvider></QueryClientProvider></ApiProvider>);
+    const table = await screen.findByRole("table", { name: "Reported values of the set's scripts" });
+    await waitFor(() => expect(within(table).getAllByRole("columnheader").map((h) => h.textContent))
+      .toEqual(["Job", "State", "Stand-in energy (hartree)"]));
+    await waitFor(() => expect(within(table).getAllByRole("row").slice(1).map((r) => within(r).getAllByRole("cell")[2]!.textContent))
+      .toEqual(["-1.1700000000", "-1.1700000000"]));
+    expect(screen.getByTestId("trust-label").textContent).toBe("Computed by your script");
+    expect(screen.queryByRole("table", { name: /ranking/i })).toBeNull();
+    expect(comparison).not.toHaveBeenCalled();
+  });
+});
+
+describe("a reaction set", () => {
+  it("shows the HCN to HNC barriers, saves a unit change, and says that the IRC connects the ends", async () => {
+    const mock = await setup("set-hcn");
+    const save = vi.spyOn(mock, "saveReactionAnnotations");
+    const user = userEvent.setup();
+    const table = await screen.findByRole("table", { name: "Barriers in kJ/mol" });
+    expect(within(table).getAllByRole("row")[1]!.textContent).toBe("E210.0169.140.9");
+    expect(screen.getByText(/connects this transition state to the reactants and to the products/)).toBeTruthy();
+    await user.click(screen.getByRole("radio", { name: "kcal/mol" }));
+    await waitFor(() => expect(save).toHaveBeenCalledWith("set-hcn", expect.objectContaining({ unit: "kcal" })));
+    const kcal = await screen.findByRole("table", { name: "Barriers in kcal/mol" });
+    expect(within(kcal).getAllByRole("row")[1]!.textContent).toBe("E50.1940.429.77");
   });
 });

@@ -15,7 +15,12 @@ NAMED_COLOURS = {
     "orange": "#ff9f40", "magenta": "#ff5cf0", "cyan": "#4de1ff", "white": "#ffffff",
     "grey": "#a0a0a0", "gray": "#a0a0a0",
 }
-SHOWN = ("labels", "hydrogens", "scene")
+SHOWN = ("labels", "hydrogens", "scene", "cell")
+# PyMOL's representations, shown or hidden per selection; everything is all of them.
+REPRESENTATIONS = ("cartoon", "lines", "sticks", "spheres", "everything")
+# Colour schemes computed in the browser from each atom's chain, secondary structure or
+# B-factor (PyMOL's util.cbc, color by ss and spectrum b).
+SCHEMES = {"bychain": "chain", "byss": "ss", "bfactor": "bfactor", "byelement": None}
 _HEX = re.compile(r"^#[0-9a-f]{6}$")
 
 
@@ -37,7 +42,28 @@ def _action(name, build):
 
 
 _ATOMS = ArgSpec("atoms", "atoms", "pick atoms or type a selection", selection_default=True)
-_WHAT = ArgSpec("what", "choice", "type labels, hydrogens or scene", choices=SHOWN)
+_WHAT = ArgSpec("what", "choice", "type labels, hydrogens, scene, cell, or a representation: "
+                "cartoon, lines, sticks, spheres or everything", choices=SHOWN + REPRESENTATIONS)
+_SOME = ArgSpec("atoms", "atoms", "type a selection, or press Enter for every atom",
+                optional=True)
+
+
+def _shown(shown: bool):
+    def build(values):
+        what, atoms = values
+        if what in REPRESENTATIONS:
+            return Action("represent", {"representation": what, "atoms": atoms,
+                                        "shown": shown})
+        return Action("shown", {"what": what, "shown": shown})
+    return lambda state, values: RunResult(action=build(values))
+
+
+def _colour(values):
+    text, atoms = values
+    scheme = text.lower()
+    if scheme in SCHEMES:
+        return {"atoms": atoms, "colour": None, "scheme": SCHEMES[scheme]}
+    return {"atoms": atoms, "colour": colour_value(text)}
 
 VIEW_COMMANDS = (
     CommandSpec("view", ("vi", "orient"), "interface", "Fit the whole structure in the view.",
@@ -60,16 +86,18 @@ VIEW_COMMANDS = (
                          choices=("ball", "stick", "sphere")),),
                 _action("style", lambda v: {"style": v[0]})),
     CommandSpec("color", ("colour", "col"), "interface",
-                "Colour atoms, or return them to element colours with element.",
-                "color <colour>, <atoms>", "color cyan, elem C",
-                (ArgSpec("colour", "text", "type a colour name, #rrggbb or element"), _ATOMS),
-                _action("colour", lambda v: {"atoms": v[1], "colour": colour_value(v[0])})),
+                "Colour atoms, return them to element colours with element, or colour them by "
+                "chain, secondary structure or B-factor with bychain, byss or bfactor.",
+                "color <colour or scheme>, <atoms>", "color cyan, elem C",
+                (ArgSpec("colour", "text", "type a colour name, #rrggbb, element, bychain, byss "
+                         "or bfactor"), _ATOMS),
+                _action("colour", _colour)),
     CommandSpec("show", ("sh",), "interface",
-                "Show atom labels, hydrogens, or the scene's other structures.",
-                "show <labels|hydrogens|scene>", "show labels", (_WHAT,),
-                _action("shown", lambda v: {"what": v[0], "shown": True})),
+                "Show labels, hydrogens, the scene's other structures or the unit cell, or a "
+                "representation (cartoon, lines, sticks, spheres, everything) for atoms.",
+                "show <what>[, <atoms>]", "show sticks, resn HEM", (_WHAT, _SOME), _shown(True)),
     CommandSpec("hide", ("hi",), "interface",
-                "Hide atom labels, hydrogens, or the scene's other structures.",
-                "hide <labels|hydrogens|scene>", "hide hydrogens", (_WHAT,),
-                _action("shown", lambda v: {"what": v[0], "shown": False})),
+                "Hide labels, hydrogens, the scene's other structures or the unit cell, or a "
+                "representation for atoms.",
+                "hide <what>[, <atoms>]", "hide hydrogens", (_WHAT, _SOME), _shown(False)),
 )

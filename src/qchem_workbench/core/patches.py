@@ -28,6 +28,13 @@ LIBXC_HOST_MEMORY = "libxc-host-memory"
 # CPHF solve with "LinAlgError: Singular matrix". The launch mode does not depend on it.
 PYSCF_KRYLOV_PER_RHS_LINDEP = "pyscf-krylov-per-rhs-lindep"
 
+# GPU4PySCF 1.9.2 with pyscf/gpu4pyscf#1032 backported: r2SCAN-3c from its xc name, with its D4
+# dispersion and the gCP correction in the energy, gradient and Hessian (container/engine/patches/;
+# docs/decisions.md, "The engine image backports GPU4PySCF's r2SCAN-3c support"). Without it, the
+# GPU engine refuses r2SCAN-3c. The patch changes several files, so its entry lists them under
+# "libraries".
+GPU4PYSCF_3C_GCP = "gpu4pyscf-3c-gcp"
+
 
 def parse_patch_record(text: str) -> tuple[EnginePatch, ...]:
     """The patches in a record. A record that cannot be read raises ValueError, because a
@@ -55,20 +62,29 @@ def parse_patch_record(text: str) -> tuple[EnginePatch, ...]:
 
 
 def patch_libraries(text: str) -> tuple[tuple[str, str], ...]:
-    """(library, library_sha256) of each patch in a record: the patched file, relative to
-    site-packages, and the SHA-256 the build recorded for it. The runner checks the installed
-    file against it (runner/patches.py), so a record cannot vouch for a library it did not
-    build. An entry without them raises ValueError."""
+    """(library, library_sha256) of each file a patch in a record changed: the patched file,
+    relative to site-packages, and the SHA-256 the build recorded for it. An entry names one file
+    in library and library_sha256, or several in a list "libraries" of such objects. The runner
+    checks each installed file against it (runner/patches.py), so a record cannot vouch for a
+    library it did not build. An entry without them raises ValueError."""
     parse_patch_record(text)
     libraries = []
     for entry in json.loads(text)["patches"]:
-        library, digest = entry.get("library"), entry.get("library_sha256")
-        valid_digest = (isinstance(digest, str) and len(digest) == 64
-                        and all(c in "0123456789abcdef" for c in digest))
-        if not isinstance(library, str) or not library or not valid_digest:
-            raise ValueError("an entry of the engine patch record has no valid library and "
-                             "library_sha256")
-        libraries.append((library, digest))
+        files = entry.get("libraries")
+        if files is None:
+            files = [entry]
+        elif not isinstance(files, list) or not files:
+            raise ValueError("an entry of the engine patch record has an empty or invalid list "
+                             "of libraries")
+        for item in files:
+            library = item.get("library") if isinstance(item, dict) else None
+            digest = item.get("library_sha256") if isinstance(item, dict) else None
+            valid_digest = (isinstance(digest, str) and len(digest) == 64
+                            and all(c in "0123456789abcdef" for c in digest))
+            if not isinstance(library, str) or not library or not valid_digest:
+                raise ValueError("an entry of the engine patch record has no valid library and "
+                                 "library_sha256")
+            libraries.append((library, digest))
     return tuple(libraries)
 
 

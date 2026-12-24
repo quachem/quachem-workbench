@@ -109,6 +109,15 @@ def test_targets_set_changes_and_clears_the_memory_per_job_of_a_slurm_target(cli
     assert (code, body["target"]["config"]["remote"]["slurm"]["mem_per_job"]) == (0, None)
 
 
+def test_targets_set_records_the_uv_setup_and_refuses_another_word(cli_remote):
+    _, cluster = cli_remote
+    _add(cluster)
+    code, body = _invoke("targets", "set", "hpc", "--setup", "uv")
+    assert (code, body["target"]["config"]["remote"]["setup"]) == (0, "uv")
+    code, body = _invoke("targets", "set", "hpc", "--setup", "conda")
+    assert (code, body["error"]) == (EXIT_INPUT, "--setup is cluster or uv")
+
+
 def test_targets_set_refuses_memory_per_job_for_a_target_that_is_not_slurm(cli_remote):
     code, body = _invoke("targets", "set", "local", "--mem", "16G")
     assert (code, body["error"]) == (
@@ -130,10 +139,10 @@ def test_add_slurm_records_the_at_start_handover_choice(cli_remote):
     assert body["target"]["config"]["remote"]["slurm"]["delayed_handover"] == "at_start"
 
 
-def test_add_slurm_runs_jobs_with_apptainer_unless_the_runtime_is_enroot(cli_remote):
+def test_add_slurm_runs_jobs_with_the_clusters_own_software_unless_a_runtime_is_given(cli_remote):
     _, cluster = cli_remote
     code, body = _add(cluster)
-    assert (code, body["target"]["config"]["remote"]["runtime"]) == (0, "apptainer")
+    assert (code, body["target"]["config"]["remote"]["runtime"]) == (0, "cluster")
     _invoke("targets", "remove", "hpc")
     code, body = _add(cluster, "--runtime", "enroot")
     assert (code, body["target"]["config"]["remote"]["runtime"]) == (0, "enroot")
@@ -143,7 +152,7 @@ def test_add_slurm_refuses_the_docker_runtime(cli_remote):
     _, cluster = cli_remote
     code, body = _add(cluster, "--runtime", "docker")
     assert (code, body["code"]) == (EXIT_INPUT, EXIT_INPUT)
-    assert body["error"] == "--runtime is apptainer or enroot"
+    assert body["error"] == "--runtime is cluster, apptainer or enroot"
 
 
 def test_add_slurm_refuses_a_handover_choice_it_does_not_know(cli_remote):
@@ -447,3 +456,17 @@ def test_targets_show_reports_the_last_automation_check_in_words(capsys):
     assert capsys.readouterr().out.splitlines()[-1] == (
         "  last check of the automation host: the automation host robot.hpc.example did not "
         "answer: The key was refused.")
+
+
+def test_image_build_asks_for_the_variant_given_with_variant(cli_remote, monkeypatch):
+    env, cluster = cli_remote
+    code, _ = _invoke("targets", "add-slurm", "hpc", "--host", "127.0.0.1", "--port",
+                      str(cluster.port), "--user", "clg_test", "--root", ROOT, "--no-agent",
+                      "--no-ssh-config", "--partition", "compute")
+    assert code == 0
+    asked = []
+    monkeypatch.setattr(env.ctx.remote.images, "start",
+                        lambda name, image, variant="auto": asked.append((name, variant)))
+    assert _invoke("targets", "image", "build", "hpc", "--variant", "cpu-full")[0] == 0
+    assert _invoke("targets", "image", "build", "hpc")[0] == 0
+    assert asked == [("hpc", "cpu-full"), ("hpc", "auto")]

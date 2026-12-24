@@ -1,0 +1,24 @@
+# The Ubuntu .deb files that container/engine/os-packages.sh installs on the plain Ubuntu base for arm64 (engine-cpu),
+# from snapshot 20261124T000000Z of https://snapshot.ubuntu.com/ubuntu, in apt's install order:
+# <pool path> <sha256> <package>=<version>. Written by scripts/apt-debs.sh from apt-packages.txt.
+pool/main/p/python3.12/libpython3.12-minimal_3.12.3-1ubuntu0.17_arm64.deb 11790e3fc5deb4867c7fb762aa5f4f710093501f62b60ef16dd427ea2495bcc6 libpython3.12-minimal=3.12.3-1ubuntu0.17
+pool/main/e/expat/libexpat1_2.6.1-2ubuntu0.6_arm64.deb 9782206e359ccd50dd5686c2fd5182ed87c777a6d76b0269e38e89dbaac9f3b2 libexpat1=2.6.1-2ubuntu0.6
+pool/main/p/python3.12/python3.12-minimal_3.12.3-1ubuntu0.17_arm64.deb be39fa8380f1e65fc02701cdbc8652acd924d8576b4ba1bd772141040a22b15f python3.12-minimal=3.12.3-1ubuntu0.17
+pool/main/p/python3-defaults/python3-minimal_3.12.3-0ubuntu2.1_arm64.deb 883f362e7ea23d3de5483c0b5c31774f75897cc46d34840371b5fe7a0cc3a83c python3-minimal=3.12.3-0ubuntu2.1
+pool/main/m/media-types/media-types_10.1.0_all.deb 31bfb7eec55ab6d34a50ba995150e1498d4cb897714085d8025e330d3b529747 media-types=10.1.0
+pool/main/n/netbase/netbase_6.4_all.deb 8cdbc9c3dca01e660759bf9d840f72e45ac72faf5d19ca1faecacaf6a60c1a87 netbase=6.4
+pool/main/t/tzdata/tzdata_2026f-0ubuntu0.24.04.1_all.deb 9e6592d18ebbe2ac04f931089bb1d01836fc9702eb2514e3ad4a65eac5b50ca3 tzdata=2026f-0ubuntu0.24.04.1
+pool/main/r/readline/readline-common_8.2-4build1_all.deb 879bfd7f8a9bc4c0f7cdc777cdd8bc6de5f8c4a2ac80c060322a1b22f13504bb readline-common=8.2-4build1
+pool/main/r/readline/libreadline8t64_8.2-4build1_arm64.deb 7f46b2f3ca588cd2f05d2cfb6844017309760b4201105cdfda4b339f9e6c69da libreadline8t64=8.2-4build1
+pool/main/s/sqlite3/libsqlite3-0_3.45.1-1ubuntu2.9_arm64.deb 01aec95ea34b87819bd0f6befec869d85c7d2979ef031bcdc19ac72cdc87ca7e libsqlite3-0=3.45.1-1ubuntu2.9
+pool/main/p/python3.12/libpython3.12-stdlib_3.12.3-1ubuntu0.17_arm64.deb b9462bf2f55bfffaf304a597c7964354e0d49ab20eed028f55f7183f2210581e libpython3.12-stdlib=3.12.3-1ubuntu0.17
+pool/main/p/python3.12/python3.12_3.12.3-1ubuntu0.17_arm64.deb 4dcc676815989c3d32ef43f8b98d37ecfd60cff8a47022152120246f21903cf0 python3.12=3.12.3-1ubuntu0.17
+pool/main/p/python3-defaults/libpython3-stdlib_3.12.3-0ubuntu2.1_arm64.deb b6bd0a5e6fa11f2bae6da48707abe6b8245412cbf34e376cb3b9af0968b7122a libpython3-stdlib=3.12.3-0ubuntu2.1
+pool/main/p/python3-defaults/python3_3.12.3-0ubuntu2.1_arm64.deb ea792b91e0fc9e249b96b960d14e04a8b7107029988546e8dd3511b74a693a6c python3=3.12.3-0ubuntu2.1
+pool/main/o/openssl/openssl_3.0.13-0ubuntu3.16_arm64.deb 07fa666e2dfe758e5c4e19ccc695a19e8a56fb512fa55bd7de89219a1e65d372 openssl=3.0.13-0ubuntu3.16
+pool/main/c/ca-certificates/ca-certificates_20260816ubuntu0.24.04.2_all.deb f9fbacd417b515450b831032cc39d18059e9874e67525679a43c16071dabf9a0 ca-certificates=20260816ubuntu0.24.04.2
+pool/main/p/patch/patch_2.7.6-7build3_arm64.deb 29c96f8e8cd1f6470c7a13cfd76d4127a977d849f83d616648369fd87c0a6907 patch=2.7.6-7build3
+pool/universe/p/python-pip/python3-pip-whl_24.0+dfsg-1ubuntu1.3_all.deb 4b7c50db8f261b208c1d9cde8db148c1f682cc516957b986ada5088cfcee1359 python3-pip-whl=24.0+dfsg-1ubuntu1.3
+pool/universe/s/setuptools/python3-setuptools-whl_68.1.2-2ubuntu1.2_all.deb edfa94cc1f6a33af99cfaf6ebfe35dbcd9c4bdd8555b90c0d8e78479faf5c8f0 python3-setuptools-whl=68.1.2-2ubuntu1.2
+pool/universe/p/python3.12/python3.12-venv_3.12.3-1ubuntu0.17_arm64.deb 269710a10fb900dbb175b99b0fbd7ef52895415aa3a2c17f6c95758425323c67 python3.12-venv=3.12.3-1ubuntu0.17
+pool/universe/p/python3-defaults/python3-venv_3.12.3-0ubuntu2.1_arm64.deb bc65fb7e4dc802383e21852f00fe1d69745faa5a17b7fbb5dd3b97c0ba738965 python3-venv=3.12.3-0ubuntu2.1

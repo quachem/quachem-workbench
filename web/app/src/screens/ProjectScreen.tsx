@@ -1,15 +1,17 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
-import { useRef, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import { Hint, Panel, PanelActions, PanelHead } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import type { ProjectOut } from "../api/types";
 import { JOB_PAGE_SIZE, SET_PAGE_SIZE } from "../api/port";
 import { useApi } from "../app/api-context";
 import { useRememberProject } from "../app/current-project";
 import { Breadcrumbs } from "../ui/Breadcrumbs";
+import { CopyButton } from "../ui/CopyButton";
 import { formatLocal } from "../format/time";
 import { ErrorNote, Marking } from "../ui/Badges";
 import { Dialog } from "../ui/Dialog";
@@ -60,11 +62,14 @@ export function ProjectScreen({ projectId }: { projectId: string }) {
     queryFn: () => api.jobEntries({ project: projectId, limit: JOB_PAGE_SIZE, offset: jobOffset }) });
   const sets = useQuery({ queryKey: ["sets", projectId, { offset: setOffset }], placeholderData: keepPreviousData,
     queryFn: () => api.sets(projectId, { limit: SET_PAGE_SIZE, offset: setOffset }) });
+  const archiveHelpId = useId();
   const archive = useMutation({ mutationFn: () => api.projectArchive(projectId),
     onSuccess: (link) => downloadUrl(link.filename, link.url) });
   if (project.error) return <ErrorNote error={project.error} />;
   const p = project.data;
   useRememberProject(projectId);
+  const archiveHelp = "A ZIP of the project folder (inputs, results, provenance and raw engine output) with each result's methods paragraph, "
+    + "for sharing with a group." + (api.kind === "mock" ? " In this demonstration the archive holds only a note, no job files." : "");
   return (
     <>
       <Breadcrumbs items={[{ label: "Projects", to: "#/projects" }, { label: p?.name ?? "Project" }]} />
@@ -74,15 +79,24 @@ export function ProjectScreen({ projectId }: { projectId: string }) {
           <PanelActions>
             {p && <Button type="button" variant="outline" onClick={() => setRenaming(true)}>Rename</Button>}
             <Button asChild variant="outline"><Link to="/submit" search={{ project: projectId }}><Plus />New job in this project</Link></Button>
-            <Button type="button" variant="outline" onClick={() => archive.mutate()} disabled={archive.isPending}>Export the project (ZIP)</Button>
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button type="button" variant="outline" aria-describedby={archiveHelpId} onClick={() => archive.mutate()}
+                    disabled={archive.isPending}>Export the project (ZIP)</Button>
+                </TooltipTrigger>
+                <TooltipContent>{archiveHelp}</TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+            <span id={archiveHelpId} className="sr-only">{archiveHelp}</span>
           </PanelActions>
         </PanelHead>
-        {p && <Hint className="font-mono break-all">{p.path}</Hint>}
-        <Hint>The archive holds the project folder as it is (inputs, results, provenance and raw
-          engine output) with the methods paragraph of every result, for sharing with a group.</Hint>
-        {api.kind === "mock" && (
-          <Hint role="note">This is the demonstration, so the archive holds no job files: only a
-            note that says so. Against the service it holds every job's files.</Hint>
+        {p && (
+          <div className="-mt-1 flex flex-wrap items-center gap-2">
+            <code title="The project's folder on the computer that runs the workbench service"
+              className="rounded-md border border-border bg-field px-2 py-1 font-mono text-xs break-all text-text2 shadow-field">{p.path}</code>
+            <CopyButton text={p.path} label="folder path" display="icon" />
+          </div>
         )}
         {archive.data && archive.data.skipped > 0 && (
           <Marking as="p" tone="warning" role="status">

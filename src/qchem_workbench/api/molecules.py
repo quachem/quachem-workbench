@@ -6,6 +6,7 @@ own client (chem/pubchem.py).
 """
 
 import threading
+from pathlib import Path
 from typing import Annotated, Any, Literal
 
 import anyio.to_thread
@@ -31,13 +32,28 @@ from ..core.basis import (
     display_name,
     search_basis_names,
 )
+from ..core.calculation import resolve
 from ..core.defaults import DEFAULTS, FORM_SETTINGS
 from ..core.errors import InputError, SettingError
-from ..core.methods import BASIS_DISPLAY, METHODS, UV_VIS_METHODS, UV_VIS_REFUSED
-from ..core.molecule import Molecule
+from ..core.inputfile import parse_job_input
+from ..core.methods import (
+    BASIS_DISPLAY,
+    METHODS,
+    NMR_METHODS,
+    NMR_REFUSED,
+    UV_VIS_METHODS,
+    UV_VIS_REFUSED,
+)
+from ..core.molecule import Molecule, parse_xyz
+from ..core.nmr_step import NMR_DEFAULTS, NMR_SETTING_LABELS
 from ..core.setting_names import UV_VIS_SETTING_LABEL, setting_label, uv_vis_setting_label
 from ..core.solvents import all_solvents
 from ..core.uvvis import uv_vis_defaults
+from ..core.validation_status import (
+    UnvalidatedCapability,
+    custom_script_capabilities,
+    unvalidated_capabilities,
+)
 from ..storage.archive import (
     ArchiveRefused,
     ArchiveTooLarge,
@@ -47,7 +63,15 @@ from ..storage.archive import (
 )
 from .app import Ctx, Who, errors
 from .downloads import ZipDownload, disposition, zip_response
-from .models import SolventOut, UvVisDefaultOut, UvVisMethodOut, UvVisRefusedOut
+from .models import (
+    MAX_FILES,
+    MAX_INPUT_CHARS,
+    SolventOut,
+    UvVisDefaultOut,
+    UvVisMethodOut,
+    UvVisRefusedOut,
+    XyzFiles,
+)
 
 router = APIRouter(prefix="/api/v1")
 MAX_STRUCTURE_CHARS = 1_000_000
@@ -120,6 +144,17 @@ class BasisCheckOut(BaseModel):
     suggestions: list[str] = Field(description="Close basis set names when the name is unknown.")
 
 
+class NmrMethodOut(BaseModel):
+    name: str
+    display: str
+    default_basis: str
+    gpu_enabled: bool = Field(description=(
+        "True when the NMR step of this method may run on the GPU, because its GPU-against-CPU "
+        "engine test passes."))
+    notes: str
+    source: str
+
+
 class MethodsOut(BaseModel):
     methods: list[MethodOut]
     bases: list[BasisOut]
@@ -139,6 +174,13 @@ class MethodsOut(BaseModel):
         "The plain name of each UV-Vis step setting, by its name without the uv_vis. prefix."))
     solvents: list[SolventOut] = Field(description=(
         "The solvents a UV-Vis step can name, with the constants of the solvent model."))
+    nmr_methods: list[NmrMethodOut] = Field(description=(
+        "The methods the NMR step offers."))
+    nmr_refused: list[UvVisRefusedOut] = Field(description=(
+        "Ground-state methods the NMR step refuses, each with the reason."))
+    nmr_defaults: dict[str, UvVisDefaultOut] = Field(description=(
+        "The NMR step's defaults by setting name, each with its source."))
+
 
 
 class PrepareIn(BaseModel):
@@ -215,7 +257,16 @@ def methods_out() -> MethodsOut:
                          for k, d in uv_vis_defaults().items()},
         uv_vis_labels=dict(UV_VIS_SETTING_LABEL),
         solvents=[SolventOut(name=s.name, epsilon=s.epsilon,
-                             refractive_index=s.refractive_index) for s in all_solvents()])
+                             refractive_index=s.refractive_index) for s in all_solvents()],
+        nmr_methods=[NmrMethodOut(name=m.name, display=m.display, default_basis=m.default_basis,
+                                  gpu_enabled=m.gpu_supported and m.gpu_enabled, notes=m.notes,
+                                  source=m.source)
+                     for m in NMR_METHODS.values()],
+        nmr_refused=[UvVisRefusedOut(name=k, display=METHODS[k].display, reason=reason)
+                     for k, reason in NMR_REFUSED.items()],
+        nmr_defaults={k: UvVisDefaultOut(label=NMR_SETTING_LABELS.get(k, k), value=d.value,
+                                         source=d.source, provisional=d.provisional)
+                      for k, d in NMR_DEFAULTS.items()})
 
 
 @router.get("/methods", response_model=MethodsOut, responses=errors(validates=False))
@@ -347,6 +398,68 @@ def check_smiles(body: CheckIn, ctx: Ctx, who: Who) -> CheckOut:
                         fragments=len(Chem.GetMolFrags(mol)), problems=[], looks_like_name=name)
     finally:
         _PREPARING.release()
+
+
+class UnvalidatedCheckIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    input_toml: str = Field(min_length=1, max_length=MAX_INPUT_CHARS, description=(
+        "The job input as POST /submissions takes it."))
+    files: XyzFiles = Field(default_factory=dict, max_length=MAX_FILES)
+
+
+class UnvalidatedCheckOut(BaseModel):
+    unvalidated: list[UnvalidatedCapability] = Field(description=(
+        "The capabilities the jobs of this input would use that the validation suite has not "
+        "yet shown correct, each once, with the note each job would carry."))
+
+
+def _elements_and_charge(spec, files) -> tuple[tuple[str, ...], int] | None:
+    """The elements, hydrogens included, and the charge of one molecule of a job input, or None
+    when the molecule cannot be read; the New job form explains such a molecule itself."""
+    from rdkit import Chem
+
+    if spec.smiles is not None:
+        mol = Chem.MolFromSmiles(spec.smiles)
+        if mol is None:
+            return None
+        mol = Chem.AddHs(mol)
+        return tuple(a.GetSymbol() for a in mol.GetAtoms()), Chem.GetFormalCharge(mol)
+    text = spec.xyz if spec.xyz is not None else files.get(spec.xyz_file)
+    try:
+        elements, _ = parse_xyz(text or "")
+    except ValueError:
+        return None
+    return elements, spec.charge if spec.charge is not None else 0
+
+
+@router.post("/validation-status/check", response_model=UnvalidatedCheckOut,
+             responses=errors(403))
+def check_unvalidated(body: UnvalidatedCheckIn, ctx: Ctx, who: Who) -> UnvalidatedCheckOut:
+    """The notes the jobs of a job input would carry for unvalidated capabilities, as the New
+    job form shows them before the researcher submits (docs/validation-status.md). Molecules
+    that cannot be read are left out; the input's own mistakes are refused as POST /submissions
+    refuses them."""
+    job = parse_job_input(body.input_toml, Path("the job input"), files=body.files)
+    if job.script is not None:  # a script job carries the custom-script note, whatever it runs
+        return UnvalidatedCheckOut(unvalidated=list(custom_script_capabilities()))
+    calculation = resolve(job.calculation)
+    elements: set[str] = set()
+    charges: set[int] = set()
+    atom_counts: set[int] = set()
+    if not _PREPARING.acquire(timeout=WAIT_FOR_TURN_S):
+        raise Busy("the service is checking other structures; try again in a moment")
+    try:
+        for spec in job.molecules:
+            read = _elements_and_charge(spec, body.files)
+            if read is not None:
+                elements.update(read[0])
+                charges.add(read[1])
+                atom_counts.add(len(read[0]))
+    finally:
+        _PREPARING.release()
+    return UnvalidatedCheckOut(
+        unvalidated=list(unvalidated_capabilities(calculation, elements, charges, atom_counts)))
 
 
 @router.post("/molecules/depict", response_model=DepictOut, responses={

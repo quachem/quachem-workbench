@@ -1,0 +1,222 @@
+{
+  "schema": "qcw.validation.v1",
+  "profile": "workstation",
+  "image_digest": "environment:annotated-types=0.8.0,argcomplete=3.8.0,ase=3.30.0,attrs=26.1.0,basis_set_exchange=0.12,contourpy=1.4.0,cycler=0.12.1,fonttools=4.69.1,geometric=1.1.1,h5py=3.16.0,hatchling=1.33.0,iniconfig=2.3.1,jsonschema=4.26.0,jsonschema-specifications=2025.9.1,kiwisolver=1.5.1,matplotlib=3.11.2,networkx=3.7,numpy=2.2.6,packaging=26.4,pathspec=1.1.1,pillow=13.0.0,pluggy=1.7.0,pydantic=2.14.4,pydantic_core=2.50.5,pygments=2.21.0,pyparsing=3.3.3,pyscf=2.15.1,pyscf-dispersion=1.7.0,pyscf-properties=0.1.0,pytest=9.2.0,python-dateutil=4.0.0,referencing=0.37.0,regex=2026.11.19,rpds-py=2026.9.1,scipy=1.18.1,setuptools=84.2.1,six=1.17.0,spglib=2.8.0,tomlkit=0.15.3,trove-classifiers=2026.9.21.13,typing-inspection=0.4.5,typing_extensions=4.16.0,tzdata=2026.6,unidecode=1.4.0 + sha256:e73eb6d0e5578871c73a43d9ec7eb1a9ad16589956c56ff57f59f4c81c4dfa90",
+  "started_at": "2026-12-23T23:44:09.722591+00:00",
+  "datasets": {
+    "gmtkn55": {
+      "key": "gmtkn55",
+      "citation": "L. Goerigk, A. Hansen, C. Bauer, S. Ehrlich, A. Najibi and S. Grimme, Phys. Chem. Chem. Phys. 2017, 19, 32184-32215, https://doi.org/10.1039/C7CP04913G",
+      "terms": "No licence or terms of use stated on the GMTKN55 pages (checked 2026-11-24). Downloaded at run time and cited; not redistributed.",
+      "terms_source": "https://www.chemie.uni-bonn.de/grimme/de/software/gmtkn/gmtkn55"
+    },
+    "psi4": {
+      "key": "psi4",
+      "citation": "D. G. A. Smith et al., Psi4 1.4: Open-source software for high-throughput quantum chemistry, J. Chem. Phys. 2020, 152, 184108, https://doi.org/10.1063/5.0006002; test files from psi4/psi4 at tag v1.10 (commit f2492db10de56b30b188239bdc6b4cfbc4a23bd5)",
+      "terms": "LGPL-3.0 (COPYING.LESSER at the pinned commit). The input and output files are downloaded at run time and not redistributed; the molecular geometries of the four test inputs are copied into a0.toml, with this citation, as small factual inputs under the LGPL-3.0.",
+      "terms_source": "https://github.com/psi4/psi4/blob/f2492db10de56b30b188239bdc6b4cfbc4a23bd5/COPYING.LESSER"
+    },
+    "shimanouchi": {
+      "key": "shimanouchi",
+      "citation": "T. Shimanouchi, Tables of Molecular Vibrational Frequencies, Consolidated Volume I, NSRDS-NBS 39 (National Bureau of Standards, Washington, 1972), https://nvlpubs.nist.gov/nistpubs/Legacy/NSRDS/nbsnsrds39.pdf",
+      "terms": "The PDF's title page states: copyright 1972 by the Secretary of Commerce on behalf of the United States Government. The suite downloads the PDF at run time to check its committed, cited transcription.",
+      "terms_source": "https://www.nist.gov/open/copyright-fair-use-and-licensing-statements-srd-data-software-and-technical-series-publications"
+    },
+    "cccbdb": {
+      "key": "cccbdb",
+      "citation": "NIST Computational Chemistry Comparison and Benchmark Database, NIST Standard Reference Database Number 101, Release 22, May 2022, R. D. Johnson III (ed.), https://doi.org/10.18434/T47C7Z",
+      "terms": "The site offers no bulk download. The suite reads two pages per molecule at run time, at most one request every 15 seconds, and keeps the pages only in its local cache.",
+      "terms_source": "https://www.nist.gov/open/copyright-fair-use-and-licensing-statements-srd-data-software-and-technical-series-publications"
+    },
+    "quest": {
+      "key": "quest",
+      "citation": "M. Véril, A. Scemama, M. Caffarel, F. Lipparini, M. Boggio-Pasqua, D. Jacquemin and P.-F. Loos, QUESTDB: A database of highly accurate excitation energies for the electronic structure community, WIREs Comput. Mol. Sci. 2021, 11, e1517, https://doi.org/10.1002/wcms.1517; data from github.com/pfloos/QUESTDB at commit dc2ce7b5b26f9763c808cd06d7abd3de06974b6f",
+      "terms": "CC-BY-SA-4.0 (LICENSE at the pinned commit). The suite downloads the JSON and XYZ files at run time from the pinned commit and does not redistribute them; reports cite QUESTDB.",
+      "terms_source": "https://github.com/pfloos/QUESTDB/blob/dc2ce7b5b26f9763c808cd06d7abd3de06974b6f/LICENSE"
+    },
+    "sarkar2021": {
+      "key": "sarkar2021",
+      "citation": "R. Sarkar, M. Boggio-Pasqua, P.-F. Loos and D. Jacquemin, Benchmarking TD-DFT and Wave Function Methods for Oscillator Strengths and Excited-State Dipole Moments, J. Chem. Theory Comput. 2021, 17, 1117-1132, https://doi.org/10.1021/acs.jctc.0c01228 (TD-DFT values computed by the authors with Gaussian 16, Revision A.03, in aug-cc-pVTZ at CC3/aug-cc-pVTZ geometries, which QUESTDB also holds)",
+      "terms": "Published values transcribed into validation/data/uvvis_sarkar_a1.toml with this citation; the paper is not redistributed.",
+      "terms_source": "https://doi.org/10.1021/acs.jctc.0c01228"
+    },
+    "jacquemin2009": {
+      "key": "jacquemin2009",
+      "citation": "D. Jacquemin, V. Wathelet, E. A. Perpète and C. Adamo, Extensive TD-DFT Benchmark: Singlet-Excited States of Organic Molecules, J. Chem. Theory Comput. 2009, 5, 2420-2435, https://doi.org/10.1021/ct900298e (experimental values with their primary references)",
+      "terms": "Experimental band maxima and solvents transcribed into validation/data/uvvis_experiment.toml with this citation and each value's primary reference; the paper's TD-DFT values are not used.",
+      "terms_source": "https://doi.org/10.1021/ct900298e"
+    },
+    "l7": {
+      "key": "l7",
+      "citation": "R. Sedlak, T. Janowski, M. Pitoňák, J. Řezáč, P. Pulay and P. Hobza, Accuracy of Quantum Chemical Methods for Large Noncovalent Complexes, J. Chem. Theory Comput. 2013, 9, 3364-3374, https://doi.org/10.1021/ct400036b; structures and reference energies from BEGDB dataset 40, http://www.begdb.org/index.php?action=oneDataset&id=40",
+      "terms": "BEGDB's terms state that its data were released by their authors free of all copyright restrictions and may be redistributed only with full reference to the original work. The suite downloads the structures at run time; the reference energies are transcribed into validation/data/l7.toml with this citation.",
+      "terms_source": "http://www.begdb.org/index.php?action=license"
+    },
+    "s30l": {
+      "key": "s30l",
+      "citation": "R. Sure and S. Grimme, Comprehensive Benchmark of Association (Free) Energies of Realistic Host-Guest Complexes, J. Chem. Theory Comput. 2015, 11, 3785-3801, https://doi.org/10.1021/acs.jctc.5b00296; geometries and reference energies from github.com/grimme-lab/benchmark-S30L at commit 71dadff95584512c864e6b2c3d8d09ea676a6b9d",
+      "terms": "The repository states no licence (checked 2026-12-08). Downloaded at run time from the pinned commit and cited; not redistributed. The publisher's supporting information refuses automated downloads.",
+      "terms_source": "https://github.com/grimme-lab/benchmark-S30L/tree/71dadff95584512c864e6b2c3d8d09ea676a6b9d"
+    },
+    "teale2013": {
+      "key": "teale2013",
+      "citation": "A. M. Teale, O. B. Lutnæs, T. Helgaker, D. J. Tozer and J. Gauss, Benchmarking density-functional theory calculations of NMR shielding constants and spin-rotation constants using accurate coupled-cluster calculations, J. Chem. Phys. 2013, 138, 024111, https://doi.org/10.1063/1.4773016",
+      "terms": "Published shieldings and geometries are to be transcribed into validation/data/nmr_teale2013.toml with this citation; the paper and its supporting information are not redistributed.",
+      "terms_source": "https://doi.org/10.1063/1.4773016"
+    },
+    "delta50": {
+      "key": "delta50",
+      "citation": "R. D. Cohen, J. S. Wood, Y.-H. Lam, A. V. Buevich, E. C. Sherer, M. Reibarkh, R. T. Williamson and G. E. Martin, DELTA50: A Highly Accurate Database of Experimental 1H and 13C NMR Chemical Shifts Applied to DFT Benchmarking, Molecules 2023, 28, 2449, https://doi.org/10.3390/molecules28062449 (experimental shifts only)",
+      "terms": "CC BY 4.0 (MDPI). The measured shifts and their assignments are transcribed into validation/data/nmr_delta50.toml with this citation; the suite downloads the supporting information at run time to check the transcription. The paper's computed values are not used.",
+      "terms_source": "https://www.mdpi.com/1420-3049/28/6/2449"
+    }
+  },
+  "tiers": {
+    "nmr": {
+      "a0": {
+        "tolerance_ppm": 0.001,
+        "tolerance_source": "NMR plan, Global Constraints (provisional; the probe of 2026-11-27 found 2.2e-4 ppm or less)",
+        "rows": [
+          {
+            "molecule": "methane",
+            "method": "b3lyp",
+            "basis": "pcsseg-1",
+            "max_difference_ppm": 7.459613831883871e-05,
+            "passed": true
+          },
+          {
+            "molecule": "ethylene",
+            "method": "b3lyp",
+            "basis": "pcsseg-1",
+            "max_difference_ppm": 6.556093708809385e-05,
+            "passed": true
+          },
+          {
+            "molecule": "benzene",
+            "method": "b3lyp",
+            "basis": "pcsseg-1",
+            "max_difference_ppm": 0.0001482616598238451,
+            "passed": true
+          },
+          {
+            "molecule": "acetone",
+            "method": "b3lyp",
+            "basis": "pcsseg-1",
+            "max_difference_ppm": 3.0406636540192267e-05,
+            "passed": true
+          },
+          {
+            "molecule": "acetonitrile",
+            "method": "b3lyp",
+            "basis": "pcsseg-1",
+            "max_difference_ppm": 3.036493544783525e-05,
+            "passed": true
+          },
+          {
+            "molecule": "methanol",
+            "method": "b3lyp",
+            "basis": "pcsseg-1",
+            "max_difference_ppm": 2.61405113519686e-05,
+            "passed": true
+          },
+          {
+            "molecule": "methane",
+            "method": "pbe0",
+            "basis": "pcsseg-1",
+            "max_difference_ppm": 0.00013328038755844318,
+            "passed": true
+          },
+          {
+            "molecule": "ethylene",
+            "method": "pbe0",
+            "basis": "pcsseg-1",
+            "max_difference_ppm": 8.674940087161076e-05,
+            "passed": true
+          },
+          {
+            "molecule": "benzene",
+            "method": "pbe0",
+            "basis": "pcsseg-1",
+            "max_difference_ppm": 0.00012098094659762637,
+            "passed": true
+          },
+          {
+            "molecule": "acetone",
+            "method": "pbe0",
+            "basis": "pcsseg-1",
+            "max_difference_ppm": 2.4354088111522287e-05,
+            "passed": true
+          },
+          {
+            "molecule": "acetonitrile",
+            "method": "pbe0",
+            "basis": "pcsseg-1",
+            "max_difference_ppm": 1.746031718141694e-05,
+            "passed": true
+          },
+          {
+            "molecule": "methanol",
+            "method": "pbe0",
+            "basis": "pcsseg-1",
+            "max_difference_ppm": 9.333471325589926e-06,
+            "passed": true
+          }
+        ],
+        "skipped_methods": []
+      }
+    }
+  },
+  "finished_at": "2026-12-23T23:44:13.311858+00:00",
+  "compute": {
+    "started_at": "2026-12-23T22:44:44.455266+00:00",
+    "finished_at": "2026-12-23T23:43:19.646013+00:00",
+    "job_seconds": 638.401416,
+    "jobs": 24
+  },
+  "sessions": [
+    {
+      "started_at": "2026-12-23T23:44:09.722591+00:00",
+      "finished_at": "2026-12-23T23:44:13.311858+00:00",
+      "jobs_run": 0,
+      "jobs_reused": 24
+    }
+  ],
+  "environment": {
+    "workbench_version": "0.8.0",
+    "engine_versions": {
+      "pyscf": "2.15.1",
+      "pyscf-dispersion": "1.7.0",
+      "basis-set-exchange": "0.12",
+      "geometric": "1.1.1",
+      "pyscf-properties": "0.1.0",
+      "numpy": "2.2.6",
+      "scipy": "1.18.1"
+    },
+    "engines": [
+      {
+        "key": "environment:annotated-types=0.8.0,argcomplete=3.8.0,ase=3.30.0,attrs=26.1.0,basis_set_exchange=0.12,contourpy=1.4.0,cycler=0.12.1,fonttools=4.69.1,geometric=1.1.1,h5py=3.16.0,hatchling=1.33.0,iniconfig=2.3.1,jsonschema=4.26.0,jsonschema-specifications=2025.9.1,kiwisolver=1.5.1,matplotlib=3.11.2,networkx=3.7,numpy=2.2.6,packaging=26.4,pathspec=1.1.1,pillow=13.0.0,pluggy=1.7.0,pydantic=2.14.4,pydantic_core=2.50.5,pygments=2.21.0,pyparsing=3.3.3,pyscf=2.15.1,pyscf-dispersion=1.7.0,pyscf-properties=0.1.0,pytest=9.2.0,python-dateutil=4.0.0,referencing=0.37.0,regex=2026.11.19,rpds-py=2026.9.1,scipy=1.18.1,setuptools=84.2.1,six=1.17.0,spglib=2.8.0,tomlkit=0.15.3,trove-classifiers=2026.9.21.13,typing-inspection=0.4.5,typing_extensions=4.16.0,tzdata=2026.6,unidecode=1.4.0",
+        "where": "the venv <home>/scratch/qcw-pbc-env after module load CCconfig gentoo/2023 gcccore/.12.3 gcc/12.3 hwloc/2.9.1 ucx/1.14.1 libfabric/1.18.0 pmix/4.2.4 ucc/1.2.0 openmpi/4.1.5 flexiblas/3.3.1 imkl/2023.2.0 StdEnv/2023 mii/1.1.2, Python 3.12.16"
+      },
+      {
+        "key": "sha256:e73eb6d0e5578871c73a43d9ec7eb1a9ad16589956c56ff57f59f4c81c4dfa90",
+        "where": "the engine image qcw-engine-test:qmmm (sha256:e73eb6d0e5578871c73a43d9ec7eb1a9ad16589956c56ff57f59f4c81c4dfa90)"
+      }
+    ],
+    "target": "validation-batch",
+    "gpus": [
+      {
+        "name": "NVIDIA GeForce RTX 3070",
+        "compute_capability": "8.6",
+        "total_memory_bytes": 8589410304,
+        "concurrent_managed_access": false,
+        "driver_version": 13030,
+        "runtime_version": 12080,
+        "mode": "normal"
+      }
+    ]
+  },
+  "batch": {
+    "jobs_done": 24,
+    "jobs_not_run": 0
+  }
+}

@@ -1,6 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import { HttpWorkbench, pageBaseUrl, readSessionKey } from "./http";
+import { standInSystem } from "./mock/protein";
 import { ApiError, OPERATIONS, ServiceUnreachable, type LiveEvent, type Operation, type WorkbenchApi } from "./port";
+
+const CHECK_INPUT = `[calculation]
+task = "opt-freq"
+[[molecule]]
+name = "w"
+smiles = "O"
+`;
 
 const KEY = "k".repeat(43);
 
@@ -20,22 +28,30 @@ const CALLS: Record<Operation, (api: WorkbenchApi) => Promise<unknown>> = {
   health: (a) => a.health(), service: (a) => a.service(), projects: (a) => a.projects(),
   createProject: (a) => a.createProject({ name: "p" }), registerProject: (a) => a.registerProject({ path: "/p" }),
   project: (a) => a.project("p"), renameProject: (a) => a.renameProject("p", { name: "q" }), submit: (a) => a.submit({ project: "p", input_toml: "x", target: "local", priority: 0 }),
-  jobs: (a) => a.jobs(), jobEntries: (a) => a.jobEntries(), job: (a) => a.job("j"), result: (a) => a.result("j"), scaleFactors: (a) => a.scaleFactors("j"), irAnnotations: (a) => a.irAnnotations("j"), saveIrAnnotations: (a) => a.saveIrAnnotations("j", { peaks: [], base_updated_at: null }), uvVisAnnotations: (a) => a.uvVisAnnotations("j"), saveUvVisAnnotations: (a) => a.saveUvVisAnnotations("j", { bands: [], fwhm_ev: 0.3, shift_ev: 0, axis: "nm", base_updated_at: null }), cancel: (a) => a.cancel("j"),
+  jobs: (a) => a.jobs(), jobEntries: (a) => a.jobEntries(), job: (a) => a.job("j"), result: (a) => a.result("j").catch(() => null), scriptResult: (a) => a.scriptResult("j").catch(() => null),
+  qmmmResult: (a) => a.qmmmResult("j").catch(() => null), preparationResult: (a) => a.preparationResult("j").catch(() => null),
+  jobSystem: (a) => a.jobSystem("j"), checkQmmm: (a) => a.checkQmmm({ system: standInSystem(null), setup: { schema_version: 1, system_hash: "sha256:x", quantum_atoms: [0], charge: 0, multiplicity: 1 } }),
+  jobFiles: (a) => a.jobFiles("j"), jobFile: (a) => a.jobFile("j", "plots/scan.csv"), jobScript: (a) => a.jobScript("j"),
+  scriptTemplates: (a) => a.scriptTemplates(), scaleFactors: (a) => a.scaleFactors("j"), irAnnotations: (a) => a.irAnnotations("j"), saveIrAnnotations: (a) => a.saveIrAnnotations("j", { peaks: [], base_updated_at: null }), uvVisAnnotations: (a) => a.uvVisAnnotations("j"), saveUvVisAnnotations: (a) => a.saveUvVisAnnotations("j", { bands: [], fwhm_ev: 0.3, shift_ev: 0, axis: "nm", base_updated_at: null }), cancel: (a) => a.cancel("j"),
   setPriority: (a) => a.setPriority("j", 1), move: (a) => a.move("j", { to: "top" }),
   reschedule: (a) => a.reschedule("j", null), rerun: (a) => a.rerun("j"), sets: (a) => a.sets("p"),
+  tsFromScan: (a) => a.tsFromScan("j", { irc: true, priority: 0 }), reactionTable: (a) => a.reactionTable("s"),
+  reactionAnnotations: (a) => a.reactionAnnotations("s"), saveReactionAnnotations: (a) => a.saveReactionAnnotations("s", { thermo: "rrho", standard_state: "1atm", wigner: false, unit: "kj" }),
   set: (a) => a.set("s"), setComparison: (a) => a.setComparison("s"), spectrumMatch: (a) => a.spectrumMatch("s", { factor: 1, fwhm: 10, peaks: [1748] }), cancelSet: (a) => a.cancelSet("s"), rescheduleSet: (a) => a.rescheduleSet("s", null),
   targets: (a) => a.targets(), patchTarget: (a) => a.patchTarget("local", {}), settings: (a) => a.settings(),
-  patchSettings: (a) => a.patchSettings({}), setApprovalLimits: (a) => a.setApprovalLimits({ max_atoms: 50, max_jobs_per_submission: 20, targets_requiring_approval: [] }),
-  approvals: (a) => a.approvals(), approve: (a) => a.approve("j"), approveSubmission: (a) => a.approveSubmission("s"), reject: (a) => a.reject("j"),
+  patchSettings: (a) => a.patchSettings({}), setApprovalLimits: (a) => a.setApprovalLimits({ max_atoms: 50, max_jobs_per_submission: 20, targets_requiring_approval: [], scripts_from_cli: false }),
+  approvals: (a) => a.approvals(), approve: (a) => a.approve("j"), approveSubmission: (a) => a.approveSubmission("s"), reject: (a) => a.reject("j"), setAgentScriptApproval: (a) => a.setAgentScriptApproval(true), setScriptJobs: (a) => a.setScriptJobs(false),
   rebuildIndex: (a) => a.rebuildIndex(), setEmailPassword: (a) => a.setEmailPassword("pw"),
   methods: (a) => a.methods(), prepareMolecule: (a) => a.prepareMolecule({ format: "smiles", text: "O" }),
   openEditorSession: (a) => a.openEditorSession({ structures: [] }),
   closeEditorSession: (a) => a.closeEditorSession("s"),
   startMode: (a) => a.startMode(), setStartMode: (a) => a.setStartMode("login"),
   lookupName: (a) => a.lookupName("water"),
+  fetchPdbEntry: (a) => a.fetchPdbEntry("1L2Y"),
   basisSets: (a) => a.basisSets("def2"),
   checkBasis: (a) => a.checkBasis("def2-tzvp", ["C", "H"]),
   checkSmiles: (a) => a.checkSmiles("CCO"),
+  checkUnvalidated: (a) => a.checkUnvalidated({ input_toml: CHECK_INPUT, files: {} }),
   depict: (a) => a.depict({ format: "smiles", text: "CCO", theme: "light" }),
   depictMolblock: (a) => a.depictMolblock({ format: "smiles", text: "CCO", theme: "light" }),
   projectArchive: (a) => a.projectArchive("p"),
@@ -50,7 +66,14 @@ const CALLS: Record<Operation, (api: WorkbenchApi) => Promise<unknown>> = {
   automationKey: (a) => a.automationKey("ws", { host: "robot.example.org", port: 22,
     source_addresses: ["203.0.113.*"], address_family: "any", regenerate: false }),
   installGuard: (a) => a.installGuard("ws"), checkAutomation: (a) => a.checkAutomation("ws"),
-  buildImage: (a) => a.buildImage("ws", { image: null }), cancelImageBuild: (a) => a.cancelImageBuild("ws"),
+  buildImage: (a) => a.buildImage("ws", { image: null, variant: "auto" }), cancelImageBuild: (a) => a.cancelImageBuild("ws"),
+  checkEnvironment: (a) => a.checkEnvironment("ws"), setupEnvironment: (a) => a.setupEnvironment("ws"),
+  remoteJobScript: (a) => a.remoteJobScript("j"),
+  jobNmr: (a) => a.jobNmr("j"), submitNmrReference: (a) => a.submitNmrReference("j"),
+  jobNmrExport: (a) => a.jobNmrExport("j", "C", "csv"), jobNmrAnnotations: (a) => a.jobNmrAnnotations("j"),
+  saveJobNmrAnnotations: (a) => a.saveJobNmrAnnotations("j", { reference: "auto", nucleus_view: "H", base_updated_at: null }),
+  submitNmrSet: (a) => a.submitNmrSet({ project: "p", name: "n", input_toml: "x", conformer_search: true, target: "local", files: {}, after: [], priority: 0 }), setNmr: (a) => a.setNmr("s"),
+  setNmrAnnotations: (a) => a.setNmrAnnotations("s"), saveSetNmrAnnotations: (a) => a.saveSetNmrAnnotations("s", { reference: "auto" }),
 };
 
 function streaming(text: string, status = 200) {
@@ -127,6 +150,37 @@ describe("the service adapter", () => {
   it("turns an error document into an ApiError with the service's own words", async () => {
     const { api } = answering(409, { detail: "job job-1 has no result (it is queued)" });
     await expect(api.result("job-1")).rejects.toEqual(new ApiError(409, "job job-1 has no result (it is queued)"));
+  });
+
+  it("sends the script and its input files with the submission as base64 text in script_files", async () => {
+    const { api, seen } = answering(201, {});
+    await api.submit({ project: "p", input_toml: '[script]\nfile = "run.py"\ninputs = ["guess.xyz"]\n', target: "local",
+      priority: 0, script_files: { "run.py": "cHJpbnQoMSkK", "guess.xyz": "MQpIIDAgMCAwCg==" } });
+    const body = JSON.parse(await seen[0]!.text()) as { script_files: Record<string, string> };
+    expect(body.script_files).toEqual({ "run.py": "cHJpbnQoMSkK", "guess.xyz": "MQpIIDAgMCAwCg==" });
+  });
+
+  it("asks for a script job's file with each folder of its path kept as a slash, and returns its bytes", async () => {
+    const seen: Request[] = [];
+    const fetchImpl = vi.fn(async (input: Request) => {
+      seen.push(input);
+      return new Response("1,0.96\n", { status: 200, headers: { "Content-Type": "application/octet-stream" } });
+    });
+    const api = new HttpWorkbench({ baseUrl: "http://127.0.0.1:8765", fetch: fetchImpl as unknown as typeof fetch, sessionKey: () => KEY });
+    const blob = await api.jobFile("job-1", "plots/scan 1.csv");
+    expect(seen[0]!.url).toBe("http://127.0.0.1:8765/api/v1/jobs/job-1/files/plots/scan%201.csv");
+    expect(seen[0]!.headers.get("X-QCW-Session-Key")).toBe(KEY);
+    expect(await blob.text()).toBe("1,0.96\n");
+  });
+
+  it("reads a script result only through scriptResult and a calculation result only through result", async () => {
+    const script = answering(200, { kind: "script", job_id: "job-1" });
+    await expect(script.api.result("job-1")).rejects.toMatchObject({ status: 409,
+      detail: "job job-1 ran a script, so its result is a script result" });
+    expect(await script.api.scriptResult("job-1")).toEqual({ kind: "script", job_id: "job-1" });
+    const calculation = answering(200, { kind: "calculation", job_id: "job-2" });
+    await expect(calculation.api.scriptResult("job-2")).rejects.toMatchObject({ status: 409 });
+    expect(await calculation.api.result("job-2")).toEqual({ kind: "calculation", job_id: "job-2" });
   });
 
   it("asks for a page of jobs and a page of sets with limit and offset", async () => {

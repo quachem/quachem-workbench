@@ -198,7 +198,8 @@ def test_an_undetermined_symmetry_number_withholds_only_the_thermochemistry(
 
     mf, calc, vib, freq_au = water_minimum_analysis
     assert vib.is_minimum
-    monkeypatch.setattr(frequencies, "vibrational_analysis", lambda *args: (vib, freq_au))
+    monkeypatch.setattr(frequencies, "vibrational_analysis",
+                        lambda *args, **kwargs: (vib, freq_au, None))
     if failure == "cross-check":
         def fails(*args):
             raise symmetry.SymmetryUndetermined("PySCF names the symmetrised structure C2v "

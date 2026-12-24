@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from "@tanstack/react-router";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { MockWorkbench } from "../api/mock/mockApi";
@@ -9,7 +9,9 @@ import { ApiProvider } from "../app/api-context";
 import { LinkStore, LiveProvider } from "../live/LiveProvider";
 import { LOOKUP_NOTICE } from "../submit/MoleculeSources";
 import type { TargetOut } from "../api/types";
+import { handScriptToNewJob } from "../submit/scriptHandoff";
 import { SubmitScreen, targetLabel } from "./SubmitScreen";
+import { choose, optionNames } from "../test/select";
 
 function show(live = false) {
   const api = new MockWorkbench({ clock: { now: () => Date.parse("2026-11-24T09:00:00Z") } });
@@ -116,6 +118,22 @@ describe("the molecules of a new job", () => {
   });
 });
 
+describe("the Project list", () => {
+  it("creates a project from its New project item and chooses it", async () => {
+    const { api } = show();
+    const user = userEvent.setup();
+    const list = await screen.findByLabelText("Project");
+    await waitFor(() => expect(list.textContent).toBe("Thesis chapter 3"));
+    await choose(user, list, "New project…");
+    const dialog = screen.getByRole("dialog", { name: "New project" });
+    await user.type(within(dialog).getByLabelText("Name"), "Keto-enol tautomers");
+    await user.click(within(dialog).getByRole("button", { name: "Create the project" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "New project" })).toBeNull());
+    expect((await api.projects()).map((p) => p.name)).toContain("Keto-enol tautomers");
+    await waitFor(() => expect(list.textContent).toBe("Keto-enol tautomers"));
+  });
+});
+
 describe("the Target list", () => {
   it("labels a Slurm target with the stub engine as stand-in values", () => {
     expect(targetLabel({ name: "cluster-a", config: { kind: "slurm", engine: "stub" } } as TargetOut))
@@ -130,7 +148,8 @@ describe("the Target list", () => {
     const { api } = show(true);
     await screen.findByRole("textbox", { name: "SMILES" });
     await api.createProject({ name: "Made elsewhere" });
-    expect(await screen.findByRole("option", { name: "Made elsewhere" })).toBeTruthy();
+    const user = userEvent.setup();
+    await waitFor(async () => expect(await optionNames(user, screen.getByLabelText("Project"))).toContain("Made elsewhere"));
   });
 });
 
@@ -178,10 +197,110 @@ describe("the layout of the New job form", () => {
     expect(within(scheduling).getByLabelText("Priority")).toBeTruthy();
   });
 
+  it("returns the start time to As soon as possible from the picker", async () => {
+    show();
+    const user = userEvent.setup();
+    await user.click(await screen.findByText("Scheduling"));
+    const field = screen.getByRole("button", { name: "Start" });
+    expect(field.textContent).toBe("As soon as possible");
+    await user.click(field);
+    await user.click(screen.getByRole("radio", { name: "At a set time" }));
+    await user.click(within(screen.getByRole("dialog", { name: "Choose a date and time" })).getByRole("button", { name: "Set" }));
+    expect(field.textContent).not.toBe("As soon as possible");
+    await user.click(field);
+    await user.click(within(screen.getByRole("dialog", { name: "Choose a date and time" })).getByRole("radio", { name: "As soon as possible" }));
+    expect(field.textContent).toBe("As soon as possible");
+  });
+
   it("numbers the four sections in reading order", async () => {
     show();
     await screen.findByRole("textbox", { name: "SMILES" });
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent))
       .toEqual(["1Molecules", "2Calculation", "3Spectra", "4Where and when", "This job"]);
+  });
+});
+
+describe("a script job on the New job form", () => {
+  const template = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(await screen.findByRole("radio", { name: "Your script" }));
+    await choose(user, await screen.findByLabelText("Start from a template"), "Single point");
+  };
+
+  it("hides the Spectra section and the Device field, and numbers Where and when third", async () => {
+    show();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("radio", { name: "Your script" }));
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent))
+      .toEqual(["1Molecules", "2Calculation", "3Where and when", "This job"]);
+    expect(screen.queryByLabelText("Device")).toBeNull();
+  });
+
+  it("sends the template's text as base64 in script_files, with one job per molecule", async () => {
+    const { api } = show();
+    const submit = vi.spyOn(api, "submit");
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Name"), "water");
+    await user.type(screen.getByRole("textbox", { name: "SMILES" }), "O");
+    await template(user);
+    const text = (await api.scriptTemplates())[0]!.text;
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+    await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+    const body = submit.mock.calls[0]![0];
+    expect(Object.keys(body.script_files ?? {})).toEqual(["single_point.py"]);
+    expect(new TextDecoder().decode(Uint8Array.from(atob(body.script_files!["single_point.py"]!), (c) => c.charCodeAt(0)))).toBe(text);
+    expect(body.input_toml).toBe('[script]\nfile = "single_point.py"\ndevice = "cpu"\n\n[[molecule]]\nname = "water"\nsmiles = "O"\n');
+  });
+
+  it("shows the unvalidated note of every script job before it is sent", async () => {
+    show();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("radio", { name: "Your script" }));
+    const summary = screen.getByRole("region", { name: "This job" });
+    expect(await within(summary).findByText(/Your own scripts are unvalidated\. Please check your work\./)).toBeTruthy();
+  });
+
+  it("states the script in the summary", async () => {
+    show();
+    const user = userEvent.setup();
+    await template(user);
+    const summary = screen.getByRole("region", { name: "This job" });
+    await waitFor(() => expect(within(summary).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      "No molecule: one job runs the script", "Your script single_point.py, on the CPU, stops after 1 day",
+      "Runs on stub (stand-in values, no calculation)"]));
+  });
+
+  it("says that script jobs are switched off in place of the Submit button, and sends nothing", async () => {
+    const { api } = show();
+    await api.setScriptJobs(false);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("radio", { name: "Your script" }));
+    const summary = screen.getByRole("region", { name: "This job" });
+    expect(await within(summary).findByText("Script jobs are switched off. Switch them on in Settings, unless the administrator of this computer switched them off.")).toBeTruthy();
+    expect(within(summary).queryByRole("button", { name: "Submit" })).toBeNull();
+  });
+});
+
+describe("a script handed over by a finished job", () => {
+  it("opens the form on Your script with it, and submits it without a molecule", async () => {
+    handScriptToNewJob({ name: "water-opt.py", text: "print('hello')\n", device: "gpu" });
+    const { api } = show();
+    const submit = vi.spyOn(api, "submit");
+    expect((await screen.findByRole("radio", { name: "Your script" }) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByLabelText("Script file name") as HTMLInputElement).value).toBe("water-opt.py");
+    expect((screen.getByRole("radio", { name: "GPU" }) as HTMLInputElement).checked).toBe(true);
+    await userEvent.click(screen.getByRole("button", { name: "Submit" }));
+    await waitFor(() => expect(submit).toHaveBeenCalled());
+    const body = submit.mock.calls[0]![0];
+    expect(body.script_files).toEqual({ "water-opt.py": btoa("print('hello')\n") });
+    expect(body.input_toml).not.toContain("[[molecule]]");
+  });
+
+  it("fills one form only", async () => {
+    handScriptToNewJob({ name: "water-opt.py", text: "print('hello')\n", device: "gpu" });
+    show();
+    await screen.findByLabelText("Script file name");
+    cleanup();
+    show();
+    expect((await screen.findByRole("radio", { name: "Preset" }) as HTMLInputElement).checked).toBe(true);
   });
 });

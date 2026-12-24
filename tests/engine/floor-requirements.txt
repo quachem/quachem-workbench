@@ -1,0 +1,17 @@
+# The oldest versions the job runner supports, as a university Slurm cluster's wheel collection
+# held them on 2026-12-11 (docs/decisions.md, "Cluster software on Slurm"). The venv-engine job of
+# .github/workflows/host-tests.yml runs the CPU engine tests against them, outside the engine
+# image (scripts/venv-engine-tests.sh). geometric 1.1 is pure Python and installs from its source
+# archive. basis-set-exchange 0.8.13, the cluster's own wheel, has no wheel on PyPI and its source
+# archive does not build on Python 3.12, so the job tests 0.10, the oldest release with a wheel;
+# the manual check on the cluster covers 0.8.13.
+pyscf==2.14.0
+geometric==1.1
+pyscf-dispersion==1.3.0
+pydantic==2.14.4
+basis-set-exchange==0.10
+numpy==2.2.6
+scipy==1.15.3
+h5py==3.16.0
+# The test runner.
+pytest==9.2.0

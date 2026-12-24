@@ -3,12 +3,20 @@
 Commands:
   fetch              download and verify the reference files a profile needs
   check-shimanouchi  check the Shimanouchi transcription against the PDF's text layer
+  check-delta50      check the DELTA50 transcription against the supporting information's
+                     spreadsheet
   run                run a profile's jobs through the workbench service and write
                      results-<profile>.json; --parallel N runs N jobs at once
   (run --target NAME sends the jobs to a target configured in --service-home, such as a Slurm
    cluster, and --devices cpu runs only the CPU jobs, leaving the others for a later run)
-  (fetch and run take --uv-vis-b-only IDS: only UV-Vis tier B, for those molecules, to time a pilot,
-   and --uv-vis-a-only: only UV-Vis tiers A0 and A1, with the profile's molecules and methods)
+  (fetch, run, plan and gather take --uv-vis-b-only IDS: only UV-Vis tier B, for those molecules,
+   to time a pilot, and --uv-vis-a-only: only UV-Vis tiers A0 and A1, with the profile's molecules
+   and methods)
+  plan               write the jobs a profile still needs into a runs folder, with to-do lists
+                     of CPU and GPU jobs (validation/batch.py)
+  run-jobs           run planned jobs in this Python environment, or through a workbench
+                     service with --engine service; one job or a Slurm array task's share
+  gather             build results-<profile>.json from the planned jobs' outcomes
   report             write the report and results into docs/evidence/<date>-validation-<profile>/;
                      --rescore-a1 scores tier A1 again with the current rule from the results'
                      reaction energies and the reference files in --cache
@@ -18,19 +26,20 @@ unavailable or the workbench service could not be used):
   0  the command finished and no section failed with an error. A result outside its tolerance,
      a structure that is not a minimum and a mode count that differs from Shimanouchi's are
      findings in the report and leave the code at 0.
-  1  check-shimanouchi found transcription problems, or the suite hit an unexpected internal
-     error, which is printed with its traceback.
+  1  check-shimanouchi or check-delta50 found transcription problems, or the suite hit an
+     unexpected internal error, which is printed with its traceback.
   2  a known input problem: a results file that cannot be read, a profile that names unknown
      molecules or cases, a checksum or download error, a job that could not run (including one
      that ran on another image than the pinned one), or
-     --scale-factors on results that may not become the app's factors (a profile other than
-     workstation or full, or a tier C section that is missing).
+     --scale-factors or --nmr-regressions on results that may not become the app's factors or
+     regressions (a profile other than workstation or full, or a tier C or NMR tier C section
+     that is missing).
   3  run or report found a section that failed with an error: a tier that did not run, an error
      in the CPU against GPU or Psi4 comparison, a method or plan that did not run, a subset that
      could not be loaded, a system or molecule whose job failed, a row with a problem, or tier
      A1 results scored by an earlier rule (report them with --rescore-a1). The
      results and the report are still written, and the report lists each failure first.
-     --scale-factors writes nothing in that case.
+     --scale-factors and --nmr-regressions write nothing in that case.
   4  the engine image is unavailable, or the workbench service could not be started or
      configured.
 """
@@ -69,6 +78,7 @@ from .suite import (
 
 DEFAULT_CACHE = Path("validation-cache")
 DEFAULT_RUNS = Path("validation-runs")
+REGRESSIONS_FILE = Path(__file__).parents[1] / "core" / "data" / "nmr_regressions.json"
 SCALE_FACTORS_FILE = Path(__file__).parents[1] / "core" / "data" / "frequency_scale_factors.json"
 
 
@@ -189,6 +199,54 @@ def _exit_for(results: dict) -> int:
     return 3
 
 
+def _batch(args) -> int:
+    """The plan, run-jobs and gather commands (validation/batch.py)."""
+    from . import batch
+
+    if args.command == "plan":
+        document = batch.plan(_selected_profile(args), Fetcher(args.cache), args.tiers, args.runs)
+        devices = [j["device"] for j in document["to_do"]]
+        print(f"{document['done']} jobs have outcomes; {devices.count('cpu')} CPU jobs are "
+              f"listed in {args.runs / batch.TODO_FILES['cpu']} and {devices.count('gpu')} GPU "
+              f"jobs in {args.runs / batch.TODO_FILES['gpu']}")
+        return 0
+    if args.command == "run-jobs":
+        keys = list(args.keys)
+        if args.list is not None:
+            keys += batch.todo_keys(args.runs, args.list, args.index, args.per_task)
+        if args.engine == "service":
+            try:
+                with batch.ServiceEngine(args.runs, args.image) as engine:
+                    failed = batch.run_jobs(args.runs, keys, engine, args.retry_failed)
+            except (EngineUnavailable, ServiceError) as exc:
+                print(f"error: {exc}", file=sys.stderr)
+                return 4
+        else:
+            failed = batch.run_jobs(args.runs, keys, None, args.retry_failed)
+        return 3 if failed else 0
+    supplied = None
+    given = (args.supplied_commit, args.supplied_environment, args.supplied_source)
+    if any(given):
+        if not all(given) or "=" not in args.supplied_commit:
+            print("error: --supplied-commit PACKAGE=COMMIT, --supplied-environment and "
+                  "--supplied-source go together", file=sys.stderr)
+            return 2
+        package, _, commit = args.supplied_commit.partition("=")
+        try:
+            supplied = batch.SuppliedCommit(package, commit, args.supplied_environment,
+                                            args.supplied_source)
+        except ValueError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+    results = batch.gather(_selected_profile(args), Fetcher(args.cache), args.tiers, args.runs,
+                           supplied)
+    print(f"wrote {write_results(results, args.runs)}; {results['batch']['jobs_not_run']} "
+          "jobs have no outcome yet")
+    if "rdkit_warning" in results["batch"]:
+        print(f"warning: {results['batch']['rdkit_warning']}", file=sys.stderr)
+    return _exit_for(results)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m qchem_workbench.validation")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -201,6 +259,8 @@ def main(argv: list[str] | None = None) -> int:
                        help="record new checksums for the CCCBDB records instead of checking")
     check = sub.add_parser("check-shimanouchi", help="check the transcription against the PDF")
     check.add_argument("--cache", type=Path, default=DEFAULT_CACHE)
+    check50 = sub.add_parser("check-delta50", help="check the DELTA50 transcription")
+    check50.add_argument("--cache", type=Path, default=DEFAULT_CACHE)
     run = sub.add_parser("run", help="run a profile through a workbench service of its own")
     run.add_argument("--profile", choices=sorted(PROFILES), required=True)
     run.add_argument("--tiers", type=_tiers, default=TIERS)
@@ -244,11 +304,50 @@ def main(argv: list[str] | None = None) -> int:
                      help="data folder of the workbench service the jobs run through (default: "
                           "service-home inside --runs); a service already running there is used "
                           "and left running")
+    plan = sub.add_parser("plan", help="write the jobs a profile still needs into --runs")
+    plan.add_argument("--profile", choices=sorted(PROFILES), required=True)
+    plan.add_argument("--tiers", type=_tiers, default=TIERS)
+    plan.add_argument("--cache", type=Path, default=DEFAULT_CACHE)
+    plan.add_argument("--runs", type=Path, required=True)
+    _add_b_only(plan)
+    run_jobs = sub.add_parser("run-jobs", help="run planned jobs from a to-do list or by key")
+    run_jobs.add_argument("--runs", type=Path, required=True)
+    run_jobs.add_argument("keys", nargs="*", help="job keys (default: every line of --list)")
+    run_jobs.add_argument("--list", type=Path, default=None,
+                          help="a to-do list written by plan, such as <runs>/todo-cpu.txt")
+    run_jobs.add_argument("--index", type=int, default=None,
+                          help="run only lines index*per-task to (index+1)*per-task-1 of "
+                               "--list (for a Slurm array: $SLURM_ARRAY_TASK_ID)")
+    run_jobs.add_argument("--per-task", type=int, default=1)
+    run_jobs.add_argument("--engine", choices=("host", "service"), default="host",
+                          help="host: this Python environment; service: a workbench service "
+                               "with the engine image (--image), for jobs on the local GPU")
+    run_jobs.add_argument("--image", default=DEFAULT_IMAGE)
+    run_jobs.add_argument("--retry-failed", action="store_true")
+    gather = sub.add_parser("gather", help="build the results file from the planned jobs")
+    gather.add_argument("--profile", choices=sorted(PROFILES), required=True)
+    gather.add_argument("--tiers", type=_tiers, default=TIERS)
+    gather.add_argument("--cache", type=Path, default=DEFAULT_CACHE)
+    gather.add_argument("--runs", type=Path, required=True)
+    _add_b_only(gather)
+    gather.add_argument("--supplied-commit", metavar="PACKAGE=COMMIT", default=None,
+                        help="a package commit for results that record none, read by hand from "
+                             "the environment that ran them (with --supplied-environment and "
+                             "--supplied-source)")
+    gather.add_argument("--supplied-environment", default=None,
+                        help="the environment path the supplied commit applies to, as the "
+                             "results' provenance records it")
+    gather.add_argument("--supplied-source", default=None,
+                        help="where the supplied commit was read, for example the environment's "
+                             "direct_url.json and the date")
     report = sub.add_parser("report", help="write the report into docs/evidence")
     report.add_argument("--results", type=Path, required=True)
     report.add_argument("--evidence", type=Path, default=Path("docs/evidence"))
     report.add_argument("--scale-factors", action="store_true",
                         help="also write the fitted factors to core/data for the app to use")
+    report.add_argument("--nmr-regressions", action="store_true",
+                        help="also write the NMR regressions fitted in tier C to core/data for "
+                             "the app to use")
     report.add_argument("--rescore-a1", action="store_true",
                         help="score tier A1 again with the current rule, from the results' "
                              "reaction energies and the reference files in --cache")
@@ -272,6 +371,16 @@ def main(argv: list[str] | None = None) -> int:
             if problems:
                 return 1
             print("every transcribed value appears on its PDF page")
+        elif args.command == "check-delta50":
+            from .delta50 import SI_ZIP_KEY, check_delta50, load_delta50
+
+            problems = check_delta50(load_delta50(),
+                                     Fetcher(args.cache).file(load_sources()[SI_ZIP_KEY]))
+            for problem in problems:
+                print(problem)
+            if problems:
+                return 1
+            print("every transcribed DELTA50 value and group size matches the spreadsheet")
         elif args.command == "run":
             from ..executors.local import LocalDockerExecutor
 
@@ -305,6 +414,8 @@ def main(argv: list[str] | None = None) -> int:
                       f"{args.runs}; until it runs them their sections read as failed",
                       file=sys.stderr)
             return _exit_for(results)
+        elif args.command in ("plan", "run-jobs", "gather"):
+            return _batch(args)
         elif args.command == "report":
             results = read_results(args.results)
             if args.rescore_a1:
@@ -319,6 +430,18 @@ def main(argv: list[str] | None = None) -> int:
                                               encoding="utf-8")
                 print(f"wrote {SCALE_FACTORS_FILE}")
             code = _exit_for(results)
+            if args.nmr_regressions:
+                from .delta50 import regression_blockers, regression_document
+
+                nmr_blockers = regression_blockers(results)
+                if nmr_blockers:
+                    print("error: not writing the NMR regressions: " + "; ".join(nmr_blockers),
+                          file=sys.stderr)
+                    return code or 2
+                REGRESSIONS_FILE.write_text(json.dumps(regression_document(
+                    results, (folder / "report.md").as_posix()), indent=2) + "\n",
+                    encoding="utf-8")
+                print(f"wrote {REGRESSIONS_FILE}")
             if blockers:
                 print("error: not writing the scale factors: " + "; ".join(blockers),
                       file=sys.stderr)

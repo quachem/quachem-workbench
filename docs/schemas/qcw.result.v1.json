@@ -218,6 +218,12 @@
       "title": "Job Id",
       "type": "string"
     },
+    "kind": {
+      "const": "calculation",
+      "default": "calculation",
+      "title": "Kind",
+      "type": "string"
+    },
     "result": {
       "additionalProperties": true,
       "title": "Result",
@@ -227,6 +233,18 @@
       "const": "qcw.result.v1",
       "title": "Schema",
       "type": "string"
+    },
+    "script_refusal": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Script Refusal"
     },
     "summary": {
       "additionalProperties": true,

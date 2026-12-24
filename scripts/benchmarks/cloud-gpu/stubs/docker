@@ -1,0 +1,6 @@
+#!/bin/bash
+# stub: "run" sleeps 2-4 s and exits 0 (or 1 for names containing 02-c2), others no-op
+if [ "$1" = run ]; then for a in "$@"; do case $a in qcwb-*) n=$a;; esac; done
+  [ -z "${n:-}" ] && exit 0; for a in "$@"; do case $a in *:/bundle) [ -f "${a%:/bundle}/bundle.json" ] || { echo missing; exit 2; };; esac; done
+  echo "stub $n $*"; sleep $(( 2 + RANDOM % 3 )); case $n in *02-c2*) exit 1;; *L304*) sleep 30;; esac; exit 0; fi
+exit 0

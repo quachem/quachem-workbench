@@ -6,7 +6,7 @@ Login prompts (host key, password, Duo code or device-code sign-in) appear in th
 
 ## Add a workstation
 
-A workstation is a Linux machine with Docker or Apptainer, which runs one detached container per job:
+A workstation is a Linux machine with Docker or Apptainer, which runs one detached container per job, or with its own Python and PySCF (`--runtime cluster`, as on a cluster):
 
 `qcw targets add-ssh ws --host ws.example.org --user alex --root /home/alex/qcw --runtime docker`
 
@@ -18,11 +18,14 @@ A workstation is a Linux machine with Docker or Apptainer, which runs one detach
 
 ## Add a cluster
 
-A cluster target is a Slurm cluster whose jobs run the engine with Apptainer, or with Pyxis and enroot:
+A cluster target is a Slurm cluster. By default its jobs run with the cluster's own Python and PySCF modules, as ordinary sbatch jobs with no container ([How Quachem runs on your cluster](cluster-software.md)):
 
-`qcw targets add-slurm hpc --host hpc.example.org --user clg_x --root /home/clg_x/scratch/qcw --partition compute --module apptainer/1.4.5`
+`qcw targets add-slurm hpc --host hpc.example.org --user clg_x --root /home/clg_x/scratch/qcw --partition compute`
 
-- `--runtime enroot` is for a cluster that runs containers with `srun --container-image` instead of Apptainer, such as one whose `srun --help` lists `--container-image` and whose `apptainer` command is missing. The default is `--runtime apptainer`.
+After you connect, the workbench checks the cluster and proposes the commands that set up `~/quachem/env`; `qcw targets setup-env hpc` runs them, and `--show` prints them.
+
+- `--runtime apptainer` runs the engine image with Apptainer instead, and `--runtime enroot` with Pyxis and enroot, for a cluster that runs containers with `srun --container-image`, such as one whose `srun --help` lists `--container-image` and whose `apptainer` command is missing. Both need the engine image on the cluster (see "The engine image" below).
+- `--environment PATH` names a venv or conda environment of your own (`--environment-kind conda`), in place of `~/quachem/env`.
 - `--module M` loads a module before the job runs; repeat it for several.
 - `--partition P` and `--account A` set the partition and account.
 - `--cpus-per-job N` (default 8) and `--max-concurrent N` (default 4) set each job's CPUs and how many jobs go to Slurm at once.
@@ -59,9 +62,21 @@ A drop never marks a job failed. Each job shows its last known state, when it wa
 
 ## The engine image
 
-A cluster or Apptainer workstation needs the engine image as a SIF file. `qcw targets image build <target>` checks that this computer has room for the archive, uploads it over your login, checks its SHA-256 on the host and runs `apptainer build`, as a Slurm job on a cluster (4 CPUs, 8 GB, 2 hours, provisional) and detached on a workstation. On a Docker workstation it runs `docker load` and checks the image ID. `qcw targets show <target>` follows the build, `qcw targets image cancel <target>` cancels it, and building again retries. `--image` on `add-slurm` names a SIF file already on the cluster.
+This section applies to targets that run the engine image (`--runtime apptainer`, `enroot` or `docker`). A target with `--runtime cluster` needs no image.
 
-An enroot cluster needs the engine image as a `.sqsh` file. The build exports the image's files with `docker export`, uploads them with the image's environment and checks both by SHA-256, and a Slurm job with the same resources packs them with `mksquashfs` (built with zstd, as Ubuntu's package is) on a compute node's local disk. The login node does not need `enroot` or `mksquashfs`, but the compute nodes need both; when `mksquashfs` is missing there, the image state says so. Each job checks that it runs inside the image, because Pyxis runs a job's command on the node itself when the container fails to start, and the workbench reports such a job as failed with that reason. The disk that holds `<root>` needs room for about twice the archive and 1 GB more; check it with `df -h <root>`, which the workbench uses too, rather than a site script such as `diskusage_report`.
+`qcw targets image build <target>` puts the engine image on a target over your login. When the target is checked at login, the workbench records its architecture, its GPUs and whether it can reach the GitHub Container Registry (GHCR). The target then gets the published image for its architecture where it can:
+
+- A Docker workstation that reaches GHCR runs `docker pull` by the image's digest, and the workbench checks the pulled image's ID against the release record.
+- An Apptainer target runs `apptainer pull` by digest, in a Slurm job on a cluster and detached on a workstation, and records the image ID from the release record as the SIF's digest.
+- An enroot cluster runs a Slurm job that downloads the image's layers from GHCR with `curl`, checks every download by SHA-256, starting from the manifest digest and image ID that the release record names, unpacks them and packs the `.sqsh` file with `mksquashfs` on the compute node's local disk.
+
+When the target cannot reach GHCR, or the download fails, the workbench uploads the image from this computer instead. It uploads the local image when its architecture and variant match the target's, and otherwise downloads the published image to this computer first. The upload checks that this computer has room for the archive, sends it over your login and checks its SHA-256 on the host. A Docker workstation then runs `docker load` and the workbench checks the image ID. An Apptainer target runs `apptainer build`, and an enroot cluster receives the image's files from `docker export` with its environment and packs them with `mksquashfs`. On a cluster these builds run as a Slurm job (4 CPUs, 8 GB, 2 hours, provisional).
+
+The target's `image_variant` setting chooses the image: `auto` (the default) gives the gpu image to an x86-64 workstation with NVIDIA GPUs or an x86-64 cluster whose jobs ask for GPUs, and the cpu image otherwise, including every arm64 target, and `cpu`, `gpu`, `cpu-full` and `gpu-full` name one. The -full images add the QM/MM and Materials layers. Set it with `--image-variant` on `add-ssh` or `add-slurm`, or choose the image for one build with `qcw targets image build <target> --variant cpu-full`. A job that needs an add-on layer the target's image lacks is refused before it is submitted, with the command that gets the right image.
+
+`qcw targets show <target>` follows the build, `qcw targets image cancel <target>` cancels it, and building again retries. `--image` on `add-slurm` names a SIF file already on the cluster.
+
+The enroot compute nodes need `mksquashfs` (built with zstd, as Ubuntu's package is), and `enroot` to run jobs; the login node needs neither. When `mksquashfs` is missing there, the image state says so. Each job checks that it runs inside the image, because Pyxis runs a job's command on the node itself when the container fails to start, and the workbench reports such a job as failed with that reason. The disk that holds `<root>` needs room for about twice the image and 1 GB more; check it with `df -h <root>`, which the workbench uses too, rather than a site script such as `diskusage_report`.
 
 ## Demonstrations without an engine image
 
@@ -83,7 +98,8 @@ Each job's folder on the host is `<root>/jobs/<job id>`, with its input, script,
 - An agent that sets no actor label cannot be detected, so its jobs and requests can use the automation host.
 - Run windows set the earliest start, and a busy Slurm cluster may start a job after its window closes.
 - The workbench does not delete remote job folders.
-- Workstations need Docker or Apptainer; Podman is not supported in version 1.
+- Workstations need Docker, Apptainer or their own Python 3.12 and PySCF; Podman is not supported in version 1.
+- The limits of the cluster's own software are in [How Quachem runs on your cluster](cluster-software.md#documented-limits).
 - A host that closes long-held connections needs your approval after each drop, unless `auto_reconnect` is on and the host accepts the key alone.
 - The workbench cannot stop a detached image build on a workstation; cancelling only stops the wait.
 - The real engine ran through Pyxis and enroot on a cluster on 2026-12-03, and its CPU energies matched local runs to 6e-14 Eh ([manual check 10](../evidence/plan-3-manual-checks.md)). Probes on that cluster checked each step ([evidence](../evidence/2026-12-03-pyxis-enroot-probes/README.md)).

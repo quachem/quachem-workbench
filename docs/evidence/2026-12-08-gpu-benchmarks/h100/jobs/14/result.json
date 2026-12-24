@@ -1,0 +1,1123 @@
+{
+  "schema_version": 2,
+  "result_id": "96c27b34-a1b7-45e8-998e-15f78cbb4004",
+  "job_id": "d72a4308-1c78-4428-b84b-562d13d5018a",
+  "status": "completed",
+  "phase": "gas",
+  "energy_hartree": -246.51096900197268,
+  "nuclear_repulsion_hartree": 206.52205945098427,
+  "dispersion_hartree": null,
+  "final_molecule": {
+    "schema_version": 1,
+    "name": "pyridine hf def2-tzvp singlet",
+    "elements": [
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "N",
+      "H",
+      "H",
+      "H",
+      "H",
+      "H"
+    ],
+    "coordinates_angstrom": [
+      [
+        0.0,
+        0.0,
+        -1.40999814
+      ],
+      [
+        0.0,
+        1.1932676,
+        -0.69888348
+      ],
+      [
+        0.0,
+        -1.1932676,
+        -0.69888348
+      ],
+      [
+        0.0,
+        1.13983982,
+        0.69147364
+      ],
+      [
+        0.0,
+        -1.13983982,
+        0.69147364
+      ],
+      [
+        0.0,
+        0.0,
+        1.39056567
+      ],
+      [
+        0.0,
+        0.0,
+        -2.49052666
+      ],
+      [
+        0.0,
+        2.14723361,
+        -1.20454149
+      ],
+      [
+        0.0,
+        -2.14723361,
+        -1.20454149
+      ],
+      [
+        0.0,
+        2.05351939,
+        1.27183237
+      ],
+      [
+        0.0,
+        -2.05351939,
+        1.27183237
+      ]
+    ],
+    "charge": 0,
+    "multiplicity": 1,
+    "bonds": null,
+    "parent_hash": null
+  },
+  "dipole_debye": [
+    1.033068936933528e-14,
+    9.581427025517732e-13,
+    -2.328090879003531
+  ],
+  "dipole_origin": "centre_of_mass",
+  "orbitals": {
+    "homo_hartree": -0.3505277502781135,
+    "lumo_hartree": 0.11254240634348116
+  },
+  "vibrations": null,
+  "thermochemistry": null,
+  "thermochemistry_warning": null,
+  "scf_converged": true,
+  "optimisation_converged": null,
+  "optimisation_steps": null,
+  "optimisation_trajectory": null,
+  "excited_states": {
+    "method": "hf",
+    "basis": "def2-tzvp",
+    "approximation": "tddft",
+    "solvation": null,
+    "states": [
+      {
+        "index": 1,
+        "spin": "singlet",
+        "energy_ev": 5.9237318716402205,
+        "energy_hartree": 0.2176931310331582,
+        "wavelength_nm": 209.30082778859858,
+        "oscillator_strength": 0.07155163221177924,
+        "transition_dipole_au": [
+          2.513475386011652e-12,
+          -0.7021550751131868,
+          -2.3173187200147878e-12
+        ],
+        "pairs": [
+          {
+            "occupied": 20,
+            "virtual": 21,
+            "label": "HOMO → LUMO",
+            "weight": 0.7993267369021251
+          },
+          {
+            "occupied": 19,
+            "virtual": 22,
+            "label": "HOMO−1 → LUMO+1",
+            "weight": 0.18616036707558492
+          }
+        ],
+        "overlap_lambda": 0.6836059395807549,
+        "converged": true,
+        "symmetry": "B2"
+      },
+      {
+        "index": 2,
+        "spin": "singlet",
+        "energy_ev": 5.984461624710022,
+        "energy_hartree": 0.21992490829436886,
+        "wavelength_nm": 207.17686269599554,
+        "oscillator_strength": 0.004606993246745315,
+        "transition_dipole_au": [
+          -0.17726263777106727,
+          -7.968587246834295e-12,
+          3.39558282846102e-13
+        ],
+        "pairs": [
+          {
+            "occupied": 18,
+            "virtual": 21,
+            "label": "HOMO−2 → LUMO",
+            "weight": 0.8713687051439695
+          }
+        ],
+        "overlap_lambda": 0.4951928129392,
+        "converged": true,
+        "symmetry": "B1"
+      },
+      {
+        "index": 3,
+        "spin": "singlet",
+        "energy_ev": 6.162275465515622,
+        "energy_hartree": 0.22645944641742619,
+        "wavelength_nm": 201.19872785145935,
+        "oscillator_strength": 0.01081931915919435,
+        "transition_dipole_au": [
+          -1.9288349943556253e-12,
+          -2.751047706881007e-12,
+          0.2677012351427331
+        ],
+        "pairs": [
+          {
+            "occupied": 20,
+            "virtual": 22,
+            "label": "HOMO → LUMO+1",
+            "weight": 0.5731659218621964
+          },
+          {
+            "occupied": 19,
+            "virtual": 21,
+            "label": "HOMO−1 → LUMO",
+            "weight": 0.38641353215930124
+          }
+        ],
+        "overlap_lambda": 0.8296043307291739,
+        "converged": true,
+        "symmetry": "A1"
+      },
+      {
+        "index": 4,
+        "spin": "singlet",
+        "energy_ev": 7.3173811539426845,
+        "energy_hartree": 0.268908797508375,
+        "wavelength_nm": 169.4379393731543,
+        "oscillator_strength": 2.8179356952033736e-23,
+        "transition_dipole_au": [
+          3.809890262203105e-12,
+          1.062249488387315e-11,
+          5.4621051367772805e-12
+        ],
+        "pairs": [
+          {
+            "occupied": 18,
+            "virtual": 22,
+            "label": "HOMO−2 → LUMO+1",
+            "weight": 0.9504281428690938
+          }
+        ],
+        "overlap_lambda": 0.38608019059454785,
+        "converged": true,
+        "symmetry": "A2"
+      },
+      {
+        "index": 5,
+        "spin": "singlet",
+        "energy_ev": 7.834033548870258,
+        "energy_hartree": 0.287895422822397,
+        "wavelength_nm": 158.26355307232498,
+        "oscillator_strength": 0.6377772564986706,
+        "transition_dipole_au": [
+          -7.880933973963871e-13,
+          -2.6092496775698396e-12,
+          1.8228996578795442
+        ],
+        "pairs": [
+          {
+            "occupied": 19,
+            "virtual": 21,
+            "label": "HOMO−1 → LUMO",
+            "weight": 0.571273096408225
+          },
+          {
+            "occupied": 20,
+            "virtual": 22,
+            "label": "HOMO → LUMO+1",
+            "weight": 0.3924284451874743
+          }
+        ],
+        "overlap_lambda": 0.8010602228556787,
+        "converged": true,
+        "symmetry": "A1"
+      },
+      {
+        "index": 6,
+        "spin": "singlet",
+        "energy_ev": 7.965797309186241,
+        "energy_hartree": 0.2927376517013261,
+        "wavelength_nm": 155.64568569956,
+        "oscillator_strength": 0.5653889449493512,
+        "transition_dipole_au": [
+          -6.185827102901756e-13,
+          -1.7020800971717773,
+          -2.7932067387358964e-12
+        ],
+        "pairs": [
+          {
+            "occupied": 19,
+            "virtual": 22,
+            "label": "HOMO−1 → LUMO+1",
+            "weight": 0.7859290980746669
+          },
+          {
+            "occupied": 20,
+            "virtual": 21,
+            "label": "HOMO → LUMO",
+            "weight": 0.18093865721558683
+          }
+        ],
+        "overlap_lambda": 0.6663858368423163,
+        "converged": true,
+        "symmetry": "B2"
+      },
+      {
+        "index": 7,
+        "spin": "singlet",
+        "energy_ev": 8.535921068864226,
+        "energy_hartree": 0.3136893134257335,
+        "wavelength_nm": 145.24993545857302,
+        "oscillator_strength": 1.5471442112179456e-23,
+        "transition_dipole_au": [
+          -8.538917548183011e-12,
+          -7.587916094338933e-13,
+          7.017734993042121e-13
+        ],
+        "pairs": [
+          {
+            "occupied": 20,
+            "virtual": 23,
+            "label": "HOMO → LUMO+2",
+            "weight": 0.8397968213233844
+          }
+        ],
+        "overlap_lambda": 0.28766424571662375,
+        "converged": true,
+        "symmetry": "A2"
+      },
+      {
+        "index": 8,
+        "spin": "singlet",
+        "energy_ev": 8.992281025151232,
+        "energy_hartree": 0.33046023248739675,
+        "wavelength_nm": 137.8784738671077,
+        "oscillator_strength": 0.021288675431674314,
+        "transition_dipole_au": [
+          0.3108567827194976,
+          -3.1409429751027997e-12,
+          2.191470787766034e-12
+        ],
+        "pairs": [
+          {
+            "occupied": 20,
+            "virtual": 24,
+            "label": "HOMO → LUMO+3",
+            "weight": 0.5188189525593013
+          },
+          {
+            "occupied": 19,
+            "virtual": 23,
+            "label": "HOMO−1 → LUMO+2",
+            "weight": 0.38280209997229675
+          }
+        ],
+        "overlap_lambda": 0.2997260622802793,
+        "converged": true,
+        "symmetry": "B1"
+      },
+      {
+        "index": 9,
+        "spin": "singlet",
+        "energy_ev": 9.240336434427098,
+        "energy_hartree": 0.33957610064029187,
+        "wavelength_nm": 134.17714745890342,
+        "oscillator_strength": 1.05883333036923e-23,
+        "transition_dipole_au": [
+          -8.016137831871967e-14,
+          1.909847737010557e-12,
+          -6.5663996197043265e-12
+        ],
+        "pairs": [
+          {
+            "occupied": 17,
+            "virtual": 21,
+            "label": "HOMO−3 → LUMO",
+            "weight": 0.8997762109286129
+          }
+        ],
+        "overlap_lambda": 0.46518920615253373,
+        "converged": true,
+        "symmetry": "A2"
+      },
+      {
+        "index": 10,
+        "spin": "singlet",
+        "energy_ev": 9.594897789489414,
+        "energy_hartree": 0.35260599010851706,
+        "wavelength_nm": 129.2188839875052,
+        "oscillator_strength": 0.004232182866451039,
+        "transition_dipole_au": [
+          0.1341785205138971,
+          4.613036051731779e-12,
+          -2.8952790049087107e-12
+        ],
+        "pairs": [
+          {
+            "occupied": 19,
+            "virtual": 23,
+            "label": "HOMO−1 → LUMO+2",
+            "weight": 0.44389348541462237
+          },
+          {
+            "occupied": 20,
+            "virtual": 24,
+            "label": "HOMO → LUMO+3",
+            "weight": 0.3618277503378126
+          }
+        ],
+        "overlap_lambda": 0.3030099699860188,
+        "converged": true,
+        "symmetry": "B1"
+      },
+      {
+        "index": 11,
+        "spin": "singlet",
+        "energy_ev": 9.662914567801124,
+        "energy_hartree": 0.3551055606080448,
+        "wavelength_nm": 128.3093186463035,
+        "oscillator_strength": 1.5066658223120474e-21,
+        "transition_dipole_au": [
+          7.971315574149182e-11,
+          9.055930283791601e-13,
+          -3.0485847707419685e-12
+        ],
+        "pairs": [
+          {
+            "occupied": 20,
+            "virtual": 27,
+            "label": "HOMO → LUMO+6",
+            "weight": 0.4428285550930339
+          },
+          {
+            "occupied": 20,
+            "virtual": 28,
+            "label": "HOMO → LUMO+7",
+            "weight": 0.2799658088678272
+          },
+          {
+            "occupied": 20,
+            "virtual": 25,
+            "label": "HOMO → LUMO+4",
+            "weight": 0.18069482172554202
+          }
+        ],
+        "overlap_lambda": 0.34991416579162193,
+        "converged": true,
+        "symmetry": "A2"
+      },
+      {
+        "index": 12,
+        "spin": "singlet",
+        "energy_ev": 9.942007234828058,
+        "energy_hartree": 0.3653620269454831,
+        "wavelength_nm": 124.70741119446038,
+        "oscillator_strength": 1.000603644046898e-21,
+        "transition_dipole_au": [
+          -6.322295756890317e-11,
+          5.885226072573864e-12,
+          -8.730234029743611e-12
+        ],
+        "pairs": [
+          {
+            "occupied": 20,
+            "virtual": 25,
+            "label": "HOMO → LUMO+4",
+            "weight": 0.6778241306133737
+          },
+          {
+            "occupied": 20,
+            "virtual": 28,
+            "label": "HOMO → LUMO+7",
+            "weight": 0.15292364507423842
+          }
+        ],
+        "overlap_lambda": 0.2917180987958647,
+        "converged": true,
+        "symmetry": "A2"
+      },
+      {
+        "index": 13,
+        "spin": "singlet",
+        "energy_ev": 9.95602519586517,
+        "energy_hartree": 0.3658771775118818,
+        "wavelength_nm": 124.53182469314365,
+        "oscillator_strength": 0.006322285895485162,
+        "transition_dipole_au": [
+          0.16099598106174104,
+          -3.2710354892396674e-12,
+          -3.0805513889838657e-12
+        ],
+        "pairs": [
+          {
+            "occupied": 17,
+            "virtual": 22,
+            "label": "HOMO−3 → LUMO+1",
+            "weight": 0.8832264966110003
+          }
+        ],
+        "overlap_lambda": 0.5295881411298509,
+        "converged": true,
+        "symmetry": "B1"
+      },
+      {
+        "index": 14,
+        "spin": "singlet",
+        "energy_ev": 10.188300471487276,
+        "energy_hartree": 0.37441313644915986,
+        "wavelength_nm": 121.69271880052943,
+        "oscillator_strength": 0.0016702382904511652,
+        "transition_dipole_au": [
+          -0.08180113102941872,
+          4.559952859055183e-12,
+          1.1170325966742589e-11
+        ],
+        "pairs": [
+          {
+            "occupied": 15,
+            "virtual": 21,
+            "label": "HOMO−5 → LUMO",
+            "weight": 0.713226937961382
+          }
+        ],
+        "overlap_lambda": 0.4979932459865008,
+        "converged": true,
+        "symmetry": "B1"
+      },
+      {
+        "index": 15,
+        "spin": "singlet",
+        "energy_ev": 10.400321674936317,
+        "energy_hartree": 0.38220477196278074,
+        "wavelength_nm": 119.21188815917988,
+        "oscillator_strength": 0.00047039905140527493,
+        "transition_dipole_au": [
+          0.042966580890413275,
+          -4.850047561674801e-13,
+          1.0545192348531382e-11
+        ],
+        "pairs": [
+          {
+            "occupied": 20,
+            "virtual": 26,
+            "label": "HOMO → LUMO+5",
+            "weight": 0.7455511673996081
+          }
+        ],
+        "overlap_lambda": 0.3034808844422808,
+        "converged": true,
+        "symmetry": "B1"
+      },
+      {
+        "index": 16,
+        "spin": "singlet",
+        "energy_ev": 10.455612249478477,
+        "energy_hartree": 0.38423666309990817,
+        "wavelength_nm": 118.5814809069498,
+        "oscillator_strength": 0.006494774503390062,
+        "transition_dipole_au": [
+          -2.526453377310751e-11,
+          3.004423080137655e-11,
+          -0.15923123630316816
+        ],
+        "pairs": [
+          {
+            "occupied": 18,
+            "virtual": 23,
+            "label": "HOMO−2 → LUMO+2",
+            "weight": 0.3847612048917057
+          },
+          {
+            "occupied": 18,
+            "virtual": 25,
+            "label": "HOMO−2 → LUMO+4",
+            "weight": 0.2673608184750643
+          },
+          {
+            "occupied": 18,
+            "virtual": 27,
+            "label": "HOMO−2 → LUMO+6",
+            "weight": 0.19409418823261584
+          }
+        ],
+        "overlap_lambda": 0.31555504007032176,
+        "converged": true,
+        "symmetry": "A1"
+      },
+      {
+        "index": 17,
+        "spin": "singlet",
+        "energy_ev": 10.523647711209762,
+        "energy_hartree": 0.38673692020244127,
+        "wavelength_nm": 117.81485073957066,
+        "oscillator_strength": 9.143487436472342e-21,
+        "transition_dipole_au": [
+          1.8826534122350506e-10,
+          -4.199663069208318e-12,
+          1.583056219145379e-12
+        ],
+        "pairs": [
+          {
+            "occupied": 19,
+            "virtual": 24,
+            "label": "HOMO−1 → LUMO+3",
+            "weight": 0.416134448517595
+          },
+          {
+            "occupied": 20,
+            "virtual": 28,
+            "label": "HOMO → LUMO+7",
+            "weight": 0.22962892339692062
+          },
+          {
+            "occupied": 20,
+            "virtual": 27,
+            "label": "HOMO → LUMO+6",
+            "weight": 0.16519686320849167
+          }
+        ],
+        "overlap_lambda": 0.298003271026957,
+        "converged": true,
+        "symmetry": "A2"
+      },
+      {
+        "index": 18,
+        "spin": "singlet",
+        "energy_ev": 10.525053139747852,
+        "energy_hartree": 0.3867885687485824,
+        "wavelength_nm": 117.79911871891085,
+        "oscillator_strength": 0.0013233198601134968,
+        "transition_dipole_au": [
+          -0.07163763329134411,
+          1.301739140959483e-12,
+          5.455466390188358e-11
+        ],
+        "pairs": [
+          {
+            "occupied": 19,
+            "virtual": 28,
+            "label": "HOMO−1 → LUMO+7",
+            "weight": 0.34386149871129096
+          },
+          {
+            "occupied": 19,
+            "virtual": 27,
+            "label": "HOMO−1 → LUMO+6",
+            "weight": 0.32304978881782787
+          },
+          {
+            "occupied": 19,
+            "virtual": 25,
+            "label": "HOMO−1 → LUMO+4",
+            "weight": 0.19763677416219447
+          }
+        ],
+        "overlap_lambda": 0.362010604761942,
+        "converged": true,
+        "symmetry": "B1"
+      },
+      {
+        "index": 19,
+        "spin": "singlet",
+        "energy_ev": 10.618703576607263,
+        "energy_hartree": 0.39023015882462064,
+        "wavelength_nm": 116.76020291811736,
+        "oscillator_strength": 0.000017726795878907187,
+        "transition_dipole_au": [
+          1.147408244942566e-11,
+          -2.6382592425136286e-12,
+          -0.008254681787133313
+        ],
+        "pairs": [
+          {
+            "occupied": 16,
+            "virtual": 21,
+            "label": "HOMO−4 → LUMO",
+            "weight": 0.7860165247017317
+          },
+          {
+            "occupied": 19,
+            "virtual": 30,
+            "label": "HOMO−1 → LUMO+9",
+            "weight": 0.10605663707218066
+          }
+        ],
+        "overlap_lambda": 0.7617890071646191,
+        "converged": true,
+        "symmetry": "A1"
+      },
+      {
+        "index": 20,
+        "spin": "singlet",
+        "energy_ev": 10.862235396028844,
+        "energy_hartree": 0.39917978811657,
+        "wavelength_nm": 114.14243377429291,
+        "oscillator_strength": 0.012083465439008444,
+        "transition_dipole_au": [
+          -0.2130870759978082,
+          5.4783819977662204e-12,
+          8.635954561533237e-12
+        ],
+        "pairs": [
+          {
+            "occupied": 19,
+            "virtual": 25,
+            "label": "HOMO−1 → LUMO+4",
+            "weight": 0.6100310123929483
+          },
+          {
+            "occupied": 19,
+            "virtual": 27,
+            "label": "HOMO−1 → LUMO+6",
+            "weight": 0.16002868967099682
+          }
+        ],
+        "overlap_lambda": 0.2822352033581597,
+        "converged": true,
+        "symmetry": "B1"
+      },
+      {
+        "index": 21,
+        "spin": "singlet",
+        "energy_ev": 10.927154439112078,
+        "energy_hartree": 0.40156551894617165,
+        "wavelength_nm": 113.46430502475354,
+        "oscillator_strength": 0.0006253109862852386,
+        "transition_dipole_au": [
+          2.6125384837913386e-13,
+          0.04832985051371816,
+          -2.4804840306090987e-12
+        ],
+        "pairs": [
+          {
+            "occupied": 16,
+            "virtual": 22,
+            "label": "HOMO−4 → LUMO+1",
+            "weight": 0.5544649021910638
+          },
+          {
+            "occupied": 20,
+            "virtual": 30,
+            "label": "HOMO → LUMO+9",
+            "weight": 0.35222081860919185
+          }
+        ],
+        "overlap_lambda": 0.6882163623066084,
+        "converged": true,
+        "symmetry": "B2"
+      },
+      {
+        "index": 22,
+        "spin": "singlet",
+        "energy_ev": 11.073657073299557,
+        "energy_hartree": 0.40694939144951087,
+        "wavelength_nm": 111.9631912136298,
+        "oscillator_strength": 1.2209976134200801e-20,
+        "transition_dipole_au": [
+          1.8065936476481946e-10,
+          -1.018878523912544e-10,
+          4.457092914991432e-11
+        ],
+        "pairs": [
+          {
+            "occupied": 19,
+            "virtual": 24,
+            "label": "HOMO−1 → LUMO+3",
+            "weight": 0.2693451872680856
+          },
+          {
+            "occupied": 14,
+            "virtual": 21,
+            "label": "HOMO−6 → LUMO",
+            "weight": 0.14624043877227758
+          },
+          {
+            "occupied": 20,
+            "virtual": 27,
+            "label": "HOMO → LUMO+6",
+            "weight": 0.12255111639721424
+          },
+          {
+            "occupied": 15,
+            "virtual": 22,
+            "label": "HOMO−5 → LUMO+1",
+            "weight": 0.12020338365340724
+          }
+        ],
+        "overlap_lambda": 0.34731224740459216,
+        "converged": true,
+        "symmetry": "A2"
+      },
+      {
+        "index": 23,
+        "spin": "singlet",
+        "energy_ev": 11.142421181282408,
+        "energy_hartree": 0.4094764258078948,
+        "wavelength_nm": 111.2722238874573,
+        "oscillator_strength": 3.193044145970879e-21,
+        "transition_dipole_au": [
+          4.465634529858591e-11,
+          9.838856502076067e-11,
+          4.723014398905757e-12
+        ],
+        "pairs": [
+          {
+            "occupied": 19,
+            "virtual": 24,
+            "label": "HOMO−1 → LUMO+3",
+            "weight": 0.19570557690996182
+          },
+          {
+            "occupied": 14,
+            "virtual": 21,
+            "label": "HOMO−6 → LUMO",
+            "weight": 0.19033477013634878
+          },
+          {
+            "occupied": 15,
+            "virtual": 22,
+            "label": "HOMO−5 → LUMO+1",
+            "weight": 0.1434800592364096
+          },
+          {
+            "occupied": 20,
+            "virtual": 28,
+            "label": "HOMO → LUMO+7",
+            "weight": 0.11360490958656347
+          }
+        ],
+        "overlap_lambda": 0.37198296633510775,
+        "converged": true,
+        "symmetry": "A2"
+      }
+    ],
+    "states_requested": 23,
+    "states_computed": 26,
+    "unconverged_extra_states": 0,
+    "ground_state_energy_hartree": -246.7829203739418,
+    "molecule_hash": "sha256:0682ab3abadb7c182492768c1c87496ae10abd6cdaa8d6c29db604649c79b7e6",
+    "device": "gpu",
+    "device_reason": "the GPU was requested",
+    "gpu": {
+      "name": "NVIDIA H100 80GB HBM3",
+      "compute_capability": "9.0",
+      "total_memory_bytes": 85028896768,
+      "concurrent_managed_access": true,
+      "driver_version": 12080,
+      "runtime_version": 12080
+    },
+    "gpu_mode": "normal"
+  },
+  "failure": null,
+  "ground_state_complete": true,
+  "provenance": {
+    "workbench_version": "0.4.0",
+    "engine_versions": {
+      "pyscf": "2.15.1",
+      "gpu4pyscf-cuda12x": "1.9.2",
+      "gpu4pyscf-libxc-cuda12x": "0.9.0",
+      "cupy-cuda12x": "13.4.1",
+      "cutensor-cu12": "2.2.0",
+      "pyscf-dispersion": "1.7.0",
+      "basis-set-exchange": "0.12",
+      "geometric": "1.1.1",
+      "pyscf-properties": "0.1.0",
+      "numpy": "2.2.6",
+      "scipy": "1.18.1"
+    },
+    "image": {
+      "reference": "qcw-engine:0.4.0",
+      "digest": "sha256:1b1ab36f63fa462d221d043df6cb87ac4ac80870158e37289288c00cae23a010"
+    },
+    "task": "single-point",
+    "settings": {
+      "method": {
+        "value": "hf",
+        "origin": "user",
+        "source": "Set in the job input",
+        "provisional": false
+      },
+      "basis": {
+        "value": "def2-svp",
+        "origin": "user",
+        "source": "Set in the job input",
+        "provisional": false
+      },
+      "ecp": {
+        "value": "basis-defined",
+        "origin": "default",
+        "source": "Basis-set-exchange 0.12 and PySCF 2.15.1: a basis set is used with the effective core potential that its own definition in basis-set-exchange gives for an element (PySCF's ecp=<basis name> convention); elements with none stay all-electron; for the chemist's review",
+        "provisional": true
+      },
+      "density_fitting": {
+        "value": false,
+        "origin": "method",
+        "source": "The workbench chose exact Coulomb and exchange; provisional",
+        "provisional": true
+      },
+      "device": {
+        "value": "gpu",
+        "origin": "user",
+        "source": "Set in the job input",
+        "provisional": false
+      },
+      "scf_conv_tol": {
+        "value": 1e-9,
+        "origin": "default",
+        "source": "PySCF 2.15.1 default (scf.hf.SCF.conv_tol)",
+        "provisional": true
+      },
+      "scf_max_cycle": {
+        "value": 100,
+        "origin": "default",
+        "source": "PySCF 2.15.1 allows 50 cycles; the workbench allows 100 before reporting non-convergence",
+        "provisional": true
+      },
+      "grid_level": {
+        "value": 3,
+        "origin": "default",
+        "source": "PySCF 2.15.1 default (dft.gen_grid.Grids.level); a method can set a finer grid for frequency tasks (MethodSpec.hessian_grid_level)",
+        "provisional": true
+      },
+      "opt_max_steps": {
+        "value": 100,
+        "origin": "default",
+        "source": "PySCF 2.15.1 default (geomopt.geometric_solver.kernel maxsteps)",
+        "provisional": true
+      },
+      "temperature_k": {
+        "value": 298.15,
+        "origin": "default",
+        "source": "IUPAC standard ambient temperature",
+        "provisional": true
+      },
+      "pressure_pa": {
+        "value": 101325.0,
+        "origin": "default",
+        "source": "PySCF 2.15.1 default (hessian.thermo.thermo pressure, 1 atm)",
+        "provisional": true
+      },
+      "symmetry_tolerance_bohr": {
+        "value": 0.01,
+        "origin": "default",
+        "source": "NWChem's default atom-equivalence threshold for automatic symmetry detection (geometry directive keyword autosym, default 1d-2; threquiv = 1d-2 in src/geom/geom_input.F, applied to coordinates stored in atomic units); used for the point group and rotational symmetry number of RRHO thermochemistry",
+        "provisional": true
+      },
+      "optimizer": {
+        "value": "geometric",
+        "origin": "default",
+        "source": "geomeTRIC 1.1.1, a required dependency of GPU4PySCF 1.9.2; geomeTRIC against pyberny is an open question for the chemist collaborator",
+        "provisional": true
+      },
+      "opt_convergence": {
+        "value": {
+          "convergence_energy": 1e-6,
+          "convergence_grms": 0.0003,
+          "convergence_gmax": 0.00045,
+          "convergence_drms": 0.0012,
+          "convergence_dmax": 0.0018
+        },
+        "origin": "default",
+        "source": "PySCF 2.15.1 default (geomopt.geometric_solver.kernel docstring; geomeTRIC defaults)",
+        "provisional": true
+      }
+    },
+    "device": "gpu",
+    "gpu": {
+      "name": "NVIDIA H100 80GB HBM3",
+      "compute_capability": "9.0",
+      "total_memory_bytes": 85028896768,
+      "concurrent_managed_access": true,
+      "driver_version": 12080,
+      "runtime_version": 12080
+    },
+    "gpu_mode": "normal",
+    "settings_uv_vis": {
+      "method": {
+        "value": "hf",
+        "origin": "user",
+        "source": "Set in the job input",
+        "provisional": false
+      },
+      "basis": {
+        "value": "def2-tzvp",
+        "origin": "user",
+        "source": "Set in the job input",
+        "provisional": false
+      },
+      "ecp": {
+        "value": "basis-defined",
+        "origin": "default",
+        "source": "Basis-set-exchange 0.12 and PySCF 2.15.1: a basis set is used with the effective core potential that its own definition in basis-set-exchange gives for an element (PySCF's ecp=<basis name> convention); elements with none stay all-electron; for the chemist's review",
+        "provisional": true
+      },
+      "density_fitting": {
+        "value": false,
+        "origin": "method",
+        "source": "Workbench choice: exact Coulomb and exchange; provisional",
+        "provisional": true
+      },
+      "approximation": {
+        "value": "tddft",
+        "origin": "user",
+        "source": "Set in the job input",
+        "provisional": false
+      },
+      "states": {
+        "value": 23,
+        "origin": "user",
+        "source": "Set in the job input",
+        "provisional": false
+      },
+      "min_wavelength_nm": {
+        "value": 132.292,
+        "origin": "user",
+        "source": "Set in the job input",
+        "provisional": false
+      },
+      "spin": {
+        "value": "singlet",
+        "origin": "user",
+        "source": "Set in the job input",
+        "provisional": false
+      },
+      "conv_tol": {
+        "value": 0.00001,
+        "origin": "default",
+        "source": "PySCF 2.15.1 default (tdscf_rhf_TDA_conv_tol, pyscf/tdscf/rhf.py); the probe showed 1e-8 is often not reached",
+        "provisional": true
+      },
+      "max_cycle": {
+        "value": 100,
+        "origin": "default",
+        "source": "PySCF 2.15.1 default (tdscf_rhf_TDA_max_cycle, pyscf/tdscf/rhf.py)",
+        "provisional": true
+      },
+      "grid_level": {
+        "value": 3,
+        "origin": "default",
+        "source": "PySCF 2.15.1 default (dft.gen_grid.Grids.level)",
+        "provisional": true
+      },
+      "extra_states": {
+        "value": 3,
+        "origin": "default",
+        "source": "Workbench choice: the probe of 2026-11-27 showed a Davidson solver missing a root when it asked only for the reported number (docs/evidence/2026-11-27-spectroscopy-ts-probe); design section 2.3",
+        "provisional": true
+      },
+      "max_states": {
+        "value": 50,
+        "origin": "default",
+        "source": "Workbench limit for min_wavelength_nm, design section 2.3",
+        "provisional": true
+      },
+      "scf_conv_tol": {
+        "value": 1e-9,
+        "origin": "default",
+        "source": "the ground-state SCF settings of the same job",
+        "provisional": true
+      },
+      "scf_max_cycle": {
+        "value": 100,
+        "origin": "default",
+        "source": "the ground-state SCF settings of the same job",
+        "provisional": true
+      },
+      "solvent": {
+        "value": null,
+        "origin": "default",
+        "source": "Workbench choice: the gas phase unless the job names the solvent of the measurement, because the workbench cannot know it (this plan, 'Points this plan settles' 2)",
+        "provisional": true
+      },
+      "solvent_model": {
+        "value": null,
+        "origin": "default",
+        "source": "gas phase: no solvent model",
+        "provisional": false
+      },
+      "solvation": {
+        "value": null,
+        "origin": "default",
+        "source": "gas phase: no solvent model",
+        "provisional": false
+      },
+      "pcm_radii": {
+        "value": null,
+        "origin": "default",
+        "source": "gas phase: no solvent model",
+        "provisional": false
+      },
+      "pcm_lebedev_order": {
+        "value": null,
+        "origin": "default",
+        "source": "gas phase: no solvent model",
+        "provisional": false
+      },
+      "pcm_discretisation": {
+        "value": null,
+        "origin": "default",
+        "source": "gas phase: no solvent model",
+        "provisional": false
+      },
+      "epsilon": {
+        "value": null,
+        "origin": "default",
+        "source": "gas phase: no solvent model",
+        "provisional": false
+      },
+      "epsilon_optical": {
+        "value": null,
+        "origin": "default",
+        "source": "gas phase: no solvent model",
+        "provisional": false
+      },
+      "validation_symmetry": {
+        "value": true,
+        "origin": "user",
+        "source": "Validation key: the validation suite asks for state labels (UV-Vis tier B)",
+        "provisional": false
+      }
+    },
+    "engine_patches": [
+      {
+        "name": "libxc-host-memory",
+        "sha256": "65d5a04d0f356d508fdbcbbcb60c1e927db15aec14e60229d1d61e81198ee225",
+        "source_commit": "ec51bd32dcac670abf01a41001239c6b968d6381",
+        "libxc_commit": "f1eb21e8d6743ed5ba519b8950c1ae02c3f5acd9"
+      },
+      {
+        "name": "pyscf-krylov-per-rhs-lindep",
+        "sha256": "7402df14f6a10b039773a73a943d41f31c5a7ce1891860bb5f9b5173daf86531",
+        "source_commit": "643c127ea6f86811de060a7845184bf51235e5be",
+        "libxc_commit": null
+      }
+    ],
+    "ecp": {},
+    "memory": {
+      "max_memory_mb": 166095,
+      "limit_mb": 221460,
+      "source": "system"
+    },
+    "molecule_hash": "sha256:0682ab3abadb7c182492768c1c87496ae10abd6cdaa8d6c29db604649c79b7e6",
+    "target": "local",
+    "route": "cli",
+    "actor": "validation",
+    "started_at": "2026-12-08T18:24:53.839185Z",
+    "finished_at": "2026-12-08T18:25:33.341867Z",
+    "edit": null
+  }
+}

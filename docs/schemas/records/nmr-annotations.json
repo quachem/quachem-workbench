@@ -1,0 +1,141 @@
+{
+  "$defs": {
+    "MeasuredShiftIn": {
+      "additionalProperties": false,
+      "description": "A measured shift: its value in ppm, the atoms it belongs to (0-based; empty when it is\nnot assigned) and a label.",
+      "properties": {
+        "atoms": {
+          "items": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 300,
+          "title": "Atoms",
+          "type": "array"
+        },
+        "label": {
+          "default": "",
+          "maxLength": 100,
+          "title": "Label",
+          "type": "string"
+        },
+        "value_ppm": {
+          "title": "Value Ppm",
+          "type": "number"
+        }
+      },
+      "required": [
+        "value_ppm"
+      ],
+      "title": "MeasuredShiftIn",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "researcher/nmr.json: the researcher's NMR data for one job: measured shifts, merges and\nsplits of the equivalence groups, and the conversion chosen on the NMR view.",
+  "properties": {
+    "actor": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Actor"
+    },
+    "measured": {
+      "additionalProperties": {
+        "items": {
+          "$ref": "#/$defs/MeasuredShiftIn"
+        },
+        "type": "array"
+      },
+      "propertyNames": {
+        "enum": [
+          "H",
+          "C"
+        ]
+      },
+      "title": "Measured",
+      "type": "object"
+    },
+    "merges": {
+      "items": {
+        "items": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "type": "array"
+      },
+      "maxItems": 300,
+      "title": "Merges",
+      "type": "array"
+    },
+    "nucleus_view": {
+      "default": "H",
+      "enum": [
+        "H",
+        "C"
+      ],
+      "title": "Nucleus View",
+      "type": "string"
+    },
+    "reference": {
+      "default": "auto",
+      "description": "The conversion: auto, tms, regression or published:<id>.",
+      "pattern": "^(auto|tms|regression|published:[\\w.-]+)$",
+      "title": "Reference",
+      "type": "string"
+    },
+    "route": {
+      "anyOf": [
+        {
+          "enum": [
+            "cli",
+            "interface"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Route"
+    },
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "splits": {
+      "items": {
+        "minimum": 0,
+        "type": "integer"
+      },
+      "maxItems": 300,
+      "title": "Splits",
+      "type": "array"
+    },
+    "updated_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "When the record was last saved; null for a job without saved NMR data.",
+      "title": "Updated At"
+    }
+  },
+  "title": "NmrAnnotations",
+  "type": "object"
+}

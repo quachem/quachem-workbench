@@ -1,0 +1,87 @@
+{
+  "$defs": {
+    "ScriptTemplateOut": {
+      "description": "A starter template for a script job, made from a preset (script_templates/).",
+      "properties": {
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "device": {
+          "enum": [
+            "cpu",
+            "gpu"
+          ],
+          "title": "Device",
+          "type": "string"
+        },
+        "file_name": {
+          "description": "The name the template is saved under, such as single_point.py.",
+          "title": "File Name",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "needs_structure": {
+          "description": "True when the script reads the job's structure, so the job needs a molecule.",
+          "title": "Needs Structure",
+          "type": "boolean"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "description",
+        "file_name",
+        "text",
+        "needs_structure",
+        "device"
+      ],
+      "title": "ScriptTemplateOut",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "qcw.templates.v1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "templates": {
+      "items": {
+        "$ref": "#/$defs/ScriptTemplateOut"
+      },
+      "title": "Templates",
+      "type": "array"
+    },
+    "written": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Written"
+    }
+  },
+  "required": [
+    "schema",
+    "templates"
+  ],
+  "title": "TemplatesDocument",
+  "type": "object"
+}

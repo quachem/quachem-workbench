@@ -22,7 +22,7 @@ pytestmark = [
 IMAGE = DEFAULT_IMAGE
 # r2SCAN-3c opt-freq on water takes about 73 s on the CPU (spec section 4, defaults table),
 # long enough to restart the manager or remove the container while it runs.
-LONG = CalculationRequest(task=Task.OPT_FREQ)
+LONG = CalculationRequest(task=Task.OPT_FREQ, device="cpu")
 SHORT = CalculationRequest(task=Task.SINGLE_POINT, method="hf", basis="def2-svp", device="cpu")
 
 
@@ -131,7 +131,7 @@ def test_a_containers_labels_give_back_its_allocation_to_a_new_executor(env, wat
     try:
         found = LocalDockerExecutor(IMAGE).find_submission(job_id)
         assert found.handle == f"qcw-{job_id}"
-        # r2SCAN-3c runs on the CPU only, so the container started without --gpus.
+        # LONG asks for the CPU, so the container started without --gpus.
         assert found.allocation == Allocation(cpus=status.cpus, gpu_device=None)
     finally:
         manager.cancel(job_id, route="cli")

@@ -1,0 +1,11 @@
+/opt/venv/lib/python3.12/site-packages/gpu4pyscf/pbc/df/df.py:120: UserWarning: PBC.df is currently experimental and subject to significant changes.
+  warnings.warn(
+GDF PBE k333 +grad+stress: E=-7.84017749 gap=0.737 gradmax=9.62e-12 stress=[[-0.000202, -0.0, -0.0], [-0.0, -0.000202, -0.0], [-0.0, -0.0, -0.000202]] t=225.8s
+default-DF PBE k333: E=-7.84016572 gap=0.737 df=FFTDF t=39.6s
+multigrid PBE k333 +stress: ERR AttributeError: 'KRKS' object has no attribute 'libxc' t=0.2s
+GDF PBE0 k222: E=-7.78339195 gap=2.461 t=34.6s
+GDF HSE06 k222: E=-7.77566328 gap=1.633 t=29.7s
+GDF r2SCAN k222: E=-7.76434748 gap=0.784 t=35.9s
+GDF PBE molopt-sr k333: nao=26 E=-7.85021803 gap=0.749 t=91.2s
+bands G,X: ERR AssertionError:  t=24.2s
+dimension=2 H2 layer: ERR RuntimeError: The coulG kernel for range-separated Coulomb potential for dimension=2 is inaccurate. t=16.7s

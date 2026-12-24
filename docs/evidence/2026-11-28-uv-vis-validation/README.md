@@ -1,15 +1,25 @@
 # UV-Vis validation
 
-This folder holds the evidence for the UV-Vis validation tiers A0, A1, B and C (`validation/uvvis.py`, plan `docs/superpowers/plans/2026-11-28-uv-vis.md`, Tasks 17 to 19). The full workstation run has not been made yet, so the only measured results here are the smoke runs, the state-label checks and a timed pilot of tier B. Each numbered result below names the run it comes from.
+This page gives the result of each UV-Vis validation tier (`validation/uvvis.py`, plan `docs/superpowers/plans/2026-11-28-uv-vis.md`, Tasks 17 to 19) and what still has to run. Every tier has run, on engines that preceded the current one. No single report covers all four tiers yet, so UV-Vis spectra stay marked as unvalidated.
 
-## Status of each tier
+## Result of each tier
 
-| Tier | What it compares | Status |
-|---|---|---|
-| A0 | GPU against CPU, six QUESTDB geometries, every UV-Vis method, gas phase and ethanol | Smoke run passed for formaldehyde with CAM-B3LYP. The 60 CPU jobs ran on a university Slurm cluster in 23 minutes on 9 December 2026 (`../2026-12-08-cluster-uv-vis`); the 60 GPU jobs and the comparison are pending. |
-| A1 | Sarkar et al. 2021 TD-DFT values for B3LYP, PBE0 and CAM-B3LYP in aug-cc-pVTZ | Reference data transcribed from SI Tables S6 and S12 (10 molecules, 79 state values, `validation/data/uvvis_sarkar_a1.toml`); not yet run. |
-| B | QUESTDB theoretical best estimates for 64 molecules, the five UV-Vis methods in def2-TZVP (ωB97X-3c in vDZP), singlets and triplets | Smoke run and a timed pilot of four molecules; the full run (600 jobs, about 17 hours on the local RTX 3070) is pending. |
-| C | Measured band maxima in solution from Jacquemin et al. 2009, gas phase and IEF-PCM | Reference data transcribed from the SI's Experiment columns (30 dyes, eight solvents, `validation/data/uvvis_experiment.toml`); not yet run. |
+| Tier | What it compares | Result | Engine | Evidence |
+|---|---|---|---|---|
+| A0 | GPU against CPU: six QUESTDB molecules, every UV-Vis method, gas phase and ethanol | 60 of 60 pass; largest differences 4.0e-5 eV and 8.9e-6 in f | a build of the fix branch, `sha256:b664a982…`; both halves ran locally | `../2026-12-09-uv-vis-davidson-space/validation-a0-a1` |
+| A1 | Sarkar et al. 2021 TD-DFT values for B3LYP, PBE0 and CAM-B3LYP in aug-cc-pVTZ, ten molecules | 30 of 30 pass on the GPU, and 30 of 30 on the CPU | the same build on the GPU; 0.4.1 on the CPU | the same folder; `../2026-12-08-cluster-uv-vis` |
+| B | QUESTDB theoretical best estimates for 64 molecules, five methods in def2-TZVP (ωB97X-3c in vDZP) | All 600 jobs have a result. The mean absolute deviation for valence singlets is 0.295 eV with CAM-B3LYP and 0.296 eV with PBE0 | 594 jobs on 0.4.1 and six on 0.4.3, all on the CPU | `../2026-12-08-cluster-uv-vis` (tables only) |
+| C | Measured band maxima of 30 dyes in solution, Jacquemin et al. 2009 | Mean absolute deviation 0.648 eV in the gas phase and 0.374 eV with IEF-PCM | 0.4.0, on the CPU; ten jobs repeated on 0.4.1 agree within 2.3e-8 eV | `../2026-12-08-cluster-uv-vis` (tables only) |
+
+Tiers B and C have no pass or fail limit. The tier B statistics in the tables leave out the six jobs that ran later on 0.4.3.
+
+## What still has to run
+
+- **Tiers A0 and A1 on engine 0.9.0:** 150 jobs. The engine's UV-Vis code was merged with later work, and nothing has run on it yet. `python -m qchem_workbench.validation run --profile workstation --tiers uv-vis --uv-vis-a-only`, or `plan`, `run-jobs` and `gather` with the same options on a cluster.
+- **A sample of tiers B and C on engine 0.9.0,** to show that the results above carry over, as the check of ten tier C jobs did for 0.4.1. The sample should include the six tier B jobs that needed engine 0.4.3.
+- **One report for the four tiers.** The suite refuses to mix engine images in one run, so a single report needs either every job on one image (840 jobs; on the cluster's CPUs, tiers A1 and B took 65 hours of job time on 0.4.1, and tiers A1, B and C took 924 hours on 0.4.0) or a report that names the engine of each tier. The `report.md` and `results.json` of tiers B and C are not published.
+
+The sections below are the records of the smoke runs, the pilot and the estimates made before these runs.
 
 ## Smoke runs and the state-label checks
 
@@ -45,10 +55,6 @@ On 8 December 2026 the developer trimmed tier B to the choices the workbench off
 
 The only measurement of jobs at once on the RTX 3070 is the smoke check above (4 small tier A0 jobs, 2.8 times faster with `--parallel 2`), so the `--parallel 4` column is an estimate to check on the first night. The advice above of N = 2 on the RTX 3070 still holds for any job that is larger than the pilot's molecules.
 
-## Pending runs
+## Optional run
 
-- All UV-Vis tiers: `python -m qchem_workbench.validation run --profile workstation --tiers uv-vis` (add `--parallel N` to run N jobs at once). The run estimate below gives the jobs and hours of each tier; the suite resumes where a stopped run stopped.
-- Optional: `--profile uv-vis-b-all-bases --tiers uv-vis` runs tier B in def2-TZVP and def2-TZVPD, the design's wider plan (1080 jobs, about 42 hours on the RTX 3070). It reuses the def2-TZVP jobs of a workstation run, so after one it adds about 25 hours.
-- The image `qcw-engine:0.4.0` must be rebuilt before either run, because the engine inputs changed after the pilot's image was built.
-
-The report and `results.json` of each run go into a folder `docs/evidence/<date>-validation-<profile>/`, written by `python -m qchem_workbench.validation report`, and this README will then give the tables per tier.
+`--profile uv-vis-b-all-bases --tiers uv-vis` runs tier B in def2-TZVP and def2-TZVPD, the design's wider plan (1080 jobs, about 42 hours on the RTX 3070).

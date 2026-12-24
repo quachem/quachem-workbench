@@ -42,7 +42,7 @@ def test_dft_method_takes_the_default_basis_def2_tzvp():
 
 
 def test_unknown_method_error_lists_the_available_methods():
-    available = "b3lyp-d3bj, hf, pbe0-d3bj, r2scan-3c, wb97x-3c, wb97x-v"
+    available = "b3lyp-d3bj, hf, pbe0-d3bj, pbe0-d3zero, r2scan-3c, wb97x-3c, wb97x-v"
     with pytest.raises(UnknownMethodError, match=available):
         resolve(CalculationRequest(task=Task.SINGLE_POINT, method="m06-2x"))
 

@@ -1,0 +1,16 @@
+2026-12-08T18:21:02Z start 15 gpu=[--gpus all]
+2026-12-08T18:21:48Z end 15 exit 0
+2026-12-08T18:21:48Z start 12 gpu=[--gpus all]
+2026-12-08T18:22:31Z end 12 exit 0
+2026-12-08T18:22:31Z start 05 gpu=[--gpus all]
+2026-12-08T18:23:03Z end 05 exit 0
+2026-12-08T18:23:03Z start 02 gpu=[--gpus all]
+2026-12-08T18:24:53Z end 02 exit 0
+2026-12-08T18:24:53Z start 14 gpu=[--gpus all]
+2026-12-08T18:25:33Z end 14 exit 0
+2026-12-08T18:25:33Z start 04 gpu=[--gpus all]
+2026-12-08T18:26:09Z end 04 exit 0
+2026-12-08T18:26:09Z start 00 gpu=[--gpus all]
+2026-12-08T18:27:01Z end 00 exit 0
+2026-12-08T18:27:01Z start 18 gpu=[]
+2026-12-08T18:28:41Z end 18 exit 0

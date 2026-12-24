@@ -1,5 +1,49 @@
 {
   "$defs": {
+    "ScriptSwitchesOut": {
+      "description": "The settings for script jobs as they apply now, after the administrator's policy file.",
+      "properties": {
+        "agent_script_approval": {
+          "description": "on: a script that a request with an actor label submits waits for the researcher's approval. off: the researcher turned that approval off. forced_by_policy: the administrator's policy file requires it, whatever the researcher's setting says.",
+          "enum": [
+            "on",
+            "off",
+            "forced_by_policy"
+          ],
+          "title": "Agent Script Approval",
+          "type": "string"
+        },
+        "policy_problem": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the administrator's policy file could not be used, in which case the workbench applies every restriction the file can make; null when it was read or is absent.",
+          "title": "Policy Problem"
+        },
+        "script_jobs": {
+          "description": "on: script jobs are accepted and run. off: the researcher switched them off in Settings. off_by_policy: the administrator's policy file switches them off, whatever the researcher's setting says. While they are off, a script submission is refused with 409 and a queued script job waits; a running one continues.",
+          "enum": [
+            "on",
+            "off",
+            "off_by_policy"
+          ],
+          "title": "Script Jobs",
+          "type": "string"
+        }
+      },
+      "required": [
+        "script_jobs",
+        "agent_script_approval",
+        "policy_problem"
+      ],
+      "title": "ScriptSwitchesOut",
+      "type": "object"
+    },
     "ServiceOut": {
       "properties": {
         "code_dir": {
@@ -31,6 +75,10 @@
         "reconciled": {
           "title": "Reconciled",
           "type": "boolean"
+        },
+        "scripts": {
+          "$ref": "#/$defs/ScriptSwitchesOut",
+          "description": "The settings for script jobs as they apply now, after the policy file."
         },
         "sleep": {
           "title": "Sleep",
@@ -81,7 +129,8 @@
         "storage_problem",
         "rebuilding_index",
         "unavailable_targets",
-        "default_projects_folder"
+        "default_projects_folder",
+        "scripts"
       ],
       "title": "ServiceOut",
       "type": "object"

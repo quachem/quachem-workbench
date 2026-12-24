@@ -30,7 +30,7 @@ The recording was made on 2026-11-27 on main as of 2026-11-26, in a Playwright C
 
 4. In the "Target lab-workstation" section, click "Connect".
 
-   A "Login prompts" panel titled "A remote target waits for your login" shows the host, port, key type and fingerprint of 127.0.0.2, with "Trust it only if it matches the fingerprint your site publishes. The workbench keeps a trusted key and refuses a changed one." and the buttons "Trust this key", "Refuse" and "Cancel login". The chip reads "Login needed", and the terminal asks nothing.
+   A "Login needed" dialog opens over the page and shows the host, port, key type and fingerprint of 127.0.0.2, with "Trust it only if it matches the fingerprint your site publishes. The workbench keeps a trusted key and refuses a changed one." and the buttons "Trust this key", "Refuse" and "Cancel login". The chip reads "Login needed", and the terminal asks nothing.
 
    ![The host key prompt](images/13-host-key-prompt.png)
 

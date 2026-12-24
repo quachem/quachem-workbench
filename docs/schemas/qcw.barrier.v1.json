@@ -1,0 +1,526 @@
+{
+  "$defs": {
+    "BarrierTable": {
+      "additionalProperties": false,
+      "properties": {
+        "choices": {
+          "$ref": "#/$defs/Choices"
+        },
+        "connection": {
+          "$ref": "#/$defs/Connection"
+        },
+        "diagram": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/DiagramLevel"
+          },
+          "title": "Diagram",
+          "type": "array"
+        },
+        "diagram_quantity": {
+          "anyOf": [
+            {
+              "enum": [
+                "E",
+                "G (RRHO)",
+                "G (quasi-RRHO)"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Diagram Quantity"
+        },
+        "imaginary_cm1": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Imaginary Cm1"
+        },
+        "members": {
+          "items": {
+            "$ref": "#/$defs/MemberRow"
+          },
+          "title": "Members",
+          "type": "array"
+        },
+        "methods_sentences": {
+          "default": "",
+          "title": "Methods Sentences",
+          "type": "string"
+        },
+        "notes": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Notes",
+          "type": "array"
+        },
+        "pressure_pa": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pressure Pa"
+        },
+        "rates": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Rate"
+          },
+          "title": "Rates",
+          "type": "array"
+        },
+        "refusal": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Refusal"
+        },
+        "rows": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/EnergyRow"
+          },
+          "title": "Rows",
+          "type": "array"
+        },
+        "set_id": {
+          "title": "Set Id",
+          "type": "string"
+        },
+        "temperature_k": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Temperature K"
+        },
+        "warnings": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "set_id",
+        "choices",
+        "members",
+        "connection"
+      ],
+      "title": "BarrierTable",
+      "type": "object"
+    },
+    "Choices": {
+      "additionalProperties": false,
+      "description": "The researcher's display choices for a reaction set.",
+      "properties": {
+        "standard_state": {
+          "default": "1atm",
+          "enum": [
+            "1atm",
+            "1M"
+          ],
+          "title": "Standard State",
+          "type": "string"
+        },
+        "thermo": {
+          "default": "rrho",
+          "enum": [
+            "rrho",
+            "qrrho"
+          ],
+          "title": "Thermo",
+          "type": "string"
+        },
+        "wigner": {
+          "default": false,
+          "title": "Wigner",
+          "type": "boolean"
+        }
+      },
+      "title": "Choices",
+      "type": "object"
+    },
+    "Connection": {
+      "additionalProperties": false,
+      "properties": {
+        "backward": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EndComparison"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "forward": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EndComparison"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "verdict": {
+          "enum": [
+            "connects",
+            "differs",
+            "partly checked",
+            "not checked"
+          ],
+          "title": "Verdict",
+          "type": "string"
+        }
+      },
+      "required": [
+        "verdict",
+        "text"
+      ],
+      "title": "Connection",
+      "type": "object"
+    },
+    "DiagramLevel": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "relative_kj": {
+          "title": "Relative Kj",
+          "type": "number"
+        },
+        "role": {
+          "enum": [
+            "reactant",
+            "product",
+            "ts",
+            "reactant-complex",
+            "product-complex"
+          ],
+          "title": "Role",
+          "type": "string"
+        }
+      },
+      "required": [
+        "role",
+        "label",
+        "relative_kj"
+      ],
+      "title": "DiagramLevel",
+      "type": "object"
+    },
+    "EndComparison": {
+      "additionalProperties": false,
+      "properties": {
+        "compared_with": {
+          "enum": [
+            "reactant",
+            "product"
+          ],
+          "title": "Compared With",
+          "type": "string"
+        },
+        "job_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Job Ids",
+          "type": "array"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        },
+        "rmsd_angstrom": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Rmsd Angstrom",
+          "type": "array"
+        },
+        "same_bonding": {
+          "title": "Same Bonding",
+          "type": "boolean"
+        },
+        "unmatched_end": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Unmatched End",
+          "type": "array"
+        },
+        "unmatched_reference": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Unmatched Reference",
+          "type": "array"
+        }
+      },
+      "required": [
+        "same_bonding",
+        "compared_with",
+        "job_ids",
+        "rmsd_angstrom",
+        "unmatched_end",
+        "unmatched_reference"
+      ],
+      "title": "EndComparison",
+      "type": "object"
+    },
+    "EnergyRow": {
+      "additionalProperties": false,
+      "description": "One quantity's barriers in kJ/mol; views convert to kcal/mol.",
+      "properties": {
+        "forward_from_complex_kj": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Forward From Complex Kj"
+        },
+        "forward_kj": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Forward Kj"
+        },
+        "quantity": {
+          "enum": [
+            "E",
+            "E+ZPE",
+            "H",
+            "G (RRHO)",
+            "G (quasi-RRHO)"
+          ],
+          "title": "Quantity",
+          "type": "string"
+        },
+        "reaction_kj": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reaction Kj"
+        },
+        "reverse_kj": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reverse Kj"
+        }
+      },
+      "required": [
+        "quantity",
+        "forward_kj",
+        "reverse_kj",
+        "reaction_kj"
+      ],
+      "title": "EnergyRow",
+      "type": "object"
+    },
+    "MemberRow": {
+      "additionalProperties": false,
+      "properties": {
+        "count": {
+          "title": "Count",
+          "type": "integer"
+        },
+        "energy_hartree": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Energy Hartree"
+        },
+        "job_id": {
+          "title": "Job Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "reactant",
+            "product",
+            "ts",
+            "reactant-complex",
+            "product-complex"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "state": {
+          "title": "State",
+          "type": "string"
+        },
+        "stationary_point": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Stationary Point"
+        }
+      },
+      "required": [
+        "job_id",
+        "name",
+        "role",
+        "count",
+        "state",
+        "stationary_point",
+        "energy_hartree"
+      ],
+      "title": "MemberRow",
+      "type": "object"
+    },
+    "Rate": {
+      "additionalProperties": false,
+      "properties": {
+        "direction": {
+          "enum": [
+            "forward",
+            "reverse"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "half_life_s": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Half Life S"
+        },
+        "k": {
+          "title": "K",
+          "type": "number"
+        },
+        "kappa": {
+          "title": "Kappa",
+          "type": "number"
+        },
+        "unit": {
+          "enum": [
+            "s^-1",
+            "L mol^-1 s^-1"
+          ],
+          "title": "Unit",
+          "type": "string"
+        }
+      },
+      "required": [
+        "direction",
+        "k",
+        "unit",
+        "half_life_s",
+        "kappa"
+      ],
+      "title": "Rate",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "qcw.barrier.v1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "set_id": {
+      "title": "Set Id",
+      "type": "string"
+    },
+    "table": {
+      "$ref": "#/$defs/BarrierTable"
+    }
+  },
+  "required": [
+    "schema",
+    "set_id",
+    "table"
+  ],
+  "title": "BarrierDocument",
+  "type": "object"
+}

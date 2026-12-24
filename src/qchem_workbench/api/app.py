@@ -18,13 +18,14 @@ import os
 import queue
 import re
 import threading
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from fastapi import (
     APIRouter,
+    Body,
     Depends,
     FastAPI,
     Header,
@@ -46,18 +47,46 @@ from ..chem.materialise import build_molecules
 from ..core.basis import check_basis_covers, check_method_basis_covers
 from ..core.bundle import OUTPUT_DIR, RESULT_FILE
 from ..core.calculation import ResolvedCalculation, resolve
+from ..core.defaults import QMMM_DEFAULTS
 from ..core.edit_history import EditHistory
+from ..core.engine_features import refusal as engine_refusal
 from ..core.errors import InputError, SettingError
 from ..core.ids import ID_PATTERN, is_plain_id
-from ..core.inputfile import parse_job_input
+from ..core.inputfile import (
+    JobInput,
+    parse_job_input,
+    prepare_payload,
+    qmmm_payload,
+    refuse_roles,
+    script_payload,
+)
 from ..core.methods import METHODS
 from ..core.molecule import Molecule
-from ..core.result import Result, read_result
+from ..core.nmr_step import check_nmr_basis_covers
+from ..core.prepare import PrepareJob
+from ..core.prepare_result import PreparationResult
+from ..core.protein import ProteinSystem
+from ..core.qmmm import (
+    QmmmRequest,
+    boundary_bonds,
+    check_setup,
+    metal_note,
+    movable_atoms,
+    open_shell_metal_note,
+)
+from ..core.qmmm_job import QmmmFile, QmmmJob, prepare_qmmm_job
+from ..core.qmmm_result import QmmmResult, final_system
+from ..core.result import Result, is_stub, read_result
+from ..core.script import ScriptJob, resolve_script
+from ..core.script_result import ScriptResult, read_job_result
 from ..core.spectrum import UvVisDisplay
+from ..core.ts_settings import check_scan_atoms
+from ..core.validation_status import result_notes
 from ..editor.errors import EditorError
 from ..editor.sessions import SessionNotFound, SessionsFull
-from ..executors.base import EngineUnavailable
+from ..executors.base import EngineUnavailable, SubmissionFailed
 from ..executors.local import LocalDockerExecutor
+from ..executors.release_images import cached_release_record
 from ..jobs.approval import (
     ApprovalLimits,
     approval_reasons,
@@ -65,7 +94,7 @@ from ..jobs.approval import (
     job_reasons,
     submission_reasons,
 )
-from ..jobs.manager import InvalidOperation, NewJob, SubmissionRequest
+from ..jobs.manager import InvalidOperation, NewJob, StateConflict, SubmissionRequest
 from ..jobs.model import ACTIVE_STATES
 from ..jobs.statemachine import CorruptJobHistory
 from ..jobs.targets import (
@@ -85,13 +114,23 @@ from ..remote.automation import (
     guard_path,
     public_key_line,
 )
-from ..remote.commands import GUARD_VERSION
-from ..remote.images import BuildNotRunning, BuildRunning, build_state
+from ..remote.commands import GUARD_VERSION, JOB_SCRIPT
+from ..remote.environment import SetupRunning, environment_path, made_by_uv
+from ..remote.images import (
+    BuildNotRunning,
+    BuildRunning,
+    build_state,
+    image_variant,
+    target_variant,
+)
 from ..remote.loginflow import device_login_url
+from ..remote.runner_files import ensure_runner
+from ..saved_script import script_refusal
 from ..service.audit import record_change
 from ..service.auth import TooManyCodes, UnsafeTokenFile, health_proof
 from ..service.home import default_projects_folder, default_projects_root
 from ..service.notify import KeyringUnavailable
+from ..service.policy import agent_approval_state, script_jobs_state
 from ..service.settings import Settings, SettingsError
 from ..storage.annotations import RecordTooLarge, StaleRecord, UvVisAnnotationStore
 from ..storage.base import CorruptRecord, NotFound, ProjectExists, StorageFull
@@ -106,6 +145,8 @@ from .models import (
     MAX_JOB_ID_FILTER,
     MAX_NAME_CHARS,
     MAX_TARGET_NAME_CHARS,
+    AnyResultOut,
+    ApproveIn,
     AuthAnswerIn,
     AuthPromptOut,
     AutomationCheckOut,
@@ -114,6 +155,9 @@ from .models import (
     AutomationSetupOut,
     BrowserCodeOut,
     ConnectionOut,
+    EnabledIn,
+    EnvironmentOut,
+    EnvironmentSetupOut,
     ErrorOut,
     EventMessage,
     HealthOut,
@@ -123,21 +167,28 @@ from .models import (
     ImageStateOut,
     JobOut,
     JobPage,
+    JobScriptOut,
     JobState,
     MoveIn,
     PasswordIn,
+    PreparationResultOut,
     PriorityIn,
     ProgressData,
     ProjectIn,
     ProjectOut,
     ProjectPatch,
     PromptFieldOut,
+    QmmmCheckIn,
+    QmmmCheckOut,
+    QmmmResultOut,
     RebuildOut,
     RegisterIn,
     RemoteFactsOut,
     RerunIn,
     RescheduleIn,
     ResultOut,
+    ScriptResultOut,
+    ScriptSwitchesOut,
     ServiceOut,
     SetOut,
     SetPage,
@@ -354,10 +405,14 @@ def _set_out(ctx: ApiContext, record: JobSetRecord,
     views = {v.spec.job_id: v for v in ctx.manager.views(set_id=record.set_id)}
     paths = project_paths if project_paths is not None else ctx.storage.project_paths()
     names = project_names if project_names is not None else ctx.storage.project_names()
+    jobs = [job_out(views[j], ctx.storage, paths, names, {record.set_id: record.name})
+            for j in record.job_ids if j in views]
+    kinds = {j.kind for j in jobs}
+    kind = ("script" if "script" in kinds else "qmmm" if "qmmm" in kinds
+            else "prepare-protein" if "prepare-protein" in kinds else "calculation")
     return SetOut(set_id=record.set_id, project_id=record.project_id, name=record.name,
                   created_at=record.created_at, route=record.route, actor=record.actor,
-                  jobs=[job_out(views[j], ctx.storage, paths, names, {record.set_id: record.name})
-                        for j in record.job_ids if j in views])
+                  kind=kind, set_kind=record.kind, jobs=jobs)
 
 
 def _set(ctx: ApiContext, set_id: str) -> SetOut:
@@ -391,7 +446,9 @@ def _connection_out(ctx: ApiContext, config: TargetConfig) -> ConnectionOut | No
                           else AutomationCheckOut(**dataclasses.asdict(snap.automation_check))),
         facts=None if facts is None else RemoteFactsOut(user=facts.user, cpus=facts.cpus,
                                                         tools=sorted(facts.tools),
-                                                        gpus=list(facts.gpus)),
+                                                        gpus=list(facts.gpus),
+                                                        arch=facts.arch,
+                                                        registry_reachable=facts.registry_reachable),
         host_key_fingerprints=hub.hostkeys.fingerprints(config.remote.host,
                                                         config.remote.port))
 
@@ -408,10 +465,48 @@ def _image_out(ctx: ApiContext, config: TargetConfig) -> ImageStateOut | None:
     if config.engine == "stub":
         return ImageStateOut(state="stand_in", reference=None, digest=None,
                              message=STAND_IN_IMAGE_MESSAGE, updated_at=None, build_job=None)
-    state = build_state(ctx.remote.hub, config.name)
+    hub = ctx.remote.hub
+    state = build_state(hub, config.name)
+    choice = target_variant(config, hub.facts(config.name), cached_release_record())
     return ImageStateOut(state=state.state, reference=state.reference, digest=state.digest,
                          message=state.message, updated_at=state.updated_at,
-                         build_job=state.build_job)
+                         build_job=state.build_job,
+                         variant=None if choice is None else choice.variant,
+                         variant_note=None if choice is None else choice.note,
+                         built_variant=(image_variant(hub, config.name, state.digest)
+                                        if state.digest else None))
+
+
+def _environment_out(ctx: ApiContext, config: TargetConfig) -> EnvironmentOut | None:
+    remote = config.remote
+    if (remote is None or remote.runtime != "cluster" or config.engine != "real"
+            or ctx.remote is None or ctx.remote.environments is None):
+        return None
+    service = ctx.remote.environments
+    current = service.status(config.name)
+    facts, plan, run = current.facts, current.plan, service.run_state(config.name)
+    return EnvironmentOut(
+        state=current.state, message=current.message,
+        checked_at=facts.checked_at if facts else None, home=facts.home if facts else None,
+        environment=environment_path(config, facts.home if facts else None),
+        module_system=facts.module_system if facts else None,
+        python_modules=list(facts.python_modules) if facts else [],
+        wheelhouse=facts.wheelhouse if facts else False,
+        python_version=facts.python_version if facts else None,
+        packages=dict(facts.packages) if facts else {},
+        made_with=(("uv" if made_by_uv(facts) else "cluster")
+                   if facts and facts.python_base and remote.environment is None else None),
+        machine=facts.machine if facts else None,
+        reaches_github=facts.reaches_github if facts else None,
+        reaches_pypi=facts.reaches_pypi if facts else None,
+        setup_commands=list(plan.commands) if plan else [],
+        setup_modules=list(plan.modules) if plan else [],
+        setup_problem=plan.problem if plan else None,
+        limits=list(current.limits),
+        setup=EnvironmentSetupOut(state=run.state, commands=list(run.commands),
+                                  output=list(run.output), started_at=run.started_at,
+                                  finished_at=run.finished_at, exit_status=run.exit_status,
+                                  message=run.message))
 
 
 def _target_out(ctx: ApiContext, name: str) -> TargetOut:
@@ -424,7 +519,8 @@ def _target_out(ctx: ApiContext, name: str) -> TargetOut:
                      running=sum(1 for _, st in rows if st.state in ACTIVE_STATES),
                      queued=sum(1 for _, st in rows if st.state == JobState.QUEUED),
                      connection=_connection_out(ctx, config), image=_image_out(ctx, config),
-                     automation_guard=_guard_out(ctx, config))
+                     automation_guard=_guard_out(ctx, config),
+                     environment=_environment_out(ctx, config))
 
 
 def _guard_out(ctx: ApiContext, config: TargetConfig) -> AutomationGuardOut | None:
@@ -539,28 +635,74 @@ def _automation_out(ctx: ApiContext, name: str, *, guard_installed: bool) -> Aut
         guard_version=GUARD_VERSION if guard_installed else None)
 
 
+def _refuse_unsupported(ctx: ApiContext, config: TargetConfig,
+                        calculation: ResolvedCalculation) -> None:
+    """Refuse a calculation that the target's own software cannot run, by the package versions
+    of its last environment check (core/engine_features.py), so the New job form and the
+    command line say why at once. A target not checked yet is left to the runner's check."""
+    remote = config.remote
+    if (remote is None or remote.runtime != "cluster" or config.engine != "real"
+            or ctx.remote is None or ctx.remote.environments is None):
+        return
+    facts = ctx.remote.environments.facts(config.name)
+    if facts is None or not facts.packages:
+        return
+    reason = engine_refusal(calculation, facts.packages)
+    if reason is not None:
+        raise InputError(f"Target {config.name} cannot run this calculation: {reason}")
+
+
 def _submit(ctx: ApiContext, who: Caller, *, project_id: str,
-            calculation: ResolvedCalculation, molecules: Sequence[Molecule], target: str,
-            not_before: datetime | None = None, after: Sequence[str] = (), priority: int = 0,
-            set_name: str | None = None, rerun_of: str | None = None,
-            edits: Sequence[EditHistory | None] = ()) -> SubmissionOut:
-    """edits: each molecule's history in the 3D editor, in molecule order, or none."""
-    _target_config(ctx, target)
+            calculation: ResolvedCalculation | None, molecules: Sequence[Molecule | None],
+            target: str, not_before: datetime | None = None, after: Sequence[str] = (),
+            priority: int = 0, set_name: str | None = None, rerun_of: str | None = None,
+            edits: Sequence[EditHistory | None] = (), names: Sequence[str] = (),
+            script: ScriptJob | None = None,
+            script_inputs: Mapping[str, bytes] | None = None,
+            qmmm_jobs: Sequence[QmmmJob] = (),
+            prepare_jobs: Sequence[PrepareJob] = (),
+            nmr_set: Any = None, reaction_set: Any = None,
+            calculations: Sequence[ResolvedCalculation] = ()) -> SubmissionOut:
+    """edits: each molecule's history in the 3D editor, in molecule order, or none. names: each
+    job's name, in molecule order; by default the molecule's name. A script submission gives
+    `script` and its input files in place of a calculation, and the job manager applies the
+    script rules (approval and the switch) to it, so a re-run gets them again. nmr_set: the
+    candidates and conformers of an NMR set, one member per molecule (storage/records.py,
+    NmrSetInfo). reaction_set: the roles of a reaction set's members, one per molecule, and
+    calculations: each molecule's own calculation, in molecule order."""
+    config = _target_config(ctx, target)
+    if (qmmm_jobs or prepare_jobs) and (config.kind == "stub" or config.engine == "stub"):
+        raise InvalidOperation(f"the target {target} runs the stub engine, which writes no "
+                               "stand-in QM/MM or preparation results; choose another target")
+    for calc in ([calculation] if calculation is not None else []) + list(calculations):
+        _refuse_unsupported(ctx, config, calc)
     histories = list(edits) + [None] * (len(molecules) - len(edits))
     limits = ctx.settings.load().approval
     approval_reasons(who.route, molecules, target, limits)  # refuses an unknown route
     held = who.route != "interface"
+
+    def name(i: int, molecule: Molecule | None) -> str:
+        if i < len(names):
+            return names[i]
+        if molecule is None:  # the one job of a script without a molecule
+            return script.name.removesuffix(".py") if script is not None else "job"
+        return molecule.name or f"molecule-{i + 1}"
+
     try:
         views = ctx.manager.submit(SubmissionRequest(
             project_id=project_id, calculation=calculation,
-            molecules=tuple(NewJob(name=m.name or f"molecule-{i + 1}", molecule=m,
+            molecules=tuple(NewJob(name=name(i, m), molecule=m,
                                    approval_reasons=job_reasons(m, target, limits) if held else (),
-                                   edit=histories[i])
+                                   edit=histories[i],
+                                   qmmm=qmmm_jobs[i] if qmmm_jobs else None,
+                                   prepare=prepare_jobs[i] if prepare_jobs else None,
+                                   calculation=calculations[i] if calculations else None)
                             for i, m in enumerate(molecules)),
             route=who.route, target=target, actor=who.actor, set_name=set_name,
             not_before=_aware(not_before), priority=priority, after=tuple(after),
             submission_reasons=submission_reasons(len(molecules), limits) if held else (),
-            rerun_of=rerun_of))
+            rerun_of=rerun_of, script=script, script_inputs=dict(script_inputs or {}),
+            nmr_set=nmr_set, reaction_set=reaction_set))
     except ValidationError as exc:  # a job record built from the request's values
         raise _invalid(exc) from exc
     waiting = [v for v in views if v.status.approval == "pending"]
@@ -606,7 +748,15 @@ def service_status(ctx: Ctx, who: Who) -> ServiceOut:
                       storage_problem=ctx.manager.storage_problem,
                       rebuilding_index=ctx.rebuilding_index,
                       unavailable_targets=ctx.manager.unavailable_targets(),
-                      default_projects_folder=str(default_projects_folder()))
+                      default_projects_folder=str(default_projects_folder()),
+                      scripts=_script_switches(ctx))
+
+
+def _script_switches(ctx: ApiContext) -> ScriptSwitchesOut:
+    settings = ctx.settings.load()
+    return ScriptSwitchesOut(script_jobs=script_jobs_state(settings, ctx.policy),
+                             agent_script_approval=agent_approval_state(settings, ctx.policy),
+                             policy_problem=ctx.policy_problem)
 
 
 @router.post("/service/stop", response_model=StopOut, status_code=202,
@@ -616,14 +766,25 @@ def service_stop(ctx: Ctx, who: Who) -> StopOut:
     return StopOut(stopping=True)
 
 
+BROWSER_CODE_WITH_ACTOR = ("A request with an actor label cannot sign a browser in, because the "
+                           "workbench window is the researcher's own. Run qcw open without an "
+                           "actor label (unset QCW_ACTOR).")
+
+
 @router.post("/auth/browser-code", response_model=BrowserCodeOut,
              responses=errors(403, 409, 507))
 def browser_code(ctx: Ctx, who: Who,
                  next_path: Annotated[str, Query(alias="next", max_length=2048,
                                                  pattern=r"^/([^/\\].*)?$")] = "/",
                  ) -> BrowserCodeOut:
+    """Write a one-time sign-in page for the browser and return its path. 403 for a request
+    with an actor label, because a browser session is the researcher's own: an agent that
+    holds the token never signs a browser in. A session keeps the actor label of the session
+    that asked for its code (SessionGrant), so a label is never lost on the way."""
+    if who.actor is not None:
+        raise HTTPException(403, BROWSER_CODE_WITH_ACTOR)
     try:
-        code = ctx.credentials.issue_code()
+        code = ctx.credentials.issue_code(issued_by_actor=who.session_issued_by_actor)
     except TooManyCodes as error:
         raise HTTPException(409, str(error)) from None
     try:
@@ -720,7 +881,26 @@ def submit(body: SubmissionIn, ctx: Ctx, who: Who) -> SubmissionOut:
     project = ctx.storage.find_project(body.project)
     # Without a base folder, the input's xyz_file entries are matched only against the files
     # sent with it: the service never opens a file that a caller names.
-    job = parse_job_input(body.input_toml, Path("the job input"), files=body.files)
+    job = parse_job_input(body.input_toml, Path("the job input"), files=body.files,
+                          script_files=body.script_files)
+    if job.script is not None:
+        return _submit_script(ctx, who, body, project.record.project_id, job)
+    if job.qmmm is not None:
+        return _submit_qmmm(ctx, who, body, project.record.project_id, job)
+    if job.prepare is not None:
+        data = prepare_payload(job)
+        record = PrepareJob(request=job.prepare,
+                            structure=QmmmFile.of(job.prepare.structure, data))
+        name = job.prepare.structure.rsplit(".", 1)[0]
+        return _submit(ctx, who, project_id=project.record.project_id, calculation=None,
+                       molecules=[None], target=body.target, not_before=body.not_before,
+                       after=body.after, priority=body.priority, set_name=body.set_name,
+                       names=[f"prepare {name}"], script_inputs={job.prepare.structure: data},
+                       prepare_jobs=[record])
+    if body.script_files:
+        raise InputError("script_files are sent only with a job input that has a [script] "
+                         "or [qmmm] table, and this one has [calculation]")
+    refuse_roles(job)
     request = job.calculation
     if body.device is not None:
         request = request.model_copy(update={"device": body.device})
@@ -734,6 +914,10 @@ def submit(body: SubmissionIn, ctx: Ctx, who: Who) -> SubmissionOut:
                 check_method_basis_covers(method, molecule.elements)
             else:
                 check_basis_covers(calculation.value("basis"), molecule.elements)
+            if calculation.scan is not None:
+                check_scan_atoms(molecule, calculation.scan)
+            if calculation.nmr is not None:
+                check_nmr_basis_covers(calculation.nmr, molecule.elements)
         except SettingError as exc:
             problems.append(f"molecule {molecule.name!r}: {exc}")
     if problems:
@@ -742,6 +926,67 @@ def submit(body: SubmissionIn, ctx: Ctx, who: Who) -> SubmissionOut:
                    molecules=molecules, target=body.target, not_before=body.not_before,
                    after=body.after, priority=body.priority, set_name=body.set_name,
                    edits=[m.edit_history() for m in job.molecules])
+
+
+def _submit_script(ctx: ApiContext, who: Caller, body: SubmissionIn, project_id: str,
+                   job: JobInput) -> SubmissionOut:
+    """Submit the [script] table of a job input: the script and its inputs from the body's
+    script_files, one job per molecule, or one job without a molecule when it names none."""
+    request = job.script
+    if body.device is not None:
+        if body.device not in ("cpu", "gpu"):
+            raise InputError(f"a script job runs on cpu or gpu, so the device {body.device} "
+                             "does not apply to it")
+        request = request.model_copy(update={"device": body.device})
+    text, inputs = script_payload(job)
+    script = resolve_script(request, text, inputs)
+    molecules: list[Molecule | None] = list(build_molecules(job)) or [None]
+    return _submit(ctx, who, project_id=project_id, calculation=None, molecules=molecules,
+                   target=body.target, not_before=body.not_before, after=body.after,
+                   priority=body.priority, set_name=body.set_name,
+                   edits=[m.edit_history() for m in job.molecules], script=script,
+                   script_inputs=inputs)
+
+
+def _submit_qmmm(ctx: ApiContext, who: Caller, body: SubmissionIn, project_id: str,
+                 job: JobInput) -> SubmissionOut:
+    """Submit the [qmmm] table of a job input: one QM/MM job per setup, all on the one system
+    (and topology) that the body's script_files carry, each setup checked as the job would
+    check it (core/qmmm_job.py)."""
+    request = QmmmRequest.model_validate(job.qmmm.model_dump(
+        exclude={"setup", "system", "topology"}))
+    if body.device is not None:
+        request = request.model_copy(update={"device": body.device})
+    setups, system_data, topology = qmmm_payload(job)
+    jobs, files, calculation = [], {}, None
+    for name, setup in setups:
+        resolved, record, _, files = prepare_qmmm_job(system_data, setup, request, topology,
+                                                      source=name)
+        calculation = resolved.calculation
+        jobs.append(record)
+    names = [name.removesuffix(".json").removesuffix(".qmmm") for name, _ in setups]
+    return _submit(ctx, who, project_id=project_id, calculation=calculation,
+                   molecules=[None] * len(jobs), target=body.target,
+                   not_before=body.not_before, after=body.after, priority=body.priority,
+                   set_name=body.set_name, names=names, script_inputs=files, qmmm_jobs=jobs)
+
+
+@router.post("/qmmm/check", response_model=QmmmCheckOut, responses=errors(403))
+def qmmm_check(body: QmmmCheckIn, ctx: Ctx, who: Who) -> QmmmCheckOut:
+    """Check a QM/MM setup on its protein system as a QM/MM job would, so the 3D editor can show
+    every problem while the researcher selects. The request changes nothing."""
+    radius = (body.movable_radius_angstrom if body.movable_radius_angstrom is not None
+              else QMMM_DEFAULTS["movable_radius_angstrom"].value)
+    problems = check_setup(body.system, body.setup, movable_radius=radius)
+    in_range = all(0 <= i < len(body.system.atoms) for i in body.setup.quantum_atoms)
+    quantum = set(body.setup.quantum_atoms)
+    return QmmmCheckOut(
+        problems=problems,
+        metal_note=metal_note(body.system, body.setup),
+        open_shell_note=open_shell_metal_note(body.system, body.setup),
+        boundary_bonds=[(q, m) for q, m, _ in boundary_bonds(body.system, quantum)]
+        if in_range else [],
+        movable_atoms=movable_atoms(body.system, body.setup, radius) if in_range else [])
 
 
 @router.get("/jobs", response_model=JobPage, responses=errors(404))
@@ -761,8 +1006,8 @@ def list_jobs(ctx: Ctx, who: Who,
                   "job_id."))] = "newest",
               q: Annotated[str | None, Query(min_length=1, max_length=MAX_NAME_CHARS,
                                              description=(
-                  "Only jobs whose name, molecule name, molecular formula or job ID contains "
-                  "this text, ignoring case. % and _ match themselves."))] = None,
+                  "Only jobs whose name, molecule name, molecular formula, script name or job "
+                  "ID contains this text, ignoring case. % and _ match themselves."))] = None,
               job_id: Annotated[list[Id] | None, Query(max_length=MAX_JOB_ID_FILTER,
                                                        description=(
                   "Only these jobs; repeat the parameter for each, at most 100. A command that "
@@ -786,14 +1031,64 @@ def show_job(job_id: str, ctx: Ctx, who: Who) -> JobOut:
     return _job(ctx, job_id)
 
 
-@router.get("/jobs/{job_id}/result", response_model=ResultOut,
+@router.get("/jobs/{job_id}/result", response_model=AnyResultOut,
             responses=errors(404, 409, validates=False))
-def job_result(job_id: str, ctx: Ctx, who: Who) -> ResultOut:
-    """A finished job's result with its summary. The provenance carries the molecule's history in
-    the 3D editor from the job's record (provenance.edit), which the result file does not hold."""
+def job_result(job_id: str, ctx: Ctx, who: Who
+               ) -> ResultOut | ScriptResultOut | QmmmResultOut | PreparationResultOut:
+    """A finished job's result, by its kind. A calculation's result (kind calculation) comes
+    with its summary, and its provenance carries the molecule's history in the 3D editor from
+    the job's record (provenance.edit), which the result file does not hold. A script job's
+    result (kind script) carries the trust label "Computed by your script". A QM/MM job's result
+    has kind qmmm. 409 before the job has finished."""
+    spec = ctx.storage.spec(_checked_id(job_id, "job"))
+    notes = [u.note for u in spec.unvalidated_notes()]
+    if spec.prepare is not None:
+        prepared = _read_finished(ctx, job_id, read_job_result)
+        if not isinstance(prepared, PreparationResult):
+            raise InvalidOperation(f"the result file of job {job_id} is not a preparation result")
+        return PreparationResultOut(job_id=job_id, unvalidated_notes=notes, result=prepared)
+    if spec.qmmm is not None:
+        qmmm_result = _read_finished(ctx, job_id, read_job_result)
+        if not isinstance(qmmm_result, QmmmResult):
+            raise InvalidOperation(f"the result file of job {job_id} is not a QM/MM result, and "
+                                   "the job ran QM/MM")
+        notes = list(dict.fromkeys([*notes, *qmmm_result.warnings]))
+        return QmmmResultOut(job_id=job_id, unvalidated_notes=notes, result=qmmm_result)
+    if spec.script is not None:
+        script_result = finished_script_result(ctx, job_id)
+        return ScriptResultOut(job_id=job_id, unvalidated_notes=result_notes(notes,
+                                                                              script_result),
+                               stand_in=is_stub(script_result), result=script_result)
+    from .nmr import nmr_display  # api/nmr.py imports this module
+
     result = finished_result(ctx, job_id)
-    return ResultOut(job_id=job_id, summary=result_summary(result, uv_vis_display(ctx, job_id)),
+    notes = result_notes(notes, result)
+    return ResultOut(job_id=job_id,
+                     summary=result_summary(result, uv_vis_display(ctx, job_id), notes,
+                                            nmr_display=nmr_display(ctx, result)),
+                     script_refusal=script_refusal(spec.name, spec.molecule, result),
                      result=result)
+
+
+@router.get("/jobs/{job_id}/system", response_model=ProteinSystem,
+            responses=errors(404, 409, validates=False))
+def job_system(job_id: str, ctx: Ctx, who: Who) -> ProteinSystem:
+    """The protein system a finished job made: the prepared system of a preparation job, or a
+    QM/MM job's system with its movable atoms at their final coordinates. 409 for other jobs, a
+    job that has not finished, or a failed one."""
+    spec = ctx.storage.spec(_checked_id(job_id, "job"))
+    if spec.prepare is None and spec.qmmm is None:
+        raise InvalidOperation(f"job {job_id} is not a preparation or QM/MM job, so it has no "
+                               "protein system")
+    result = _read_finished(ctx, job_id, read_job_result)
+    if result.status != "completed":
+        raise InvalidOperation(f"job {job_id} failed, so it has no system")
+    folder = ctx.storage.bundle_dir(job_id)
+    if spec.prepare is not None:
+        return ProteinSystem.model_validate_json(
+            (folder / OUTPUT_DIR / "system.json").read_bytes())
+    return final_system(ProteinSystem.model_validate_json(
+        ctx.storage.script_inputs(job_id)["system.json"]), result)
 
 
 def uv_vis_display(ctx: ApiContext, job_id: str) -> UvVisDisplay:
@@ -823,16 +1118,39 @@ def with_job_record(ctx: ApiContext, job_id: str, result: Result) -> Result:
 def finished_result(ctx: ApiContext, job_id: str) -> Result:
     """The result of a finished job, as with_job_record serves it; 404 for an unknown job, 409
     when it has not finished or its result file cannot be read."""
-    status = ctx.storage.status(_checked_id(job_id, "job"))
+    spec = ctx.storage.spec(_checked_id(job_id, "job"))
+    if spec.script is not None:
+        raise InvalidOperation(f"job {job_id} ran the script {spec.script.name}, and this route "
+                               "serves only the result of a calculation")
+    return with_job_record(ctx, job_id, _read_finished(ctx, job_id, read_result))
+
+
+def finished_script_result(ctx: ApiContext, job_id: str) -> ScriptResult:
+    """The result of a finished script job; 404 for an unknown job, 409 for a calculation, a
+    job that has not finished, or a result file that cannot be read."""
+    spec = ctx.storage.spec(_checked_id(job_id, "job"))
+    if spec.script is None:
+        raise InvalidOperation(f"job {job_id} ran a calculation, and this route serves only "
+                               "the result of a script job")
+    result = _read_finished(ctx, job_id, read_job_result)
+    if not isinstance(result, ScriptResult):
+        raise InvalidOperation(f"the result file of job {job_id} holds a calculation's result, "
+                               "and the job ran a script")
+    return result
+
+
+def _read_finished(ctx: ApiContext, job_id: str, read: Any) -> Any:
+    """The result file of a finished job, read with `read`; 409 when the job has not finished
+    or the file cannot be read."""
+    status = ctx.storage.status(job_id)
     if status.state != JobState.FINISHED:
         raise InvalidOperation(f"job {job_id} has no result (it is {status.state})")
     path = ctx.storage.bundle_dir(job_id) / OUTPUT_DIR / RESULT_FILE
     try:
-        result = read_result(path)
+        return read(path)
     except (OSError, ValueError) as exc:  # removed or edited after the job settled
         raise InvalidOperation(f"the result file of job {job_id} cannot be read ({path}: "
                                f"{type(exc).__name__}: {exc})") from exc
-    return with_job_record(ctx, job_id, result)
 
 
 @router.post("/jobs/{job_id}/cancel", response_model=JobOut,
@@ -872,10 +1190,48 @@ def reschedule_job(job_id: str, body: RescheduleIn, ctx: Ctx, who: Who) -> JobOu
              responses=errors(403, 404, 409, 413, 507))
 def rerun_job(job_id: str, body: RerunIn, ctx: Ctx, who: Who) -> SubmissionOut:
     spec = ctx.storage.spec(_checked_id(job_id, "job"))
+    if spec.script is not None:
+        # The same script and inputs, under the script rules that hold now: an agent's re-run
+        # waits for approval, and none is accepted while script jobs are switched off.
+        try:
+            inputs = ctx.storage.script_inputs(job_id)
+        except ValueError as exc:
+            raise InvalidOperation(f"job {job_id} cannot run again: {exc}") from exc
+        return _submit(ctx, who, project_id=spec.project_id, calculation=None,
+                       molecules=[spec.molecule], names=[spec.name],
+                       target=body.target or spec.target, rerun_of=job_id, edits=[spec.edit],
+                       script=spec.script, script_inputs=inputs)
+    if spec.qmmm is not None or spec.prepare is not None:
+        # The same setup, system and topology, or the same structure, from the job folder.
+        try:
+            inputs = ctx.storage.script_inputs(job_id)
+        except ValueError as exc:
+            raise InvalidOperation(f"job {job_id} cannot run again: {exc}") from exc
+        return _submit(ctx, who, project_id=spec.project_id, calculation=spec.calculation,
+                       molecules=[None], names=[spec.name], target=body.target or spec.target,
+                       rerun_of=job_id, script_inputs=inputs,
+                       qmmm_jobs=[spec.qmmm] if spec.qmmm else (),
+                       prepare_jobs=[spec.prepare] if spec.prepare else ())
     molecule = spec.molecule.model_copy(update={"name": spec.name})
     return _submit(ctx, who, project_id=spec.project_id, calculation=spec.calculation,
                    molecules=[molecule], target=body.target or spec.target, rerun_of=job_id,
                    edits=[spec.edit])
+
+
+@router.get("/jobs/{job_id}/job-script", response_model=JobScriptOut,
+            responses=errors(404, validates=False))
+def remote_job_script(job_id: str, ctx: Ctx, who: Who) -> JobScriptOut:
+    """The batch script (Slurm) or launch script (SSH workstation) the workbench wrote for a
+    remote job, as it was sent. 404 for a job that has not been sent to a remote target, and
+    for a job sent before the workbench kept its script."""
+    spec = ctx.storage.spec(_checked_id(job_id, "job"))
+    path = ctx.storage.bundle_dir(spec.job_id) / JOB_SCRIPT
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except FileNotFoundError:
+        raise NotFound(f"job {job_id} has no job script; only jobs sent to an SSH or Slurm "
+                       "target have one") from None
+    return JobScriptOut(job_id=spec.job_id, text=text)
 
 
 # Job sets -----------------------------------------------------------------------------------
@@ -1214,6 +1570,63 @@ def automation_check(name: str, ctx: Ctx, who: Who) -> TargetOut:
     return _target_out(ctx, name)
 
 
+def _cluster_target(ctx: ApiContext, name: str):
+    """A target with runtime cluster and the real engine: 409 for any other target."""
+    config, hub = _remote_target(ctx, name)
+    if config.remote.runtime != "cluster" or config.engine != "real":
+        raise InvalidOperation(f"target {name} does not run the cluster's own software "
+                               "(runtime cluster)")
+    if ctx.remote.environments is None:
+        raise EngineUnavailable("remote targets are not available in this service")
+    return config, hub
+
+
+@router.post("/targets/{name}/environment/check", response_model=TargetOut,
+             responses=errors(403, 404, 409, validates=False))
+def check_target_environment(name: str, ctx: Ctx, who: Who) -> TargetOut:
+    """Check the cluster's Python and PySCF again over the interactive login: the module
+    system, the python modules, the site's wheel collection and the target's environment with
+    its package versions (remote/environment.py). It waits for the check, which takes a few
+    seconds. 503 while the login is closed; 409 for a target without runtime cluster."""
+    _refuse_actor(who, "check a target's environment over the researcher's login")
+    _cluster_target(ctx, name)
+    try:
+        facts = ctx.remote.environments.check(name)
+    except RuntimeError as exc:
+        raise EngineUnavailable(str(exc)) from None
+    if facts.home:
+        try:
+            ensure_runner(ctx.remote.hub, name, facts.home)
+        except SubmissionFailed as exc:
+            raise EngineUnavailable(str(exc)) from None
+    ctx.manager.request_target_check(name)
+    return _target_out(ctx, name)
+
+
+@router.post("/targets/{name}/environment/setup", response_model=TargetOut, status_code=202,
+             responses=errors(403, 404, 409, validates=False))
+def setup_target_environment(name: str, ctx: Ctx, who: Who) -> TargetOut:
+    """Run the proposed setup commands (environment.setup_commands) over the interactive login
+    in the background; environment.setup.output grows as they print, and a "target" event
+    follows each change. Afterwards the target's modules are the ones the setup loaded, and
+    its environment is ~/quachem/env. 409 when a setup of the target is running, when the
+    target names its own environment, or when no commands can be proposed; 403 for a request
+    with an actor label; 503 while the login is closed."""
+    _refuse_actor(who, "install software in the researcher's home folder")
+    config, _ = _cluster_target(ctx, name)
+    if config.remote.environment is not None:
+        raise InvalidOperation(f"target {name} uses its own environment "
+                               f"{config.remote.environment}; the workbench sets up only "
+                               "~/quachem/env")
+    try:
+        ctx.remote.environments.start_setup(name)
+    except (SetupRunning, ValueError) as exc:
+        raise InvalidOperation(str(exc)) from None
+    record_change(ctx.home.changes, route=who.route, actor=who.actor, kind="target",
+                  data={"name": name, "environment_setup": True})
+    return _target_out(ctx, name)
+
+
 @router.post("/targets/{name}/image", response_model=TargetOut, status_code=202,
              responses=errors(403, 404, 409, 413, 507))
 def build_image(name: str, body: ImageBuildIn, ctx: Ctx, who: Who) -> TargetOut:
@@ -1230,13 +1643,13 @@ def build_image(name: str, body: ImageBuildIn, ctx: Ctx, who: Who) -> TargetOut:
             raise InvalidOperation(f"target {name} runs the stub engine, which needs no image")
         image = body.image or ctx.settings.load().engine_image
         try:
-            ctx.remote.images.start(name, image)
+            ctx.remote.images.start(name, image, variant=body.variant)
         except BuildRunning as exc:
             raise InvalidOperation(str(exc)) from None
         except ValueError as exc:  # the engine_image setting is not a plain reference
             raise InputError(str(exc)) from None
     record_change(ctx.home.changes, route=who.route, actor=who.actor, kind="target",
-                  data={"name": name, "image_build": image})
+                  data={"name": name, "image_build": image, "variant": body.variant})
     return _target_out(ctx, name)
 
 
@@ -1313,22 +1726,111 @@ def list_approvals(ctx: Ctx, who: Who) -> list[JobOut]:
                      and not v.status.cancel_requested], ctx.storage)
 
 
+AGENT_APPROVAL_OFF_REFUSED = (
+    "Only the researcher, in the workbench window and without an actor label, can turn off the "
+    "approval of scripts that agents submit; run qcw open to open the window. Any credential "
+    "can turn it on.")
+AGENT_APPROVAL_FORCED = ("The administrator of this computer requires the approval of scripts "
+                         "that agents submit, so it cannot be turned off.")
+
+
+def _check_agent_approval_off(ctx: ApiContext, who: Caller) -> None:
+    """Refuse to turn the approval of agent scripts off for any request but the researcher's
+    own in the workbench window: 403 for the token, for a request with an actor label and for a
+    session signed in through a labelled request, so an agent-labelled request never turns off
+    the approval of scripts, and 409 while the policy file
+    requires the approval."""
+    if (who.scope != "browser" or who.actor is not None
+            or who.session_issued_by_actor is not None):
+        raise HTTPException(403, AGENT_APPROVAL_OFF_REFUSED)
+    if ctx.policy.agent_script_approval:
+        raise StateConflict(AGENT_APPROVAL_FORCED, "agent_script_approval_forced_by_policy")
+
+
+def _set_agent_approval(ctx: ApiContext, who: Caller, enabled: bool) -> None:
+    ctx.settings.update(agent_script_approval=enabled)
+    record_change(ctx.home.changes, route=who.route, actor=who.actor,
+                  kind="agent-script-approval", data={"enabled": enabled})
+
+
+def _stop_asking(ctx: ApiContext, who: Caller, body: ApproveIn | None):
+    """The change an approval makes with stop_asking_for_agent_scripts, checked before the job
+    is approved; None without it. The manager runs it under its lock after it finds the job
+    waiting, so a refused or failed change approves nothing (JobManager.approve)."""
+    if body is None or not body.stop_asking_for_agent_scripts:
+        return None
+    _check_agent_approval_off(ctx, who)
+    return lambda: _set_agent_approval(ctx, who, False)
+
+
+APPROVE_BODY = Body(description=(
+    "Optional. stop_asking_for_agent_scripts true also turns the approval of scripts that agents "
+    "submit off."))
+
+
 @router.post("/approvals/{job_id}/approve", response_model=JobOut,
-             responses=browser_errors(404, 409, 507, validates=False))
-def approve_job(job_id: str, ctx: Ctx, who: Browser) -> JobOut:
-    """Approve a job that waits for approval. Browser session only."""
-    view = ctx.manager.approve(_checked_id(job_id, "job"), route=who.route, actor=who.actor)
+             responses=browser_errors(404, 409, 507))
+def approve_job(job_id: str, ctx: Ctx, who: Browser,
+                body: Annotated[ApproveIn | None, APPROVE_BODY] = None) -> JobOut:
+    """Approve a job that waits for approval. Browser session only. With
+    stop_asking_for_agent_scripts the approval of agent scripts is turned off as well, or the
+    request is refused and nothing is approved (403 with an actor label, 409 while the policy
+    file requires the approval)."""
+    job_id = _checked_id(job_id, "job")
+    view = ctx.manager.approve(job_id, route=who.route, actor=who.actor,
+                               before=_stop_asking(ctx, who, body))
     return job_out(view, ctx.storage)
 
 
 @router.post("/approvals/submissions/{submission_id}/approve", response_model=list[JobOut],
-             responses=browser_errors(404, 507, validates=False))
-def approve_submission(submission_id: str, ctx: Ctx, who: Browser) -> list[JobOut]:
+             responses=browser_errors(404, 409, 507))
+def approve_submission(submission_id: str, ctx: Ctx, who: Browser,
+                       body: Annotated[ApproveIn | None, APPROVE_BODY] = None) -> list[JobOut]:
     """Approve every job of one submission that still waits for approval, and return them in
-    submission order. 404 when no job of the submission waits. Browser session only."""
-    views = ctx.manager.approve_submission(_checked_id(submission_id, "submission"),
-                                           route=who.route, actor=who.actor)
+    submission order. 404 when no job of the submission waits. Browser session only.
+    stop_asking_for_agent_scripts works as on POST /approvals/{job_id}/approve."""
+    submission_id = _checked_id(submission_id, "submission")
+    views = ctx.manager.approve_submission(submission_id, route=who.route, actor=who.actor,
+                                           before=_stop_asking(ctx, who, body))
     return job_outs(views, ctx.storage)
+
+
+SCRIPT_JOBS_ON_REFUSED = ("Only the researcher, in the workbench window, can switch script "
+                          "jobs on; run qcw open to open the window. Any credential can switch "
+                          "them off.")
+SCRIPT_JOBS_OFF_BY_POLICY = ("The administrator of this computer switched script jobs off, so "
+                             "they cannot be switched on.")
+
+
+@router.put("/settings/script-jobs", response_model=ScriptSwitchesOut,
+            responses=errors(403, 409, 413, 507))
+def set_script_jobs(body: EnabledIn, ctx: Ctx, who: Who) -> ScriptSwitchesOut:
+    """Switch script jobs on or off. Any credential may switch them off. Only a browser session
+    may switch them on (403 otherwise), and not while the administrator's policy file switches
+    them off (409, script_jobs_off_by_policy). While they are off, a script submission is
+    refused and a queued script job waits; a running one continues."""
+    if body.enabled:
+        if who.scope != "browser":
+            raise HTTPException(403, SCRIPT_JOBS_ON_REFUSED)
+        if not ctx.policy.script_jobs:
+            raise StateConflict(SCRIPT_JOBS_OFF_BY_POLICY, "script_jobs_off_by_policy")
+    ctx.settings.update(script_jobs=body.enabled)
+    record_change(ctx.home.changes, route=who.route, actor=who.actor, kind="script-jobs",
+                  data={"enabled": body.enabled})
+    return _script_switches(ctx)
+
+
+@router.put("/settings/agent-script-approval", response_model=ScriptSwitchesOut,
+            responses=errors(403, 409, 413, 507))
+def set_agent_script_approval(body: EnabledIn, ctx: Ctx, who: Who) -> ScriptSwitchesOut:
+    """Turn the approval of scripts that agents submit on or off. Any credential may turn it
+    on. Only a browser session without an actor label may turn it off (403 otherwise), and not
+    while the administrator's policy file requires it (409,
+    agent_script_approval_forced_by_policy)."""
+    if not body.enabled:
+        _check_agent_approval_off(ctx, who)
+    _set_agent_approval(ctx, who, body.enabled)
+    return _script_switches(ctx)
 
 
 @router.post("/submissions/{submission_id}/cancel-waiting", response_model=list[JobOut],
@@ -1482,6 +1984,8 @@ def _add_error_handlers(app: FastAPI) -> None:
         async def handle(request, exc, status=status, reason=reason):
             if status >= 500:
                 log.error("%s %s: %s", request.method, request.url.path, exc)
+            if isinstance(exc, StateConflict):
+                reason = exc.reason
             return _error(str(exc), status, reason)
         app.add_exception_handler(exc_type, handle)
 
@@ -1608,12 +2112,35 @@ class TargetEvents:
               f"The workbench window asks for your answer to log in to {host}.")
 
 
+def check_environment_after_login(ctx: ApiContext, name: str) -> None:
+    """After a login to a target with runtime "cluster", check its environment and copy the
+    runner there, in a thread of their own (the hub calls its listeners from its loop)."""
+    config = ctx.manager.targets.get(name)
+    if (config is None or config.remote is None or config.remote.runtime != "cluster"
+            or config.engine != "real"):
+        return
+
+    def check() -> None:
+        try:
+            facts = ctx.remote.environments.check(name)
+            if facts.home:
+                ensure_runner(ctx.remote.hub, name, facts.home)
+        except Exception as exc:  # the target's environment state shows the last check
+            log.warning("the environment of target %s could not be checked: %s", name, exc)
+        ctx.manager.request_target_check(name)
+
+    threading.Thread(target=check, daemon=True, name=f"qcw-env-check-{name}").start()
+
+
 def start_target_events(ctx: ApiContext) -> TargetEvents:
     """Publish the target events of ctx's remote services (see TargetEvents)."""
     events = TargetEvents(ctx)
     if ctx.remote is not None:
         ctx.remote.hub.listeners.append(events.notify)
         ctx.remote.hub.connected_listeners.append(ctx.manager.request_target_check)
+        if ctx.remote.environments is not None:
+            ctx.remote.hub.connected_listeners.append(
+                lambda name: check_environment_after_login(ctx, name))
         ctx.remote.images.listeners.append(events.notify)
     ctx.target_events = events
     return events
@@ -1649,7 +2176,7 @@ def _drop_unreachable_validation(app: FastAPI, document: dict[str, Any]) -> None
     for route in _api_routes(app.routes):
         if 422 not in route.responses:
             for method in route.methods:
-                operation = document["paths"].get(route.path, {}).get(method.lower())
+                operation = document["paths"].get(route.path_format, {}).get(method.lower())
                 if operation is not None:
                     operation["responses"].pop("422", None)
     # Their schemas go too once no route refers to them: every declared 422 is ErrorOut.
@@ -1696,14 +2223,22 @@ def create_app(ctx: ApiContext | None) -> FastAPI:
     from .admin import router as admin_router
     from .molecules import add_handlers as add_molecule_handlers
     from .molecules import router as molecules_router
+    from .nmr import router as nmr_router
+    from .reactions import router as reactions_router
     from .results import router as results_router
+    from .scripts import router as scripts_router
     from .sets import router as sets_router
+    from .ts import router as ts_router
 
     add_molecule_handlers(app)
     add_admin_handlers(app)
     app.include_router(molecules_router)
     app.include_router(sets_router)
     app.include_router(results_router)
+    app.include_router(ts_router)
+    app.include_router(reactions_router)
+    app.include_router(nmr_router)
+    app.include_router(scripts_router)
     app.include_router(admin_router)
     app.include_router(webapp_router)
     _published_openapi(app)

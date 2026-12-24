@@ -1,5 +1,89 @@
 {
   "$defs": {
+    "EngineEnvironment": {
+      "additionalProperties": false,
+      "description": "The host's own Python environment, which runs a job on a target with runtime \"cluster\"\nin place of the engine image (docs/decisions.md, \"Cluster software on Slurm\"). The bundle\nnames the modules and the environment the job script loads; the runner adds the\ninterpreter, the Python version and every installed package with its version, which the\nresult records.",
+      "properties": {
+        "kind": {
+          "default": "venv",
+          "enum": [
+            "venv",
+            "conda"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "modules": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Modules",
+          "type": "array"
+        },
+        "packages": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Packages",
+          "type": "object"
+        },
+        "path": {
+          "description": "The venv or conda environment, an absolute path on the host.",
+          "minLength": 1,
+          "title": "Path",
+          "type": "string"
+        },
+        "python": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The interpreter that ran the job.",
+          "title": "Python"
+        },
+        "python_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Python Version"
+        },
+        "setup": {
+          "anyOf": [
+            {
+              "enum": [
+                "cluster",
+                "uv",
+                "own"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "How the environment was made: cluster (the workbench's setup from the cluster's python module and packages), uv (the workbench's setup with uv, its own Python and the engine image's locked packages) or own (an environment the researcher named). None for results from before the workbench recorded it.",
+          "title": "Setup"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "title": "EngineEnvironment",
+      "type": "object"
+    },
     "EngineImage": {
       "properties": {
         "digest": {
@@ -125,9 +209,273 @@
       "title": "Molecule",
       "type": "object"
     },
+    "PrepareJob": {
+      "additionalProperties": false,
+      "description": "The preparation part of a job record and bundle: the request and the structure file's\nSHA-256; the job folder and the bundle keep the file in prepare/.",
+      "properties": {
+        "request": {
+          "$ref": "#/$defs/PrepareRequest"
+        },
+        "structure": {
+          "$ref": "#/$defs/QmmmFile"
+        }
+      },
+      "required": [
+        "request",
+        "structure"
+      ],
+      "title": "PrepareJob",
+      "type": "object"
+    },
+    "PrepareRequest": {
+      "additionalProperties": false,
+      "description": "The [prepare] table of a job file.",
+      "properties": {
+        "force_field": {
+          "default": "amber-ff14sb-tip3p",
+          "enum": [
+            "amber-ff14sb-tip3p",
+            "amber-ff19sb-tip3p",
+            "amber-prmtop"
+          ],
+          "title": "Force Field",
+          "type": "string"
+        },
+        "ph": {
+          "default": 7.0,
+          "maximum": 14,
+          "minimum": 0,
+          "title": "Ph",
+          "type": "number"
+        },
+        "remove_waters": {
+          "default": false,
+          "title": "Remove Waters",
+          "type": "boolean"
+        },
+        "states": {
+          "items": {
+            "$ref": "#/$defs/ResidueState"
+          },
+          "title": "States",
+          "type": "array"
+        },
+        "structure": {
+          "title": "Structure",
+          "type": "string"
+        }
+      },
+      "required": [
+        "structure"
+      ],
+      "title": "PrepareRequest",
+      "type": "object"
+    },
+    "QmmmFile": {
+      "additionalProperties": false,
+      "properties": {
+        "bytes": {
+          "minimum": 0,
+          "title": "Bytes",
+          "type": "integer"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "bytes",
+        "sha256"
+      ],
+      "title": "QmmmFile",
+      "type": "object"
+    },
+    "QmmmJob": {
+      "additionalProperties": false,
+      "description": "The QM/MM part of a job record and bundle.",
+      "properties": {
+        "metal_note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Metal Note"
+        },
+        "open_shell_note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Open Shell Note"
+        },
+        "settings": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ResolvedSetting"
+          },
+          "title": "Settings",
+          "type": "object"
+        },
+        "setup": {
+          "$ref": "#/$defs/QmmmSetup"
+        },
+        "system": {
+          "$ref": "#/$defs/QmmmFile"
+        },
+        "topology": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/QmmmFile"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "setup",
+        "settings",
+        "system"
+      ],
+      "title": "QmmmJob",
+      "type": "object"
+    },
+    "QmmmSetup": {
+      "additionalProperties": false,
+      "description": "The researcher's selection on one ProteinSystem, named by its content hash.",
+      "properties": {
+        "charge": {
+          "maximum": 100,
+          "minimum": -100,
+          "title": "Charge",
+          "type": "integer"
+        },
+        "movable_atoms": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Movable Atoms"
+        },
+        "multiplicity": {
+          "default": 1,
+          "maximum": 20,
+          "minimum": 1,
+          "title": "Multiplicity",
+          "type": "integer"
+        },
+        "quantum_atoms": {
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 1,
+          "title": "Quantum Atoms",
+          "type": "array"
+        },
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "system_hash": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "System Hash",
+          "type": "string"
+        }
+      },
+      "required": [
+        "system_hash",
+        "quantum_atoms",
+        "charge"
+      ],
+      "title": "QmmmSetup",
+      "type": "object"
+    },
+    "ResidueState": {
+      "additionalProperties": false,
+      "description": "A researcher's choice of state for one residue, for example A:57 HID.",
+      "properties": {
+        "chain": {
+          "title": "Chain",
+          "type": "string"
+        },
+        "residue_number": {
+          "title": "Residue Number",
+          "type": "integer"
+        },
+        "state": {
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "chain",
+        "residue_number",
+        "state"
+      ],
+      "title": "ResidueState",
+      "type": "object"
+    },
     "ResolvedCalculation": {
       "description": "Every setting made explicit, with where its value came from.",
       "properties": {
+        "nmr": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/ResolvedSetting"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Nmr"
+        },
+        "scan": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/ResolvedSetting"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Scan"
+        },
         "settings": {
           "additionalProperties": {
             "$ref": "#/$defs/ResolvedSetting"
@@ -137,6 +485,21 @@
         },
         "task": {
           "$ref": "#/$defs/Task"
+        },
+        "ts": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/ResolvedSetting"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ts"
         },
         "uv_vis": {
           "anyOf": [
@@ -193,19 +556,94 @@
       "title": "ResolvedSetting",
       "type": "object"
     },
+    "ScriptInput": {
+      "additionalProperties": false,
+      "description": "One input file of a script job, recorded by its size and hash.",
+      "properties": {
+        "bytes": {
+          "minimum": 0,
+          "title": "Bytes",
+          "type": "integer"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "bytes",
+        "sha256"
+      ],
+      "title": "ScriptInput",
+      "type": "object"
+    },
+    "ScriptJob": {
+      "additionalProperties": false,
+      "description": "A resolved script job: the script text and hash, its inputs, the device and the time\nlimit. A job record stores it, and the runner runs it.",
+      "properties": {
+        "device": {
+          "enum": [
+            "cpu",
+            "gpu"
+          ],
+          "title": "Device",
+          "type": "string"
+        },
+        "inputs": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ScriptInput"
+          },
+          "title": "Inputs",
+          "type": "array"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "sha256": {
+          "title": "Sha256",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "time_limit_minutes": {
+          "$ref": "#/$defs/ResolvedSetting"
+        }
+      },
+      "required": [
+        "name",
+        "text",
+        "sha256",
+        "device",
+        "time_limit_minutes"
+      ],
+      "title": "ScriptJob",
+      "type": "object"
+    },
     "Task": {
       "enum": [
         "single-point",
         "opt",
         "freq",
-        "opt-freq"
+        "opt-freq",
+        "ts",
+        "scan"
       ],
       "title": "Task",
       "type": "string"
     }
   },
   "additionalProperties": false,
-  "description": "Everything the runner needs for one job: one calculation on one molecule.",
+  "description": "Everything the runner needs for one job: one calculation on one molecule, or one script\nwith its inputs and an optional molecule (the script's files are in the bundle's folders,\nfrom files()).",
   "properties": {
     "actor": {
       "anyOf": [
@@ -220,22 +658,77 @@
       "title": "Actor"
     },
     "calculation": {
-      "$ref": "#/$defs/ResolvedCalculation"
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ResolvedCalculation"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "created_at": {
       "format": "date-time",
       "title": "Created At",
       "type": "string"
     },
+    "environment": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EngineEnvironment"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
     "image": {
-      "$ref": "#/$defs/EngineImage"
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EngineImage"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "job_id": {
       "title": "Job Id",
       "type": "string"
     },
     "molecule": {
-      "$ref": "#/$defs/Molecule"
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Molecule"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "prepare": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PrepareJob"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "qmmm": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/QmmmJob"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "route": {
       "default": "cli",
@@ -252,6 +745,17 @@
       "title": "Schema Version",
       "type": "integer"
     },
+    "script": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ScriptJob"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
     "target": {
       "default": "local",
       "title": "Target",
@@ -262,8 +766,7 @@
     "job_id",
     "created_at",
     "molecule",
-    "calculation",
-    "image"
+    "calculation"
   ],
   "title": "JobBundle",
   "type": "object"

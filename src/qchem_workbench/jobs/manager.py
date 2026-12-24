@@ -11,24 +11,42 @@ events are queued while the lock is held and delivered, in order, once it is rel
 
 import dataclasses
 import logging
+import os
 import shutil
 import threading
 from collections import Counter, deque
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, tzinfo
 from pathlib import Path
 from typing import Literal
 
-from ..core.bundle import BUNDLE_FILE, OUTPUT_DIR, RESULT_FILE, JobBundle
+from ..core.bundle import (
+    BUNDLE_FILE,
+    OUTPUT_DIR,
+    RESULT_FILE,
+    JobBundle,
+    runs_in,
+    write_bundle_files,
+)
 from ..core.calculation import ResolvedCalculation
 from ..core.edit_history import EditHistory
-from ..core.gpu import calculation_wants_gpu
+from ..core.gpu import job_wants_gpu
 from ..core.ids import new_id
 from ..core.molecule import Molecule
+from ..core.prepare import PrepareJob
 from ..core.progress import ProgressRecord, ProgressTrail
-from ..core.result import read_result
+from ..core.qmmm_job import QmmmJob
+from ..core.result import Result
+from ..core.script import ScriptJob
+from ..core.script_result import read_job_result
+from ..core.validation_status import (
+    custom_script_capabilities,
+    preparation_capabilities,
+    qmmm_capabilities,
+    unvalidated_capabilities,
+)
 from ..executors.base import (
     Allocation,
     EditUnsupported,
@@ -44,8 +62,8 @@ from ..executors.base import (
 from ..storage.base import NotFound, StorageFull
 from ..storage.files import replace_text
 from ..storage.folders import FolderStorage, utc_now
-from ..storage.records import JobSetRecord
-from .approval import held_reasons
+from ..storage.records import JobSetRecord, NmrSetInfo, ReactionSetInfo
+from .approval import ScriptRules, held_reasons, script_reasons
 from .model import ACTIVE_STATES, EventRoute, JobSpec, JobState, JobStatus, Route
 from .notices import NoticeKind
 from .scheduler import (
@@ -81,18 +99,32 @@ class InvalidOperation(ValueError):
     """The request does not apply to this job or job set in its current state."""
 
 
+class StateConflict(InvalidOperation):
+    """An InvalidOperation with a reason a client can tell apart without reading the message
+    (the API's ErrorOut.reason), such as script_jobs_off."""
+
+    def __init__(self, message: str, reason: str):
+        super().__init__(message)
+        self.reason = reason
+
+
 @dataclass(frozen=True)
 class NewJob:
     name: str
-    molecule: Molecule
+    molecule: Molecule | None  # None for a QM/MM job and the one job of a script without one
     approval_reasons: tuple[str, ...] = ()  # why this job waits: its molecule's size
     edit: EditHistory | None = None  # the molecule's history in the 3D editor, if any
+    qmmm: QmmmJob | None = None  # a QM/MM job's setup, settings and files
+    prepare: PrepareJob | None = None  # a protein preparation's request and structure file
+    # This job's own calculation, in place of the request's: a reaction set runs its reactants
+    # and products as opt-freq and its transition-state guess as ts.
+    calculation: ResolvedCalculation | None = None
 
 
 @dataclass(frozen=True)
 class SubmissionRequest:
     project_id: str
-    calculation: ResolvedCalculation
+    calculation: ResolvedCalculation | None  # None for a script job
     molecules: tuple[NewJob, ...]
     route: Route
     target: str = "local"
@@ -104,6 +136,15 @@ class SubmissionRequest:
     approval_reasons: tuple[str, ...] = ()  # reasons that apply to every job, such as its target
     submission_reasons: tuple[str, ...] = ()  # reasons of the submission as a whole
     rerun_of: str | None = None
+    # A script job's script, and its input files by name, which the job folder keeps.
+    script: ScriptJob | None = None
+    script_inputs: Mapping[str, bytes] = field(default_factory=dict)
+    # For an NMR set: its candidates and conformers, one member per molecule in order; the
+    # manager fills in each member's job ID (storage/records.py, NmrSetInfo).
+    nmr_set: NmrSetInfo | None = None
+    # For a reaction set: each job's role, one member per molecule in order; the manager fills in
+    # each member's job ID (storage/records.py, ReactionSetInfo).
+    reaction_set: ReactionSetInfo | None = None
 
 
 # Whether a job's state is confirmed: "current"; "checking" while the manager has not yet
@@ -228,8 +269,17 @@ class JobManager:
     def __init__(self, storage: FolderStorage, executors: Mapping[str, Executor],
                  targets: Mapping[str, TargetConfig], *,
                  clock: Callable[[], datetime] = utc_now, tz: tzinfo | None = None,
-                 free_bytes: Callable[[Path], int] = _free_bytes, tick_seconds: float = 5.0):
+                 free_bytes: Callable[[Path], int] = _free_bytes, tick_seconds: float = 5.0,
+                 script_rules: Callable[[], ScriptRules] = ScriptRules,
+                 reference_folder: Callable[[], Path] | None = None):
         self.storage = storage
+        # The folder the "NMR references" project is created in when a job first needs a TMS
+        # reference (jobs/references.py); None: the default projects folder.
+        self.reference_folder = reference_folder
+        # The rules for script jobs now (service/policy.py, script_rules): whether they are
+        # switched off, and which script submissions wait for approval. The manager applies
+        # them to every script submission and every pass, whatever route a job came by.
+        self.script_rules = script_rules
         self.executors = dict(executors)
         self.targets = dict(targets)
         self._clock = clock
@@ -378,6 +428,10 @@ class JobManager:
             elif status.succeeded:
                 kind, title = "job_finished", f"Job finished: {spec.name}"
                 message = f"{spec.name} in project {project} finished."
+            elif status.state == JobState.FINISHED and spec.script is not None:
+                kind, title = "job_failed", f"Script failed: {spec.name}"
+                message = (f"The script {spec.script.name} for {spec.name} in project {project} "
+                           "failed; its result states the reason.")
             elif status.state == JobState.FINISHED:
                 kind, title = "job_failed", f"Calculation failed: {spec.name}"
                 message = (f"The calculation for {spec.name} in project {project} failed; its "
@@ -613,32 +667,93 @@ class JobManager:
                                        f"{', '.join(sorted(self.targets))}")
             if not request.molecules:
                 raise InvalidOperation("a submission needs at least one molecule")
+            preparing = [item.prepare is not None for item in request.molecules]
+            if any(preparing) and (not all(preparing) or request.calculation is not None
+                                   or request.script is not None):
+                raise InvalidOperation("a preparation submission holds only preparation jobs")
+            if not any(preparing) and (request.calculation is None) == (request.script is None):
+                raise InvalidOperation("a submission holds either a calculation or a script")
+            qmmm = [item.qmmm is not None for item in request.molecules]
+            if any(qmmm) and (not all(qmmm) or request.calculation is None):
+                raise InvalidOperation("a QM/MM submission holds only QM/MM jobs, each with "
+                                       "the quantum region's calculation")
+            if any(item.molecule is None and item.qmmm is None and item.prepare is None
+                   for item in request.molecules) \
+                    and (request.script is None or len(request.molecules) > 1):
+                raise InvalidOperation("only a script submission of one job may have no "
+                                       "molecule")
             if request.not_before is not None and request.not_before.utcoffset() is None:
                 raise InvalidOperation("a start time must carry a time zone")
             project = self.storage.project(request.project_id)
             depends_on = self._expand_dependencies(request.project_id, request.after)
+            submission_reasons, skipped = request.submission_reasons, None
+            if request.script is not None:
+                rules = self.script_rules()
+                if rules.off_reason is not None:
+                    raise StateConflict(rules.off_reason, "script_jobs_off")
+                submission_reasons = tuple(dict.fromkeys((*submission_reasons, *script_reasons(
+                    request.route, request.actor, rules.limits,
+                    agent_approval=rules.agent_approval))))
+                if request.actor is not None and not rules.agent_approval:
+                    skipped = "agent_script_approval_off"
             now = self._clock()
-            grouped = request.set_name is not None or len(request.molecules) > 1
+            if request.nmr_set is not None and len(request.nmr_set.members) != len(
+                    request.molecules):
+                raise InvalidOperation("an NMR set names one candidate and conformer per job")
+            if request.reaction_set is not None and len(request.reaction_set.members) != len(
+                    request.molecules):
+                raise InvalidOperation("a reaction set names one role per job")
+            grouped = (request.set_name is not None or len(request.molecules) > 1
+                       or request.nmr_set is not None or request.reaction_set is not None)
             set_id = new_id() if grouped else None
             submission_id = new_id()
             specs = [JobSpec(job_id=new_id(), project_id=request.project_id, set_id=set_id,
                              name=item.name, created_at=now, molecule=item.molecule,
-                             calculation=request.calculation, target=request.target,
+                             calculation=item.calculation or request.calculation,
+                             script=request.script, qmmm=item.qmmm, prepare=item.prepare,
+                             target=request.target,
                              route=request.route, actor=request.actor, depends_on=depends_on,
                              not_before=request.not_before, priority=request.priority,
                              position=now.timestamp() + index / 1000,
                              approval_reasons=request.approval_reasons + item.approval_reasons,
                              submission_id=submission_id,
-                             submission_reasons=request.submission_reasons,
-                             rerun_of=request.rerun_of, edit=item.edit)
+                             submission_reasons=submission_reasons,
+                             rerun_of=request.rerun_of, edit=item.edit,
+                             # Recorded only for a job that starts without any approval.
+                             approval_skipped=(skipped if not (
+                                 submission_reasons or request.approval_reasons
+                                 or item.approval_reasons) else None),
+                             unvalidated=(custom_script_capabilities()
+                                          if request.script is not None
+                                          else qmmm_capabilities(request.calculation, item.qmmm)
+                                          if item.qmmm is not None
+                                          else preparation_capabilities()
+                                          if item.prepare is not None
+                                          else unvalidated_capabilities(
+                                              item.calculation or request.calculation,
+                                              item.molecule.elements,
+                                              (item.molecule.charge,),
+                                              (len(item.molecule.elements),))))
                      for index, item in enumerate(request.molecules)]
             job_set = None
             if set_id is not None:
+                nmr = None
+                if request.nmr_set is not None:
+                    nmr = request.nmr_set.model_copy(update={"members": tuple(
+                        m.model_copy(update={"job_id": s.job_id})
+                        for m, s in zip(request.nmr_set.members, specs, strict=True))})
+                reaction = None
+                if request.reaction_set is not None:
+                    reaction = request.reaction_set.model_copy(update={"members": tuple(
+                        m.model_copy(update={"job_id": s.job_id})
+                        for m, s in zip(request.reaction_set.members, specs, strict=True))})
+                kind = "nmr" if nmr is not None else "reaction" if reaction else "plain"
                 job_set = JobSetRecord(set_id=set_id, project_id=request.project_id,
                                        name=request.set_name or specs[0].name, created_at=now,
                                        route=request.route, actor=request.actor,
-                                       job_ids=tuple(s.job_id for s in specs))
-            statuses = self.storage.create_jobs(specs, job_set)
+                                       job_ids=tuple(s.job_id for s in specs),
+                                       kind=kind, nmr=nmr, reaction=reaction)
+            statuses = self.storage.create_jobs(specs, job_set, request.script_inputs)
             for spec, status in zip(specs, statuses, strict=True):
                 self._emit(spec, status)
             held = [s for s, st in zip(specs, statuses, strict=True) if st.approval == "pending"]
@@ -656,7 +771,35 @@ class JobManager:
                     + others,
                     request.project_id, tuple(s.job_id for s in held), set_id,
                     names=tuple(s.name for s in held)))
-            return [self._view(s, st) for s, st in zip(specs, statuses, strict=True)]
+            views = [self._view(s, st) for s, st in zip(specs, statuses, strict=True)]
+            self._ensure_reference(request)
+            return views
+
+    def _ensure_reference(self, request: SubmissionRequest) -> None:
+        """Submit the TMS reference job an NMR submission needs, unless one at its level is
+        finished or pending. A failure here never refuses the researcher's own jobs; the shifts
+        view says that the reference is missing and offers to submit it again."""
+        if request.calculation is None or request.calculation.nmr is None:
+            return
+        try:
+            self.ensure_reference(request)
+        except Exception as exc:  # noqa: BLE001  (logged; the submission itself stands)
+            log.warning("the TMS reference job for an NMR submission could not be submitted: "
+                        "%s: %s", type(exc).__name__, exc)
+
+    def ensure_reference(self, request: SubmissionRequest, *, force: bool = False) -> str | None:
+        """The job ID of the TMS reference at the level of the request's calculation, submitted
+        when none is finished or pending, or always with force (jobs/references.py)."""
+        from .references import REFERENCE_FOLDER_NAME, ensure_tms_reference
+
+        def folder() -> Path:
+            if self.reference_folder is not None:
+                return self.reference_folder()
+            from ..service.home import default_projects_root
+
+            return default_projects_root() / REFERENCE_FOLDER_NAME
+
+        return ensure_tms_reference(self, request, folder, force=force)
 
     def _expand_dependencies(self, project_id: str, after: Sequence[str]) -> tuple[str, ...]:
         ids: list[str] = []
@@ -946,20 +1089,30 @@ class JobManager:
         if status.approval != "pending":
             raise InvalidOperation(f"job {job_id} is not waiting for approval")
 
-    def approve(self, job_id: str, *, route: Route, actor: str | None = None) -> JobView:
+    def approve(self, job_id: str, *, route: Route, actor: str | None = None,
+                before: Callable[[], None] | None = None) -> JobView:
+        """Approve a job that waits for approval. before, when given, runs under the manager's
+        lock after the job is found waiting and before the approval is recorded, so a change
+        made with the approval (the API's stop_asking_for_agent_scripts) is made only when the
+        job can be approved, and a failure of it approves nothing."""
         with self._locked():
             self._require_pending_approval(job_id, "be approved")
+            if before is not None:
+                before()
             self._record(job_id, "approved", route=route, actor=actor)
             return self.view(job_id)
 
     def approve_submission(self, submission_id: str, *, route: Route,
-                           actor: str | None = None) -> list[JobView]:
+                           actor: str | None = None,
+                           before: Callable[[], None] | None = None) -> list[JobView]:
         """Approve every job of the submission that still waits for approval, in submission
-        order; NotFound when none does."""
+        order; NotFound when none does. before runs as in approve."""
         with self._locked():
             waiting = self._waiting_for_approval(submission_id)
             if not waiting:
                 raise NotFound(f"no job of submission {submission_id} waits for approval")
+            if before is not None:
+                before()
             for view in waiting:
                 self._record(view.spec.job_id, "approved", route=route, actor=actor)
             return [self.view(v.spec.job_id) for v in waiting]
@@ -1291,19 +1444,28 @@ class JobManager:
         output = self.storage.bundle_dir(spec.job_id) / OUTPUT_DIR
         result_path = output / RESULT_FILE
         if status.cancel_requested or state == ExecutionState.CANCELLED:
-            self._settle_cancelled(spec, status, result_path)
+            self._settle_cancelled(spec, status, result_path, state)
             return
-        if result_path.is_file():
+        if os.path.lexists(result_path) and not self._result_trusted(spec, state):
+            message = (f"The script job's runner stopped without finishing (the target reports "
+                       f"{state.value}), so the workbench did not accept the result file in "
+                       f"{output}, which the script could have written.")
+            if failure is not None:
+                message += " " + failure.message
+            self._fail(spec.job_id, failure.reason if failure else "engine_crashed", message)
+            return
+        if os.path.lexists(result_path):
             try:
-                result = read_result(result_path)
+                result = read_job_result(result_path)
                 if result.job_id != spec.job_id:
-                    raise ValueError(f"the result names job {result.job_id}")
+                    raise ValueError("the result names another job")
             except Exception as exc:
                 self._fail(spec.job_id, "result_unreadable",
                            f"The result file {result_path} could not be read "
                            f"({type(exc).__name__}: {exc}).")
                 return
-            vib = result.vibrations
+            # A script result makes no claim about a minimum (core/script_result.py).
+            vib = result.vibrations if isinstance(result, Result) else None
             self._record(spec.job_id, "state", data={
                 "state": "finished", "outcome": result.status, "result_id": result.result_id,
                 "is_minimum": vib.is_minimum if vib else None,
@@ -1326,14 +1488,25 @@ class JobManager:
                        f"The engine stopped without writing a result; see "
                        f"{output / 'container.log'}.")
 
-    def _settle_cancelled(self, spec: JobSpec, status: JobStatus, result_path: Path) -> None:
+    @staticmethod
+    def _result_trusted(spec: JobSpec, state: ExecutionState) -> bool:
+        """Whether a result file may be read for a job the target reports in `state`. A
+        script job's own code runs beside its runner and can write output/result.json and
+        then kill the runner, so its result counts only when the target saw the runner exit 0
+        or 2 (COMPLETED), or cannot say how it ended (GONE). A preset job runs only the
+        workbench's code, and its result is read whatever the target reports."""
+        return spec.script is None or state in (ExecutionState.COMPLETED, ExecutionState.GONE)
+
+    def _settle_cancelled(self, spec: JobSpec, status: JobStatus, result_path: Path,
+                          state: ExecutionState) -> None:
         """A job whose cancel was asked for settles from its result when the runner finished
         before the cancel was asked for (the cancel could not reach the target in time), and
         as cancelled otherwise."""
         asked = status.cancel_requested_at
-        if asked is not None and result_path.is_file():
+        if (asked is not None and self._result_trusted(spec, state)
+                and os.path.lexists(result_path)):
             try:
-                result = read_result(result_path)
+                result = read_job_result(result_path)
             except Exception:
                 result = None
             if (result is not None and result.job_id == spec.job_id
@@ -1434,7 +1607,7 @@ class JobManager:
             orphans = [alloc for target, _, alloc in self._orphans.values() if target == name]
             # A job started with gpu_device "all" (the executor's default) holds every GPU, and
             # so does a GPU job whose device is not known (adopted from an unlabelled container).
-            used = [("all" if st.gpu_device is None and calculation_wants_gpu(s.calculation)
+            used = [("all" if st.gpu_device is None and job_wants_gpu(s.calculation, s.script)
                      else st.gpu_device) for s, st in active]
             used += [a.gpu_device for a in orphans]
             # A device takes config.jobs_per_gpu jobs (docs/decisions.md, "Several jobs on one
@@ -1468,6 +1641,16 @@ class JobManager:
                    f"Job {name}, which this job depends on, {what}, so this job did not start.",
                    dependency_id=dep_id)
 
+    def _scripts_off(self) -> str | None:
+        """Why script jobs may not start now, or None while they are switched on. A job that
+        has started keeps running. Rules that cannot be read hold script jobs, with the
+        reason."""
+        try:
+            return self.script_rules().off_reason
+        except Exception as exc:  # noqa: BLE001 - any failure holds scripts rather than start them
+            log.exception("the rules for script jobs could not be read")
+            return f"Script jobs wait because the workbench could not read their rules ({exc})."
+
     def _start_eligible(self) -> None:
         now = self._clock()
         with self._locked():
@@ -1481,8 +1664,10 @@ class JobManager:
         # A job that waits for approval, for a later start time (unless its target holds
         # delayed starts itself) or for an interactive login cannot start on this pass, so it
         # does not cause a probe.
+        scripts_off = self._scripts_off()
         wanted = sorted({s.target for s, st in queued
-                         if st.approval != "pending" and target_holds[s.job_id] is None and (
+                         if st.approval != "pending" and target_holds[s.job_id] is None
+                         and (s.script is None or scripts_off is None) and (
                              st.not_before is None or st.not_before <= now
                              or getattr(self.executors.get(s.target), "owns_delayed_start",
                                         False))})
@@ -1510,10 +1695,11 @@ class JobManager:
                                     position=st.position, created_at=s.created_at,
                                     not_before=st.not_before, depends_on=s.depends_on,
                                     approval=st.approval,
-                                    wants_gpu=calculation_wants_gpu(s.calculation),
+                                    wants_gpu=job_wants_gpu(s.calculation, s.script),
                                     disk_ok=disk_ok[(s.project_id, s.target)],
                                     target_hold=(target_holds[s.job_id] if s.job_id in
-                                                 target_holds else self._start_hold(s)))
+                                                 target_holds else self._start_hold(s)),
+                                    script_off=scripts_off if s.script is not None else None)
                           for s, st in queued]
             result = plan(now, candidates, self._target_views(rows, probes),
                           dependencies, tz=self._tz)
@@ -1615,7 +1801,8 @@ class JobManager:
             found = (executor.find_submission(spec.job_id)
                      if self.storage.status(spec.job_id).submit_started else None)
             allocation = Allocation(cpus=self._cpus(spec.target, executor),
-                                    gpu_device=start.gpu_device)
+                                    gpu_device=start.gpu_device,
+                                    gpu_memory=self.targets[spec.target].gpu_memory_request())
         except NeedsInteractiveLogin as exc:
             self._hold_login(spec, str(exc))
             return
@@ -1631,11 +1818,28 @@ class JobManager:
                 self._record(spec.job_id, "state", data=_adopted(found, start.begin_at))
                 return
             bundle = JobBundle(job_id=spec.job_id, created_at=self._clock(),
-                               molecule=spec.molecule, calculation=spec.calculation, image=image,
-                               target=spec.target, route=spec.route, actor=spec.actor)
+                               molecule=spec.molecule, calculation=spec.calculation,
+                               script=spec.script, qmmm=spec.qmmm, prepare=spec.prepare,
+                               **runs_in(image),
+                               target=spec.target,
+                               route=spec.route, actor=spec.actor)
+            try:
+                # A script job's script, inputs and structure files, each input checked
+                # against the SHA-256 its job record holds.
+                files = bundle.files(self.storage.script_inputs(spec.job_id))
+            except ValueError as exc:
+                self._fail(spec.job_id, "submission_failed",
+                           f"The job could not be started: {exc}")
+                return
             bundle_dir.mkdir(parents=True, exist_ok=True)
-            # The bundle is rewritten on each attempt so that it names the image that runs.
+            # The bundle is rewritten on each attempt so that it names the image or the
+            # environment that runs it.
             replace_text(bundle_dir / BUNDLE_FILE, bundle.model_dump_json(indent=2))
+            if files:
+                write_bundle_files(bundle_dir, files)
+                # The container mounts the bundle read-only and only output/ writable, so the
+                # folder is made here.
+                (bundle_dir / OUTPUT_DIR).mkdir(exist_ok=True)
             # A start that the target refused for a while records its late start only once.
             late = self._late_reason(status) if status.late_start is None else None
             if late is not None:

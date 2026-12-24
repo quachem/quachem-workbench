@@ -1,23 +1,16 @@
 # The Slurm test cluster's node image (test infrastructure only; docs/decisions.md, "The
 # containerised Slurm test cluster"). Ubuntu 24.04, pinned by its index digest, with Ubuntu's
 # own Slurm 23.11, munge, MariaDB, OpenSSH and squashfs-tools packages at the versions in
-# apt-packages.txt, read from the Ubuntu snapshot service so a rebuild installs the same versions.
+# apt-packages.txt. install-debs.sh installs the exact .deb files of apt-debs-amd64.txt (written
+# by scripts/apt-debs.sh from snapshot UBUNTU_SNAPSHOT of the Ubuntu snapshot service), checked
+# by SHA-256, so a rebuild installs the same files and reads no package index.
 FROM ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b
 
 ARG UBUNTU_SNAPSHOT=20261125T000000Z
 ENV DEBIAN_FRONTEND=noninteractive
-COPY apt-packages.txt /tmp/apt-packages.txt
-# snapshot.ubuntu.com redirects to HTTPS, so ca-certificates comes first from the base image's
-# own archive, then every package (ca-certificates again) comes from the snapshot at its pin.
-# Acquire::Retries retries a download that fails, as the snapshot service sometimes answers 503.
-RUN printf 'Acquire::Retries "5";\n' > /etc/apt/apt.conf.d/80-retries \
- && apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates \
- && rm -f /etc/apt/sources.list.d/* /etc/apt/sources.list \
- && printf 'Types: deb\nURIs: http://snapshot.ubuntu.com/ubuntu/%s\nSuites: noble noble-updates noble-security\nComponents: main universe\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n' "${UBUNTU_SNAPSHOT}" > /etc/apt/sources.list.d/ubuntu.sources \
- && apt-get update \
- && grep -v '^#' /tmp/apt-packages.txt | xargs apt-get install -y --no-install-recommends --allow-downgrades \
- && rm -rf /var/lib/apt/lists/*
+RUN --mount=type=bind,source=install-debs.sh,target=/tmp/os/install-debs.sh \
+    --mount=type=bind,source=apt-debs-amd64.txt,target=/tmp/os/apt-debs-amd64.txt \
+    sh /tmp/os/install-debs.sh /tmp/os/apt-debs-amd64.txt "${UBUNTU_SNAPSHOT}"
 
 # One munge key in the image, so every node shares it. It protects nothing outside the test
 # network. The test user has no password ("*"), so only its key logs in; useradd leaves the

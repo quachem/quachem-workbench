@@ -30,6 +30,10 @@ export type IrAnnotations = Schemas["IrAnnotations"];
 export type IrAnnotationsIn = Schemas["IrAnnotationsIn"];
 export type UvVisAnnotations = Schemas["UvVisAnnotations"];
 export type UvVisAnnotationsIn = Schemas["UvVisAnnotationsIn"];
+export type BarrierTable = Schemas["BarrierTable"];
+export type ReactionAnnotationsOut = Schemas["ReactionAnnotationsOut"];
+export type ReactionAnnotationsIn = Schemas["ReactionAnnotationsIn"];
+export type TsFromScanIn = Schemas["TsFromScanIn"];
 export type JobPage = Schemas["JobPage"];
 export type SetPage = Schemas["SetPage"];
 export type JobEntry = Schemas["JobEntry"];
@@ -51,11 +55,14 @@ export type TargetPatch = Schemas["TargetPatch"];
 export type Settings = Schemas["Settings"];
 export type SettingsPatch = Schemas["SettingsPatch"];
 export type ApprovalLimits = Schemas["ApprovalLimits"];
+export type ApproveIn = Schemas["ApproveIn"];
+export type ScriptSwitchesOut = Schemas["ScriptSwitchesOut"];
 export type NotificationSettings = Schemas["NotificationSettings"];
 export type ServiceOut = Schemas["ServiceOut"];
 export type HealthOut = Schemas["HealthOut"];
 export type RebuildOut = Schemas["RebuildOut"];
 export type NameLookupOut = Schemas["NameLookupOut"];
+export type FetchedFileOut = Schemas["FetchedFileOut"];
 export type NameMatch = Schemas["NameMatch"];
 export type StartModeOut = Schemas["StartModeOut"];
 export type StartMode = StartModeOut["mode"];
@@ -63,6 +70,19 @@ export type ArchiveLinkOut = Schemas["ArchiveLinkOut"];
 export type PaperLinkOut = Schemas["PaperLinkOut"];
 export type MethodOut = Schemas["MethodOut"];
 export type MethodsOut = Schemas["MethodsOut"];
+export type NmrShiftsMatchOut = Schemas["NmrShiftsMatchOut"];
+export type NmrGroup = Schemas["GroupShift"];
+export type NmrAtomShift = Schemas["AtomShift"];
+export type NmrMatchOut = Schemas["MatchOut"];
+export type NmrAnnotationsOut = Schemas["NmrAnnotationsOut"];
+export type NmrAnnotationsIn = Schemas["NmrAnnotationsIn"];
+export type NmrReferenceOut = Schemas["NmrReferenceOut"];
+export type NmrSetAverage = Schemas["NmrSetAverage"];
+export type NmrCandidateAverage = Schemas["CandidateAverage"];
+export type NmrSetAnnotationsOut = Schemas["NmrSetAnnotationsOut"];
+export type NmrSetAnnotationsIn = Schemas["NmrSetAnnotationsIn"];
+export type NmrSetIn = Schemas["NmrSetIn"];
+export type NmrSetSubmissionOut = Schemas["NmrSetSubmissionOut"];
 export type PrepareIn = Schemas["PrepareIn"];
 export type CheckOut = Schemas["CheckOut"];
 export type BasisListOut = Schemas["BasisListOut"];
@@ -84,8 +104,39 @@ export type AutomationKeyIn = Schemas["AutomationKeyIn"];
 export type AutomationSetupOut = Schemas["AutomationSetupOut"];
 export type ImageBuildIn = Schemas["ImageBuildIn"];
 export type ImageStateOut = Schemas["ImageStateOut"];
+export type EnvironmentOut = Schemas["EnvironmentOut"];
+export type EnvironmentSetupOut = Schemas["EnvironmentSetupOut"];
+export type JobScriptOut = Schemas["JobScriptOut"];
+export type EngineEnvironment = Schemas["EngineEnvironment"];
 export type RemoteConfig = Schemas["RemoteConfig"];
 export type SlurmConfig = Schemas["SlurmConfig"];
+export type UnvalidatedCapability = Schemas["UnvalidatedCapability"];
+export type UnvalidatedCheckIn = Schemas["UnvalidatedCheckIn"];
+export type UnvalidatedCheckOut = Schemas["UnvalidatedCheckOut"];
+export type ScriptSummaryOut = Schemas["ScriptSummaryOut"];
+export type ScriptOut = Schemas["ScriptOut"];
+export type ScriptInput = Schemas["ScriptInput"];
+export type ScriptFilesOut = Schemas["ScriptFilesOut"];
+export type OutputFileOut = Schemas["OutputFileOut"];
+export type ScriptTemplateOut = Schemas["ScriptTemplateOut"];
+export type ScriptResultOut = Schemas["ScriptResultOut"];
+export type ScriptResult = Schemas["ScriptResult"];
+export type ScriptProvenance = Schemas["ScriptProvenance"];
+export type ScriptFailure = Schemas["ScriptFailure"];
+export type Reported = Schemas["Reported"];
+export type ReportedEnergy = Schemas["ReportedEnergy"];
+export type ReportedStructure = Schemas["ReportedStructure"];
+export type ReportedValue = Schemas["ReportedValue"];
+export type QmmmResultOut = Schemas["QmmmResultOut"];
+export type QmmmResult = Schemas["QmmmResult"];
+export type QmmmEnergies = Schemas["QmmmEnergies"];
+export type PreparationResultOut = Schemas["PreparationResultOut"];
+export type PreparationResult = Schemas["PreparationResult"];
+export type ProteinSystem = Schemas["ProteinSystem"];
+export type QmmmSetup = Schemas["QmmmSetup"];
+export type QmmmCheckIn = Schemas["QmmmCheckIn"];
+export type QmmmCheckOut = Schemas["QmmmCheckOut"];
+export type QmmmComparison = Schemas["QmmmComparison"];
 
 /** The schemas the interface relies on; contract.test.ts checks that the document has each. */
 export const REQUIRED_SCHEMAS = [
@@ -93,7 +144,15 @@ export const REQUIRED_SCHEMAS = [
   "SubmissionOut", "SetOut", "ResultOut", "ScaleFactorsOut", "ScaleFactorOut", "IrAnnotations", "IrAnnotationsIn", "UvVisAnnotations", "UvVisAnnotationsIn", "ResultSummary", "Result", "Molecule", "Provenance",
   "ResolvedSetting", "MoveIn", "TargetOut", "TargetConfig", "TargetPatch", "Settings",
   "SettingsPatch", "ApprovalLimits", "NotificationSettings", "ServiceOut", "HealthOut",
-  "RebuildOut", "JobPage", "SetPage", "ErrorOut", "MethodsOut", "BasisListOut", "BasisCheckIn", "BasisCheckOut", "DefaultOut", "PrepareIn", "PreparedOut", "EditorSessionIn", "EditorStateOut", "StructureRecord", "CheckOut", "DepictIn", "DepictOut", "FragmentOut", "NameLookupOut", "NameMatch", "StartModeOut", "ArchiveLinkOut", "PaperLinkOut",
+  "RebuildOut", "JobPage", "SetPage", "ErrorOut", "MethodsOut", "BasisListOut", "BasisCheckIn", "BasisCheckOut", "DefaultOut", "PrepareIn", "PreparedOut", "EditorSessionIn", "EditorStateOut", "StructureRecord", "CheckOut", "DepictIn", "DepictOut", "FragmentOut", "NameLookupOut", "NameMatch", "FetchedFileOut", "StartModeOut", "ArchiveLinkOut", "PaperLinkOut",
   "ConnectionOut", "AuthPromptOut", "AuthAnswerIn", "AutomationKeyIn", "AutomationSetupOut", "ImageBuildIn",
-  "ImageStateOut", "RemoteConfig", "SlurmConfig", "TargetMessage", "ProjectMessage",
+  "ImageStateOut", "RemoteConfig", "SlurmConfig", "TargetMessage", "ProjectMessage", "UnvalidatedCapability",
+  "UnvalidatedCheckIn", "UnvalidatedCheckOut", "ScriptSummaryOut", "ScriptOut", "ScriptInput", "ScriptFilesOut",
+  "OutputFileOut", "ScriptTemplateOut", "ScriptResultOut", "ScriptResult", "ScriptProvenance", "ScriptFailure", "Reported",
+  "ReportedEnergy", "ReportedStructure", "ReportedValue", "EnvironmentOut", "EnvironmentSetupOut", "JobScriptOut",
+  "EngineEnvironment", "QmmmResultOut", "QmmmResult", "QmmmEnergies", "PreparationResultOut", "PreparationResult",
+  "ProteinSystem", "QmmmSetup", "QmmmCheckIn", "QmmmCheckOut", "QmmmComparison",
+  "EngineEnvironment", "NmrShiftsMatchOut", "GroupShift", "AtomShift", "MatchOut", "NmrAnnotationsOut", "NmrAnnotationsIn",
+  "NmrReferenceOut", "NmrSetAverage", "CandidateAverage", "NmrSetAnnotationsOut", "NmrSetAnnotationsIn", "NmrSetIn",
+  "NmrSetSubmissionOut",
 ] as const;

@@ -93,7 +93,6 @@ def test_an_empty_structure_is_allowed_while_drawing_and_reported_for_version_1(
 def test_every_version_1_problem_is_reported_with_the_python_message():
     s = Structure(elements=("Fe", "H"), coordinates=((0, 0, 0), (1.5, 0, 0)), multiplicity=3)
     assert s.v1_issues() == [
-        "Fe: transition metals and lanthanides are outside version 1",
         "open-shell molecules (multiplicity other than 1) are outside version 1",
         "an odd number of electrons (27) cannot be closed-shell; check the charge",
     ]
@@ -190,8 +189,8 @@ def test_a_file_that_is_not_a_molfile_is_refused():
 
 
 def test_a_file_with_another_suffix_is_refused():
-    with pytest.raises(FileError, match="the editor opens .xyz, .json, .sdf and .mol files"):
-        read_structures("water.pdb", "")
+    with pytest.raises(FileError, match="the editor opens .xyz, .json, .sdf, .mol, .pdb"):
+        read_structures("water.mol2", "")
 
 
 def test_every_element_is_drawn_at_3_to_1_or_more_against_the_viewer_background():

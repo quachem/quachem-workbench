@@ -19,6 +19,7 @@ import secrets
 import threading
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import NamedTuple
 
@@ -45,6 +46,16 @@ class TooManyCodes(Exception):
 class BrowserSession(NamedTuple):
     session: str  # the cookie value
     key: str  # the value of the session-key header
+
+
+@dataclass(frozen=True)
+class SessionGrant:
+    """What the service knows about a live browser session: the actor label of the request
+    whose sign-in code made it (None for a request without one). The service refuses to make a
+    code for a labelled request, so the label is a second check: a session that carries one
+    never turns off the approval of agent scripts."""
+
+    issued_by_actor: str | None
 
 
 # --- Creating and checking private files --------------------------------------------------------
@@ -81,8 +92,9 @@ class Credentials:
     def __init__(self, token_path: Path, *, clock: Callable[[], float] = time.monotonic):
         self.token = load_or_create_token(token_path)
         self._clock = clock
-        self._codes: dict[str, float] = {}
-        self._sessions: dict[str, tuple[float, str]] = {}  # session -> (expiry, key)
+        self._codes: dict[str, tuple[float, str | None]] = {}  # code -> (expiry, actor)
+        # session -> (expiry, key, actor label of the request that made its code)
+        self._sessions: dict[str, tuple[float, str, str | None]] = {}
         self._lock = threading.Lock()
 
     def check_token(self, presented: str) -> bool:
@@ -90,39 +102,53 @@ class Credentials:
 
     def _purge(self) -> None:
         now = self._clock()
-        self._codes = {c: e for c, e in self._codes.items() if now <= e}
+        self._codes = {c: v for c, v in self._codes.items() if now <= v[0]}
         self._sessions = {s: v for s, v in self._sessions.items() if now <= v[0]}
 
-    def issue_code(self) -> str:
+    def issue_code(self, issued_by_actor: str | None = None) -> str:
+        """A one-time sign-in code. issued_by_actor is the actor label of the request that
+        asked for it, which the session it makes keeps (SessionGrant)."""
         with self._lock:
             self._purge()
             if len(self._codes) >= MAX_OUTSTANDING_CODES:
                 raise TooManyCodes(f"{MAX_OUTSTANDING_CODES} one-time codes are outstanding; "
                                    "each lasts 60 seconds")
             code = secrets.token_urlsafe(24)
-            self._codes[code] = self._clock() + CODE_SECONDS
+            self._codes[code] = (self._clock() + CODE_SECONDS, issued_by_actor)
             return code
+
+    def outstanding_codes(self) -> int:
+        with self._lock:
+            self._purge()
+            return len(self._codes)
 
     def redeem_code(self, code: str) -> BrowserSession | None:
         with self._lock:
             self._purge()
-            if self._codes.pop(code, None) is None:
+            issued = self._codes.pop(code, None)
+            if issued is None:
                 return None
             browser = BrowserSession(secrets.token_urlsafe(32), secrets.token_urlsafe(32))
-            self._sessions[browser.session] = (self._clock() + SESSION_SECONDS, browser.key)
+            self._sessions[browser.session] = (self._clock() + SESSION_SECONDS, browser.key,
+                                               issued[1])
             return browser
 
     def check_session(self, session: str, key: str) -> bool:
-        """True when the cookie and the session-key header both belong to one live session. Every
-        stored session is compared, in constant time, so the time taken does not show which part
-        matched."""
+        """True when the cookie and the session-key header both belong to one live session."""
+        return self.check_session_grant(session, key) is not None
+
+    def check_session_grant(self, session: str, key: str) -> SessionGrant | None:
+        """The live session that the cookie and the session-key header both belong to, or None.
+        Every stored session is compared, in constant time, so the time taken does not show
+        which part matched."""
         with self._lock:
             self._purge()
-            matched = False
-            for stored, (_, stored_key) in self._sessions.items():
+            matched: SessionGrant | None = None
+            for stored, (_, stored_key, actor) in self._sessions.items():
                 same_session = hmac.compare_digest(session.encode(), stored.encode())
                 same_key = hmac.compare_digest(key.encode(), stored_key.encode())
-                matched = matched or (same_session and same_key)
+                if same_session and same_key:
+                    matched = SessionGrant(issued_by_actor=actor)
             return matched
 
     def revoke_session(self, session: str) -> bool:

@@ -18,6 +18,11 @@ const TargetsScreen = lazy(() => import("../screens/TargetsScreen").then((m) => 
 const ApprovalsScreen = lazy(() => import("../screens/ApprovalsScreen").then((m) => ({ default: m.ApprovalsScreen })));
 const SettingsScreen = lazy(() => import("../screens/SettingsScreen").then((m) => ({ default: m.SettingsScreen })));
 
+// The component gallery (#/design), for checking the design by eye; development builds only, so
+// the shipped bundle leaves it out.
+const DesignGallery = import.meta.env.PROD ? null
+  : lazy(() => import("../design/DesignGallery").then((m) => ({ default: m.DesignGallery })));
+
 function Loading({ children }: { children: React.ReactNode }) {
   return <Suspense fallback={<p role="status" className="p-4 text-muted-foreground">Loading...</p>}>{children}</Suspense>;
 }
@@ -45,7 +50,11 @@ const approvals = createRoute({ getParentRoute: () => root, path: "/approvals", 
 
 const settings = createRoute({ getParentRoute: () => root, path: "/settings", component: function SettingsRoute() { return <Loading><SettingsScreen /></Loading>; } });
 
-const tree = root.addChildren([index, jobs, job, projects, project, submit, set, targets, approvals, settings]);
+const design = createRoute({ getParentRoute: () => root, path: "/design",
+  component: function DesignRoute() { return DesignGallery ? <Loading><DesignGallery /></Loading> : null; } });
+
+const tree = root.addChildren([index, jobs, job, projects, project, submit, set, targets, approvals, settings,
+  ...(import.meta.env.PROD ? [] : [design])]);
 
 export function makeRouter() {
   return createRouter({ routeTree: tree, history: createHashHistory() });

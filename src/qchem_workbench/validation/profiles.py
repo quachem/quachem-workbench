@@ -12,6 +12,9 @@ every molecule and the choices the workbench offers: each UV-Vis method in def2-
 default basis (validation/uvvis.py B_METHODS and B_BASES). The optional profile
 ``uv-vis-b-all-bases`` runs only UV-Vis tier B, every method in def2-TZVP and def2-TZVPD, the
 wider plan of the UV-Vis design; run it with ``--tiers uv-vis``. Workbench choices, provisional.
+
+``QUEUED_LARGE`` defines tier B on larger molecules (validation/large.py): the GMTKN55 subsets
+PCONF21 and MCONF, L7 and S30L. No profile runs it yet; it is sized for a data-centre GPU.
 """
 
 from dataclasses import dataclass
@@ -59,7 +62,20 @@ class Profile:
     # A pilot run (validation run --uv-vis-b-only) times tier B on a few molecules; its results
     # and report say so, so they are never read as the full tier B result.
     pilot: bool = False
+    # NMR tier A0 (validation/nmr.py): None for every molecule in data/nmr_a0.toml.
+    nmr_a0_molecules: tuple[str, ...] | None = None
+    nmr_a0_methods: tuple[str, ...] = ("b3lyp", "pbe0")
+    # NMR tier C (validation/delta50.py): DELTA50 compound ids, None for every compound, () for
+    # none; and the (NMR method, basis) levels at r2SCAN-3c structures, the first the default.
+    nmr_c_compounds: tuple[str, ...] | None = ()
+    nmr_c_levels: tuple[tuple[str, str], ...] = (("b3lyp", "pcsseg-2"),)
 
+
+# NMR tier C levels: the default (B3LYP/pcSseg-2) first, then B3LYP/pcSseg-1, PBE0/pcSseg-2
+# and CAM-B3LYP/pcSseg-2, all at r2SCAN-3c structures (NMR plan, Task 25). Workbench choice,
+# provisional.
+NMR_C_LEVELS = (("b3lyp", "pcsseg-2"), ("b3lyp", "pcsseg-1"), ("pbe0", "pcsseg-2"),
+                ("cam-b3lyp", "pcsseg-2"))
 
 _R2SCAN_A1 = dict(published_page="r2SCAN-3c", published_column="r2SCAN-3c")
 _PBE0_A1 = dict(published_page="PBE0", published_column="D3(BJ)")
@@ -79,6 +95,9 @@ PROFILES: dict[str, Profile] = {
         uv_vis_b=("formaldehyde",),
         uv_vis_b_methods=("cam-b3lyp",),
         uv_vis_b_bases=("def2-tzvp",),
+        nmr_a0_molecules=("methane",),
+        nmr_a0_methods=("b3lyp",),
+        nmr_c_compounds=("acetonitrile", "acetone", "benzene"),
     ),
     "workstation": Profile(
         name="workstation",
@@ -101,6 +120,8 @@ PROFILES: dict[str, Profile] = {
         uv_vis_a1_cases=None,
         uv_vis_b=None,
         uv_vis_c=None,
+        nmr_c_compounds=None,
+        nmr_c_levels=NMR_C_LEVELS,
     ),
     "full": Profile(
         name="full",
@@ -136,5 +157,21 @@ PROFILES: dict[str, Profile] = {
         c_methods=(),
         uv_vis_b=None,
         uv_vis_b_bases=B_ALL_BASES,
+        nmr_a0_molecules=(),
+        nmr_a0_methods=(),
+        nmr_c_compounds=None,
+        nmr_c_levels=NMR_C_LEVELS,
     ),
 }
+
+
+# Tier B on larger molecules, defined and queued. The suite can fetch and read these sets
+# (validation/large.py), and the validation-status registry lists them for "size:large"; no
+# profile runs them until a data-centre GPU run is approved. Workbench choices, provisional.
+LARGE_GMTKN_SUBSETS = ("PCONF21", "MCONF")
+LARGE_SETS = ("L7", "S30L")
+LARGE_METHODS = ("r2scan-3c", "wb97x-3c")
+QUEUED_LARGE: tuple[GmtknPlan, ...] = (
+    GmtknPlan("r2scan-3c", None, LARGE_GMTKN_SUBSETS, **_R2SCAN_A1),
+    GmtknPlan("wb97x-3c", None, LARGE_GMTKN_SUBSETS),
+)

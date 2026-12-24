@@ -5,8 +5,9 @@
 // service's answer carries the new state.
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { EditorApiError, structureRecord, type EditorClient } from "../api/client";
-import type { ActionOut, CommandOut, EditorSessionIn, EditorStateOut, FeedbackOut, InputOut, PreviewOut, Source, StructureOut, VocabularyOut } from "../api/types";
-import { drawingFrom, MoleculeViewer, type DisplayStyle, type Drawing, type Pick, type Vec3 } from "../view/viewer";
+import type { ActionOut, CommandOut, EditorSessionIn, EditorStateOut, FeedbackOut, InputOut, PreviewOut, Source, StructureOut, VocabularyOut, WriteFormat } from "../api/types";
+import { drawingFrom, hidesWaters, MoleculeViewer, type DisplayStyle, type Drawing, type Pick, type Representation, type Vec3 } from "../view/viewer";
+import { StructurePanel } from "./StructurePanel";
 import { DrawKeys } from "./drawkeys";
 import { viewerCursor, type CursorInput } from "./cursor";
 import { chordOf, Keymap } from "./keymap";
@@ -28,7 +29,16 @@ export interface MoleculeEditorProps {
 
 type Tool = "select" | "draw";
 /** What show and hide turn on and off. */
-type Shown = "labels" | "hydrogens" | "scene";
+type Shown = "labels" | "hydrogens" | "scene" | "cell";
+
+/** The note the editor shows while the active structure holds a metal (design decision 5). */
+export const METAL_NOTE = "Metals are unvalidated. Please check your work.";
+
+/** The formats Save as offers, with their labels; qmmm needs a QM/MM protein system. */
+export const SAVE_FORMATS: readonly [WriteFormat, string][] = [
+  ["xyz", "XYZ"], ["json", "Structure record (.json)"], ["sdf", "SDF"], ["pdb", "PDB"], ["mmcif", "mmCIF"],
+  ["cif", "CIF (crystal, P 1)"], ["poscar", "POSCAR"], ["extxyz", "Extended XYZ"], ["qmmm", "QM/MM setup"],
+];
 
 interface Prompting {
   readonly prompt: string;
@@ -36,6 +46,10 @@ interface Prompting {
   readonly command: string | null;
   readonly preview: PreviewOut | null;
 }
+
+/** Commands whose result is a different structure or a different extent, which the view frames
+ * whole afterwards: cell building and conversion. Ordinary edits keep the camera where it is. */
+export const REFRAMING_COMMANDS = new Set(["supercell", "slab", "primitive", "conventional", "cell"]);
 
 const IDLE: Prompting = { prompt: "Command", expects: null, command: null, preview: null };
 const DRAG_THRESHOLD_PX = 4;
@@ -95,6 +109,13 @@ export function MoleculeEditor({ client, open, keymapOverrides, onChange }: Mole
   // The colours set by the color command for each structure of the scene, by its position; they
   // are by atom index, so deleting atoms shifts them (a documented limit).
   const colours = useRef(new Map<number, Map<number, string>>());
+  // The representations set by show and hide for each structure, by position, as for colours.
+  const representations = useRef(new Map<number, Map<number, number>>());
+  // The structures whose metal note the researcher dismissed, by entry ID.
+  const [metalDismissed, setMetalDismissed] = useState<ReadonlySet<string>>(new Set());
+  const notesShown = useRef<string | null>(null);
+  // Set when a command changed what the view should frame; the next drawing fits the camera.
+  const reframe = useRef(false);
   const shownActive = useRef<number | null>(null);
   const followedUp = useRef<string | null>(null);
   const latest = useRef<EditorStateOut | null>(null);
@@ -119,6 +140,11 @@ export function MoleculeEditor({ client, open, keymapOverrides, onChange }: Mole
     latest.current = next;
     setState(next);
     onChangeRef.current?.(next);
+    // What the file reader left out or changed, once for each session.
+    if (next.notes && next.notes.length > 0 && notesShown.current !== next.session_id) {
+      notesShown.current = next.session_id;
+      setOutput((previous) => [...previous, ...next.notes!.map((text) => ({ kind: "message" as const, text }))].slice(-200));
+    }
   }, []);
 
   const failed = useCallback((error: unknown) => {
@@ -206,11 +232,22 @@ export function MoleculeEditor({ client, open, keymapOverrides, onChange }: Mole
       // Each structure of the scene keeps its own colours; a scene that lost structures forgets
       // them, because the positions have shifted.
       if (state.structures.length < colours.current.size) colours.current.clear();
+      if (state.structures.length < representations.current.size) representations.current.clear();
       let own = colours.current.get(state.active);
       if (!own) colours.current.set(state.active, (own = new Map()));
       viewerRef.current.display.colours = own;
+      let reps = representations.current.get(state.active);
+      if (!reps) representations.current.set(state.active, (reps = new Map()));
+      viewerRef.current.display.representations = reps;
       shownActive.current = state.active;
-      viewerRef.current.show({ structures: state.structures, active: state.active, selection: state.selection }, { focus: focused, preview });
+      const active = state.structures[state.active];
+      // A new session or another structure of the scene is a different structure: the view frames it.
+      const key = `${state.session_id}:${active?.entry_id ?? state.active}`;
+      viewerRef.current.show({ structures: state.structures, active: state.active, selection: state.selection, key }, { focus: focused, preview });
+      if (reframe.current) {
+        reframe.current = false;
+        viewerRef.current.fit();
+      }
     }
   }, [state, focused, preview, drawing, displayTick]);
 
@@ -258,10 +295,22 @@ export function MoleculeEditor({ client, open, keymapOverrides, onChange }: Mole
         setDisplayTick((n) => n + 1);
         break;
       case "colour":
-        for (const atom of args.atoms as number[]) {
-          if (args.colour === null) viewer?.display.colours.delete(atom);
-          else viewer?.display.colours.set(atom, args.colour as string);
+        if (args.scheme) viewer?.colourScheme(args.atoms as number[], args.scheme as "chain" | "ss" | "bfactor");
+        else {
+          for (const atom of args.atoms as number[]) {
+            if (args.colour === null) viewer?.display.colours.delete(atom);
+            else viewer?.display.colours.set(atom, args.colour as string);
+          }
         }
+        setDisplayTick((n) => n + 1);
+        break;
+      case "represent":
+        viewer?.represent(args.representation as Representation, args.atoms as number[] | null, args.shown as boolean);
+        setDisplayTick((n) => n + 1);
+        break;
+      case "images":
+        if (viewer) viewer.display.images = args.counts as [number, number, number];
+        reframe.current = true;
         setDisplayTick((n) => n + 1);
         break;
       case "shown":
@@ -271,7 +320,13 @@ export function MoleculeEditor({ client, open, keymapOverrides, onChange }: Mole
     }
   };
 
+  /** Marks a successful reframing command, before its state is drawn. */
+  const noteReframe = (ok: boolean, line: string | null | undefined) => {
+    if (ok && line && line.trim() !== "cell" && REFRAMING_COMMANDS.has(line.trim().split(/[\s,]+/)[0] ?? "")) reframe.current = true;
+  };
+
   const finished = (out: CommandOut) => {
+    noteReframe(out.ok && out.kind === "edit", out.line);
     accept(out.state);
     const feedback: FeedbackOut[] = [{ kind: "echo", text: out.line }];
     if (!out.ok) feedback.push({ kind: "error", text: out.error ?? "" });
@@ -281,6 +336,9 @@ export function MoleculeEditor({ client, open, keymapOverrides, onChange }: Mole
   };
 
   const answered = (out: InputOut) => {
+    // A command entered on the command line ran when its echo arrives without an error after it.
+    const echo = out.feedback.find((f) => f.kind === "echo");
+    noteReframe(Boolean(echo) && !out.feedback.some((f) => f.kind === "error"), echo?.text);
     accept(out.state);
     setPrompting({ prompt: out.prompt, expects: out.expects, command: out.command, preview: out.preview });
     report(out.feedback);
@@ -575,6 +633,23 @@ export function MoleculeEditor({ client, open, keymapOverrides, onChange }: Mole
     }
   };
 
+  /** Writes the active structure in a format and hands it to the browser as a download. */
+  const saveAs = async (format: WriteFormat) => {
+    if (!state) return;
+    try {
+      const file = await client.writeFile(state.session_id, format);
+      const url = URL.createObjectURL(new Blob([file.text], { type: "text/plain" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = file.file_name;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 0);
+      report([{ kind: "message", text: `saved ${file.file_name}` }]);
+    } catch (error) {
+      failed(error);
+    }
+  };
+
   const reopen = () => {
     if (!state) return;
     // The service lost the session (it restarted, or the session expired): open a new one on the
@@ -615,8 +690,16 @@ export function MoleculeEditor({ client, open, keymapOverrides, onChange }: Mole
             {fragments.map((f) => <option key={f} value={f}>{f}</option>)}
           </select>
         </label>
+        <label className="qcw-fragment">
+          <span>Save as</span>
+          <select value="" disabled={!state} onChange={(e) => { if (e.target.value) void saveAs(e.target.value as WriteFormat); }} data-testid="save-as">
+            <option value="" disabled>Format</option>
+            {SAVE_FORMATS.map(([format, label]) => <option key={format} value={format}>{label}</option>)}
+          </select>
+        </label>
         <button type="button" ref={keysButton} onClick={() => setShowKeys((shown) => !shown)} aria-expanded={showKeys}>Keys</button>
       </div>
+      <div className="qcw-main">
       <div
         className="qcw-viewer"
         ref={viewerHost}
@@ -634,6 +717,8 @@ export function MoleculeEditor({ client, open, keymapOverrides, onChange }: Mole
           valuePrompt: Boolean(prompting.preview && prompting.expects?.kind === "number") }) }}
         onContextMenu={(e) => e.preventDefault()}
       />
+      {active && <StructurePanel structure={active} run={(line) => void run(line, "mouse")} />}
+      </div>
       <div className="qcw-status" data-testid="status">
         {lost && (
           <span className="qcw-issue" role="alert">
@@ -673,6 +758,13 @@ export function MoleculeEditor({ client, open, keymapOverrides, onChange }: Mole
           </span>
         )}
         {active && active.v1_issues.length > 0 && <span className="qcw-issue">{active.v1_issues.join("; ")}</span>}
+        {active && active.has_metal && !metalDismissed.has(active.entry_id ?? "") && (
+          <span className="qcw-issue" role="note" data-testid="metal-note">
+            {METAL_NOTE}{" "}
+            <button type="button" className="qcw-link" onClick={() => setMetalDismissed((s) => new Set([...s, active.entry_id ?? ""]))}>Dismiss</button>
+          </span>
+        )}
+        {active && hidesWaters(active) && <span data-testid="waters-hidden">waters hidden; type show everything, solvent to show them</span>}
       </div>
       <div className="qcw-output" ref={outputRef} role="log" aria-live="polite" data-testid="output">
         {output.map((f, i) => (

@@ -1,8 +1,11 @@
 // The new-job form's state, checked before it is sent. The service checks everything again;
 // these checks give the researcher feedback before a round trip.
-import type { FragmentOut, StructureRecord, SubmissionIn } from "../api/types";
+import type { FragmentOut, NmrSetIn, StructureRecord, SubmissionIn } from "../api/types";
 import { logCommands } from "../editor/editLog";
-import { buildJobInput, type EditRecord, type MoleculeEntry, type Task, type UvVisChoice } from "./jobInput";
+import { fileSize } from "../format/size";
+import { utf8Length } from "./base64";
+import { buildJobInput, buildScriptInput, DEFAULT_SCAN, DEFAULT_TS, type EditRecord, type MoleculeEntry, type NmrChoice,
+  type ScanChoice, type ScriptDraft, type Task, type TsChoice, type UvVisChoice } from "./jobInput";
 
 export interface DraftMolecule {
   name: string;
@@ -33,12 +36,73 @@ export interface Draft {
   basis: string | null;
   /** The optional UV-Vis step. A draft saved before the step existed has none, which reads as unticked. */
   uvVis?: UvVisChoice;
+  /** The transition-state step and the relaxed scan, used with task "ts" and "scan". */
+  ts?: TsChoice;
+  scan?: ScanChoice;
+  nmr?: NmrChoice;
+  /** A preset calculation (task, method, basis and the UV-Vis step), or the researcher's own script. A draft
+   *  without a mode is a preset. */
+  mode?: "preset" | "script";
+  /** The script, kept while the researcher switches between the two modes. */
+  script?: ScriptDraft;
   target: string;
   device: "auto" | "cpu" | "gpu";
   startAt: string | null; // ISO, or null to start as soon as possible
   priority: string;
   after: string[];
   setName: string;
+}
+
+export function emptyScript(): ScriptDraft {
+  return { fileName: "script.py", text: "", inputs: [], device: "cpu", timeLimitMinutes: null };
+}
+
+/** The script limits of the service (core/script.py), provisional and chosen to fit its 16 MB request limit. */
+export const SCRIPT_MAX_BYTES = 256 * 1024;
+export const INPUTS_MAX_FILES = 20;
+export const INPUTS_MAX_BYTES = 10 * 1024 * 1024;
+export const MAX_TIME_LIMIT_MINUTES = 10080;
+const FILE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
+const NAME_RULE = "1 to 100 letters, digits, '.', '_' or '-', starting with a letter or digit";
+
+/** The script's problems against the service's limits, in words; empty when the service would take it. */
+export function scriptProblems(script: ScriptDraft): string[] {
+  const problems: string[] = [];
+  if (!FILE_NAME.test(script.fileName) || !script.fileName.endsWith(".py")) {
+    problems.push(`The script's file name must be ${NAME_RULE}, and end in .py.`);
+  }
+  if (script.text.trim() === "") problems.push("Write a script, upload one or start from a template.");
+  const size = utf8Length(script.text);
+  if (size > SCRIPT_MAX_BYTES) {
+    problems.push(`The script is ${fileSize(size)} (${size} bytes), and a script holds at most 256 KiB (262144 bytes).`);
+  }
+  if (script.inputs.length > INPUTS_MAX_FILES) {
+    problems.push(`There are ${script.inputs.length} input files, and a script job takes at most ${INPUTS_MAX_FILES}.`);
+  }
+  const seen = new Set<string>();
+  for (const input of script.inputs) {
+    if (!FILE_NAME.test(input.name)) problems.push(`The input file name ${input.name} must be ${NAME_RULE}.`);
+    else if (input.name === "structure.xyz" || input.name === "structure.json") {
+      problems.push(`An input file cannot be called ${input.name}, because the job folder holds the molecule under that name.`);
+    } else if (input.name === script.fileName) problems.push(`An input file cannot have the script's name, ${input.name}.`);
+    else if (seen.has(input.name)) problems.push(`The input file ${input.name} is added twice.`);
+    seen.add(input.name);
+  }
+  const total = script.inputs.reduce((sum, i) => sum + i.bytes, 0);
+  if (total > INPUTS_MAX_BYTES) {
+    problems.push(`The input files come to ${fileSize(total)}, and a script job takes at most 10 MiB of input files.`);
+  }
+  const limit = script.timeLimitMinutes;
+  if (limit !== null && !(Number.isInteger(limit) && limit >= 1 && limit <= MAX_TIME_LIMIT_MINUTES)) {
+    problems.push("The time limit must be from 1 minute to 168 hours (7 days), in whole minutes.");
+  }
+  return problems;
+}
+
+/** The molecules a script job gets: every row that holds something. A script may run without a molecule, so empty
+ *  rows are left out. */
+export function scriptMolecules(molecules: readonly DraftMolecule[]): DraftMolecule[] {
+  return molecules.filter((m) => m.name.trim() !== "" || m.text.trim() !== "");
 }
 
 export function emptyMolecule(): DraftMolecule {
@@ -105,6 +169,15 @@ export function fromFragments(_base: DraftMolecule, fragments: readonly Fragment
   }));
 }
 
+/** Every structure of an editor scene as its own molecule, so the form submits them as one job
+ *  set: conformers, or the structures of a reaction. */
+export function sceneMolecules(structures: readonly { xyz: string; name: string | null; charge: number }[]): DraftMolecule[] {
+  return structures.map((s, i) => ({
+    ...emptyMolecule(), charge: String(s.charge), name: s.name ?? `structure ${i + 1}`, nameTyped: s.name !== null,
+    kind: "xyz" as const, text: s.xyz, origin: `Structure ${i + 1} of ${structures.length} from the 3D editor's scene.`,
+  }));
+}
+
 export function xyzAtomCount(text: string): number {
   return text.split(/\r?\n/).map((l) => l.trim().split(/\s+/))
     .filter((p) => p.length >= 4 && /^[A-Za-z]{1,3}$/.test(p[0]!) && p.slice(1, 4).every((v) => Number.isFinite(Number(v))))
@@ -113,10 +186,12 @@ export function xyzAtomCount(text: string): number {
 
 export function draftProblems(d: Draft): string[] {
   const problems: string[] = [];
+  const script = d.mode === "script";
   if (d.project === "") problems.push("Choose a project.");
-  if (d.molecules.length === 0) problems.push("Add at least one molecule.");
+  if (d.molecules.length === 0 && !script) problems.push("Add at least one molecule.");
   const names = new Set<string>();
   d.molecules.forEach((m, i) => {
+    if (script && m.name.trim() === "" && m.text.trim() === "") return; // an empty row: no job for it
     const which = `Molecule ${i + 1}`;
     if (m.name.trim() === "") problems.push(`${which} needs a name.`);
     else if (names.has(m.name.trim())) problems.push(`${which}: the name ${m.name.trim()} is used twice.`);
@@ -133,7 +208,9 @@ export function draftProblems(d: Draft): string[] {
     }
   });
   const uv = d.uvVis;
-  if (uv?.enabled) {
+  if (!script && d.task === "scan") problems.push(...scanProblems(d.scan ?? DEFAULT_SCAN));
+  if (script) problems.push(...scriptProblems(d.script ?? emptyScript()));
+  else if (uv?.enabled) {
     if (uv.states !== null && !(Number.isInteger(uv.states) && uv.states >= 1 && uv.states <= 50)) {
       problems.push("UV-Vis: the number of states must be a whole number from 1 to 50.");
     }
@@ -145,13 +222,55 @@ export function draftProblems(d: Draft): string[] {
   return problems;
 }
 
+const ATOM_COUNT = { distance: 2, angle: 3, dihedral: 4 } as const;
+
+/** What keeps a scan from being submitted, in the service's terms (core/ts_settings.py). */
+export function scanProblems(scan: ScanChoice): string[] {
+  const problems: string[] = [];
+  let total = 1;
+  scan.coordinates.forEach((c, i) => {
+    const which = `Scan coordinate ${i + 1}`;
+    const need = ATOM_COUNT[c.kind];
+    if (c.atoms.length !== need || new Set(c.atoms).size !== need || c.atoms.some((a) => !Number.isInteger(a) || a < 1)) {
+      problems.push(`${which}: a ${c.kind} needs ${need} different atom numbers, counted from 1.`);
+    }
+    if (!(Number.isInteger(c.points) && c.points >= 2 && c.points <= 51)) problems.push(`${which}: the number of points must be a whole number from 2 to 51.`);
+    if (!Number.isFinite(c.start) || !Number.isFinite(c.stop) || c.start === c.stop) problems.push(`${which}: give two different values for the range.`);
+    else if (c.kind === "distance" && !(c.start >= 0.3 && c.stop >= 0.3 && c.start <= 10 && c.stop <= 10)) problems.push(`${which}: a distance scan runs between 0.3 and 10 Å.`);
+    else if (c.kind === "angle" && !(c.start >= 1 && c.stop >= 1 && c.start <= 179 && c.stop <= 179)) problems.push(`${which}: an angle scan runs between 1 and 179 degrees.`);
+    total *= c.points;
+  });
+  if (total > 441) problems.push(`This scan has ${total} points; a scan can have at most 441. Use fewer points per coordinate.`);
+  return problems;
+}
+
+/** The NMR set a draft submits when its NMR step asks for a conformer search (POST /api/v1/sets/nmr); null otherwise. */
+export function toNmrSetSubmission(d: Draft): NmrSetIn | null {
+  if (d.mode === "script" || !d.nmr?.enabled || !d.nmr.conformerSearch) return null;
+  const s = toSubmission(d);
+  const name = d.setName.trim() || d.molecules.map((m) => m.name.trim()).filter(Boolean).join(", ") || "NMR set";
+  return { project: s.project, name, input_toml: s.input_toml, files: {}, conformer_search: true, target: s.target ?? "local",
+    after: s.after ?? [], priority: s.priority ?? 0 };
+}
+
 export function toSubmission(d: Draft): SubmissionIn {
-  const molecules: MoleculeEntry[] = d.molecules.map((m) => ({ name: m.name.trim(),
+  const script = d.mode === "script";
+  const molecules: MoleculeEntry[] = (script ? scriptMolecules(d.molecules) : d.molecules).map((m) => ({ name: m.name.trim(),
     source: m.kind === "smiles" ? { kind: "smiles", smiles: m.text } : { kind: "xyz", xyz: m.text },
     charge: m.charge.trim() === "" ? null : Number(m.charge), edit: m.edit }));
+  if (script) {
+    // The script's device is in its [script] table, so the body names none.
+    const { inputToml, scriptFiles } = buildScriptInput(d.script ?? emptyScript(), molecules);
+    return { project: d.project, input_toml: inputToml, files: {}, script_files: scriptFiles, target: d.target,
+      device: null, not_before: d.startAt, after: d.after, priority: Number(d.priority),
+      set_name: d.setName.trim() === "" ? null : d.setName.trim() };
+  }
   return {
     project: d.project,
-    input_toml: buildJobInput({ task: d.task, method: d.method, basis: d.basis }, molecules, d.uvVis),
+    // A transition state and a scan take no property step: it belongs at a minimum.
+    input_toml: buildJobInput({ task: d.task, method: d.method, basis: d.basis }, molecules,
+      d.task === "ts" || d.task === "scan" ? undefined : d.uvVis, d.task === "ts" || d.task === "scan" ? undefined : d.nmr,
+      { ts: d.ts ?? DEFAULT_TS, scan: d.scan ?? DEFAULT_SCAN }),
     files: {},
     target: d.target,
     device: d.device === "auto" ? null : d.device,

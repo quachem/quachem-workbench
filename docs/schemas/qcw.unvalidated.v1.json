@@ -1,0 +1,45 @@
+{
+  "$defs": {
+    "UnvalidatedCapability": {
+      "additionalProperties": false,
+      "description": "A capability a job uses that the validation suite has not yet shown correct, and the note\nthe job carries for it.",
+      "properties": {
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "note": {
+          "title": "Note",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "note"
+      ],
+      "title": "UnvalidatedCapability",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "qcw.unvalidated.v1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "unvalidated": {
+      "items": {
+        "$ref": "#/$defs/UnvalidatedCapability"
+      },
+      "title": "Unvalidated",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema",
+    "unvalidated"
+  ],
+  "title": "UnvalidatedDocument",
+  "type": "object"
+}

@@ -317,6 +317,297 @@
       "title": "ConnectionOut",
       "type": "object"
     },
+    "EnvironmentOut": {
+      "description": "The cluster's own Python and PySCF on a target with runtime \"cluster\"\n(remote/environment.py). POST /api/v1/targets/{name}/environment/check checks it again, and\nPOST /api/v1/targets/{name}/environment/setup runs the proposed commands.",
+      "properties": {
+        "checked_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Checked At"
+        },
+        "environment": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The environment jobs activate, an absolute path; null before the first check.",
+          "title": "Environment"
+        },
+        "home": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Home"
+        },
+        "limits": {
+          "description": "What the environment's package versions cannot run, in plain sentences, for a ready environment; for example UV-Vis with a solvent below PySCF 2.15.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Limits",
+          "type": "array"
+        },
+        "machine": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The login node's `uname -m`.",
+          "title": "Machine"
+        },
+        "made_with": {
+          "anyOf": [
+            {
+              "enum": [
+                "cluster",
+                "uv"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How ~/quachem/env was made, read from its base Python: uv (under ~/quachem/python) or cluster (a module or the system's python3); null when it was not found or the target names its own environment. The target's remote.setup says which way it should be made.",
+          "title": "Made With"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "module_system": {
+          "anyOf": [
+            {
+              "enum": [
+                "lmod",
+                "environment-modules"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Module System"
+        },
+        "packages": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Packages",
+          "type": "object"
+        },
+        "python_modules": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Python Modules",
+          "type": "array"
+        },
+        "python_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Python Version"
+        },
+        "reaches_github": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Whether the login node reached github.com, which the uv setup downloads uv and Python from; null when it was not tested.",
+          "title": "Reaches Github"
+        },
+        "reaches_pypi": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Whether the login node reached pypi.org; null when it was not tested.",
+          "title": "Reaches Pypi"
+        },
+        "setup": {
+          "$ref": "#/$defs/EnvironmentSetupOut"
+        },
+        "setup_commands": {
+          "description": "The commands that set up ~/quachem/env, for a target that uses it; empty for a target with its own environment or when setup_problem says why none can be proposed.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Setup Commands",
+          "type": "array"
+        },
+        "setup_modules": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Setup Modules",
+          "type": "array"
+        },
+        "setup_problem": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Setup Problem"
+        },
+        "state": {
+          "enum": [
+            "unchecked",
+            "ready",
+            "not_set_up",
+            "problem"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "wheelhouse": {
+          "description": "Whether pip on the cluster is set up for a site wheel collection.",
+          "title": "Wheelhouse",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "state",
+        "message",
+        "checked_at",
+        "home",
+        "environment",
+        "module_system",
+        "python_modules",
+        "wheelhouse",
+        "python_version",
+        "packages",
+        "made_with",
+        "machine",
+        "reaches_github",
+        "reaches_pypi",
+        "setup_commands",
+        "setup_modules",
+        "setup_problem",
+        "limits",
+        "setup"
+      ],
+      "title": "EnvironmentOut",
+      "type": "object"
+    },
+    "EnvironmentSetupOut": {
+      "description": "The last setup of the target's environment that this service ran, with its output.",
+      "properties": {
+        "commands": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Commands",
+          "type": "array"
+        },
+        "exit_status": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Exit Status"
+        },
+        "finished_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Finished At"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "output": {
+          "description": "The setup's output so far, its last 400 lines.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Output",
+          "type": "array"
+        },
+        "started_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Started At"
+        },
+        "state": {
+          "enum": [
+            "idle",
+            "running",
+            "succeeded",
+            "failed"
+          ],
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "state",
+        "commands",
+        "output",
+        "started_at",
+        "finished_at",
+        "exit_status",
+        "message"
+      ],
+      "title": "EnvironmentSetupOut",
+      "type": "object"
+    },
     "ImageStateOut": {
       "description": "The engine image on a remote target (remote/images.py). A build that is uploading or\nbuilding can be cancelled with POST /api/v1/targets/{name}/image/cancel, and one that\nfailed or was cancelled is started again with POST /api/v1/targets/{name}/image. A target\nwith the stub engine reports \"stand_in\": its jobs run no image.",
       "properties": {
@@ -331,6 +622,19 @@
           ],
           "description": "The Slurm job ID of a build on a cluster, from its submission on; None on a workstation",
           "title": "Build Job"
+        },
+        "built_variant": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The variant of the image the workbench last put on the target, from its label; null when it is not known.",
+          "title": "Built Variant"
         },
         "digest": {
           "anyOf": [
@@ -383,6 +687,32 @@
             }
           ],
           "title": "Updated At"
+        },
+        "variant": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The engine image variant the target's image_variant setting chooses (cpu, gpu, cpu-full, gpu-full); null for auto before the probe has reported the architecture, and for a target with the stand-in engine.",
+          "title": "Variant"
+        },
+        "variant_note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Why the chosen variant differs from what the hardware could use; null otherwise.",
+          "title": "Variant Note"
         }
       },
       "required": [
@@ -457,6 +787,29 @@
           "title": "Command Timeout Seconds",
           "type": "number"
         },
+        "environment": {
+          "anyOf": [
+            {
+              "maxLength": 1024,
+              "pattern": "^/(?:[A-Za-z0-9_.+-]+/)*[A-Za-z0-9_.+-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Environment"
+        },
+        "environment_kind": {
+          "default": "venv",
+          "enum": [
+            "venv",
+            "conda"
+          ],
+          "title": "Environment Kind",
+          "type": "string"
+        },
         "host": {
           "pattern": "^(?:[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?|[0-9A-Fa-f:]{2,39})$",
           "title": "Host",
@@ -488,6 +841,19 @@
           ],
           "default": null,
           "title": "Image"
+        },
+        "image_variant": {
+          "default": "auto",
+          "description": "The engine image variant: auto chooses gpu for a workstation with NVIDIA GPUs or a cluster whose jobs ask for GPUs, where a gpu image exists for the target's architecture, and cpu otherwise; cpu-full and gpu-full add the QM/MM and Materials add-ons.",
+          "enum": [
+            "auto",
+            "cpu",
+            "gpu",
+            "cpu-full",
+            "gpu-full"
+          ],
+          "title": "Image Variant",
+          "type": "string"
         },
         "isolate_network": {
           "default": true,
@@ -542,9 +908,19 @@
           "enum": [
             "apptainer",
             "docker",
-            "enroot"
+            "enroot",
+            "cluster"
           ],
           "title": "Runtime",
+          "type": "string"
+        },
+        "setup": {
+          "default": "cluster",
+          "enum": [
+            "cluster",
+            "uv"
+          ],
+          "title": "Setup",
           "type": "string"
         },
         "slurm": {
@@ -584,6 +960,19 @@
     },
     "RemoteFactsOut": {
       "properties": {
+        "arch": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The login host's architecture as uname -m reports it (x86_64, aarch64); null before the probe reports it.",
+          "title": "Arch"
+        },
         "cpus": {
           "title": "Cpus",
           "type": "integer"
@@ -594,6 +983,19 @@
           },
           "title": "Gpus",
           "type": "array"
+        },
+        "registry_reachable": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Whether GHCR (ghcr.io) answered from the login host; null when the host has no curl. The login host's answer says nothing about the compute nodes.",
+          "title": "Registry Reachable"
         },
         "tools": {
           "items": {
@@ -758,6 +1160,20 @@
           "default": null,
           "title": "Gpu Devices"
         },
+        "gpu_memory_gb": {
+          "anyOf": [
+            {
+              "maximum": 1024,
+              "minimum": 0.25,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Gpu Memory Gb"
+        },
         "jobs_per_gpu": {
           "default": 1,
           "maximum": 16,
@@ -876,6 +1292,18 @@
             }
           ],
           "description": "None for a local target"
+        },
+        "environment": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EnvironmentOut"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The cluster's own Python and PySCF, for a target with runtime cluster; null for any other target."
         },
         "image": {
           "anyOf": [

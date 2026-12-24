@@ -90,7 +90,17 @@ def attach_fragment(s: Structure, name: str, atom: int) -> Structure:
                   if keep[b.a] and keep[b.b])
     bonds += tuple(Bond(b.a + offset, b.b + offset, b.order) for b in fragment.bonds)
     bonds += (Bond(new_index[parent], offset, 1.0),)
+    # The replaced hydrogen's entries go, and the fragment's atoms join the residue of the atom
+    # they bond to; within the fragment each atom bonds to the attachment atom or an earlier one.
+    annotations = s.annotations.removed([atom] if replacing else [], len(s.elements))
+    partners: list[int | None] = [None] * len(fragment.elements)
+    partners[0] = new_index[parent]
+    for b in fragment.bonds:
+        lo, hi = sorted((b.a, b.b))
+        if partners[hi] is None:
+            partners[hi] = offset + lo
+    annotations = annotations.appended(fragment.elements, partners)
     return s.derive(
         elements=tuple(e for i, e in enumerate(s.elements) if keep[i]) + fragment.elements,
         coordinates=tuple(c for i, c in enumerate(s.coordinates) if keep[i]) + placed,
-        bonds=bonds)
+        bonds=bonds, annotations=annotations)

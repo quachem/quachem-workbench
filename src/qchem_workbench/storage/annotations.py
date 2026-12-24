@@ -292,3 +292,148 @@ class UvVisAnnotationStore(_RecordStore):
         """The saved record, or None when the researcher has saved none. A file that cannot be
         read as a record raises CorruptRecord naming the file."""
         return self._load()
+
+
+# The NMR records --------------------------------------------------------------------------------
+
+NMR_FILE = "nmr.json"
+MAX_MEASURED_SHIFTS = 1000
+MIN_SHIFT_PPM, MAX_SHIFT_PPM = -50.0, 400.0
+SET_ATOMS_REFUSED = ("Atom numbers differ between candidates, so measured shifts for a set cannot "
+                     "name atoms.")
+
+
+class MeasuredShiftIn(BaseModel):
+    """A measured shift: its value in ppm, the atoms it belongs to (0-based; empty when it is
+    not assigned) and a label."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    value_ppm: float = Field(allow_inf_nan=False)
+    atoms: list[Annotated[int, Field(ge=0)]] = Field(default_factory=list, max_length=300)
+    label: str = Field(default="", max_length=100)
+
+    @field_validator("value_ppm")
+    @classmethod
+    def _range(cls, value: float) -> float:
+        if not MIN_SHIFT_PPM <= value <= MAX_SHIFT_PPM:
+            raise ValueError(f"a measured shift must be between {MIN_SHIFT_PPM:g} and "
+                             f"{MAX_SHIFT_PPM:g} ppm, not {value:g}")
+        return value
+
+
+def _empty_measured() -> dict[str, list[MeasuredShiftIn]]:
+    return {"H": [], "C": []}
+
+
+def _check_measured(measured: dict[str, list[MeasuredShiftIn]]) -> None:
+    for nucleus, values in measured.items():
+        if len(values) > MAX_MEASURED_SHIFTS:
+            raise RecordTooLarge(f"{len(values)} measured {nucleus} shifts is more than "
+                                 f"{MAX_MEASURED_SHIFTS}, the most a record holds")
+
+
+class NmrAnnotations(BaseModel):
+    """researcher/nmr.json: the researcher's NMR data for one job: measured shifts, merges and
+    splits of the equivalence groups, and the conversion chosen on the NMR view."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    schema_version: Literal[1] = 1
+    measured: dict[Literal["H", "C"], list[MeasuredShiftIn]] = Field(
+        default_factory=_empty_measured)
+    merges: list[list[Annotated[int, Field(ge=0)]]] = Field(default_factory=list,
+                                                            max_length=300)
+    splits: list[Annotated[int, Field(ge=0)]] = Field(default_factory=list, max_length=300)
+    reference: str = Field(default="auto", pattern=r"^(auto|tms|regression|published:[\w.-]+)$",
+                           description="The conversion: auto, tms, regression or "
+                                       "published:<id>.")
+    nucleus_view: Literal["H", "C"] = "H"
+    updated_at: datetime | None = Field(default=None, description=(
+        "When the record was last saved; null for a job without saved NMR data."))
+    route: Route | None = None
+    actor: str | None = None
+
+    @model_validator(mode="after")
+    def _size(self) -> "NmrAnnotations":
+        _check_measured(self.measured)
+        return self
+
+
+class NmrSetAnnotations(BaseModel):
+    """The researcher's NMR data for one NMR set: measured shifts without atom numbers, which
+    differ between candidates, and the conversion chosen on the set's NMR view."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    schema_version: Literal[1] = 1
+    measured: dict[Literal["H", "C"], list[MeasuredShiftIn]] = Field(
+        default_factory=_empty_measured)
+    reference: str = Field(default="auto", pattern=r"^(auto|tms|regression|published:[\w.-]+)$")
+    updated_at: datetime | None = None
+    route: Route | None = None
+    actor: str | None = None
+
+    @model_validator(mode="after")
+    def _no_atoms(self) -> "NmrSetAnnotations":
+        _check_measured(self.measured)
+        if any(m.atoms for values in self.measured.values() for m in values):
+            raise ValueError(SET_ATOMS_REFUSED)
+        return self
+
+
+class NmrAnnotationStore(_RecordStore):
+    """The NMR record of the job whose folder is `job_folder`."""
+
+    model = NmrAnnotations
+    file = NMR_FILE
+    what = "NMR"
+
+    def load(self) -> NmrAnnotations | None:
+        return self._load()
+
+
+class NmrSetAnnotationStore(_RecordStore):
+    """The NMR record of a job set, saved as <project>/sets/researcher/<set id>-nmr.json: in a
+    folder of its own, because the index reads every JSON file in sets/ as a set record."""
+
+    model = NmrSetAnnotations
+    file = NMR_FILE
+    what = "NMR"
+
+    def __init__(self, project_folder: Path, set_id: str):
+        self.path = Path(project_folder) / "sets" / RESEARCHER_DIR / f"{set_id}-nmr.json"
+
+    def load(self) -> NmrSetAnnotations | None:
+        return self._load()
+
+
+class ReactionSetAnnotations(BaseModel):
+    """The researcher's display choices for one reaction set: the thermochemistry, the standard
+    state, the Wigner correction and the energy unit (core/reaction_sets.py, Choices)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    schema_version: Literal[1] = 1
+    thermo: Literal["rrho", "qrrho"] = "rrho"
+    standard_state: Literal["1atm", "1M"] = "1atm"
+    wigner: bool = False
+    unit: Literal["kj", "kcal"] = "kj"
+    updated_at: datetime | None = None
+    route: Route | None = None
+    actor: str | None = None
+
+
+class ReactionSetAnnotationStore(_RecordStore):
+    """The reaction record of a job set, saved as <project>/sets/researcher/<set id>-reaction.json,
+    beside the NMR set records."""
+
+    model = ReactionSetAnnotations
+    file = "reaction.json"
+    what = "reaction set"
+
+    def __init__(self, project_folder: Path, set_id: str):
+        self.path = Path(project_folder) / "sets" / RESEARCHER_DIR / f"{set_id}-reaction.json"
+
+    def load(self) -> ReactionSetAnnotations | None:
+        return self._load()

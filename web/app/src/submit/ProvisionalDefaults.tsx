@@ -2,6 +2,7 @@
 // with the list behind a disclosure. It is information about the defaults, not a problem with the
 // form, so only the small marker carries the warning colour.
 import type { LeftInPlace } from "./MethodPicker";
+import { TableScroll } from "../ui/TableScroll";
 
 /** "1 setting uses a provisional default …" or "N settings use provisional defaults …". */
 export function provisionalCount(n: number): string {
@@ -19,16 +20,18 @@ export function ProvisionalDefaults({ id, items, caption }: { id: string; items:
       </p>
       <details className="mt-1">
         <summary className="w-fit text-text2 underline underline-offset-2">Show them</summary>
-        <table className="rows mt-2 bg-surface">
-          <caption className="sr-only">{caption}</caption>
-          <thead><tr><th scope="col">Setting</th><th scope="col">Source</th></tr></thead>
-          <tbody>
-            {items.map((l) => (
-              <tr key={l.name}><td className="align-top font-medium whitespace-nowrap text-foreground">{l.name.charAt(0).toUpperCase() + l.name.slice(1)}</td>
-                <td className="align-top">{l.source}</td></tr>
-            ))}
-          </tbody>
-        </table>
+        <TableScroll>
+          <table className="rows mt-2 bg-surface">
+            <caption className="sr-only">{caption}</caption>
+            <thead><tr><th scope="col">Setting</th><th scope="col">Source</th></tr></thead>
+            <tbody>
+              {items.map((l) => (
+                <tr key={l.name}><td className="align-top font-medium whitespace-nowrap text-foreground">{l.name.charAt(0).toUpperCase() + l.name.slice(1)}</td>
+                  <td className="align-top">{l.source}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </TableScroll>
       </details>
     </div>
   );

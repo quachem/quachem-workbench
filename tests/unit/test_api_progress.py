@@ -39,7 +39,7 @@ def test_get_job_returns_the_latest_progress_of_a_running_job(api_env):
                        "max_gradient_hartree_per_bohr": 4.5e-4,
                        "rms_displacement_angstrom": 1.2e-3,
                        "max_displacement_angstrom": 1.8e-3},
-        "at": "2026-11-23T12:00:05Z",
+        "message": None, "at": "2026-11-23T12:00:05Z",
         "summary": "optimisation step 12: energy -154.0731 hartree, down 2.1e-5; "
                    "max gradient 3.4e-4",
         # The job is a single point, which plans no optimisation, so the stage has no number.
@@ -74,3 +74,22 @@ def test_a_finished_jobs_event_and_job_carry_no_progress(api_env, completed_resu
     api_env.tick()
     job = api_env.client.get(f"/api/v1/jobs/{job_id}", headers=api_env.auth()).json()
     assert (job["state"], job["progress"]) == ("finished", None)
+
+
+def test_a_running_script_job_shows_running_your_script_with_its_latest_message(api_env):
+    from conftest import script_request
+
+    job_id = api_env.ctx.manager.submit(
+        script_request(api_env.project_id, "scan.py", "print(1)\n"))[0].spec.job_id
+    api_env.tick()
+    api_env.tick()
+    out = api_env.ctx.storage.bundle_dir(job_id) / OUTPUT_DIR
+    out.mkdir(exist_ok=True)
+    record = ProgressRecord(at=AT, stage="script", message="conformer 3 of 10")
+    (out / PROGRESS_FILE).write_bytes((record.model_dump_json() + "\n").encode())
+    api_env.tick()
+    progress = api_env.client.get(f"/api/v1/jobs/{job_id}", headers=api_env.auth()).json()[
+        "progress"]
+    assert (progress["stage"], progress["message"], progress["summary"],
+            progress["stage_index"], progress["stage_count"]) == (
+        "script", "conformer 3 of 10", "running your script: conformer 3 of 10", 1, 1)

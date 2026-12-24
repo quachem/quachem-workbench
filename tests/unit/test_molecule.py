@@ -62,12 +62,6 @@ def test_open_shell_multiplicity_is_rejected():
         )
 
 
-def test_transition_metal_is_rejected():
-    with pytest.raises(ValidationError, match="transition metals"):
-        Molecule(elements=("Fe", "C", "O"),
-                 coordinates_angstrom=((0, 0, 0), (0, 0, 1.8), (0, 0, 2.95)))
-
-
 def test_unknown_element_is_rejected():
     with pytest.raises(ValidationError, match="unknown element 'Xx'"):
         Molecule(elements=("Xx", "H"), coordinates_angstrom=((0, 0, 0), (0, 0, 1)))
@@ -108,15 +102,13 @@ def test_to_xyz_keeps_a_multiline_name_on_one_comment_line(water):
     assert again.content_hash == water.content_hash
 
 
-def test_v1_exclusion_covers_the_d_block_and_lanthanides_only():
-    from qchem_workbench.core.elements import EXCLUDED_IN_V1
+def test_a_closed_shell_transition_metal_complex_is_accepted():
+    from qchem_workbench.core.molecule import Molecule
 
-    excluded = ["Sc", "Zn", "Y", "Cd", "La", "Ce", "Lu", "Hf", "Hg"]
-    included = ["Ca", "Ga", "Sr", "In", "Ba", "Tl", "Br", "I"]
-    for symbol in excluded:
-        assert symbol in EXCLUDED_IN_V1, symbol
-    for symbol in included:
-        assert symbol not in EXCLUDED_IN_V1, symbol
+    # Zn(2+) with no electrons of its own unpaired: Zn has 30 electrons, ZnCl2 has 64.
+    zncl2 = Molecule(elements=("Zn", "Cl", "Cl"),
+                     coordinates_angstrom=((0, 0, 0), (2.07, 0, 0), (-2.07, 0, 0)))
+    assert zncl2.formula == "Cl2Zn"
 
 
 def test_molecule_fields_cannot_be_reassigned(water):

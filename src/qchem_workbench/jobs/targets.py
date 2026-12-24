@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from ..core.gpu_memory import MAX_LIMIT_GB, MIN_LIMIT_GB, GpuMemoryRequest
 from ..storage.files import replace_text
 from .windows import RunWindow, parse_window
 
@@ -182,12 +183,34 @@ class RemoteConfig(BaseModel):
     use_ssh_config: bool = True  # read ~/.ssh/config, for example for ProxyJump
     remote_root: str = Field(pattern=REMOTE_PATH_PATTERN, max_length=1024)
     # "enroot" runs jobs with Pyxis (srun --container-image) and only on a Slurm target.
-    runtime: Literal["apptainer", "docker", "enroot"] = "apptainer"
+    # "cluster" runs jobs with the host's own Python and PySCF, after `module load` and the
+    # environment's activation, with no image (docs/decisions.md, "Cluster software on Slurm").
+    runtime: Literal["apptainer", "docker", "enroot", "cluster"] = "apptainer"
     # An absolute SIF path (Apptainer), an absolute .sqsh path (enroot) or an image reference
     # (Docker) on the remote host. None: the image that `qcw targets image build` puts under
     # <remote_root>/images.
     image: str | None = Field(default=None, pattern=IMAGE_PATTERN)
+    # The engine image variant for this target. auto chooses gpu for a workstation with NVIDIA
+    # GPUs or a cluster whose jobs ask for GPUs, where a gpu image exists for the target's
+    # architecture, and cpu otherwise (executors/arch.py, choose_variant); -full adds the QM/MM
+    # and Materials add-ons.
+    image_variant: Literal["auto", "cpu", "gpu", "cpu-full", "gpu-full"] = Field(
+        default="auto", description=(
+            "The engine image variant: auto chooses gpu for a workstation with NVIDIA GPUs or "
+            "a cluster whose jobs ask for GPUs, where a gpu image exists for the target's "
+            "architecture, and cpu otherwise; cpu-full and gpu-full add the QM/MM and "
+            "Materials add-ons."))
     modules: tuple[str, ...] = Field(default=(), max_length=10)  # `module load` before the run
+    # Runtime "cluster": the venv or conda environment that holds PySCF on the host, as an
+    # absolute path. None: the environment the workbench sets up in ~/quachem/env.
+    environment: str | None = Field(default=None, pattern=REMOTE_PATH_PATTERN, max_length=1024)
+    environment_kind: Literal["venv", "conda"] = "venv"
+    # Runtime "cluster", how the workbench sets up ~/quachem/env (remote/environment.py):
+    # "cluster" loads the site's python module and installs from its wheel collection or PyPI;
+    # "uv" installs a pinned uv, uv's own Python and the engine image's locked packages, with
+    # their hashes checked, and loads no module. An environment of your own (environment) is
+    # used as it is, whatever this says.
+    setup: Literal["cluster", "uv"] = "cluster"
     # apptainer --net --network none, or srun --container-unshare=net with enroot
     isolate_network: bool = True
     # Reconnect by itself after a drop, never answering a prompt. Off by default: spec section
@@ -224,6 +247,13 @@ class RemoteConfig(BaseModel):
                                  "apptainer/1.4.5 or gcc/13")
         return value
 
+    @field_validator("environment")
+    @classmethod
+    def _environment(cls, value: str | None) -> str | None:
+        if value is not None and any(part in (".", "..") for part in value.split("/")):
+            raise ValueError("environment must not contain '.' or '..' parts")
+        return value
+
     @model_validator(mode="after")
     def _backoff(self) -> "RemoteConfig":
         if self.max_poll_seconds < self.poll_seconds:
@@ -252,10 +282,15 @@ class TargetConfig(BaseModel):
     cpus_per_job: int | None = Field(default=None, ge=1)
     # None: every GPU the executor finds. Not allowed for a Slurm target.
     gpu_devices: tuple[str, ...] | None = None
-    # How many GPU jobs share one GPU at once. 1 gives each GPU job a GPU of its own. Each job
-    # then plans its batches from the GPU memory free at that moment (docs/decisions.md,
-    # "Several jobs on one GPU"). A Slurm target leaves GPUs to the cluster and keeps 1.
+    # How many GPU jobs share one GPU at once. 1 gives each GPU job a GPU of its own. The
+    # default share of the GPU's memory is divided among them (gpu_memory_request;
+    # docs/decisions.md, "Several jobs on one GPU"). A Slurm target leaves GPUs to the
+    # cluster and keeps 1.
     jobs_per_gpu: int = Field(default=1, ge=1, le=16)
+    # Each GPU job's share of its GPU's memory, in GB. None: the default, which leaves room for
+    # the desktop on a local target (core/gpu_memory.py; docs/decisions.md, "GPU memory per
+    # job").
+    gpu_memory_gb: float | None = Field(default=None, ge=MIN_LIMIT_GB, le=MAX_LIMIT_GB)
     run_windows: tuple[str, ...] = ()
     min_free_disk_mb: int = Field(default=1024, ge=0)
     remote: RemoteConfig | None = None
@@ -284,14 +319,16 @@ class TargetConfig(BaseModel):
             if self.remote.automation is not None:
                 raise ValueError("only a Slurm target can name an automation host")
             if self.remote.runtime == "enroot":
-                raise ValueError("an ssh target runs the engine with Docker or Apptainer; "
-                                 "Pyxis and enroot run jobs only through Slurm")
+                raise ValueError("an ssh target runs the engine with Docker, Apptainer or the "
+                                 "host's own software; Pyxis and enroot run jobs only through "
+                                 "Slurm")
             return self
         if self.remote.slurm is None:
             raise ValueError("a slurm target needs its Slurm settings")
-        if self.remote.runtime not in ("apptainer", "enroot"):
-            raise ValueError("a slurm target runs the engine with Apptainer or with Pyxis and "
-                             "enroot (runtime apptainer or enroot)")
+        if self.remote.runtime not in ("apptainer", "enroot", "cluster"):
+            raise ValueError("a slurm target runs jobs with the cluster's own software, with "
+                             "Apptainer or with Pyxis and enroot (runtime cluster, apptainer "
+                             "or enroot)")
         if self.cpus_per_job is None:
             raise ValueError("a slurm target must set cpus_per_job, the CPUs each job asks for")
         if self.jobs_per_gpu != 1:
@@ -304,6 +341,12 @@ class TargetConfig(BaseModel):
 
     def windows(self) -> tuple[RunWindow, ...]:
         return tuple(parse_window(text) for text in self.run_windows)
+
+    def gpu_memory_request(self) -> GpuMemoryRequest:
+        """What a GPU job on this target asks of its GPU's memory. A local target's GPU usually
+        drives the desktop as well, so its default leaves room for it."""
+        return GpuMemoryRequest(limit_gb=self.gpu_memory_gb, jobs_per_gpu=self.jobs_per_gpu,
+                                desktop=self.kind == "local-docker")
 
 
 class TargetsFileError(Exception):

@@ -1,0 +1,10075 @@
+{
+ "force_field": "openff-2.3.0.offxml",
+ "molecules": {
+  "carmofur": {
+   "smiles": "CCCCCCNC(=O)N1C=C(F)C(=O)NC1=O",
+   "atoms": [
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "F",
+     "formal_charge": 0,
+     "parameter_id": "n23",
+     "epsilon_kj_per_mol": 0.255224,
+     "rmin_half_angstrom": 1.75
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n8",
+     "epsilon_kj_per_mol": 0.07369612800482937,
+     "rmin_half_angstrom": 1.370805406499
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    }
+   ],
+   "bonds": [
+    [
+     0,
+     1,
+     1
+    ],
+    [
+     1,
+     2,
+     1
+    ],
+    [
+     2,
+     3,
+     1
+    ],
+    [
+     3,
+     4,
+     1
+    ],
+    [
+     4,
+     5,
+     1
+    ],
+    [
+     5,
+     6,
+     1
+    ],
+    [
+     6,
+     7,
+     1
+    ],
+    [
+     7,
+     8,
+     2
+    ],
+    [
+     7,
+     9,
+     1
+    ],
+    [
+     9,
+     10,
+     1
+    ],
+    [
+     10,
+     11,
+     2
+    ],
+    [
+     11,
+     12,
+     1
+    ],
+    [
+     11,
+     13,
+     1
+    ],
+    [
+     13,
+     14,
+     2
+    ],
+    [
+     13,
+     15,
+     1
+    ],
+    [
+     15,
+     16,
+     1
+    ],
+    [
+     16,
+     17,
+     2
+    ],
+    [
+     16,
+     9,
+     1
+    ],
+    [
+     0,
+     18,
+     1
+    ],
+    [
+     0,
+     19,
+     1
+    ],
+    [
+     0,
+     20,
+     1
+    ],
+    [
+     1,
+     21,
+     1
+    ],
+    [
+     1,
+     22,
+     1
+    ],
+    [
+     2,
+     23,
+     1
+    ],
+    [
+     2,
+     24,
+     1
+    ],
+    [
+     3,
+     25,
+     1
+    ],
+    [
+     3,
+     26,
+     1
+    ],
+    [
+     4,
+     27,
+     1
+    ],
+    [
+     4,
+     28,
+     1
+    ],
+    [
+     5,
+     29,
+     1
+    ],
+    [
+     5,
+     30,
+     1
+    ],
+    [
+     6,
+     31,
+     1
+    ],
+    [
+     10,
+     32,
+     1
+    ],
+    [
+     15,
+     33,
+     1
+    ]
+   ]
+  },
+  "atp": {
+   "smiles": "Nc1ncnc2c1ncn2[C@@H]1O[C@H](COP(=O)([O-])OP(=O)([O-])OP(=O)([O-])[O-])[C@@H](O)[C@H]1O",
+   "atoms": [
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n18",
+     "epsilon_kj_per_mol": 0.3570019770949033,
+     "rmin_half_angstrom": 1.702425033604
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n18",
+     "epsilon_kj_per_mol": 0.3570019770949033,
+     "rmin_half_angstrom": 1.702425033604
+    },
+    {
+     "element": "P",
+     "formal_charge": 0,
+     "parameter_id": "n22",
+     "epsilon_kj_per_mol": 0.8368000000000001,
+     "rmin_half_angstrom": 2.1
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "O",
+     "formal_charge": -1,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n18",
+     "epsilon_kj_per_mol": 0.3570019770949033,
+     "rmin_half_angstrom": 1.702425033604
+    },
+    {
+     "element": "P",
+     "formal_charge": 0,
+     "parameter_id": "n22",
+     "epsilon_kj_per_mol": 0.8368000000000001,
+     "rmin_half_angstrom": 2.1
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "O",
+     "formal_charge": -1,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n18",
+     "epsilon_kj_per_mol": 0.3570019770949033,
+     "rmin_half_angstrom": 1.702425033604
+    },
+    {
+     "element": "P",
+     "formal_charge": 0,
+     "parameter_id": "n22",
+     "epsilon_kj_per_mol": 0.8368000000000001,
+     "rmin_half_angstrom": 2.1
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "O",
+     "formal_charge": -1,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "O",
+     "formal_charge": -1,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n19",
+     "epsilon_kj_per_mol": 0.5663498573445624,
+     "rmin_half_angstrom": 1.697006198763
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n19",
+     "epsilon_kj_per_mol": 0.5663498573445624,
+     "rmin_half_angstrom": 1.697006198763
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n9",
+     "epsilon_kj_per_mol": 0.05688571032541537,
+     "rmin_half_angstrom": 1.372163754664
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n9",
+     "epsilon_kj_per_mol": 0.05688571032541537,
+     "rmin_half_angstrom": 1.372163754664
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n4",
+     "epsilon_kj_per_mol": 0.06523431585277673,
+     "rmin_half_angstrom": 1.288149753875
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n12",
+     "epsilon_kj_per_mol": 5.15493364040156e-05,
+     "rmin_half_angstrom": 0.2991902460601
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n12",
+     "epsilon_kj_per_mol": 5.15493364040156e-05,
+     "rmin_half_angstrom": 0.2991902460601
+    }
+   ],
+   "bonds": [
+    [
+     0,
+     1,
+     1
+    ],
+    [
+     1,
+     2,
+     1
+    ],
+    [
+     2,
+     3,
+     2
+    ],
+    [
+     3,
+     4,
+     1
+    ],
+    [
+     4,
+     5,
+     2
+    ],
+    [
+     5,
+     6,
+     1
+    ],
+    [
+     6,
+     7,
+     1
+    ],
+    [
+     7,
+     8,
+     2
+    ],
+    [
+     8,
+     9,
+     1
+    ],
+    [
+     9,
+     10,
+     1
+    ],
+    [
+     10,
+     11,
+     1
+    ],
+    [
+     11,
+     12,
+     1
+    ],
+    [
+     12,
+     13,
+     1
+    ],
+    [
+     13,
+     14,
+     1
+    ],
+    [
+     14,
+     15,
+     1
+    ],
+    [
+     15,
+     16,
+     2
+    ],
+    [
+     15,
+     17,
+     1
+    ],
+    [
+     15,
+     18,
+     1
+    ],
+    [
+     18,
+     19,
+     1
+    ],
+    [
+     19,
+     20,
+     2
+    ],
+    [
+     19,
+     21,
+     1
+    ],
+    [
+     19,
+     22,
+     1
+    ],
+    [
+     22,
+     23,
+     1
+    ],
+    [
+     23,
+     24,
+     2
+    ],
+    [
+     23,
+     25,
+     1
+    ],
+    [
+     23,
+     26,
+     1
+    ],
+    [
+     12,
+     27,
+     1
+    ],
+    [
+     27,
+     28,
+     1
+    ],
+    [
+     27,
+     29,
+     1
+    ],
+    [
+     29,
+     30,
+     1
+    ],
+    [
+     6,
+     1,
+     2
+    ],
+    [
+     29,
+     10,
+     1
+    ],
+    [
+     9,
+     5,
+     1
+    ],
+    [
+     0,
+     31,
+     1
+    ],
+    [
+     0,
+     32,
+     1
+    ],
+    [
+     3,
+     33,
+     1
+    ],
+    [
+     8,
+     34,
+     1
+    ],
+    [
+     10,
+     35,
+     1
+    ],
+    [
+     12,
+     36,
+     1
+    ],
+    [
+     13,
+     37,
+     1
+    ],
+    [
+     13,
+     38,
+     1
+    ],
+    [
+     27,
+     39,
+     1
+    ],
+    [
+     28,
+     40,
+     1
+    ],
+    [
+     29,
+     41,
+     1
+    ],
+    [
+     30,
+     42,
+     1
+    ]
+   ]
+  },
+  "nad": {
+   "smiles": "NC(=O)c1ccc[n+](c1)[C@@H]1O[C@H](COP(=O)([O-])OP(=O)([O-])OC[C@H]2O[C@@H](n3cnc4c(N)ncnc34)[C@H](O)[C@@H]2O)[C@@H](O)[C@H]1O",
+   "atoms": [
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "N",
+     "formal_charge": 1,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n18",
+     "epsilon_kj_per_mol": 0.3570019770949033,
+     "rmin_half_angstrom": 1.702425033604
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n18",
+     "epsilon_kj_per_mol": 0.3570019770949033,
+     "rmin_half_angstrom": 1.702425033604
+    },
+    {
+     "element": "P",
+     "formal_charge": 0,
+     "parameter_id": "n22",
+     "epsilon_kj_per_mol": 0.8368000000000001,
+     "rmin_half_angstrom": 2.1
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "O",
+     "formal_charge": -1,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n18",
+     "epsilon_kj_per_mol": 0.3570019770949033,
+     "rmin_half_angstrom": 1.702425033604
+    },
+    {
+     "element": "P",
+     "formal_charge": 0,
+     "parameter_id": "n22",
+     "epsilon_kj_per_mol": 0.8368000000000001,
+     "rmin_half_angstrom": 2.1
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "O",
+     "formal_charge": -1,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n18",
+     "epsilon_kj_per_mol": 0.3570019770949033,
+     "rmin_half_angstrom": 1.702425033604
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n18",
+     "epsilon_kj_per_mol": 0.3570019770949033,
+     "rmin_half_angstrom": 1.702425033604
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n19",
+     "epsilon_kj_per_mol": 0.5663498573445624,
+     "rmin_half_angstrom": 1.697006198763
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n19",
+     "epsilon_kj_per_mol": 0.5663498573445624,
+     "rmin_half_angstrom": 1.697006198763
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n19",
+     "epsilon_kj_per_mol": 0.5663498573445624,
+     "rmin_half_angstrom": 1.697006198763
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n19",
+     "epsilon_kj_per_mol": 0.5663498573445624,
+     "rmin_half_angstrom": 1.697006198763
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n7",
+     "epsilon_kj_per_mol": 0.06684096392631425,
+     "rmin_half_angstrom": 1.479065946749
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n7",
+     "epsilon_kj_per_mol": 0.06684096392631425,
+     "rmin_half_angstrom": 1.479065946749
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n8",
+     "epsilon_kj_per_mol": 0.07369612800482937,
+     "rmin_half_angstrom": 1.370805406499
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n8",
+     "epsilon_kj_per_mol": 0.07369612800482937,
+     "rmin_half_angstrom": 1.370805406499
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n6",
+     "epsilon_kj_per_mol": 0.06568879999999999,
+     "rmin_half_angstrom": 1.1
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n4",
+     "epsilon_kj_per_mol": 0.06523431585277673,
+     "rmin_half_angstrom": 1.288149753875
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n9",
+     "epsilon_kj_per_mol": 0.05688571032541537,
+     "rmin_half_angstrom": 1.372163754664
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n9",
+     "epsilon_kj_per_mol": 0.05688571032541537,
+     "rmin_half_angstrom": 1.372163754664
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n12",
+     "epsilon_kj_per_mol": 5.15493364040156e-05,
+     "rmin_half_angstrom": 0.2991902460601
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n12",
+     "epsilon_kj_per_mol": 5.15493364040156e-05,
+     "rmin_half_angstrom": 0.2991902460601
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n12",
+     "epsilon_kj_per_mol": 5.15493364040156e-05,
+     "rmin_half_angstrom": 0.2991902460601
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n12",
+     "epsilon_kj_per_mol": 5.15493364040156e-05,
+     "rmin_half_angstrom": 0.2991902460601
+    }
+   ],
+   "bonds": [
+    [
+     0,
+     1,
+     1
+    ],
+    [
+     1,
+     2,
+     2
+    ],
+    [
+     1,
+     3,
+     1
+    ],
+    [
+     3,
+     4,
+     1
+    ],
+    [
+     4,
+     5,
+     2
+    ],
+    [
+     5,
+     6,
+     1
+    ],
+    [
+     6,
+     7,
+     2
+    ],
+    [
+     7,
+     8,
+     1
+    ],
+    [
+     7,
+     9,
+     1
+    ],
+    [
+     9,
+     10,
+     1
+    ],
+    [
+     10,
+     11,
+     1
+    ],
+    [
+     11,
+     12,
+     1
+    ],
+    [
+     12,
+     13,
+     1
+    ],
+    [
+     13,
+     14,
+     1
+    ],
+    [
+     14,
+     15,
+     2
+    ],
+    [
+     14,
+     16,
+     1
+    ],
+    [
+     14,
+     17,
+     1
+    ],
+    [
+     17,
+     18,
+     1
+    ],
+    [
+     18,
+     19,
+     2
+    ],
+    [
+     18,
+     20,
+     1
+    ],
+    [
+     18,
+     21,
+     1
+    ],
+    [
+     21,
+     22,
+     1
+    ],
+    [
+     22,
+     23,
+     1
+    ],
+    [
+     23,
+     24,
+     1
+    ],
+    [
+     24,
+     25,
+     1
+    ],
+    [
+     25,
+     26,
+     1
+    ],
+    [
+     26,
+     27,
+     1
+    ],
+    [
+     27,
+     28,
+     2
+    ],
+    [
+     28,
+     29,
+     1
+    ],
+    [
+     29,
+     30,
+     2
+    ],
+    [
+     30,
+     31,
+     1
+    ],
+    [
+     30,
+     32,
+     1
+    ],
+    [
+     32,
+     33,
+     2
+    ],
+    [
+     33,
+     34,
+     1
+    ],
+    [
+     34,
+     35,
+     2
+    ],
+    [
+     25,
+     36,
+     1
+    ],
+    [
+     36,
+     37,
+     1
+    ],
+    [
+     36,
+     38,
+     1
+    ],
+    [
+     38,
+     39,
+     1
+    ],
+    [
+     11,
+     40,
+     1
+    ],
+    [
+     40,
+     41,
+     1
+    ],
+    [
+     40,
+     42,
+     1
+    ],
+    [
+     42,
+     43,
+     1
+    ],
+    [
+     8,
+     3,
+     2
+    ],
+    [
+     42,
+     9,
+     1
+    ],
+    [
+     38,
+     23,
+     1
+    ],
+    [
+     35,
+     26,
+     1
+    ],
+    [
+     35,
+     29,
+     1
+    ],
+    [
+     0,
+     44,
+     1
+    ],
+    [
+     0,
+     45,
+     1
+    ],
+    [
+     4,
+     46,
+     1
+    ],
+    [
+     5,
+     47,
+     1
+    ],
+    [
+     6,
+     48,
+     1
+    ],
+    [
+     8,
+     49,
+     1
+    ],
+    [
+     9,
+     50,
+     1
+    ],
+    [
+     11,
+     51,
+     1
+    ],
+    [
+     12,
+     52,
+     1
+    ],
+    [
+     12,
+     53,
+     1
+    ],
+    [
+     22,
+     54,
+     1
+    ],
+    [
+     22,
+     55,
+     1
+    ],
+    [
+     23,
+     56,
+     1
+    ],
+    [
+     25,
+     57,
+     1
+    ],
+    [
+     27,
+     58,
+     1
+    ],
+    [
+     31,
+     59,
+     1
+    ],
+    [
+     31,
+     60,
+     1
+    ],
+    [
+     33,
+     61,
+     1
+    ],
+    [
+     36,
+     62,
+     1
+    ],
+    [
+     37,
+     63,
+     1
+    ],
+    [
+     38,
+     64,
+     1
+    ],
+    [
+     39,
+     65,
+     1
+    ],
+    [
+     40,
+     66,
+     1
+    ],
+    [
+     41,
+     67,
+     1
+    ],
+    [
+     42,
+     68,
+     1
+    ],
+    [
+     43,
+     69,
+     1
+    ]
+   ]
+  },
+  "fad-fragment": {
+   "smiles": "Cc1cc2nc3c(=O)[nH]c(=O)nc-3n(C[C@H](O)[C@H](O)[C@H](O)CO)c2cc1C",
+   "atoms": [
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n19",
+     "epsilon_kj_per_mol": 0.5663498573445624,
+     "rmin_half_angstrom": 1.697006198763
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n19",
+     "epsilon_kj_per_mol": 0.5663498573445624,
+     "rmin_half_angstrom": 1.697006198763
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n19",
+     "epsilon_kj_per_mol": 0.5663498573445624,
+     "rmin_half_angstrom": 1.697006198763
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n19",
+     "epsilon_kj_per_mol": 0.5663498573445624,
+     "rmin_half_angstrom": 1.697006198763
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n7",
+     "epsilon_kj_per_mol": 0.06684096392631425,
+     "rmin_half_angstrom": 1.479065946749
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n12",
+     "epsilon_kj_per_mol": 5.15493364040156e-05,
+     "rmin_half_angstrom": 0.2991902460601
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n12",
+     "epsilon_kj_per_mol": 5.15493364040156e-05,
+     "rmin_half_angstrom": 0.2991902460601
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n12",
+     "epsilon_kj_per_mol": 5.15493364040156e-05,
+     "rmin_half_angstrom": 0.2991902460601
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n12",
+     "epsilon_kj_per_mol": 5.15493364040156e-05,
+     "rmin_half_angstrom": 0.2991902460601
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n7",
+     "epsilon_kj_per_mol": 0.06684096392631425,
+     "rmin_half_angstrom": 1.479065946749
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    }
+   ],
+   "bonds": [
+    [
+     0,
+     1,
+     1
+    ],
+    [
+     1,
+     2,
+     1
+    ],
+    [
+     2,
+     3,
+     2
+    ],
+    [
+     3,
+     4,
+     1
+    ],
+    [
+     4,
+     5,
+     2
+    ],
+    [
+     5,
+     6,
+     1
+    ],
+    [
+     6,
+     7,
+     2
+    ],
+    [
+     6,
+     8,
+     1
+    ],
+    [
+     8,
+     9,
+     1
+    ],
+    [
+     9,
+     10,
+     2
+    ],
+    [
+     9,
+     11,
+     1
+    ],
+    [
+     11,
+     12,
+     2
+    ],
+    [
+     12,
+     13,
+     1
+    ],
+    [
+     13,
+     14,
+     1
+    ],
+    [
+     14,
+     15,
+     1
+    ],
+    [
+     15,
+     16,
+     1
+    ],
+    [
+     15,
+     17,
+     1
+    ],
+    [
+     17,
+     18,
+     1
+    ],
+    [
+     17,
+     19,
+     1
+    ],
+    [
+     19,
+     20,
+     1
+    ],
+    [
+     19,
+     21,
+     1
+    ],
+    [
+     21,
+     22,
+     1
+    ],
+    [
+     13,
+     23,
+     1
+    ],
+    [
+     23,
+     24,
+     2
+    ],
+    [
+     24,
+     25,
+     1
+    ],
+    [
+     25,
+     26,
+     1
+    ],
+    [
+     25,
+     1,
+     2
+    ],
+    [
+     23,
+     3,
+     1
+    ],
+    [
+     12,
+     5,
+     1
+    ],
+    [
+     0,
+     27,
+     1
+    ],
+    [
+     0,
+     28,
+     1
+    ],
+    [
+     0,
+     29,
+     1
+    ],
+    [
+     2,
+     30,
+     1
+    ],
+    [
+     8,
+     31,
+     1
+    ],
+    [
+     14,
+     32,
+     1
+    ],
+    [
+     14,
+     33,
+     1
+    ],
+    [
+     15,
+     34,
+     1
+    ],
+    [
+     16,
+     35,
+     1
+    ],
+    [
+     17,
+     36,
+     1
+    ],
+    [
+     18,
+     37,
+     1
+    ],
+    [
+     19,
+     38,
+     1
+    ],
+    [
+     20,
+     39,
+     1
+    ],
+    [
+     21,
+     40,
+     1
+    ],
+    [
+     21,
+     41,
+     1
+    ],
+    [
+     22,
+     42,
+     1
+    ],
+    [
+     24,
+     43,
+     1
+    ],
+    [
+     26,
+     44,
+     1
+    ],
+    [
+     26,
+     45,
+     1
+    ],
+    [
+     26,
+     46,
+     1
+    ]
+   ]
+  },
+  "acetate": {
+   "smiles": "CC(=O)[O-]",
+   "atoms": [
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "O",
+     "formal_charge": -1,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    }
+   ],
+   "bonds": [
+    [
+     0,
+     1,
+     1
+    ],
+    [
+     1,
+     2,
+     2
+    ],
+    [
+     1,
+     3,
+     1
+    ],
+    [
+     0,
+     4,
+     1
+    ],
+    [
+     0,
+     5,
+     1
+    ],
+    [
+     0,
+     6,
+     1
+    ]
+   ]
+  },
+  "methylammonium": {
+   "smiles": "C[NH3+]",
+   "atoms": [
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "N",
+     "formal_charge": 1,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n6",
+     "epsilon_kj_per_mol": 0.06568879999999999,
+     "rmin_half_angstrom": 1.1
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n6",
+     "epsilon_kj_per_mol": 0.06568879999999999,
+     "rmin_half_angstrom": 1.1
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n6",
+     "epsilon_kj_per_mol": 0.06568879999999999,
+     "rmin_half_angstrom": 1.1
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    }
+   ],
+   "bonds": [
+    [
+     0,
+     1,
+     1
+    ],
+    [
+     0,
+     2,
+     1
+    ],
+    [
+     0,
+     3,
+     1
+    ],
+    [
+     0,
+     4,
+     1
+    ],
+    [
+     1,
+     5,
+     1
+    ],
+    [
+     1,
+     6,
+     1
+    ],
+    [
+     1,
+     7,
+     1
+    ]
+   ]
+  },
+  "imidazole": {
+   "smiles": "c1c[nH]cn1",
+   "atoms": [
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n8",
+     "epsilon_kj_per_mol": 0.07369612800482937,
+     "rmin_half_angstrom": 1.370805406499
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n8",
+     "epsilon_kj_per_mol": 0.07369612800482937,
+     "rmin_half_angstrom": 1.370805406499
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n9",
+     "epsilon_kj_per_mol": 0.05688571032541537,
+     "rmin_half_angstrom": 1.372163754664
+    }
+   ],
+   "bonds": [
+    [
+     0,
+     1,
+     2
+    ],
+    [
+     1,
+     2,
+     1
+    ],
+    [
+     2,
+     3,
+     1
+    ],
+    [
+     3,
+     4,
+     2
+    ],
+    [
+     4,
+     0,
+     1
+    ],
+    [
+     0,
+     5,
+     1
+    ],
+    [
+     1,
+     6,
+     1
+    ],
+    [
+     2,
+     7,
+     1
+    ],
+    [
+     3,
+     8,
+     1
+    ]
+   ]
+  },
+  "phenol": {
+   "smiles": "Oc1ccccc1",
+   "atoms": [
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n19",
+     "epsilon_kj_per_mol": 0.5663498573445624,
+     "rmin_half_angstrom": 1.697006198763
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n12",
+     "epsilon_kj_per_mol": 5.15493364040156e-05,
+     "rmin_half_angstrom": 0.2991902460601
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n7",
+     "epsilon_kj_per_mol": 0.06684096392631425,
+     "rmin_half_angstrom": 1.479065946749
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n7",
+     "epsilon_kj_per_mol": 0.06684096392631425,
+     "rmin_half_angstrom": 1.479065946749
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n7",
+     "epsilon_kj_per_mol": 0.06684096392631425,
+     "rmin_half_angstrom": 1.479065946749
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n7",
+     "epsilon_kj_per_mol": 0.06684096392631425,
+     "rmin_half_angstrom": 1.479065946749
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n7",
+     "epsilon_kj_per_mol": 0.06684096392631425,
+     "rmin_half_angstrom": 1.479065946749
+    }
+   ],
+   "bonds": [
+    [
+     0,
+     1,
+     1
+    ],
+    [
+     1,
+     2,
+     2
+    ],
+    [
+     2,
+     3,
+     1
+    ],
+    [
+     3,
+     4,
+     2
+    ],
+    [
+     4,
+     5,
+     1
+    ],
+    [
+     5,
+     6,
+     2
+    ],
+    [
+     6,
+     1,
+     1
+    ],
+    [
+     0,
+     7,
+     1
+    ],
+    [
+     2,
+     8,
+     1
+    ],
+    [
+     3,
+     9,
+     1
+    ],
+    [
+     4,
+     10,
+     1
+    ],
+    [
+     5,
+     11,
+     1
+    ],
+    [
+     6,
+     12,
+     1
+    ]
+   ]
+  },
+  "benzamidine": {
+   "smiles": "NC(=[NH2+])c1ccccc1",
+   "atoms": [
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "N",
+     "formal_charge": 1,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n7",
+     "epsilon_kj_per_mol": 0.06684096392631425,
+     "rmin_half_angstrom": 1.479065946749
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n7",
+     "epsilon_kj_per_mol": 0.06684096392631425,
+     "rmin_half_angstrom": 1.479065946749
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n7",
+     "epsilon_kj_per_mol": 0.06684096392631425,
+     "rmin_half_angstrom": 1.479065946749
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n7",
+     "epsilon_kj_per_mol": 0.06684096392631425,
+     "rmin_half_angstrom": 1.479065946749
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n7",
+     "epsilon_kj_per_mol": 0.06684096392631425,
+     "rmin_half_angstrom": 1.479065946749
+    }
+   ],
+   "bonds": [
+    [
+     0,
+     1,
+     1
+    ],
+    [
+     1,
+     2,
+     2
+    ],
+    [
+     1,
+     3,
+     1
+    ],
+    [
+     3,
+     4,
+     2
+    ],
+    [
+     4,
+     5,
+     1
+    ],
+    [
+     5,
+     6,
+     2
+    ],
+    [
+     6,
+     7,
+     1
+    ],
+    [
+     7,
+     8,
+     2
+    ],
+    [
+     8,
+     3,
+     1
+    ],
+    [
+     0,
+     9,
+     1
+    ],
+    [
+     0,
+     10,
+     1
+    ],
+    [
+     2,
+     11,
+     1
+    ],
+    [
+     2,
+     12,
+     1
+    ],
+    [
+     4,
+     13,
+     1
+    ],
+    [
+     5,
+     14,
+     1
+    ],
+    [
+     6,
+     15,
+     1
+    ],
+    [
+     7,
+     16,
+     1
+    ],
+    [
+     8,
+     17,
+     1
+    ]
+   ]
+  },
+  "uracil": {
+   "smiles": "O=c1cc[nH]c(=O)[nH]1",
+   "atoms": [
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n7",
+     "epsilon_kj_per_mol": 0.06684096392631425,
+     "rmin_half_angstrom": 1.479065946749
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n8",
+     "epsilon_kj_per_mol": 0.07369612800482937,
+     "rmin_half_angstrom": 1.370805406499
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    }
+   ],
+   "bonds": [
+    [
+     0,
+     1,
+     2
+    ],
+    [
+     1,
+     2,
+     1
+    ],
+    [
+     2,
+     3,
+     2
+    ],
+    [
+     3,
+     4,
+     1
+    ],
+    [
+     4,
+     5,
+     1
+    ],
+    [
+     5,
+     6,
+     2
+    ],
+    [
+     5,
+     7,
+     1
+    ],
+    [
+     7,
+     1,
+     1
+    ],
+    [
+     2,
+     8,
+     1
+    ],
+    [
+     3,
+     9,
+     1
+    ],
+    [
+     4,
+     10,
+     1
+    ],
+    [
+     7,
+     11,
+     1
+    ]
+   ]
+  },
+  "ace-gly-nme": {
+   "smiles": "CC(=O)NCC(=O)NC",
+   "atoms": [
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    }
+   ],
+   "bonds": [
+    [
+     0,
+     1,
+     1
+    ],
+    [
+     1,
+     2,
+     2
+    ],
+    [
+     1,
+     3,
+     1
+    ],
+    [
+     3,
+     4,
+     1
+    ],
+    [
+     4,
+     5,
+     1
+    ],
+    [
+     5,
+     6,
+     2
+    ],
+    [
+     5,
+     7,
+     1
+    ],
+    [
+     7,
+     8,
+     1
+    ],
+    [
+     0,
+     9,
+     1
+    ],
+    [
+     0,
+     10,
+     1
+    ],
+    [
+     0,
+     11,
+     1
+    ],
+    [
+     3,
+     12,
+     1
+    ],
+    [
+     4,
+     13,
+     1
+    ],
+    [
+     4,
+     14,
+     1
+    ],
+    [
+     7,
+     15,
+     1
+    ],
+    [
+     8,
+     16,
+     1
+    ],
+    [
+     8,
+     17,
+     1
+    ],
+    [
+     8,
+     18,
+     1
+    ]
+   ]
+  },
+  "ace-ala-nme": {
+   "smiles": "CC(=O)N[C@@H](C)C(=O)NC",
+   "atoms": [
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    }
+   ],
+   "bonds": [
+    [
+     0,
+     1,
+     1
+    ],
+    [
+     1,
+     2,
+     2
+    ],
+    [
+     1,
+     3,
+     1
+    ],
+    [
+     3,
+     4,
+     1
+    ],
+    [
+     4,
+     5,
+     1
+    ],
+    [
+     4,
+     6,
+     1
+    ],
+    [
+     6,
+     7,
+     2
+    ],
+    [
+     6,
+     8,
+     1
+    ],
+    [
+     8,
+     9,
+     1
+    ],
+    [
+     0,
+     10,
+     1
+    ],
+    [
+     0,
+     11,
+     1
+    ],
+    [
+     0,
+     12,
+     1
+    ],
+    [
+     3,
+     13,
+     1
+    ],
+    [
+     4,
+     14,
+     1
+    ],
+    [
+     5,
+     15,
+     1
+    ],
+    [
+     5,
+     16,
+     1
+    ],
+    [
+     5,
+     17,
+     1
+    ],
+    [
+     8,
+     18,
+     1
+    ],
+    [
+     9,
+     19,
+     1
+    ],
+    [
+     9,
+     20,
+     1
+    ],
+    [
+     9,
+     21,
+     1
+    ]
+   ]
+  },
+  "ace-val-nme": {
+   "smiles": "CC(=O)N[C@@H](C(C)C)C(=O)NC",
+   "atoms": [
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    }
+   ],
+   "bonds": [
+    [
+     0,
+     1,
+     1
+    ],
+    [
+     1,
+     2,
+     2
+    ],
+    [
+     1,
+     3,
+     1
+    ],
+    [
+     3,
+     4,
+     1
+    ],
+    [
+     4,
+     5,
+     1
+    ],
+    [
+     5,
+     6,
+     1
+    ],
+    [
+     5,
+     7,
+     1
+    ],
+    [
+     4,
+     8,
+     1
+    ],
+    [
+     8,
+     9,
+     2
+    ],
+    [
+     8,
+     10,
+     1
+    ],
+    [
+     10,
+     11,
+     1
+    ],
+    [
+     0,
+     12,
+     1
+    ],
+    [
+     0,
+     13,
+     1
+    ],
+    [
+     0,
+     14,
+     1
+    ],
+    [
+     3,
+     15,
+     1
+    ],
+    [
+     4,
+     16,
+     1
+    ],
+    [
+     5,
+     17,
+     1
+    ],
+    [
+     6,
+     18,
+     1
+    ],
+    [
+     6,
+     19,
+     1
+    ],
+    [
+     6,
+     20,
+     1
+    ],
+    [
+     7,
+     21,
+     1
+    ],
+    [
+     7,
+     22,
+     1
+    ],
+    [
+     7,
+     23,
+     1
+    ],
+    [
+     10,
+     24,
+     1
+    ],
+    [
+     11,
+     25,
+     1
+    ],
+    [
+     11,
+     26,
+     1
+    ],
+    [
+     11,
+     27,
+     1
+    ]
+   ]
+  },
+  "ace-leu-nme": {
+   "smiles": "CC(=O)N[C@@H](CC(C)C)C(=O)NC",
+   "atoms": [
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    }
+   ],
+   "bonds": [
+    [
+     0,
+     1,
+     1
+    ],
+    [
+     1,
+     2,
+     2
+    ],
+    [
+     1,
+     3,
+     1
+    ],
+    [
+     3,
+     4,
+     1
+    ],
+    [
+     4,
+     5,
+     1
+    ],
+    [
+     5,
+     6,
+     1
+    ],
+    [
+     6,
+     7,
+     1
+    ],
+    [
+     6,
+     8,
+     1
+    ],
+    [
+     4,
+     9,
+     1
+    ],
+    [
+     9,
+     10,
+     2
+    ],
+    [
+     9,
+     11,
+     1
+    ],
+    [
+     11,
+     12,
+     1
+    ],
+    [
+     0,
+     13,
+     1
+    ],
+    [
+     0,
+     14,
+     1
+    ],
+    [
+     0,
+     15,
+     1
+    ],
+    [
+     3,
+     16,
+     1
+    ],
+    [
+     4,
+     17,
+     1
+    ],
+    [
+     5,
+     18,
+     1
+    ],
+    [
+     5,
+     19,
+     1
+    ],
+    [
+     6,
+     20,
+     1
+    ],
+    [
+     7,
+     21,
+     1
+    ],
+    [
+     7,
+     22,
+     1
+    ],
+    [
+     7,
+     23,
+     1
+    ],
+    [
+     8,
+     24,
+     1
+    ],
+    [
+     8,
+     25,
+     1
+    ],
+    [
+     8,
+     26,
+     1
+    ],
+    [
+     11,
+     27,
+     1
+    ],
+    [
+     12,
+     28,
+     1
+    ],
+    [
+     12,
+     29,
+     1
+    ],
+    [
+     12,
+     30,
+     1
+    ]
+   ]
+  },
+  "ace-ile-nme": {
+   "smiles": "CC(=O)N[C@@H]([C@@H](C)CC)C(=O)NC",
+   "atoms": [
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    }
+   ],
+   "bonds": [
+    [
+     0,
+     1,
+     1
+    ],
+    [
+     1,
+     2,
+     2
+    ],
+    [
+     1,
+     3,
+     1
+    ],
+    [
+     3,
+     4,
+     1
+    ],
+    [
+     4,
+     5,
+     1
+    ],
+    [
+     5,
+     6,
+     1
+    ],
+    [
+     5,
+     7,
+     1
+    ],
+    [
+     7,
+     8,
+     1
+    ],
+    [
+     4,
+     9,
+     1
+    ],
+    [
+     9,
+     10,
+     2
+    ],
+    [
+     9,
+     11,
+     1
+    ],
+    [
+     11,
+     12,
+     1
+    ],
+    [
+     0,
+     13,
+     1
+    ],
+    [
+     0,
+     14,
+     1
+    ],
+    [
+     0,
+     15,
+     1
+    ],
+    [
+     3,
+     16,
+     1
+    ],
+    [
+     4,
+     17,
+     1
+    ],
+    [
+     5,
+     18,
+     1
+    ],
+    [
+     6,
+     19,
+     1
+    ],
+    [
+     6,
+     20,
+     1
+    ],
+    [
+     6,
+     21,
+     1
+    ],
+    [
+     7,
+     22,
+     1
+    ],
+    [
+     7,
+     23,
+     1
+    ],
+    [
+     8,
+     24,
+     1
+    ],
+    [
+     8,
+     25,
+     1
+    ],
+    [
+     8,
+     26,
+     1
+    ],
+    [
+     11,
+     27,
+     1
+    ],
+    [
+     12,
+     28,
+     1
+    ],
+    [
+     12,
+     29,
+     1
+    ],
+    [
+     12,
+     30,
+     1
+    ]
+   ]
+  },
+  "ace-pro-nme": {
+   "smiles": "CC(=O)N1CCC[C@H]1C(=O)NC",
+   "atoms": [
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    }
+   ],
+   "bonds": [
+    [
+     0,
+     1,
+     1
+    ],
+    [
+     1,
+     2,
+     2
+    ],
+    [
+     1,
+     3,
+     1
+    ],
+    [
+     3,
+     4,
+     1
+    ],
+    [
+     4,
+     5,
+     1
+    ],
+    [
+     5,
+     6,
+     1
+    ],
+    [
+     6,
+     7,
+     1
+    ],
+    [
+     7,
+     8,
+     1
+    ],
+    [
+     8,
+     9,
+     2
+    ],
+    [
+     8,
+     10,
+     1
+    ],
+    [
+     10,
+     11,
+     1
+    ],
+    [
+     7,
+     3,
+     1
+    ],
+    [
+     0,
+     12,
+     1
+    ],
+    [
+     0,
+     13,
+     1
+    ],
+    [
+     0,
+     14,
+     1
+    ],
+    [
+     4,
+     15,
+     1
+    ],
+    [
+     4,
+     16,
+     1
+    ],
+    [
+     5,
+     17,
+     1
+    ],
+    [
+     5,
+     18,
+     1
+    ],
+    [
+     6,
+     19,
+     1
+    ],
+    [
+     6,
+     20,
+     1
+    ],
+    [
+     7,
+     21,
+     1
+    ],
+    [
+     10,
+     22,
+     1
+    ],
+    [
+     11,
+     23,
+     1
+    ],
+    [
+     11,
+     24,
+     1
+    ],
+    [
+     11,
+     25,
+     1
+    ]
+   ]
+  },
+  "ace-phe-nme": {
+   "smiles": "CC(=O)N[C@@H](Cc1ccccc1)C(=O)NC",
+   "atoms": [
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n7",
+     "epsilon_kj_per_mol": 0.06684096392631425,
+     "rmin_half_angstrom": 1.479065946749
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n7",
+     "epsilon_kj_per_mol": 0.06684096392631425,
+     "rmin_half_angstrom": 1.479065946749
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n7",
+     "epsilon_kj_per_mol": 0.06684096392631425,
+     "rmin_half_angstrom": 1.479065946749
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n7",
+     "epsilon_kj_per_mol": 0.06684096392631425,
+     "rmin_half_angstrom": 1.479065946749
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n7",
+     "epsilon_kj_per_mol": 0.06684096392631425,
+     "rmin_half_angstrom": 1.479065946749
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    }
+   ],
+   "bonds": [
+    [
+     0,
+     1,
+     1
+    ],
+    [
+     1,
+     2,
+     2
+    ],
+    [
+     1,
+     3,
+     1
+    ],
+    [
+     3,
+     4,
+     1
+    ],
+    [
+     4,
+     5,
+     1
+    ],
+    [
+     5,
+     6,
+     1
+    ],
+    [
+     6,
+     7,
+     2
+    ],
+    [
+     7,
+     8,
+     1
+    ],
+    [
+     8,
+     9,
+     2
+    ],
+    [
+     9,
+     10,
+     1
+    ],
+    [
+     10,
+     11,
+     2
+    ],
+    [
+     4,
+     12,
+     1
+    ],
+    [
+     12,
+     13,
+     2
+    ],
+    [
+     12,
+     14,
+     1
+    ],
+    [
+     14,
+     15,
+     1
+    ],
+    [
+     11,
+     6,
+     1
+    ],
+    [
+     0,
+     16,
+     1
+    ],
+    [
+     0,
+     17,
+     1
+    ],
+    [
+     0,
+     18,
+     1
+    ],
+    [
+     3,
+     19,
+     1
+    ],
+    [
+     4,
+     20,
+     1
+    ],
+    [
+     5,
+     21,
+     1
+    ],
+    [
+     5,
+     22,
+     1
+    ],
+    [
+     7,
+     23,
+     1
+    ],
+    [
+     8,
+     24,
+     1
+    ],
+    [
+     9,
+     25,
+     1
+    ],
+    [
+     10,
+     26,
+     1
+    ],
+    [
+     11,
+     27,
+     1
+    ],
+    [
+     14,
+     28,
+     1
+    ],
+    [
+     15,
+     29,
+     1
+    ],
+    [
+     15,
+     30,
+     1
+    ],
+    [
+     15,
+     31,
+     1
+    ]
+   ]
+  },
+  "ace-tyr-nme": {
+   "smiles": "CC(=O)N[C@@H](Cc1ccc(O)cc1)C(=O)NC",
+   "atoms": [
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n19",
+     "epsilon_kj_per_mol": 0.5663498573445624,
+     "rmin_half_angstrom": 1.697006198763
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n7",
+     "epsilon_kj_per_mol": 0.06684096392631425,
+     "rmin_half_angstrom": 1.479065946749
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n7",
+     "epsilon_kj_per_mol": 0.06684096392631425,
+     "rmin_half_angstrom": 1.479065946749
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n12",
+     "epsilon_kj_per_mol": 5.15493364040156e-05,
+     "rmin_half_angstrom": 0.2991902460601
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n7",
+     "epsilon_kj_per_mol": 0.06684096392631425,
+     "rmin_half_angstrom": 1.479065946749
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n7",
+     "epsilon_kj_per_mol": 0.06684096392631425,
+     "rmin_half_angstrom": 1.479065946749
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    }
+   ],
+   "bonds": [
+    [
+     0,
+     1,
+     1
+    ],
+    [
+     1,
+     2,
+     2
+    ],
+    [
+     1,
+     3,
+     1
+    ],
+    [
+     3,
+     4,
+     1
+    ],
+    [
+     4,
+     5,
+     1
+    ],
+    [
+     5,
+     6,
+     1
+    ],
+    [
+     6,
+     7,
+     1
+    ],
+    [
+     7,
+     8,
+     2
+    ],
+    [
+     8,
+     9,
+     1
+    ],
+    [
+     9,
+     10,
+     1
+    ],
+    [
+     9,
+     11,
+     2
+    ],
+    [
+     11,
+     12,
+     1
+    ],
+    [
+     4,
+     13,
+     1
+    ],
+    [
+     13,
+     14,
+     2
+    ],
+    [
+     13,
+     15,
+     1
+    ],
+    [
+     15,
+     16,
+     1
+    ],
+    [
+     12,
+     6,
+     2
+    ],
+    [
+     0,
+     17,
+     1
+    ],
+    [
+     0,
+     18,
+     1
+    ],
+    [
+     0,
+     19,
+     1
+    ],
+    [
+     3,
+     20,
+     1
+    ],
+    [
+     4,
+     21,
+     1
+    ],
+    [
+     5,
+     22,
+     1
+    ],
+    [
+     5,
+     23,
+     1
+    ],
+    [
+     7,
+     24,
+     1
+    ],
+    [
+     8,
+     25,
+     1
+    ],
+    [
+     10,
+     26,
+     1
+    ],
+    [
+     11,
+     27,
+     1
+    ],
+    [
+     12,
+     28,
+     1
+    ],
+    [
+     15,
+     29,
+     1
+    ],
+    [
+     16,
+     30,
+     1
+    ],
+    [
+     16,
+     31,
+     1
+    ],
+    [
+     16,
+     32,
+     1
+    ]
+   ]
+  },
+  "ace-trp-nme": {
+   "smiles": "CC(=O)N[C@@H](Cc1c[nH]c2ccccc12)C(=O)NC",
+   "atoms": [
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n8",
+     "epsilon_kj_per_mol": 0.07369612800482937,
+     "rmin_half_angstrom": 1.370805406499
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n7",
+     "epsilon_kj_per_mol": 0.06684096392631425,
+     "rmin_half_angstrom": 1.479065946749
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n7",
+     "epsilon_kj_per_mol": 0.06684096392631425,
+     "rmin_half_angstrom": 1.479065946749
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n7",
+     "epsilon_kj_per_mol": 0.06684096392631425,
+     "rmin_half_angstrom": 1.479065946749
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n7",
+     "epsilon_kj_per_mol": 0.06684096392631425,
+     "rmin_half_angstrom": 1.479065946749
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    }
+   ],
+   "bonds": [
+    [
+     0,
+     1,
+     1
+    ],
+    [
+     1,
+     2,
+     2
+    ],
+    [
+     1,
+     3,
+     1
+    ],
+    [
+     3,
+     4,
+     1
+    ],
+    [
+     4,
+     5,
+     1
+    ],
+    [
+     5,
+     6,
+     1
+    ],
+    [
+     6,
+     7,
+     2
+    ],
+    [
+     7,
+     8,
+     1
+    ],
+    [
+     8,
+     9,
+     1
+    ],
+    [
+     9,
+     10,
+     2
+    ],
+    [
+     10,
+     11,
+     1
+    ],
+    [
+     11,
+     12,
+     2
+    ],
+    [
+     12,
+     13,
+     1
+    ],
+    [
+     13,
+     14,
+     2
+    ],
+    [
+     4,
+     15,
+     1
+    ],
+    [
+     15,
+     16,
+     2
+    ],
+    [
+     15,
+     17,
+     1
+    ],
+    [
+     17,
+     18,
+     1
+    ],
+    [
+     14,
+     6,
+     1
+    ],
+    [
+     14,
+     9,
+     1
+    ],
+    [
+     0,
+     19,
+     1
+    ],
+    [
+     0,
+     20,
+     1
+    ],
+    [
+     0,
+     21,
+     1
+    ],
+    [
+     3,
+     22,
+     1
+    ],
+    [
+     4,
+     23,
+     1
+    ],
+    [
+     5,
+     24,
+     1
+    ],
+    [
+     5,
+     25,
+     1
+    ],
+    [
+     7,
+     26,
+     1
+    ],
+    [
+     8,
+     27,
+     1
+    ],
+    [
+     10,
+     28,
+     1
+    ],
+    [
+     11,
+     29,
+     1
+    ],
+    [
+     12,
+     30,
+     1
+    ],
+    [
+     13,
+     31,
+     1
+    ],
+    [
+     17,
+     32,
+     1
+    ],
+    [
+     18,
+     33,
+     1
+    ],
+    [
+     18,
+     34,
+     1
+    ],
+    [
+     18,
+     35,
+     1
+    ]
+   ]
+  },
+  "ace-ser-nme": {
+   "smiles": "CC(=O)N[C@@H](CO)C(=O)NC",
+   "atoms": [
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n19",
+     "epsilon_kj_per_mol": 0.5663498573445624,
+     "rmin_half_angstrom": 1.697006198763
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n12",
+     "epsilon_kj_per_mol": 5.15493364040156e-05,
+     "rmin_half_angstrom": 0.2991902460601
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    }
+   ],
+   "bonds": [
+    [
+     0,
+     1,
+     1
+    ],
+    [
+     1,
+     2,
+     2
+    ],
+    [
+     1,
+     3,
+     1
+    ],
+    [
+     3,
+     4,
+     1
+    ],
+    [
+     4,
+     5,
+     1
+    ],
+    [
+     5,
+     6,
+     1
+    ],
+    [
+     4,
+     7,
+     1
+    ],
+    [
+     7,
+     8,
+     2
+    ],
+    [
+     7,
+     9,
+     1
+    ],
+    [
+     9,
+     10,
+     1
+    ],
+    [
+     0,
+     11,
+     1
+    ],
+    [
+     0,
+     12,
+     1
+    ],
+    [
+     0,
+     13,
+     1
+    ],
+    [
+     3,
+     14,
+     1
+    ],
+    [
+     4,
+     15,
+     1
+    ],
+    [
+     5,
+     16,
+     1
+    ],
+    [
+     5,
+     17,
+     1
+    ],
+    [
+     6,
+     18,
+     1
+    ],
+    [
+     9,
+     19,
+     1
+    ],
+    [
+     10,
+     20,
+     1
+    ],
+    [
+     10,
+     21,
+     1
+    ],
+    [
+     10,
+     22,
+     1
+    ]
+   ]
+  },
+  "ace-thr-nme": {
+   "smiles": "CC(=O)N[C@@H]([C@H](C)O)C(=O)NC",
+   "atoms": [
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n19",
+     "epsilon_kj_per_mol": 0.5663498573445624,
+     "rmin_half_angstrom": 1.697006198763
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n12",
+     "epsilon_kj_per_mol": 5.15493364040156e-05,
+     "rmin_half_angstrom": 0.2991902460601
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    }
+   ],
+   "bonds": [
+    [
+     0,
+     1,
+     1
+    ],
+    [
+     1,
+     2,
+     2
+    ],
+    [
+     1,
+     3,
+     1
+    ],
+    [
+     3,
+     4,
+     1
+    ],
+    [
+     4,
+     5,
+     1
+    ],
+    [
+     5,
+     6,
+     1
+    ],
+    [
+     5,
+     7,
+     1
+    ],
+    [
+     4,
+     8,
+     1
+    ],
+    [
+     8,
+     9,
+     2
+    ],
+    [
+     8,
+     10,
+     1
+    ],
+    [
+     10,
+     11,
+     1
+    ],
+    [
+     0,
+     12,
+     1
+    ],
+    [
+     0,
+     13,
+     1
+    ],
+    [
+     0,
+     14,
+     1
+    ],
+    [
+     3,
+     15,
+     1
+    ],
+    [
+     4,
+     16,
+     1
+    ],
+    [
+     5,
+     17,
+     1
+    ],
+    [
+     6,
+     18,
+     1
+    ],
+    [
+     6,
+     19,
+     1
+    ],
+    [
+     6,
+     20,
+     1
+    ],
+    [
+     7,
+     21,
+     1
+    ],
+    [
+     10,
+     22,
+     1
+    ],
+    [
+     11,
+     23,
+     1
+    ],
+    [
+     11,
+     24,
+     1
+    ],
+    [
+     11,
+     25,
+     1
+    ]
+   ]
+  },
+  "ace-cys-nme": {
+   "smiles": "CC(=O)N[C@@H](CS)C(=O)NC",
+   "atoms": [
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "S",
+     "formal_charge": 0,
+     "parameter_id": "n21",
+     "epsilon_kj_per_mol": 1.046,
+     "rmin_half_angstrom": 2.0
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n13",
+     "epsilon_kj_per_mol": 0.06568879999999999,
+     "rmin_half_angstrom": 0.6
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    }
+   ],
+   "bonds": [
+    [
+     0,
+     1,
+     1
+    ],
+    [
+     1,
+     2,
+     2
+    ],
+    [
+     1,
+     3,
+     1
+    ],
+    [
+     3,
+     4,
+     1
+    ],
+    [
+     4,
+     5,
+     1
+    ],
+    [
+     5,
+     6,
+     1
+    ],
+    [
+     4,
+     7,
+     1
+    ],
+    [
+     7,
+     8,
+     2
+    ],
+    [
+     7,
+     9,
+     1
+    ],
+    [
+     9,
+     10,
+     1
+    ],
+    [
+     0,
+     11,
+     1
+    ],
+    [
+     0,
+     12,
+     1
+    ],
+    [
+     0,
+     13,
+     1
+    ],
+    [
+     3,
+     14,
+     1
+    ],
+    [
+     4,
+     15,
+     1
+    ],
+    [
+     5,
+     16,
+     1
+    ],
+    [
+     5,
+     17,
+     1
+    ],
+    [
+     6,
+     18,
+     1
+    ],
+    [
+     9,
+     19,
+     1
+    ],
+    [
+     10,
+     20,
+     1
+    ],
+    [
+     10,
+     21,
+     1
+    ],
+    [
+     10,
+     22,
+     1
+    ]
+   ]
+  },
+  "ace-met-nme": {
+   "smiles": "CC(=O)N[C@@H](CCSC)C(=O)NC",
+   "atoms": [
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "S",
+     "formal_charge": 0,
+     "parameter_id": "n21",
+     "epsilon_kj_per_mol": 1.046,
+     "rmin_half_angstrom": 2.0
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    }
+   ],
+   "bonds": [
+    [
+     0,
+     1,
+     1
+    ],
+    [
+     1,
+     2,
+     2
+    ],
+    [
+     1,
+     3,
+     1
+    ],
+    [
+     3,
+     4,
+     1
+    ],
+    [
+     4,
+     5,
+     1
+    ],
+    [
+     5,
+     6,
+     1
+    ],
+    [
+     6,
+     7,
+     1
+    ],
+    [
+     7,
+     8,
+     1
+    ],
+    [
+     4,
+     9,
+     1
+    ],
+    [
+     9,
+     10,
+     2
+    ],
+    [
+     9,
+     11,
+     1
+    ],
+    [
+     11,
+     12,
+     1
+    ],
+    [
+     0,
+     13,
+     1
+    ],
+    [
+     0,
+     14,
+     1
+    ],
+    [
+     0,
+     15,
+     1
+    ],
+    [
+     3,
+     16,
+     1
+    ],
+    [
+     4,
+     17,
+     1
+    ],
+    [
+     5,
+     18,
+     1
+    ],
+    [
+     5,
+     19,
+     1
+    ],
+    [
+     6,
+     20,
+     1
+    ],
+    [
+     6,
+     21,
+     1
+    ],
+    [
+     8,
+     22,
+     1
+    ],
+    [
+     8,
+     23,
+     1
+    ],
+    [
+     8,
+     24,
+     1
+    ],
+    [
+     11,
+     25,
+     1
+    ],
+    [
+     12,
+     26,
+     1
+    ],
+    [
+     12,
+     27,
+     1
+    ],
+    [
+     12,
+     28,
+     1
+    ]
+   ]
+  },
+  "ace-asn-nme": {
+   "smiles": "CC(=O)N[C@@H](CC(N)=O)C(=O)NC",
+   "atoms": [
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    }
+   ],
+   "bonds": [
+    [
+     0,
+     1,
+     1
+    ],
+    [
+     1,
+     2,
+     2
+    ],
+    [
+     1,
+     3,
+     1
+    ],
+    [
+     3,
+     4,
+     1
+    ],
+    [
+     4,
+     5,
+     1
+    ],
+    [
+     5,
+     6,
+     1
+    ],
+    [
+     6,
+     7,
+     1
+    ],
+    [
+     6,
+     8,
+     2
+    ],
+    [
+     4,
+     9,
+     1
+    ],
+    [
+     9,
+     10,
+     2
+    ],
+    [
+     9,
+     11,
+     1
+    ],
+    [
+     11,
+     12,
+     1
+    ],
+    [
+     0,
+     13,
+     1
+    ],
+    [
+     0,
+     14,
+     1
+    ],
+    [
+     0,
+     15,
+     1
+    ],
+    [
+     3,
+     16,
+     1
+    ],
+    [
+     4,
+     17,
+     1
+    ],
+    [
+     5,
+     18,
+     1
+    ],
+    [
+     5,
+     19,
+     1
+    ],
+    [
+     7,
+     20,
+     1
+    ],
+    [
+     7,
+     21,
+     1
+    ],
+    [
+     11,
+     22,
+     1
+    ],
+    [
+     12,
+     23,
+     1
+    ],
+    [
+     12,
+     24,
+     1
+    ],
+    [
+     12,
+     25,
+     1
+    ]
+   ]
+  },
+  "ace-gln-nme": {
+   "smiles": "CC(=O)N[C@@H](CCC(N)=O)C(=O)NC",
+   "atoms": [
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    }
+   ],
+   "bonds": [
+    [
+     0,
+     1,
+     1
+    ],
+    [
+     1,
+     2,
+     2
+    ],
+    [
+     1,
+     3,
+     1
+    ],
+    [
+     3,
+     4,
+     1
+    ],
+    [
+     4,
+     5,
+     1
+    ],
+    [
+     5,
+     6,
+     1
+    ],
+    [
+     6,
+     7,
+     1
+    ],
+    [
+     7,
+     8,
+     1
+    ],
+    [
+     7,
+     9,
+     2
+    ],
+    [
+     4,
+     10,
+     1
+    ],
+    [
+     10,
+     11,
+     2
+    ],
+    [
+     10,
+     12,
+     1
+    ],
+    [
+     12,
+     13,
+     1
+    ],
+    [
+     0,
+     14,
+     1
+    ],
+    [
+     0,
+     15,
+     1
+    ],
+    [
+     0,
+     16,
+     1
+    ],
+    [
+     3,
+     17,
+     1
+    ],
+    [
+     4,
+     18,
+     1
+    ],
+    [
+     5,
+     19,
+     1
+    ],
+    [
+     5,
+     20,
+     1
+    ],
+    [
+     6,
+     21,
+     1
+    ],
+    [
+     6,
+     22,
+     1
+    ],
+    [
+     8,
+     23,
+     1
+    ],
+    [
+     8,
+     24,
+     1
+    ],
+    [
+     12,
+     25,
+     1
+    ],
+    [
+     13,
+     26,
+     1
+    ],
+    [
+     13,
+     27,
+     1
+    ],
+    [
+     13,
+     28,
+     1
+    ]
+   ]
+  },
+  "ace-asp-nme": {
+   "smiles": "CC(=O)N[C@@H](CC(=O)[O-])C(=O)NC",
+   "atoms": [
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "O",
+     "formal_charge": -1,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    }
+   ],
+   "bonds": [
+    [
+     0,
+     1,
+     1
+    ],
+    [
+     1,
+     2,
+     2
+    ],
+    [
+     1,
+     3,
+     1
+    ],
+    [
+     3,
+     4,
+     1
+    ],
+    [
+     4,
+     5,
+     1
+    ],
+    [
+     5,
+     6,
+     1
+    ],
+    [
+     6,
+     7,
+     2
+    ],
+    [
+     6,
+     8,
+     1
+    ],
+    [
+     4,
+     9,
+     1
+    ],
+    [
+     9,
+     10,
+     2
+    ],
+    [
+     9,
+     11,
+     1
+    ],
+    [
+     11,
+     12,
+     1
+    ],
+    [
+     0,
+     13,
+     1
+    ],
+    [
+     0,
+     14,
+     1
+    ],
+    [
+     0,
+     15,
+     1
+    ],
+    [
+     3,
+     16,
+     1
+    ],
+    [
+     4,
+     17,
+     1
+    ],
+    [
+     5,
+     18,
+     1
+    ],
+    [
+     5,
+     19,
+     1
+    ],
+    [
+     11,
+     20,
+     1
+    ],
+    [
+     12,
+     21,
+     1
+    ],
+    [
+     12,
+     22,
+     1
+    ],
+    [
+     12,
+     23,
+     1
+    ]
+   ]
+  },
+  "ace-glu-nme": {
+   "smiles": "CC(=O)N[C@@H](CCC(=O)[O-])C(=O)NC",
+   "atoms": [
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "O",
+     "formal_charge": -1,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    }
+   ],
+   "bonds": [
+    [
+     0,
+     1,
+     1
+    ],
+    [
+     1,
+     2,
+     2
+    ],
+    [
+     1,
+     3,
+     1
+    ],
+    [
+     3,
+     4,
+     1
+    ],
+    [
+     4,
+     5,
+     1
+    ],
+    [
+     5,
+     6,
+     1
+    ],
+    [
+     6,
+     7,
+     1
+    ],
+    [
+     7,
+     8,
+     2
+    ],
+    [
+     7,
+     9,
+     1
+    ],
+    [
+     4,
+     10,
+     1
+    ],
+    [
+     10,
+     11,
+     2
+    ],
+    [
+     10,
+     12,
+     1
+    ],
+    [
+     12,
+     13,
+     1
+    ],
+    [
+     0,
+     14,
+     1
+    ],
+    [
+     0,
+     15,
+     1
+    ],
+    [
+     0,
+     16,
+     1
+    ],
+    [
+     3,
+     17,
+     1
+    ],
+    [
+     4,
+     18,
+     1
+    ],
+    [
+     5,
+     19,
+     1
+    ],
+    [
+     5,
+     20,
+     1
+    ],
+    [
+     6,
+     21,
+     1
+    ],
+    [
+     6,
+     22,
+     1
+    ],
+    [
+     12,
+     23,
+     1
+    ],
+    [
+     13,
+     24,
+     1
+    ],
+    [
+     13,
+     25,
+     1
+    ],
+    [
+     13,
+     26,
+     1
+    ]
+   ]
+  },
+  "ace-lys-nme": {
+   "smiles": "CC(=O)N[C@@H](CCCC[NH3+])C(=O)NC",
+   "atoms": [
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "N",
+     "formal_charge": 1,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n6",
+     "epsilon_kj_per_mol": 0.06568879999999999,
+     "rmin_half_angstrom": 1.1
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n6",
+     "epsilon_kj_per_mol": 0.06568879999999999,
+     "rmin_half_angstrom": 1.1
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    }
+   ],
+   "bonds": [
+    [
+     0,
+     1,
+     1
+    ],
+    [
+     1,
+     2,
+     2
+    ],
+    [
+     1,
+     3,
+     1
+    ],
+    [
+     3,
+     4,
+     1
+    ],
+    [
+     4,
+     5,
+     1
+    ],
+    [
+     5,
+     6,
+     1
+    ],
+    [
+     6,
+     7,
+     1
+    ],
+    [
+     7,
+     8,
+     1
+    ],
+    [
+     8,
+     9,
+     1
+    ],
+    [
+     4,
+     10,
+     1
+    ],
+    [
+     10,
+     11,
+     2
+    ],
+    [
+     10,
+     12,
+     1
+    ],
+    [
+     12,
+     13,
+     1
+    ],
+    [
+     0,
+     14,
+     1
+    ],
+    [
+     0,
+     15,
+     1
+    ],
+    [
+     0,
+     16,
+     1
+    ],
+    [
+     3,
+     17,
+     1
+    ],
+    [
+     4,
+     18,
+     1
+    ],
+    [
+     5,
+     19,
+     1
+    ],
+    [
+     5,
+     20,
+     1
+    ],
+    [
+     6,
+     21,
+     1
+    ],
+    [
+     6,
+     22,
+     1
+    ],
+    [
+     7,
+     23,
+     1
+    ],
+    [
+     7,
+     24,
+     1
+    ],
+    [
+     8,
+     25,
+     1
+    ],
+    [
+     8,
+     26,
+     1
+    ],
+    [
+     9,
+     27,
+     1
+    ],
+    [
+     9,
+     28,
+     1
+    ],
+    [
+     9,
+     29,
+     1
+    ],
+    [
+     12,
+     30,
+     1
+    ],
+    [
+     13,
+     31,
+     1
+    ],
+    [
+     13,
+     32,
+     1
+    ],
+    [
+     13,
+     33,
+     1
+    ]
+   ]
+  },
+  "ace-arg-nme": {
+   "smiles": "CC(=O)N[C@@H](CCCNC(N)=[NH2+])C(=O)NC",
+   "atoms": [
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "N",
+     "formal_charge": 1,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    }
+   ],
+   "bonds": [
+    [
+     0,
+     1,
+     1
+    ],
+    [
+     1,
+     2,
+     2
+    ],
+    [
+     1,
+     3,
+     1
+    ],
+    [
+     3,
+     4,
+     1
+    ],
+    [
+     4,
+     5,
+     1
+    ],
+    [
+     5,
+     6,
+     1
+    ],
+    [
+     6,
+     7,
+     1
+    ],
+    [
+     7,
+     8,
+     1
+    ],
+    [
+     8,
+     9,
+     1
+    ],
+    [
+     9,
+     10,
+     1
+    ],
+    [
+     9,
+     11,
+     2
+    ],
+    [
+     4,
+     12,
+     1
+    ],
+    [
+     12,
+     13,
+     2
+    ],
+    [
+     12,
+     14,
+     1
+    ],
+    [
+     14,
+     15,
+     1
+    ],
+    [
+     0,
+     16,
+     1
+    ],
+    [
+     0,
+     17,
+     1
+    ],
+    [
+     0,
+     18,
+     1
+    ],
+    [
+     3,
+     19,
+     1
+    ],
+    [
+     4,
+     20,
+     1
+    ],
+    [
+     5,
+     21,
+     1
+    ],
+    [
+     5,
+     22,
+     1
+    ],
+    [
+     6,
+     23,
+     1
+    ],
+    [
+     6,
+     24,
+     1
+    ],
+    [
+     7,
+     25,
+     1
+    ],
+    [
+     7,
+     26,
+     1
+    ],
+    [
+     8,
+     27,
+     1
+    ],
+    [
+     10,
+     28,
+     1
+    ],
+    [
+     10,
+     29,
+     1
+    ],
+    [
+     11,
+     30,
+     1
+    ],
+    [
+     11,
+     31,
+     1
+    ],
+    [
+     14,
+     32,
+     1
+    ],
+    [
+     15,
+     33,
+     1
+    ],
+    [
+     15,
+     34,
+     1
+    ],
+    [
+     15,
+     35,
+     1
+    ]
+   ]
+  },
+  "ace-his-nme": {
+   "smiles": "CC(=O)N[C@@H](Cc1c[nH]cn1)C(=O)NC",
+   "atoms": [
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n14",
+     "epsilon_kj_per_mol": 0.43228491513144485,
+     "rmin_half_angstrom": 1.95815324792
+    },
+    {
+     "element": "O",
+     "formal_charge": 0,
+     "parameter_id": "n17",
+     "epsilon_kj_per_mol": 0.9395611736136456,
+     "rmin_half_angstrom": 1.701930728788
+    },
+    {
+     "element": "N",
+     "formal_charge": 0,
+     "parameter_id": "n20",
+     "epsilon_kj_per_mol": 0.4292594481741016,
+     "rmin_half_angstrom": 1.845362249921
+    },
+    {
+     "element": "C",
+     "formal_charge": 0,
+     "parameter_id": "n16",
+     "epsilon_kj_per_mol": 0.5044644278506009,
+     "rmin_half_angstrom": 1.901434475347
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n2",
+     "epsilon_kj_per_mol": 0.0559245203811804,
+     "rmin_half_angstrom": 1.495082464255
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n8",
+     "epsilon_kj_per_mol": 0.07369612800482937,
+     "rmin_half_angstrom": 1.370805406499
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n9",
+     "epsilon_kj_per_mol": 0.05688571032541537,
+     "rmin_half_angstrom": 1.372163754664
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n11",
+     "epsilon_kj_per_mol": 0.058024106682368404,
+     "rmin_half_angstrom": 0.6506218845032
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    },
+    {
+     "element": "H",
+     "formal_charge": 0,
+     "parameter_id": "n3",
+     "epsilon_kj_per_mol": 0.07916117199426585,
+     "rmin_half_angstrom": 1.435967812686
+    }
+   ],
+   "bonds": [
+    [
+     0,
+     1,
+     1
+    ],
+    [
+     1,
+     2,
+     2
+    ],
+    [
+     1,
+     3,
+     1
+    ],
+    [
+     3,
+     4,
+     1
+    ],
+    [
+     4,
+     5,
+     1
+    ],
+    [
+     5,
+     6,
+     1
+    ],
+    [
+     6,
+     7,
+     2
+    ],
+    [
+     7,
+     8,
+     1
+    ],
+    [
+     8,
+     9,
+     1
+    ],
+    [
+     9,
+     10,
+     2
+    ],
+    [
+     4,
+     11,
+     1
+    ],
+    [
+     11,
+     12,
+     2
+    ],
+    [
+     11,
+     13,
+     1
+    ],
+    [
+     13,
+     14,
+     1
+    ],
+    [
+     10,
+     6,
+     1
+    ],
+    [
+     0,
+     15,
+     1
+    ],
+    [
+     0,
+     16,
+     1
+    ],
+    [
+     0,
+     17,
+     1
+    ],
+    [
+     3,
+     18,
+     1
+    ],
+    [
+     4,
+     19,
+     1
+    ],
+    [
+     5,
+     20,
+     1
+    ],
+    [
+     5,
+     21,
+     1
+    ],
+    [
+     7,
+     22,
+     1
+    ],
+    [
+     8,
+     23,
+     1
+    ],
+    [
+     9,
+     24,
+     1
+    ],
+    [
+     13,
+     25,
+     1
+    ],
+    [
+     14,
+     26,
+     1
+    ],
+    [
+     14,
+     27,
+     1
+    ],
+    [
+     14,
+     28,
+     1
+    ]
+   ]
+  }
+ }
+}

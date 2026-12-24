@@ -2,14 +2,17 @@
 
 from dataclasses import dataclass
 
+from .environment import EnvironmentService
 from .hub import ConnectionHub
 from .images import ImageProvisioner
 
 
 @dataclass
 class RemoteServices:
-    """The connection hub, which holds every SSH session, and the image provisioner, which
-    puts the engine image on remote targets."""
+    """The connection hub, which holds every SSH session, the image provisioner, which puts
+    the engine image on remote targets, and the environment service, which checks and sets up
+    the cluster's own Python and PySCF on targets with runtime "cluster"."""
 
     hub: ConnectionHub
     images: ImageProvisioner
+    environments: EnvironmentService | None = None

@@ -1,10 +1,14 @@
 // The one interface every screen uses to reach the workbench. Two adapters implement it:
 // http.ts talks to the service, and mock/mockApi.ts simulates it for development and tests.
 import type {
-  ApprovalLimits, EntryPage, ErrorOut, HealthOut, JobOut, JobPage, ArchiveLinkOut, PaperLinkOut, JobState, MethodsOut, BasisListOut, BasisCheckOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut, EditorSessionIn, EditorStateOut, CheckOut, DepictIn, DepictOut,
+  ApprovalLimits, ApproveIn, ScriptSwitchesOut, EntryPage, ErrorOut, HealthOut, JobOut, JobPage, ArchiveLinkOut, PaperLinkOut, JobState, MethodsOut, BasisListOut, BasisCheckOut, MoveIn, NameLookupOut, FetchedFileOut, PrepareIn, PreparedOut, EditorSessionIn, EditorStateOut, CheckOut, DepictIn, DepictOut,
   ProjectIn, ProjectOut, ProjectPatch, RebuildOut, RegisterIn, ResultOut, ScaleFactorsOut, IrAnnotations, IrAnnotationsIn, UvVisAnnotations, UvVisAnnotationsIn, StartMode, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, StartModeOut, ServiceOut, SetOut, SetPage, Settings, SettingsPatch, SubmissionIn,
   ProgressOut, SubmissionOut, TargetOut, TargetPatch, AuthAnswerIn, AuthPromptOut, AutomationKeyIn, AutomationSetupOut, ImageBuildIn,
-  TargetConfig,
+  TargetConfig, UnvalidatedCheckIn, UnvalidatedCheckOut, ScriptFilesOut, ScriptOut, ScriptResultOut, ScriptTemplateOut,
+  JobScriptOut, QmmmResultOut, PreparationResultOut, ProteinSystem, QmmmCheckIn, QmmmCheckOut,
+  NmrShiftsMatchOut, NmrAnnotationsOut, NmrAnnotationsIn, NmrReferenceOut, NmrSetAverage,
+  NmrSetAnnotationsOut, NmrSetAnnotationsIn, NmrSetIn, NmrSetSubmissionOut,
+  BarrierTable, ReactionAnnotationsIn, ReactionAnnotationsOut, TsFromScanIn,
 } from "./types";
 
 export interface JobQuery {
@@ -64,6 +68,12 @@ export const REASON_MESSAGE: Record<NonNullable<ErrorOut["reason"]>, string> = {
   storage_full: DISK_FULL_MESSAGE,
   editor_sessions_full: "The service already holds 32 editor sessions that were used in the last 30 " +
     "minutes. Close an editor window, or try again later.",
+  agent_script_approval_forced_by_policy: "The administrator of this computer requires your approval " +
+    "of every script an agent submits, so it cannot be turned off.",
+  script_jobs_off: "Script jobs are switched off. Switch them on in Settings, unless the administrator of " +
+    "this computer switched them off.",
+  script_jobs_off_by_policy: "The administrator of this computer switched script jobs off, so they cannot " +
+    "be switched on.",
 };
 
 export class ApiError extends Error {
@@ -105,7 +115,31 @@ export interface WorkbenchApi {
   /** One page of the job listing with each job set as one entry, newest first, with the total of entries. */
   jobEntries(query?: EntryQuery): Promise<EntryPage>;
   job(jobId: string): Promise<JobOut>;
+  /** A calculation job's result. GET /jobs/{job_id}/result answers by the job's kind, so a script job's result is refused here; scriptResult reads it. */
   result(jobId: string): Promise<ResultOut>;
+  /** A script job's result, from the same route: how the script ended, what it reported, its files and provenance. A calculation's result is refused here. */
+  scriptResult(jobId: string): Promise<ScriptResultOut>;
+  /** A QM/MM job's result: the energy and its parts, the boundary, the warnings and the provenance. */
+  qmmmResult(jobId: string): Promise<QmmmResultOut>;
+  /** A protein preparation's result: the pKa values and states, the chain breaks and the warnings. */
+  preparationResult(jobId: string): Promise<PreparationResultOut>;
+  /** The protein system a finished preparation or QM/MM job made. */
+  jobSystem(jobId: string): Promise<ProteinSystem>;
+  /** Every problem a QM/MM job would refuse a setup for, the metal note and the cut bonds. */
+  checkQmmm(body: QmmmCheckIn): Promise<QmmmCheckOut>;
+  /** The files a finished script job wrote, as its result lists them, then its log, script.log. */
+  jobFiles(jobId: string): Promise<ScriptFilesOut>;
+  /**
+   * One file of a finished script job, by its path in jobFiles (or script.log). The request carries the session
+   * key in its header, which a link cannot, so the file arrives as a Blob for the page to offer as a download.
+   */
+  jobFile(jobId: string, path: string): Promise<Blob>;
+  /** A script job's script text, with its hash, device, time limit and input files. */
+  jobScript(jobId: string): Promise<ScriptOut>;
+  /** The batch script (Slurm) or launch script (SSH workstation) the workbench wrote for a remote job. */
+  remoteJobScript(jobId: string): Promise<JobScriptOut>;
+  /** The starter templates for a script job, in the order of the presets. */
+  scriptTemplates(): Promise<ScriptTemplateOut[]>;
   /** The scale factors on offer for a finished job: the workbench's fitted factor when it applies to the result's engine image, and published factors with their sources. */
   scaleFactors(jobId: string): Promise<ScaleFactorsOut>;
   /** The researcher's IR data saved with the job; an empty record (updated_at null) when none is saved. */
@@ -127,11 +161,38 @@ export interface WorkbenchApi {
    * the service answers 409 when the saved record changed since, and 413 above 2,000 bands or 20,000 trace points.
    */
   saveUvVisAnnotations(jobId: string, body: UvVisAnnotationsIn, options?: { keepalive?: boolean }): Promise<UvVisAnnotations>;
+  /**
+   * A finished job's 1H and 13C shifts per group of equivalent atoms, with the conversion of each nucleus, the
+   * saved measured shifts paired with them, and notes. `reference` is auto, tms, regression or published:<id>;
+   * without it, the conversion saved with the job. 404 when the result has no NMR shieldings.
+   */
+  jobNmr(jobId: string, reference?: string): Promise<NmrShiftsMatchOut>;
+  /** Submit a TMS reference job at the job's level, or answer the pending one. */
+  submitNmrReference(jobId: string): Promise<NmrReferenceOut>;
+  /** The job's shifts of one nucleus as a CSV file or a JCAMP-DX peak table. */
+  jobNmrExport(jobId: string, nucleus: "H" | "C", format: "csv" | "jcamp"): Promise<string>;
+  /** The researcher's NMR data saved with the job: measured shifts, merges and splits, the conversion and nucleus. */
+  jobNmrAnnotations(jobId: string): Promise<NmrAnnotationsOut>;
+  /** Save the researcher's NMR data with the job; 409 when the saved record changed since base_updated_at. */
+  saveJobNmrAnnotations(jobId: string, body: NmrAnnotationsIn): Promise<NmrAnnotationsOut>;
+  /** Submit an NMR set: candidates from a job file with [calculation.nmr], with or without a conformer search. */
+  submitNmrSet(body: NmrSetIn): Promise<NmrSetSubmissionOut>;
+  /** An NMR set's Boltzmann-averaged shifts per candidate and their ranking; 404 for another kind of set. */
+  setNmr(setId: string, reference?: string): Promise<NmrSetAverage>;
+  setNmrAnnotations(setId: string): Promise<NmrSetAnnotationsOut>;
+  saveSetNmrAnnotations(setId: string, body: NmrSetAnnotationsIn): Promise<NmrSetAnnotationsOut>;
   cancel(jobId: string): Promise<JobOut>;
   setPriority(jobId: string, priority: number): Promise<JobOut>;
   move(jobId: string, body: MoveIn): Promise<JobOut>;
   reschedule(jobId: string, notBefore: string | null): Promise<JobOut>;
   rerun(jobId: string, target?: string): Promise<SubmissionOut>;
+  /** Submit a transition-state search from a point of a finished scan (its guess when point is null), at the scan's level. */
+  tsFromScan(jobId: string, body: TsFromScanIn): Promise<SubmissionOut>;
+  /** A reaction set's barrier table; the choices saved with the set unless the query names others. */
+  reactionTable(setId: string, choices?: Partial<ReactionAnnotationsIn>): Promise<BarrierTable>;
+  /** The display choices saved with a reaction set, or the defaults. */
+  reactionAnnotations(setId: string): Promise<ReactionAnnotationsOut>;
+  saveReactionAnnotations(setId: string, body: ReactionAnnotationsIn): Promise<ReactionAnnotationsOut>;
   /** One page of a project's job sets, newest first. */
   sets(project: string, query?: SetQuery): Promise<SetPage>;
   set(setId: string): Promise<SetOut>;
@@ -158,13 +219,22 @@ export interface WorkbenchApi {
   checkAutomation(name: string): Promise<TargetOut>;
   buildImage(name: string, body: ImageBuildIn): Promise<TargetOut>;
   cancelImageBuild(name: string): Promise<TargetOut>;
+  /** Check the cluster's own Python and PySCF again over the login (a target with runtime cluster). */
+  checkEnvironment(name: string): Promise<TargetOut>;
+  /** Run the proposed setup commands of ~/quachem/env over the login, in the background. */
+  setupEnvironment(name: string): Promise<TargetOut>;
   settings(): Promise<Settings>;
   patchSettings(body: SettingsPatch): Promise<Settings>;
   setApprovalLimits(body: ApprovalLimits): Promise<Settings>;
   approvals(): Promise<JobOut[]>;
-  approve(jobId: string): Promise<JobOut>;
+  /** Approve a job; with stop_asking_for_agent_scripts the approval of agent scripts is turned off too. */
+  approve(jobId: string, body?: ApproveIn): Promise<JobOut>;
   /** Approve every job of one submission that still waits; only a browser session may. */
-  approveSubmission(submissionId: string): Promise<JobOut[]>;
+  approveSubmission(submissionId: string, body?: ApproveIn): Promise<JobOut[]>;
+  /** Turn the approval of scripts that agents submit on or off; off only from this window without an actor label. */
+  setAgentScriptApproval(enabled: boolean): Promise<ScriptSwitchesOut>;
+  /** Switch script jobs on or off; on only from this window, and not while the policy file switches them off. */
+  setScriptJobs(enabled: boolean): Promise<ScriptSwitchesOut>;
   reject(jobId: string): Promise<JobOut>;
   rebuildIndex(): Promise<RebuildOut>;
   /** The methods and basis sets on offer, with each method's caveat notes. */
@@ -181,6 +251,8 @@ export interface WorkbenchApi {
   closeEditorSession(sessionId: string, options?: { keepalive?: boolean }): Promise<void>;
   /** Check a SMILES string as the researcher types: its formula, or a plain-language explanation of what is wrong. Nothing is prepared. */
   checkSmiles(text: string, signal?: AbortSignal): Promise<CheckOut>;
+  /** The notes the jobs of a job input would carry for capabilities that are not validated yet. */
+  checkUnvalidated(body: UnvalidatedCheckIn, signal?: AbortSignal): Promise<UnvalidatedCheckOut>;
   /** A 2D drawing of a structure as an SVG image, to show in an img element. */
   depict(body: DepictIn, signal?: AbortSignal): Promise<Blob>;
   /** The same structure as a MOL block with 2D coordinates, to reopen it in the sketcher. */
@@ -191,6 +263,12 @@ export interface WorkbenchApi {
    * name lookup off in the settings.
    */
   lookupName(name: string): Promise<NameLookupOut>;
+  /**
+   * Download an entry of the RCSB Protein Data Bank as mmCIF by its PDB ID, to open in the 3D
+   * editor. The service sends the ID, and only the ID, to files.rcsb.org; it answers 409 without
+   * sending anything while lookups are turned off in the settings.
+   */
+  fetchPdbEntry(pdbId: string): Promise<FetchedFileOut>;
   /** How the service starts (none, at login, at boot), with the caveats of each and the command for the boot mode. */
   startMode(): Promise<StartModeOut>;
   /**
@@ -237,16 +315,39 @@ export const OPERATIONS: Record<Operation, { method: Method; path: string; statu
   jobEntries: { method: "get", path: "/api/v1/job-entries", status: 200 },
   job: { method: "get", path: "/api/v1/jobs/{job_id}", status: 200 },
   result: { method: "get", path: "/api/v1/jobs/{job_id}/result", status: 200 },
+  scriptResult: { method: "get", path: "/api/v1/jobs/{job_id}/result", status: 200 },
+  qmmmResult: { method: "get", path: "/api/v1/jobs/{job_id}/result", status: 200 },
+  preparationResult: { method: "get", path: "/api/v1/jobs/{job_id}/result", status: 200 },
+  jobSystem: { method: "get", path: "/api/v1/jobs/{job_id}/system", status: 200 },
+  checkQmmm: { method: "post", path: "/api/v1/qmmm/check", status: 200 },
+  jobFiles: { method: "get", path: "/api/v1/jobs/{job_id}/files", status: 200 },
+  jobFile: { method: "get", path: "/api/v1/jobs/{job_id}/files/{path}", status: 200 },
+  jobScript: { method: "get", path: "/api/v1/jobs/{job_id}/script", status: 200 },
+  remoteJobScript: { method: "get", path: "/api/v1/jobs/{job_id}/job-script", status: 200 },
+  scriptTemplates: { method: "get", path: "/api/v1/script-templates", status: 200 },
   scaleFactors: { method: "get", path: "/api/v1/jobs/{job_id}/scale-factors", status: 200 },
   irAnnotations: { method: "get", path: "/api/v1/jobs/{job_id}/ir-annotations", status: 200 },
   saveIrAnnotations: { method: "put", path: "/api/v1/jobs/{job_id}/ir-annotations", status: 200 },
   uvVisAnnotations: { method: "get", path: "/api/v1/jobs/{job_id}/uv-vis-annotations", status: 200 },
   saveUvVisAnnotations: { method: "put", path: "/api/v1/jobs/{job_id}/uv-vis-annotations", status: 200 },
+  jobNmr: { method: "get", path: "/api/v1/jobs/{job_id}/nmr", status: 200 },
+  submitNmrReference: { method: "post", path: "/api/v1/jobs/{job_id}/nmr/reference", status: 200 },
+  jobNmrExport: { method: "get", path: "/api/v1/jobs/{job_id}/nmr/export", status: 200 },
+  jobNmrAnnotations: { method: "get", path: "/api/v1/jobs/{job_id}/nmr-annotations", status: 200 },
+  saveJobNmrAnnotations: { method: "put", path: "/api/v1/jobs/{job_id}/nmr-annotations", status: 200 },
+  submitNmrSet: { method: "post", path: "/api/v1/sets/nmr", status: 201 },
+  setNmr: { method: "get", path: "/api/v1/sets/{set_id}/nmr", status: 200 },
+  setNmrAnnotations: { method: "get", path: "/api/v1/sets/{set_id}/nmr-annotations", status: 200 },
+  saveSetNmrAnnotations: { method: "put", path: "/api/v1/sets/{set_id}/nmr-annotations", status: 200 },
   cancel: { method: "post", path: "/api/v1/jobs/{job_id}/cancel", status: 200 },
   setPriority: { method: "post", path: "/api/v1/jobs/{job_id}/priority", status: 200 },
   move: { method: "post", path: "/api/v1/jobs/{job_id}/move", status: 200 },
   reschedule: { method: "post", path: "/api/v1/jobs/{job_id}/reschedule", status: 200 },
   rerun: { method: "post", path: "/api/v1/jobs/{job_id}/rerun", status: 201 },
+  tsFromScan: { method: "post", path: "/api/v1/jobs/{job_id}/ts-from-scan", status: 201 },
+  reactionTable: { method: "get", path: "/api/v1/sets/{set_id}/reaction", status: 200 },
+  reactionAnnotations: { method: "get", path: "/api/v1/sets/{set_id}/reaction-annotations", status: 200 },
+  saveReactionAnnotations: { method: "put", path: "/api/v1/sets/{set_id}/reaction-annotations", status: 200 },
   sets: { method: "get", path: "/api/v1/sets", status: 200 },
   set: { method: "get", path: "/api/v1/sets/{set_id}", status: 200 },
   setComparison: { method: "get", path: "/api/v1/sets/{set_id}/comparison", status: 200 },
@@ -268,6 +369,8 @@ export const OPERATIONS: Record<Operation, { method: Method; path: string; statu
   checkAutomation: { method: "post", path: "/api/v1/targets/{name}/automation/check", status: 202 },
   buildImage: { method: "post", path: "/api/v1/targets/{name}/image", status: 202 },
   cancelImageBuild: { method: "post", path: "/api/v1/targets/{name}/image/cancel", status: 202 },
+  checkEnvironment: { method: "post", path: "/api/v1/targets/{name}/environment/check", status: 200 },
+  setupEnvironment: { method: "post", path: "/api/v1/targets/{name}/environment/setup", status: 202 },
   settings: { method: "get", path: "/api/v1/settings", status: 200 },
   patchSettings: { method: "patch", path: "/api/v1/settings", status: 200 },
   setApprovalLimits: { method: "put", path: "/api/v1/settings/approval", status: 200 },
@@ -275,6 +378,8 @@ export const OPERATIONS: Record<Operation, { method: Method; path: string; statu
   approve: { method: "post", path: "/api/v1/approvals/{job_id}/approve", status: 200 },
   approveSubmission: { method: "post", path: "/api/v1/approvals/submissions/{submission_id}/approve", status: 200 },
   reject: { method: "post", path: "/api/v1/approvals/{job_id}/reject", status: 200 },
+  setAgentScriptApproval: { method: "put", path: "/api/v1/settings/agent-script-approval", status: 200 },
+  setScriptJobs: { method: "put", path: "/api/v1/settings/script-jobs", status: 200 },
   rebuildIndex: { method: "post", path: "/api/v1/index/rebuild", status: 200 },
   methods: { method: "get", path: "/api/v1/methods", status: 200 },
   basisSets: { method: "get", path: "/api/v1/basis-sets", status: 200 },
@@ -283,9 +388,11 @@ export const OPERATIONS: Record<Operation, { method: Method; path: string; statu
   openEditorSession: { method: "post", path: "/api/v1/editor/sessions", status: 201 },
   closeEditorSession: { method: "delete", path: "/api/v1/editor/sessions/{session_id}", status: 204 },
   checkSmiles: { method: "post", path: "/api/v1/molecules/check", status: 200 },
+  checkUnvalidated: { method: "post", path: "/api/v1/validation-status/check", status: 200 },
   depict: { method: "post", path: "/api/v1/molecules/depict", status: 200 },
   depictMolblock: { method: "post", path: "/api/v1/molecules/depict", status: 200 },
   lookupName: { method: "get", path: "/api/v1/lookup/name", status: 200 },
+  fetchPdbEntry: { method: "get", path: "/api/v1/editor/fetch", status: 200 },
   startMode: { method: "get", path: "/api/v1/service/start-mode", status: 200 },
   setStartMode: { method: "put", path: "/api/v1/service/start-mode", status: 200 },
   projectArchive: { method: "post", path: "/api/v1/projects/{project}/archive-link", status: 200 },
@@ -302,6 +409,12 @@ export const NOT_USED: Record<string, string> = {
   "get /api/v1/projects/{project}/archive": "the interface downloads through a single-use link (archive-link); this route streams the same archive to the command line, which sends its token",
   "get /api/v1/jobs/{job_id}/paper": "the interface downloads through a single-use link (paper-link); this route sends the same ZIP to the command line, which sends its token",
   "get /api/v1/sets/{set_id}/paper": "the interface downloads through a single-use link (paper-link); this route sends the same ZIP to the command line, which sends its token",
+  "get /api/v1/jobs/{job_id}/ts": "the Transition state tab reads the result itself (results/TsView.tsx); this route serves the command line (qcw jobs ts)",
+  "get /api/v1/jobs/{job_id}/mode": "the Transition state tab animates the mode in the browser (chem/reaction.ts, modeFrame); this route serves an XYZ animation to the command line (qcw jobs mode)",
+  "get /api/v1/jobs/{job_id}/irc": "the Transition state tab draws the IRC from the result; this route serves the IRC files to the command line (qcw jobs irc)",
+  "get /api/v1/jobs/{job_id}/scan": "the Scan tab reads the result itself (results/ScanView.tsx); this route serves the command line (qcw jobs scan)",
+  "get /api/v1/jobs/{job_id}/scan-csv": "the scan CSV serves the command line (qcw jobs scan --csv)",
+  "post /api/v1/sets/reaction": "reaction sets are submitted from a job file with roles (qcw sets reaction-submit); the New job form submits single jobs",
   "get /api/v1/jobs/{job_id}/spectrum": "the interface writes its spectrum files in the browser from the result and the saved settings (chem/export.ts for the IR spectrum, chem/uvvisExport.ts for the UV-Vis spectrum and states, which tests/fixtures/uvvis-export.json keeps identical to the service's files); this route serves the same spectra to the command line (qcw jobs spectrum)",
   "get /api/v1/downloads/archive": "a browser follows this link itself, with the single-use token the link carries, so no call of the interface reaches it",
   "get /api/v1/events": "subscribe() reads it as Server-Sent Events; its data is a JobOut or, for event: target, a TargetOut, for event: project, a ProjectOut",
@@ -313,4 +426,5 @@ export const NOT_USED: Record<string, string> = {
   "post /api/v1/editor/sessions/{session_id}/complete": "the 3D editor (@qcw/editor) calls the editor routes through its own client",
   "post /api/v1/editor/sessions/{session_id}/replay": "the 3D editor (@qcw/editor) calls the editor routes through its own client",
   "get /api/v1/editor/sessions/{session_id}/export": "the 3D editor (@qcw/editor) calls the editor routes through its own client",
+  "get /api/v1/editor/sessions/{session_id}/file": "the 3D editor (@qcw/editor) calls the editor routes through its own client",
 };

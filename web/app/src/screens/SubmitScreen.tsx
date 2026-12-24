@@ -4,25 +4,41 @@
 import { useMutation, useQueries, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Plus } from "lucide-react";
 import { Field, Hint, Panel } from "@/components/app/layout";
+import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { Button } from "@/components/ui/button";
+import { OptionCard } from "@/components/ui/option-card";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { SelectBox, SelectBoxItem, SelectSeparator } from "@/components/ui/select";
 import { useApi } from "../app/api-context";
 import { TASK_LABEL } from "../format/labels";
 import { fromLocalInput } from "../format/time";
-import { draftProblems, emptyMolecule, moleculeProblem, toSubmission, type Draft, type DraftMolecule } from "../submit/draft";
-import { NO_UV_VIS, type Task } from "../submit/jobInput";
+import { draftProblems, emptyMolecule, emptyScript, moleculeProblem, toNmrSetSubmission, toSubmission, type Draft,
+  type DraftMolecule } from "../submit/draft";
+import { NO_NMR, NO_UV_VIS, type Task } from "../submit/jobInput";
+import { NmrStep } from "../submit/NmrStep";
 import { ErrorNote, Marking } from "../ui/Badges";
 import { AddTargetDialog } from "./AddTargetDialog";
+import { NewProjectDialog } from "../submit/NewProjectDialog";
 import { AfterPicker } from "../submit/AfterPicker";
 import { MethodPicker } from "../submit/MethodPicker";
 import { UvVisStep } from "../submit/UvVisStep";
+import { ScanStep, TsStep } from "../submit/TsScanStep";
+import { DEFAULT_SCAN, DEFAULT_TS } from "../submit/jobInput";
+import { ScriptStep } from "../submit/ScriptStep";
+import { ProteinJobForm } from "../submit/ProteinJobForm";
+import { clearHandedSystem, handedSystem } from "../submit/proteinHandoff";
+import { clearHandedScript, handedScript } from "../submit/scriptHandoff";
 import { MoleculeList } from "../submit/MoleculeList";
 import { LookupNotice } from "../submit/MoleculeSources";
 import { MoleculeRow } from "../submit/MoleculeRow";
 import { clearHandedStructure, handedStructure } from "../submit/handoff";
 import { provisionalTotal, summaryLines, targetLabel } from "../submit/summary";
+import { useUnvalidatedNotes } from "../submit/unvalidated";
+import { UnvalidatedNotes } from "../ui/UnvalidatedNotes";
+import { REASON_MESSAGE } from "../api/port";
 
 export { targetLabel };
 
@@ -31,6 +47,8 @@ const TASK_HELP: Record<Task, string> = {
   opt: "Find the nearest minimum-energy structure.",
   freq: "Vibrational frequencies and IR intensities at the given structure, which should already be optimised with the same method.",
   "opt-freq": "Optimise, then compute frequencies, the IR spectrum and, at a minimum, thermochemistry. Use this to check a structure by IR or rank isomers.",
+  ts: "Search for the transition state near your structure, check it has one imaginary frequency, and follow the reaction path to both ends.",
+  scan: "Optimise the structure at a series of values of a bond length, angle or dihedral, to find a guess for a transition state.",
 };
 
 /** A numbered section of the form: a panel whose heading carries the step's number. */
@@ -55,6 +73,9 @@ function showProvisionalDefaults() {
   panel.querySelector<HTMLElement>("summary")?.focus({ preventScroll: true });
 }
 
+/** The Project list's last item, which opens the New project dialog instead of choosing a project. */
+const NEW_PROJECT = "__new-project__";
+
 export function SubmitScreen({ project }: { project?: string }) {
   const api = useApi();
   const navigate = useNavigate();
@@ -62,9 +83,15 @@ export function SubmitScreen({ project }: { project?: string }) {
   const targets = useQuery({ queryKey: ["targets"], queryFn: () => api.targets() });
   // A structure handed over by another screen (handoff.ts) is the first molecule; it is cleared
   // once the form holds it.
+  // A script handed over by a finished job's Export tab opens the form on "Your script" with it.
+  const [handed] = useState(() => handedScript());
   const [d, setD] = useState<Draft>(() => ({ project: project ?? "", molecules: [handedStructure() ?? emptyMolecule()], task: "opt-freq",
-    method: null, basis: null, uvVis: NO_UV_VIS, target: "", device: "auto", startAt: null, priority: "0", after: [], setName: "" }));
-  useEffect(() => clearHandedStructure(), []);
+    method: null, basis: null, uvVis: NO_UV_VIS, mode: handed ? "script" : "preset", script: handed ?? emptyScript(), target: "", device: "auto", startAt: null,
+    priority: "0", after: [], setName: "" }));
+  useEffect(() => { clearHandedStructure(); clearHandedScript(); clearHandedSystem(); }, []);
+  // A prepared protein handed over by a preparation's job page opens the protein form with it.
+  const [system] = useState(() => handedSystem());
+  const [protein, setProtein] = useState(system !== null);
   const [startText, setStartText] = useState("");
   // One molecule per row, or all the molecules of a job set as a list. Both edit the same draft.
   const [listMode, setListMode] = useState(false);
@@ -74,7 +101,14 @@ export function SubmitScreen({ project }: { project?: string }) {
   const [listLines, setListLines] = useState<number[]>([]); // the list's line of each molecule written in it
   const [tried, setTried] = useState(false);
   const [addingTarget, setAddingTarget] = useState(false);
+  const [addingProject, setAddingProject] = useState(false);
   const methods = useQuery({ queryKey: ["methods"], queryFn: () => api.methods(), staleTime: Infinity });
+  const service = useQuery({ queryKey: ["service"], queryFn: () => api.service() });
+  const script = d.mode === "script";
+  // While script jobs are switched off, the service refuses a script, so the form says why in place of Submit.
+  const scriptsOff = script ? service.data?.scripts.script_jobs : undefined;
+  const scriptsOffText = scriptsOff === "off_by_policy" ? "The administrator of this computer switched script jobs off."
+    : scriptsOff === "off" ? REASON_MESSAGE.script_jobs_off : null;
   // Scheduling is folded away until one of its settings holds a value.
   const scheduled = startText !== "" || (d.priority.trim() !== "" && d.priority.trim() !== "0") || d.after.length > 0;
   const [schedulingOpen, setSchedulingOpen] = useState(scheduled);
@@ -90,7 +124,10 @@ export function SubmitScreen({ project }: { project?: string }) {
   // The stub target writes stand-in results within seconds, so a demonstration starts there.
   const target = d.target || (targets.data?.find((t) => t.config.kind === "stub") ?? targets.data?.[0])?.name || "local";
   const draft = { ...d, project: chosen, target, startAt: startText ? fromLocalInput(startText) : null };
-  const submit = useMutation({ mutationFn: () => api.submit(toSubmission(draft)),
+  const submit = useMutation({ mutationFn: () => {
+    const nmrSet = toNmrSetSubmission(draft);
+    return nmrSet ? api.submitNmrSet(nmrSet) : api.submit(toSubmission(draft));
+  },
     onSuccess: (out) => void navigate(out.set_id
       ? { to: "/sets/$setId", params: { setId: out.set_id } }
       : { to: "/jobs/$jobId", params: { jobId: out.jobs[0]!.job_id } }) });
@@ -110,41 +147,55 @@ export function SubmitScreen({ project }: { project?: string }) {
       ? [`Molecule ${i + 1}: the SMILES string has a mistake, which its SMILES field explains.`] : [];
   });
   const formProblems = [...draftProblems(draft), ...smilesProblems];
-  const problems = [...formProblems, ...(listMode ? listProblems : []), ...(basisProblem ? [basisProblem] : []),
-    ...(d.uvVis?.enabled && uvBasisProblem ? [uvBasisProblem] : [])];
+  const problems = [...formProblems, ...(listMode ? listProblems : []), ...(basisProblem && !script ? [basisProblem] : []),
+    ...(d.uvVis?.enabled && uvBasisProblem && !script ? [uvBasisProblem] : [])];
   // A refusal that names a molecule is shown under that molecule.
   const refused = submit.error ? moleculeProblem(d, (submit.error as Error).message) : null;
   const send = (e: FormEvent) => {
     e.preventDefault();
     setTried(true);
-    if (problems.length === 0) submit.mutate();
+    if (problems.length === 0 && scriptsOffText === null) submit.mutate();
   };
   const setMolecule = (i: number, m: DraftMolecule) => { if (submit.error) submit.reset(); setD({ ...d, molecules: d.molecules.map((x, j) => j === i ? m : x) }); };
   const isFrequencyTask = d.task === "freq" || d.task === "opt-freq";
   const provisional = methods.data ? provisionalTotal(draft, methods.data) : 0;
+  const unvalidated = useUnvalidatedNotes(draft);
+  const kindSwitch = (
+    <SegmentedControl label="What the job is for" name="job-kind" className="mb-3" value={protein}
+      options={[{ value: false, label: "Molecules" }, { value: true, label: "Protein (QM/MM)" }]} onChange={setProtein} />);
+  if (protein) {
+    return (<>
+      <h1 className="mb-3">New job</h1>
+      {kindSwitch}
+      <ProteinJobForm project={chosen} handed={system} />
+    </>);
+  }
   return (
     <>
     <form onSubmit={send} aria-labelledby="submit-title" noValidate className="@container">
       <h1 id="submit-title" className="mb-3">New job</h1>
+      {kindSwitch}
       {/* Wide: the numbered sections, with the summary beside them in view. Narrow: the summary follows the sections. */}
       <div className="grid items-start gap-4 @min-[1100px]:grid-cols-[minmax(0,1fr)_300px]">
         <div className="flex min-w-0 flex-col gap-4">
           <Section n={1} title="Molecules" id="submit-molecules">
+            {script && <Hint className="mt-0 mb-2">Optional for a script: each molecule becomes one job, and the script reads its structure.</Hint>}
             <Field label="Project" className="max-w-md">
-              <NativeSelect value={chosen} onChange={(e) => { setD({ ...d, project: e.target.value, after: [] }); }}>
-                {(projects.data ?? []).map((p) => <NativeSelectOption key={p.project_id} value={p.project_id}>{p.name}</NativeSelectOption>)}
-              </NativeSelect></Field>
-            <div className="my-2 inline-flex rounded-md border border-input p-0.5" role="radiogroup" aria-label="How to enter the molecules">
-              {([[false, "One molecule per row"], [true, "List of molecules"]] as const).map(([list, label]) => (
-                <label key={label} className="flex h-7 items-center gap-1.5 rounded px-2.5 has-[:checked]:bg-brand-tint has-[:checked]:font-medium has-[:checked]:text-brand">
-                  <input type="radio" name="molecule-mode" checked={listMode === list}
-                    onChange={() => {
-                      setListMode(list);
-                      // Back to rows, the form always shows at least one row to fill in.
-                      if (!list && d.molecules.length === 0) setD({ ...d, molecules: [emptyMolecule()] });
-                    }} /> {label}</label>
-              ))}
-            </div>
+              <SelectBox value={chosen} onValueChange={(value) => {
+                if (value === NEW_PROJECT) setAddingProject(true);
+                else setD({ ...d, project: value, after: [] });
+              }}>
+                {(projects.data ?? []).map((p) => <SelectBoxItem key={p.project_id} value={p.project_id}>{p.name}</SelectBoxItem>)}
+                <SelectSeparator />
+                <SelectBoxItem value={NEW_PROJECT}>New project…</SelectBoxItem>
+              </SelectBox></Field>
+            <SegmentedControl label="How to enter the molecules" name="molecule-mode" className="my-2" value={listMode}
+              options={[{ value: false, label: "One molecule per row" }, { value: true, label: "List of molecules" }]}
+              onChange={(list) => {
+                setListMode(list);
+                // Back to rows, the form always shows at least one row to fill in.
+                if (!list && d.molecules.length === 0) setD({ ...d, molecules: [emptyMolecule()] });
+              }} />
             {listMode
               ? <Hint>Name lookup is available in the One molecule per row mode.</Hint>
               : <LookupNotice id="lookup-notice" />}
@@ -157,7 +208,7 @@ export function SubmitScreen({ project }: { project?: string }) {
                 onReplace={(ms) => { setD({ ...d, molecules: [...d.molecules.slice(0, i), ...ms, ...d.molecules.slice(i + 1)] }); setFocusRow(i); }}
                 onRemove={d.molecules.length > 1 ? () => setD({ ...d, molecules: d.molecules.filter((_, j) => j !== i) }) : undefined} />
             ))}
-            {!listMode && <Button type="button" variant="outline" onClick={() => setD({ ...d, molecules: [...d.molecules, emptyMolecule()] })}>Add another molecule</Button>}
+            {!listMode && <Button type="button" variant="outline" onClick={() => setD({ ...d, molecules: [...d.molecules, emptyMolecule()] })}><Plus aria-hidden="true" /> Add another molecule</Button>}
             {d.molecules.length > 1 && (
               <Field label="Job set name" hint="The molecules become one job set, so that their energies can be compared." className="max-w-md">
                 <Input value={d.setName} onChange={(e) => setD({ ...d, setName: e.target.value })} placeholder="for example, C2H4O isomers" /></Field>
@@ -165,50 +216,61 @@ export function SubmitScreen({ project }: { project?: string }) {
           </Section>
 
           <Section n={2} title="Calculation" id="submit-calculation">
-            <fieldset className="m-0 min-w-0 border-0 p-0">
-              <legend className="mb-1.5 font-medium">Task</legend>
-              <div className="grid gap-2 @min-[640px]:grid-cols-2">
-                {(Object.keys(TASK_LABEL) as Task[]).map((t) => (
-                  <label key={t} className="flex items-start gap-2 rounded-md border border-border p-2.5 has-[:checked]:border-brand has-[:checked]:bg-brand-tint">
-                    <input type="radio" name="task" className="mt-0.5 shrink-0" checked={d.task === t} onChange={() => setD({ ...d, task: t })} />
-                    <span><strong>{TASK_LABEL[t]}</strong><br /><Hint as="span">{TASK_HELP[t]}</Hint></span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            <MethodPicker method={d.method} basis={d.basis} task={d.task} device={d.device} molecules={d.molecules}
-              onChange={(v) => setD({ ...d, ...v })} onBasisProblem={setBasisProblem} />
+            <SegmentedControl label="What the job runs" name="calculation-mode" className="mb-3" value={d.mode ?? "preset"}
+              options={[{ value: "preset", label: "Preset" }, { value: "script", label: "Your script" }]}
+              onChange={(mode) => { if (submit.error) submit.reset(); setD({ ...d, mode }); }} />
+            {script ? (
+              <ScriptStep value={d.script ?? emptyScript()} onChange={(s) => { if (submit.error) submit.reset(); setD((cur) => ({ ...cur, script: s })); }} />
+            ) : (<>
+              <fieldset className="m-0 min-w-0 border-0 p-0">
+                <legend className="mb-1.5 font-medium">Task</legend>
+                <div className="grid gap-2 @min-[640px]:grid-cols-2">
+                  {(Object.keys(TASK_HELP) as Task[]).map((t) => (
+                    <OptionCard key={t} name="task" title={TASK_LABEL[t]} description={TASK_HELP[t]}
+                      checked={d.task === t} onChange={() => setD({ ...d, task: t })} />
+                  ))}
+                </div>
+              </fieldset>
+              <MethodPicker method={d.method} basis={d.basis} task={d.task} device={d.device} molecules={d.molecules}
+                onChange={(v) => setD({ ...d, ...v })} onBasisProblem={setBasisProblem} />
+              {d.task === "ts" && <TsStep value={d.ts ?? DEFAULT_TS} onChange={(ts) => setD({ ...d, ts })} />}
+              {d.task === "scan" && <ScanStep value={d.scan ?? DEFAULT_SCAN} onChange={(scan) => setD({ ...d, scan })} />}
+            </>)}
           </Section>
 
-          <Section n={3} title="Spectra" id="submit-spectra">
-            {isFrequencyTask && <p className="mt-0 mb-3 text-muted-foreground">Frequency tasks include the IR spectrum.</p>}
-            <UvVisStep value={d.uvVis ?? NO_UV_VIS} molecules={d.molecules} onChange={(uvVis) => setD({ ...d, uvVis })}
-              onBasisProblem={setUvBasisProblem} />
-          </Section>
+          {!script && d.task !== "ts" && d.task !== "scan" && (
+            <Section n={3} title="Spectra" id="submit-spectra">
+              {isFrequencyTask && <p className="mt-0 mb-3 text-muted-foreground">Frequency tasks include the IR spectrum.</p>}
+              <UvVisStep value={d.uvVis ?? NO_UV_VIS} molecules={d.molecules} onChange={(uvVis) => setD({ ...d, uvVis })}
+                onBasisProblem={setUvBasisProblem} />
+              <NmrStep value={d.nmr ?? NO_NMR} onChange={(nmr) => setD({ ...d, nmr })} />
+            </Section>
+          )}
 
-          <Section n={4} title="Where and when" id="submit-where">
+          <Section n={script || d.task === "ts" || d.task === "scan" ? 3 : 4} title="Where and when" id="submit-where">
             <div className="grid gap-x-6 @min-[640px]:grid-cols-2">
               <div>
                 <Field label="Target">
-                  <NativeSelect value={target} onChange={(e) => setD({ ...d, target: e.target.value })}>
+                  <SelectBox value={target} onValueChange={(value) => setD({ ...d, target: value })}>
                     {targets.data
-                      ? targets.data.map((t) => <NativeSelectOption key={t.name} value={t.name}>{targetLabel(t)}</NativeSelectOption>)
-                      : <NativeSelectOption value="local">local</NativeSelectOption>}
-                  </NativeSelect></Field>
+                      ? targets.data.map((t) => <SelectBoxItem key={t.name} value={t.name}>{targetLabel(t)}</SelectBoxItem>)
+                      : <SelectBoxItem value="local">local</SelectBoxItem>}
+                  </SelectBox></Field>
                 <Button type="button" variant="outline" size="sm" onClick={() => setAddingTarget(true)}>Add a target</Button>
               </div>
-              <Field label="Device" hint="Automatic uses the GPU when it can run the method, otherwise the CPU.">
-                <NativeSelect value={d.device} onChange={(e) => setD({ ...d, device: e.target.value as Draft["device"] })}>
-                  <NativeSelectOption value="auto">Automatic</NativeSelectOption>
-                  <NativeSelectOption value="cpu">CPU</NativeSelectOption><NativeSelectOption value="gpu">GPU</NativeSelectOption>
-                </NativeSelect></Field>
+              {/* A script names its device under Your script. */}
+              {!script && <Field label="Device" hint="Automatic uses the GPU when it can run the method, otherwise the CPU.">
+                <SelectBox value={d.device} onValueChange={(value) => setD({ ...d, device: value as Draft["device"] })}>
+                  <SelectBoxItem value="auto">Automatic</SelectBoxItem>
+                  <SelectBoxItem value="cpu">CPU</SelectBoxItem><SelectBoxItem value="gpu">GPU</SelectBoxItem>
+                </SelectBox></Field>}
             </div>
             <details className="mt-4 border-t border-border pt-3" open={schedulingOpen} onToggle={(e) => setSchedulingOpen(e.currentTarget.open)}>
               <summary className="w-fit font-medium">Scheduling</summary>
               <Hint className="mt-1">Start time, priority and jobs to wait for. Left alone, the job starts as soon as the target can run it.</Hint>
               <div className="grid gap-x-6 @min-[640px]:grid-cols-2">
-                <Field label="Start" hint="Leave empty to start as soon as the target has a free slot and its run window is open.">
-                  <Input type="datetime-local" className="w-auto" value={startText} onChange={(e) => setStartText(e.target.value)} /></Field>
+                <Field label="Start" hint="Choose As soon as possible to start as soon as the target has a free slot and its run window is open.">
+                  <DateTimePicker value={startText} onChange={setStartText} placeholder="As soon as possible" noneLabel="As soon as possible" /></Field>
                 <Field label="Priority" hint="Higher numbers start first within a target's queue.">
                   <Input value={d.priority} onChange={(e) => setD({ ...d, priority: e.target.value })} inputMode="numeric" className="w-24" /></Field>
               </div>
@@ -219,7 +281,7 @@ export function SubmitScreen({ project }: { project?: string }) {
 
         <Panel aria-labelledby="submit-summary" className="mb-0 @min-[1100px]:sticky @min-[1100px]:top-0">
           <h2 id="submit-summary">This job</h2>
-          <ul className="my-2 flex list-none flex-col gap-1.5 p-0">
+          <ul className="my-2 flex list-none flex-col divide-y divide-dashed divide-border p-0 [&>li]:py-1.5">
             {summaryLines(draft, methods.data, targets.data).map((line) => <li key={line}>{line}</li>)}
           </ul>
           {provisional > 0 && (
@@ -229,6 +291,7 @@ export function SubmitScreen({ project }: { project?: string }) {
                 onClick={showProvisionalDefaults}>{provisional === 1 ? "1 setting uses a provisional default" : `${provisional} settings use provisional defaults`}</button>
             </p>
           )}
+          <UnvalidatedNotes notes={unvalidated} compact />
           {tried && formProblems.length > 0 && (
             <Marking as="ul" tone="error" role="alert" className="list-disc pl-8">{formProblems.map((p) => <li key={p}>{p}</li>)}</Marking>
           )}
@@ -236,11 +299,16 @@ export function SubmitScreen({ project }: { project?: string }) {
                 : `Molecule ${refused.index + 1}, a 3D structure kept below the list, has a problem.`)
               : `Molecule ${refused.index + 1} has a problem; see the message under its ${d.molecules[refused.index]?.kind === "xyz" ? "XYZ structure" : "SMILES field"}.`}</Marking>
             : <ErrorNote error={submit.error} />}
-          <div className="mt-3 border-t border-border pt-3"><Button className="w-full" disabled={submit.isPending}>Submit</Button></div>
+          <div className="mt-3 border-t border-border pt-3">
+            {scriptsOffText !== null
+              ? <Marking as="p" tone="warning" role="status">{scriptsOffText}</Marking>
+              : <Button className="w-full" disabled={submit.isPending}>Submit</Button>}</div>
         </Panel>
       </div>
     </form>
     {/* Outside the form, so that the dialog's own form never submits the job. */}
+    {addingProject && <NewProjectDialog onClose={() => setAddingProject(false)}
+      onCreated={(p) => { setD((cur) => ({ ...cur, project: p.project_id, after: [] })); setAddingProject(false); }} />}
     {addingTarget && <AddTargetDialog onClose={() => setAddingTarget(false)} onAdded={(name) => setD((cur) => ({ ...cur, target: name }))} />}
     </>
   );

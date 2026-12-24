@@ -175,3 +175,27 @@ describe("the Jobs list as an outline", () => {
     expect(document.activeElement).toBe(row);
   });
 });
+
+describe("script jobs in the Jobs list", () => {
+  it("names a script job's calculation by its script", async () => {
+    setup();
+    const row = await screen.findByRole("row", { name: /water angle scan/ });
+    expect(within(row).getByText("Script: water_angle_scan.py")).toBeTruthy();
+  });
+
+  it("links an agent's waiting script to its job page to be read, in place of Approve", async () => {
+    const { api } = setup();
+    const { jobs: [job] } = api.submitScriptFromCommandLine("claude-code");
+    const row = await screen.findByRole("row", { name: new RegExp(job!.name) });
+    expect(within(row).getByRole("link", { name: "Read the script to approve it" }).getAttribute("href")).toBe(`/jobs/${job!.job_id}`);
+    expect(within(row).queryByRole("button", { name: `Approve ${job!.name}` })).toBeNull();
+  });
+
+  it("says a script ran without approval when the researcher had turned off the approval of agent scripts", async () => {
+    const { api } = setup();
+    await api.setAgentScriptApproval(false);
+    const { jobs: [job] } = api.submitScriptFromCommandLine("claude-code");
+    const row = await screen.findByRole("row", { name: new RegExp(job!.name) });
+    expect(within(row).getByText("Ran without approval: you turned off approval of agent scripts")).toBeTruthy();
+  });
+});

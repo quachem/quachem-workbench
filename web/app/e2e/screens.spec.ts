@@ -95,7 +95,7 @@ for (const theme of ["light", "dark"]) {
     await page.evaluate(() => window.__qcwMock!.demoLoginFlow("hpc", "cilogon", "waiting"));
     const hpc = page.getByRole("region", { name: "Connection" });
     await hpc.getByRole("button", { name: "Connect", exact: true }).click();
-    const prompts = page.getByRole("dialog", { name: "Login prompts" });
+    const prompts = page.getByRole("dialog", { name: "Login needed" });
     await prompts.getByRole("button", { name: "Trust this key" }).click();
     await prompts.getByRole("link", { name: "Open the sign-in page" }).waitFor();
     await shot("targets-device-code");

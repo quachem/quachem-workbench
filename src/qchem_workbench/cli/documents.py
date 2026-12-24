@@ -19,20 +19,32 @@ from ..api.models import (
     ComparisonOut,
     JobEntry,
     JobOut,
+    JobScriptOut,
+    OutputFileOut,
     ProjectOut,
     ScaleFactorOut,
+    ScriptOut,
+    ScriptTemplateOut,
     ServiceOut,
     SetOut,
     SpectrumMatchRow,
     TargetOut,
 )
 from ..api.molecules import FragmentOut
+from ..api.ts import ScanOut, TsOut
 from ..core.bundle import JobBundle
-from ..core.molecule import Molecule
+from ..core.molecule import Molecule, StructureRecord
+from ..core.prepare_result import PreparationResult
+from ..core.protein import ProteinSystem
+from ..core.qmmm_result import QmmmResult
+from ..core.reaction_sets import BarrierTable
 from ..core.result import Result
+from ..core.script_result import OutputFile, Reported, ScriptResult
+from ..core.validation_status import UnvalidatedCapability
 from ..jobs.model import JobEvent, JobSpec
+from ..service.policy import AgentApprovalState
 from ..service.settings import Settings
-from ..storage.annotations import IrAnnotations, UvVisAnnotations
+from ..storage.annotations import IrAnnotations, NmrAnnotations, NmrSetAnnotations, UvVisAnnotations
 from ..storage.records import JobSetRecord, ProjectRecord
 
 _CONFIG = ConfigDict(extra="forbid", populate_by_name=True)
@@ -48,18 +60,36 @@ ErrorDocument = _document("qcw.error.v1", error=(str, ...), code=(int, ...),
                           reason=(str | None, None))
 
 
+class RunScript(BaseModel):
+    """What a script job of `qcw run` reported, as `qcw jobs result` gives it in full: the
+    energies, structures and values, the files it wrote and how the script ended. The workbench
+    makes no claim about these values, so they carry trust_label."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str  # the script's file name, such as single_point.py
+    exit_code: int | None  # null: the script did not start
+    trust_label: Literal["Computed by your script"]
+    reported: Reported
+    files: list[OutputFile]  # `qcw jobs files JOB_ID` copies them
+    unvalidated_notes: list[str]
+
+
 class RunEntry(BaseModel):
     """One job of `qcw run`. "waiting" marks a job still queued or running when the command
-    stopped (a timeout)."""
+    stopped (a timeout), and "awaiting_approval" one that waits for the researcher's approval
+    in the workbench window when the command stopped. A script job has kind "script", no phase
+    and no calculation values; its reported values are in script."""
 
     model_config = ConfigDict(extra="forbid")
 
     job_id: str
+    kind: Literal["calculation", "script"] = "calculation"
     molecule: str | None
     directory: str
-    phase: Literal["gas"]
+    phase: Literal["gas"] | None
     provisional_defaults: list[str]
-    status: Literal["completed", "failed", "cancelled", "waiting"]
+    status: Literal["completed", "failed", "cancelled", "waiting", "awaiting_approval"]
     energy_hartree: float | None
     is_minimum: bool | None
     imaginary_count: int | None
@@ -71,7 +101,25 @@ class RunEntry(BaseModel):
     methods_paragraph: str | None
     citations: list[dict[str, Any]]
     stand_in: bool  # the stub engine wrote the result; no calculation was run
-    ground_state_kept: bool = False  # the UV-Vis step failed after the ground-state task finished
+    ground_state_kept: bool = False  # a property step failed after the ground-state task finished
+    failed_step: Literal["UV-Vis", "NMR"] | None = None  # that step, when ground_state_kept
+    script: RunScript | None = None  # a script job's reported values; null for a calculation
+
+
+class ApprovalWait(BaseModel):
+    """Why `qcw run` or `qcw jobs wait` stopped with exit code 9: each job it still follows
+    waits for the researcher's approval in the workbench window. The jobs stay queued."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    job_ids: list[str]  # the jobs that wait for approval
+    reasons: list[str]  # why they wait, such as "a script that an agent submitted"
+    agent_script_approval: AgentApprovalState | None = Field(description=(
+        "Whether a script that a request with an actor label submits waits for approval: on, "
+        "off (the researcher turned it off in the workbench window) or forced_by_policy; null "
+        "when the service did not say."))
+    message: str  # the plain-language explanation the command prints
+    check: list[str]  # commands that show or follow the jobs
 
 
 class EditLine(BaseModel):
@@ -88,16 +136,23 @@ class EditLine(BaseModel):
 DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__args__[0]: m
                                          for m in [
     ErrorDocument,
-    _document("qcw.run.v1", jobs=(list[RunEntry], ...), error=(ErrorDocument | None, None)),
+    # approval: set when the command stopped because the jobs wait for approval (exit code 9).
+    _document("qcw.run.v1", jobs=(list[RunEntry], ...), error=(ErrorDocument | None, None),
+              approval=(ApprovalWait | None, None)),
     _document("qcw.methods.v1", methods=(list[dict[str, Any]], ...),
               defaults=(dict[str, Any], ...),
               uv_vis_methods=(list[dict[str, Any]], ...),
               uv_vis_refused=(list[dict[str, Any]], ...),
               uv_vis_defaults=(dict[str, Any], ...),
+              nmr_methods=(list[dict[str, Any]], ...),
+              nmr_refused=(list[dict[str, Any]], ...),
+              nmr_defaults=(dict[str, Any], ...),
               solvents=(list[dict[str, Any]], ...)),
     _document("qcw.engine-info.v1", image=(str, ...), digest=(str, ...),
               gpu=(dict[str, Any], ...)),
-    _document("qcw.engine-build.v1", image=(str, ...), digest=(str, ...)),
+    _document("qcw.engine-build.v1", image=(str, ...), digest=(str, ...), source=(str, ...),
+              architecture=(Literal["amd64", "arm64"], ...),
+              variant=(Literal["cpu", "gpu", "cpu-full", "gpu-full"], ...)),
     _document("qcw.service.v1", running=(bool, ...), service=(ServiceOut | None, None)),
     _document("qcw.autostart.v1", platform=(str, ...),
               action=(Literal["install", "uninstall"], ...),
@@ -114,12 +169,48 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
     _document("qcw.job-entries.v1", entries=(list[JobEntry], ...), total=(int, ...),
               offset=(int, ...)),
     _document("qcw.job.v1", job=(JobOut, ...)),
-    _document("qcw.wait.v1", jobs=(list[JobOut], ...), timed_out=(bool, ...)),
+    _document("qcw.wait.v1", jobs=(list[JobOut], ...), timed_out=(bool, ...),
+              approval=(ApprovalWait | None, None)),
     # annotations: the researcher's IR data saved with the job (GET /jobs/{job_id}/ir-annotations),
     # null with annotations_problem saying why when the saved file cannot be read.
-    _document("qcw.result.v1", job_id=(str, ...), summary=(dict[str, Any], ...),
+    # script_refusal: why qcw jobs script cannot save the job, or null when it can. A service that
+    # was started before an upgrade does not send it.
+    _document("qcw.result.v1", kind=(Literal["calculation"], "calculation"),
+              job_id=(str, ...), summary=(dict[str, Any], ...),
+              script_refusal=(str | None, None),
               result=(dict[str, Any], ...), annotations=(IrAnnotations | None, ...),
               annotations_problem=(str | None, None)),
+    # A script job's result (GET /jobs/{job_id}/result with kind "script"): result is the
+    # ScriptResult, whose values the workbench labels "Computed by your script".
+    _document("qcw.script-result.v1", kind=(Literal["script"], ...), job_id=(str, ...),
+              trust_label=(Literal["Computed by your script"], ...),
+              unvalidated_notes=(list[str], ...), stand_in=(bool, ...),
+              result=(ScriptResult, ...)),
+    # A QM/MM job's result (GET /jobs/{job_id}/result with kind "qmmm"), with the methods
+    # paragraph the command line writes from it.
+    _document("qcw.qmmm-result.v1", kind=(Literal["qmmm"], ...), job_id=(str, ...),
+              unvalidated_notes=(list[str], ...), result=(QmmmResult, ...),
+              methods_paragraph=(str, ...)),
+    _document("qcw.preparation-result.v1", kind=(Literal["prepare-protein"], ...),
+              job_id=(str, ...), unvalidated_notes=(list[str], ...),
+              result=(PreparationResult, ...)),
+    _document("qcw.system.v1", system=(ProteinSystem, ...)),
+    # POST /qmmm/check: every problem of a QM/MM setup on its system.
+    _document("qcw.qmmm-check.v1", problems=(list[str], ...), metal_note=(str | None, ...),
+              open_shell_note=(str | None, None),
+              boundary_bonds=(list[tuple[int, int]], ...), movable_atoms=(list[int], ...)),
+    # The output files of a script job copied into folder: each as listed by GET
+    # /jobs/{job_id}/files, written to folder/path.
+    _document("qcw.files.v1", job_id=(str, ...), folder=(str, ...),
+              files=(list[OutputFileOut], ...),
+              trust_label=(Literal["Computed by your script"], ...),
+              unvalidated_notes=(list[str], ...)),
+    # path is the file --out wrote, or null when the script was printed.
+    _document("qcw.script.v1", script=(ScriptOut, ...), path=(str | None, None)),
+    _document("qcw.job-script.v1", job_script=(JobScriptOut, ...)),
+    # The starter templates; with --write, written names the file the chosen one went to.
+    _document("qcw.templates.v1", templates=(list[ScriptTemplateOut], ...),
+              written=(str | None, None)),
     _document("qcw.ir-annotations.v1", job_id=(str, ...), annotations=(IrAnnotations, ...)),
     _document("qcw.uv-vis-annotations.v1", job_id=(str, ...),
               annotations=(UvVisAnnotations, ...)),
@@ -127,6 +218,32 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
     _document("qcw.spectrum.v1", job_id=(str, ...), kind=(Literal["uv-vis", "ir"], ...),
               format_=(Literal["csv", "jcamp"], Field(alias="format")),
               path=(str | None, ...), bytes=(int, ...), text=(str | None, ...)),
+    # A ts job's saddle point (GET /jobs/{job_id}/ts) and a scan job's points
+    # (GET /jobs/{job_id}/scan).
+    _document("qcw.ts.v1", job_id=(str, ...), ts=(TsOut, ...)),
+    # A reaction set's barrier table (GET /sets/{set_id}/reaction) and a dry run's roles.
+    _document("qcw.barrier.v1", set_id=(str, ...), table=(BarrierTable, ...)),
+    _document("qcw.reaction-plan.v1", molecules=(list[dict[str, Any]], ...)),
+    _document("qcw.reaction-choices.v1", set_id=(str, ...), choices=(dict[str, Any], ...)),
+    _document("qcw.scan.v1", job_id=(str, ...), scan=(ScanOut, ...)),
+    # A file of a ts or scan job: the IRC path, a mode animation, the scan as CSV or a scan
+    # point's structure; written to path, or printed and given in text when path is null.
+    _document("qcw.ts-file.v1", job_id=(str, ...),
+              kind=(Literal["irc", "mode", "scan", "scan-point"], ...),
+              format_=(Literal["csv", "xyz"], Field(alias="format")),
+              path=(str | None, ...), bytes=(int, ...), text=(str | None, ...)),
+    # The NMR commands (cli/nmr_cmds.py): the documents of the API routes they call.
+    _document("qcw.nmr-shifts.v1", job_id=(str, ...), shifts=(dict[str, Any], ...)),
+    _document("qcw.nmr-annotations.v1", job_id=(str, ...), annotations=(dict[str, Any], ...)),
+    _document("qcw.nmr-export.v1", job_id=(str, ...), nucleus=(Literal["H", "C"], ...),
+              format_=(Literal["csv", "jcamp"], Field(alias="format")),
+              path=(str | None, ...), text=(str | None, ...)),
+    _document("qcw.nmr-reference.v1", job_id=(str, ...), reference_job_id=(str, ...)),
+    _document("qcw.nmr-conformers.v1", candidates=(list[dict[str, Any]], ...)),
+    _document("qcw.nmr-set-submission.v1", submission=(dict[str, Any], ...)),
+    _document("qcw.nmr-set.v1", set_id=(str, ...), average=(dict[str, Any], ...)),
+    _document("qcw.nmr-set-annotations.v1", set_id=(str, ...),
+              annotations=(dict[str, Any], ...)),
     _document("qcw.scale-factors.v1", job_id=(str, ...), fitted=(ScaleFactorOut | None, ...),
               fitted_note=(str | None, ...), published=(list[ScaleFactorOut], ...)),
     # comparison: the set's energies compared (GET /sets/{set_id}/comparison), which
@@ -153,6 +270,7 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
               looks_like_name=(bool, ...)),
     _document("qcw.basis-sets.v1", query=(str, ...), curated=(list[dict[str, Any]], ...),
               matches=(list[dict[str, Any]], ...)),
+    _document("qcw.unvalidated.v1", unvalidated=(list[UnvalidatedCapability], ...)),
     _document("qcw.basis-check.v1", name=(str, ...), elements=(list[str], ...), ok=(bool, ...),
               message=(str, ...), suggestions=(list[str], ...)),
     _document("qcw.draw.v1", out=(str, ...), kind=(Literal["svg", "molblock"], ...)),
@@ -178,12 +296,19 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
               written=(list[str], ...), error=(str | None, None)),
     _document("qcw.edit-commands.v1", commands=(list[CommandInfo], ...),
               selection_keywords=(list[str], ...)),
+    _document("qcw.fetch.v1", file_name=(str, ...), written=(list[str], ...)),
 ]}
 
 RECORDS: dict[str, type[BaseModel]] = {
-    "result": Result, "job-bundle": JobBundle, "job-spec": JobSpec, "job-event": JobEvent,
+    "result": Result, "script-result": ScriptResult, "qmmm-result": QmmmResult,
+    "job-bundle": JobBundle,
+    "job-spec": JobSpec, "job-event": JobEvent,
     "project": ProjectRecord, "job-set": JobSetRecord, "molecule": Molecule,
     "ir-annotations": IrAnnotations, "uv-vis-annotations": UvVisAnnotations,
+    "nmr-annotations": NmrAnnotations, "nmr-set-annotations": NmrSetAnnotations,
+    # The structure record, versions 1 and 2: the form a job keeps its starting structure in and
+    # the editor's .json files, and the hand-off to QM/MM and periodic jobs.
+    "structure": StructureRecord,
 }
 
 

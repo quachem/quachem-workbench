@@ -6,6 +6,10 @@
 // - the editor sends "qcw:editor-session" with the ID of each service session it shows, including
 //   one it opens when it reopens a structure the service lost, so the interface can close the
 //   session when the dialog or the page closes;
+// - the editor sends "qcw:editor-scene" with the number of structures in the scene after each
+//   answer, so the dialog can offer Use all structures;
+// - the editor sends "qcw:editor-use-all" with every structure of the scene as XYZ text, its name
+//   and charge, when the interface sends "qcw:editor-export" with all set;
 // - the editor sends "qcw:editor-use" with the edited structure, its XYZ text, its command log and
 //   the structure the log starts from (a molecule record with its bonds, and its charge, as the
 //   service exported them) when the interface sends "qcw:editor-export" because the researcher
@@ -20,12 +24,17 @@ export type StructureRecord = ExportOut["start"];
 
 export type EditorOpenMessage = { type: "qcw:editor-open"; session_id: string };
 /** The interface's request to export the structure the editor shows, sent by Use this structure. */
-export type EditorExportMessage = { type: "qcw:editor-export" };
+export type EditorExportMessage = { type: "qcw:editor-export"; all?: boolean };
+/** One structure of the scene as Use all structures hands it over. */
+export type SceneStructure = { xyz: string; name: string | null; charge: number };
 
 export type EditorMessage =
   | { type: "qcw:editor-ready" }
   | { type: "qcw:editor-session"; session_id: string }
-  | { type: "qcw:editor-use"; molecule: Molecule; xyz: string; log: string; name: string | null; start: StructureRecord; start_charge: number }
+  | { type: "qcw:editor-use"; molecule: Molecule; xyz: string; log: string; name: string | null; start: StructureRecord; start_charge: number;
+      has_metal?: boolean }
+  | { type: "qcw:editor-scene"; count: number }
+  | { type: "qcw:editor-use-all"; structures: SceneStructure[] }
   | { type: "qcw:editor-error"; message: string };
 
 type Loose = Record<string, unknown> | null | undefined;
@@ -55,6 +64,14 @@ export function isEditorMessage(data: unknown): data is EditorMessage {
         && isRecord(d.start) && Number.isInteger(d.start_charge);
     case "qcw:editor-error":
       return typeof d.message === "string";
+    case "qcw:editor-scene":
+      return Number.isInteger(d.count) && (d.count as number) >= 0;
+    case "qcw:editor-use-all":
+      return Array.isArray(d.structures) && d.structures.every((s: unknown) => {
+        const x = s as Loose;
+        return typeof x === "object" && x !== null && typeof x.xyz === "string" && (x.name === null || typeof x.name === "string")
+          && Number.isInteger(x.charge);
+      });
     default:
       return false;
   }

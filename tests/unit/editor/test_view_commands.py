@@ -41,3 +41,20 @@ def test_an_unknown_colour_is_refused_with_the_choices(s):
 def test_zoom_without_atoms_uses_the_selection(s):
     s.run("select hydrogens")
     assert s.run("zoom").action.args == {"atoms": [1, 2]}
+
+
+@pytest.mark.parametrize(("line", "name", "args"), [
+    ("show sticks, index 1", "represent",
+     {"representation": "sticks", "atoms": [0], "shown": True}),
+    ("hide cartoon", "represent", {"representation": "cartoon", "atoms": None, "shown": False}),
+    ("show cell", "shown", {"what": "cell", "shown": True}),
+    ("color bychain, all", "colour", {"atoms": [0, 1, 2], "colour": None, "scheme": "chain"}),
+    ("color bfactor, index 1", "colour", {"atoms": [0], "colour": None, "scheme": "bfactor"}),
+])
+def test_representations_and_colour_schemes_answer_with_their_actions(water, line, name, args):
+    from qchem_workbench.editor.session import Session
+    from qchem_workbench.editor.state import scene_state
+    from qchem_workbench.editor.vocabulary import default_registry
+
+    out = Session(default_registry(), scene_state([water])).run(line)
+    assert (out.ok, out.action.name, out.action.args) == (True, name, args)

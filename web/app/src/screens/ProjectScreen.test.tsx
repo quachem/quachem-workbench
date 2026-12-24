@@ -50,6 +50,14 @@ describe("renaming a project", () => {
   });
 });
 
+describe("the project's folder", () => {
+  it("shows the folder's full path with a button that copies it", async () => {
+    setup();
+    expect((await screen.findByText("/home/researcher/qchem-workbench/thesis-chapter-3")).tagName).toBe("CODE");
+    expect(screen.getByRole("button", { name: "Copy the folder path" })).toBeTruthy();
+  });
+});
+
 describe("exporting a project", () => {
   it("downloads the archive by following the single-use link the service gave, under the folder's name", async () => {
     setup();
@@ -68,15 +76,17 @@ describe("exporting a project", () => {
     vi.spyOn(api, "projectArchive").mockResolvedValue({ ...link, skipped: 2 });
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: "Export the project (ZIP)" }));
-    expect((await screen.findAllByRole("status"))[0]!.textContent).toBe("2 files were left out of the archive because " +
+    expect((await screen.findByText(/^2 files were left out/)).textContent).toBe("2 files were left out of the archive because " +
       "they are not plain files, are hard-linked under a second name, or were swapped for another file while the archive was planned. " +
       "METHODS.md in the archive lists them. A file that changes while the archive is being written stops the download with an error.");
   });
 
-  it("says, in the demonstration, that the archive holds no job files", async () => {
+  it("describes the archive on the Export button, and says in the demonstration that it holds no job files", async () => {
     setup();
-    expect((await screen.findByRole("note")).textContent).toBe("This is the demonstration, so the archive holds no job " +
-      "files: only a note that says so. Against the service it holds every job's files.");
+    const button = await screen.findByRole("button", { name: "Export the project (ZIP)" });
+    expect(document.getElementById(button.getAttribute("aria-describedby")!)?.textContent).toBe("A ZIP of the project folder " +
+      "(inputs, results, provenance and raw engine output) with each result's methods paragraph, for sharing with a group. " +
+      "In this demonstration the archive holds only a note, no job files.");
   });
 
   it("shows the service's reason when the archive cannot be made", async () => {

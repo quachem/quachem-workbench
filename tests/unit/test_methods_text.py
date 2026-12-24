@@ -547,3 +547,128 @@ def test_a_step_retried_twice_names_both_runs(uv_result_cam):
 
 def test_a_step_that_was_not_retried_has_no_retry_note(uv_result_cam):
     assert not [w for w in uv_vis_warnings(uv_result_cam) if "ran them again" in w]
+
+
+# A script job's methods sentence ---------------------------------------------------------------
+
+def test_a_script_jobs_methods_sentence_names_the_script_its_hash_and_the_engine_image():
+    from helpers import script_result
+
+    from qchem_workbench.core.methods_text import script_methods_paragraph
+
+    assert script_methods_paragraph(script_result()) == (
+        "The calculation was run with a researcher-supplied Python script (run.py, SHA-256 "
+        "cc42155088fc) in the engine image of Quachem Workbench 0.6.0 (image sha256:"
+        + "a" * 64 + "), with PySCF 2.15.1 (Sun et al., 2020). The method, basis set and "
+        "settings are those the script sets.")
+
+
+def test_a_script_run_on_a_gpu_names_gpu4pyscf_and_the_gpu_in_its_methods_sentence():
+    from helpers import script_result
+
+    from qchem_workbench.core.methods_text import script_citations, script_methods_paragraph
+
+    plain = script_result()
+    gpu = GpuInfo(name="NVIDIA GeForce RTX 3070", compute_capability="8.6",
+                  total_memory_bytes=8 * 1024**3, concurrent_managed_access=True,
+                  driver_version=12040, runtime_version=12040)
+    result = plain.model_copy(update={"provenance": plain.provenance.model_copy(update={
+        "device": "gpu", "gpu": gpu, "gpu_mode": "normal",
+        "engine_versions": {"pyscf": "2.15.1", "gpu4pyscf-cuda12x": "1.9.2"}})})
+    assert ("with PySCF 2.15.1 (Sun et al., 2020) and GPU4PySCF 1.9.2 (Wu et al., 2024; Li et "
+            "al., 2024) on an NVIDIA GeForce RTX 3070 GPU.") in script_methods_paragraph(result)
+    assert [c.key for c in script_citations(result)] == [
+        "pyscf", "gpu4pyscf-2024a", "gpu4pyscf-2024b"]
+
+
+def test_a_script_run_on_the_cpu_cites_only_pyscf():
+    from helpers import script_result
+
+    from qchem_workbench.core.methods_text import script_citations
+
+    assert [c.key for c in script_citations(script_result())] == ["pyscf"]
+
+
+def test_a_stand_in_script_result_gets_the_stand_in_notice_and_no_citations():
+    from helpers import script_result
+
+    from qchem_workbench.core.methods_text import script_citations, script_methods_paragraph
+    from qchem_workbench.core.result import STUB_ENGINE_KEY
+
+    plain = script_result()
+    stub = plain.model_copy(update={"provenance": plain.provenance.model_copy(update={
+        "engine_versions": {STUB_ENGINE_KEY: "stand-in"}})})
+    assert script_methods_paragraph(stub).startswith("These are stand-in values")
+    assert script_citations(stub) == []
+
+
+# The NMR sentences --------------------------------------------------------------------------
+
+def _nmr_result(smiles="CC(C)=O", **block):
+    from helpers import nmr_block, nmr_result_for
+
+    from qchem_workbench.chem.smiles import molecule_from_smiles
+
+    m = molecule_from_smiles(smiles, name="m")
+    return nmr_result_for(m, nmr_block(m, [30.0] * len(m.elements), **block))
+
+
+def _tms_display():
+    from qchem_workbench.core.nmr_shifts import NmrDisplay, TmsConversion
+
+    tms = TmsConversion(job_id="J-TMS", result_id="R-TMS",
+                        level="B3LYP/pcSseg-2 at r2SCAN-3c structures", sigma_h_ppm=31.8,
+                        sigma_c_ppm=184.0)
+    return NmrDisplay(conversions={"H": tms, "C": tms})
+
+
+def _regression_display():
+    from qchem_workbench.core.nmr_shifts import NmrDisplay, RegressionConversion
+
+    h = RegressionConversion(kind="regression", nucleus="H", slope=-1.05, intercept=31.9,
+                             rmsd_ppm=0.1, source="fit")
+    c = RegressionConversion(kind="regression", nucleus="C", slope=-1.02, intercept=186.0,
+                             rmsd_ppm=2.0, source="fit")
+    return NmrDisplay(conversions={"H": h, "C": c})
+
+
+def test_the_nmr_sentence_names_b3lyp_pcsseg_2_giao_and_the_tms_conversion():
+    text = methods_paragraph(_nmr_result(), nmr_display=_tms_display())
+    assert ("NMR shielding tensors were computed with gauge-including atomic orbitals "
+            "(Ditchfield, 1974; Wolinski et al., 1990) using B3LYP (Becke, 1993; Lee et al., "
+            "1988; Lehtola et al., 2018) in the pcSseg-2 basis set (Jensen, 2015), at the "
+            "structure described above, with pyscf-properties at commit 4eee5a4 "
+            "(pyscf/properties).") in text
+    assert ("Chemical shifts were obtained relative to tetramethylsilane optimised and computed "
+            "at the same levels. All shieldings refer to the gas phase.") in text
+
+
+def test_a_regression_conversion_states_its_slope_intercept_and_delta50():
+    text = methods_paragraph(_nmr_result(), nmr_display=_regression_display())
+    assert "δ = (σ − 31.90)/(−1.0500) for 1H" in text and "DELTA50" in text
+
+
+def test_without_a_conversion_the_paragraph_points_to_the_shift_table():
+    text = methods_paragraph(_nmr_result())
+    assert "Shieldings were converted to shifts as stated with the shift table." in text
+
+
+def test_the_nmr_citations_include_giao_and_pcsseg():
+    keys = [c.key for c in citations_for(_nmr_result(), nmr_display=_tms_display())]
+    assert {"ditchfield", "wolinski", "pcsseg", "pyscf-properties"} <= set(keys)
+
+
+def test_a_flexible_molecule_outside_an_nmr_set_gets_the_conformer_warning():
+    from qchem_workbench.core.methods_text import nmr_warnings
+
+    warnings = nmr_warnings(_nmr_result("CCCCO"))
+    assert ("This molecule has 2 rotatable bonds, so its shifts may depend on its conformation. "
+            "An NMR set with a conformer search averages them over its conformers.") in warnings
+    assert not any("rotatable" in w for w in nmr_warnings(_nmr_result("CCCCO"), in_nmr_set=True))
+
+
+def test_shieldings_whose_convergence_the_engine_does_not_report_get_a_warning():
+    from qchem_workbench.core.methods_text import nmr_warnings
+
+    assert ("The engine does not report whether the shielding calculation's coupled-perturbed "
+            "equations converged.") in nmr_warnings(_nmr_result(cphf_converged=None))

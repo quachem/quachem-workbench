@@ -1,0 +1,102 @@
+== 1. setup (the commands the workbench proposes on this cluster)
+Looking in links: /cvmfs/soft.computecanada.ca/custom/python/wheelhouse/gentoo2023/x86-64-v3, /cvmfs/soft.computecanada.ca/custom/python/wheelhouse/gentoo2023/generic, /cvmfs/soft.computecanada.ca/custom/python/wheelhouse/generic
+Processing /cvmfs/soft.computecanada.ca/custom/python/wheelhouse/gentoo2023/x86-64-v3/pyscf-2.14.0+computecanada-py3-none-linux_x86_64.whl
+Processing /cvmfs/soft.computecanada.ca/custom/python/wheelhouse/generic/geometric-1.1+computecanada-py3-none-any.whl
+Processing /cvmfs/soft.computecanada.ca/custom/python/wheelhouse/gentoo2023/generic/pyscf_dispersion-1.3.0+computecanada-py3-none-linux_x86_64.whl
+Processing /cvmfs/soft.computecanada.ca/custom/python/wheelhouse/generic/pydantic-2.14.4+computecanada-py3-none-any.whl
+Processing /cvmfs/soft.computecanada.ca/custom/python/wheelhouse/generic/basis_set_exchange-0.8.13+computecanada-py3-none-any.whl
+Processing /cvmfs/soft.computecanada.ca/custom/python/wheelhouse/gentoo2023/x86-64-v3/dftd4-3.7.0+computecanada-cp313-cp313-linux_x86_64.whl
+Requirement already satisfied: numpy!=1.16,!=1.17,>=1.13 in /cvmfs/soft.computecanada.ca/easybuild/software/2023/x86-64-v3/Compiler/gcccore/scipy-stack/2026a/lib/python3.13/site-packages (from pyscf) (2.4.2+computecanada)
+Requirement already satisfied: scipy>=1.6.0 in /cvmfs/soft.computecanada.ca/easybuild/software/2023/x86-64-v3/Compiler/gcccore/scipy-stack/2026a/lib/python3.13/site-packages (from pyscf) (1.17.0+computecanada)
+Processing /cvmfs/soft.computecanada.ca/custom/python/wheelhouse/gentoo2023/x86-64-v3/h5py-3.16.0+computecanada-cp313-cp313-linux_x86_64.whl (from pyscf)
+Processing /cvmfs/soft.computecanada.ca/custom/python/wheelhouse/generic/setuptools-84.2.1+computecanada-py3-none-any.whl (from pyscf)
+Processing /cvmfs/soft.computecanada.ca/custom/python/wheelhouse/generic/networkx-3.7+computecanada-py3-none-any.whl (from geometric)
+Requirement already satisfied: six in /cvmfs/soft.computecanada.ca/easybuild/software/2023/x86-64-v3/Compiler/gcccore/scipy-stack/2026a/lib/python3.13/site-packages (from geometric) (1.17.0+computecanada)
+Processing /cvmfs/soft.computecanada.ca/custom/python/wheelhouse/generic/annotated_types-0.8.0+computecanada-py3-none-any.whl (from pydantic)
+Processing /cvmfs/soft.computecanada.ca/custom/python/wheelhouse/gentoo2023/x86-64-v3/pydantic_core-2.50.5+computecanada-cp313-cp313-linux_x86_64.whl (from pydantic)
+Processing /cvmfs/soft.computecanada.ca/custom/python/wheelhouse/generic/typing_extensions-4.16.0+computecanada-py3-none-any.whl (from pydantic)
+Processing /cvmfs/soft.computecanada.ca/custom/python/wheelhouse/generic/typing_inspection-0.4.5+computecanada-py3-none-any.whl (from pydantic)
+Processing /cvmfs/soft.computecanada.ca/custom/python/wheelhouse/generic/jsonschema-4.26.0+computecanada-py3-none-any.whl (from basis-set-exchange)
+Processing /cvmfs/soft.computecanada.ca/custom/python/wheelhouse/generic/argcomplete-3.7.2+computecanada-py3-none-any.whl (from basis-set-exchange)
+Processing /cvmfs/soft.computecanada.ca/custom/python/wheelhouse/gentoo2023/generic/cffi-2.1.0+computecanada-cp313-cp313-linux_x86_64.whl (from dftd4)
+Processing /cvmfs/soft.computecanada.ca/custom/python/wheelhouse/generic/pycparser-3.12+computecanada-py3-none-any.whl (from cffi->dftd4)
+Processing /cvmfs/soft.computecanada.ca/custom/python/wheelhouse/generic/attrs-26.1.0+computecanada-py3-none-any.whl (from jsonschema->basis-set-exchange)
+Processing /cvmfs/soft.computecanada.ca/custom/python/wheelhouse/generic/jsonschema_specifications-2025.9.1+computecanada-py3-none-any.whl (from jsonschema->basis-set-exchange)
+Processing /cvmfs/soft.computecanada.ca/custom/python/wheelhouse/generic/referencing-0.37.0+computecanada-py3-none-any.whl (from jsonschema->basis-set-exchange)
+Processing /cvmfs/soft.computecanada.ca/custom/python/wheelhouse/gentoo2023/generic/rpds_py-2026.6.3+computecanada-cp313-cp313-linux_x86_64.whl (from jsonschema->basis-set-exchange)
+Installing collected packages: typing-extensions, setuptools, rpds-py, pycparser, networkx, h5py, attrs, argcomplete, annotated-types, typing-inspection, referencing, pyscf, pydantic-core, geometric, cffi, pyscf-dispersion, pydantic, jsonschema-specifications, dftd4, jsonschema, basis-set-exchange
+Successfully installed annotated-types-0.8.0+computecanada argcomplete-3.7.2+computecanada attrs-26.1.0+computecanada basis-set-exchange-0.8.13+computecanada cffi-2.1.0+computecanada dftd4-3.7.0+computecanada geometric-1.1+computecanada h5py-3.16.0+computecanada jsonschema-4.26.0+computecanada jsonschema-specifications-2025.9.1+computecanada networkx-3.7+computecanada pycparser-3.12+computecanada pydantic-2.14.4+computecanada pydantic-core-2.50.5+computecanada pyscf-2.14.0+computecanada pyscf-dispersion-1.3.0+computecanada referencing-0.37.0+computecanada rpds-py-2026.6.3+computecanada setuptools-84.2.1+computecanada typing-extensions-4.16.0+computecanada typing-inspection-0.4.5+computecanada
+== 2. environment check (Check again)
+home=/home/<user>
+module_system=lmod
+python_module=python/3.10
+python_module=python/3.10.13
+python_module=python/3.11
+python_module=python/3.11.5
+python_module=python/3.12
+python_module=python/3.12.4
+python_module=python/3.13
+python_module=python/3.13.2
+python_module=python/3.14
+python_module=python/3.14.2
+stack_module=scipy-stack/2023b
+stack_module=scipy-stack/2024a
+stack_module=scipy-stack/2024b
+stack_module=scipy-stack/2025a
+stack_module=scipy-stack/2026a
+system_python=3.11.4
+wheelhouse=avail_wheels
+wheel=basis_set_exchange=0.8.13=py3
+wheel=cupy=14.1.0=cp314
+wheel=cupy=14.1.0=cp313
+wheel=cupy=14.1.0=cp312
+wheel=cupy=14.1.0=cp311
+wheel=dftd4=3.7.0=cp313
+wheel=dftd4=3.7.0=cp312
+wheel=dftd4=3.7.0=cp311
+wheel=geometric=1.1=py3
+wheel=gpu4pyscf=1.8.0=py3
+wheel=h5py=3.16.0=cp314
+wheel=h5py=3.16.0=cp313
+wheel=h5py=3.16.0=cp312
+wheel=h5py=3.16.0=cp311
+wheel=numpy=2.5.3=cp314
+wheel=numpy=2.5.3=cp313
+wheel=numpy=2.5.3=cp312
+wheel=pydantic=2.14.4=py3
+wheel=pydantic_core=2.50.5=cp314
+wheel=pydantic_core=2.50.5=cp313
+wheel=pydantic_core=2.50.5=cp312
+wheel=pydantic_core=2.50.5=cp311
+wheel=pyscf=2.14.0=py3
+wheel=pyscf_dispersion=1.3.0=py3
+wheel=scipy=1.18.1=cp314
+wheel=scipy=1.18.1=cp313
+wheel=scipy=1.18.1=cp312
+wheelhouse=pip_config
+environment=/home/<user>/quachem/env
+environment_exists=1
+env_python=3.13.2
+package=pyscf=2.14.0+computecanada
+package=geometric=1.1+computecanada
+package=pyscf-dispersion=1.3.0+computecanada
+package=dftd4=3.7.0+computecanada
+package=pydantic=2.14.4+computecanada
+package=basis-set-exchange=0.8.13+computecanada
+package=numpy=2.4.2+computecanada
+package=scipy=1.17.0+computecanada
+package=h5py=3.16.0+computecanada
+== 3. runner files to ~/quachem/runner/0.7.0 with SHA256SUMS
+63 SHA256SUMS
+== 4. bundle and job script, then sbatch
+7705
+When the job ends, send: cat /home/<user>/qcw-check/jobs/5d1c7e5a-1b2c-4d3e-8f90-a1b2c3d4e5f6/qcw-state/exit_code; cat /home/<user>/qcw-check/jobs/5d1c7e5a-1b2c-4d3e-8f90-a1b2c3d4e5f6/qcw-state/env_error 2>/dev/null; tail -20 /home/<user>/qcw-check/jobs/5d1c7e5a-1b2c-4d3e-8f90-a1b2c3d4e5f6/qcw-state/slurm-*.out; python3 -c on the result below
+python3 - <<'PY'
+import json; r=json.load(open('/home/<user>/qcw-check/jobs/5d1c7e5a-1b2c-4d3e-8f90-a1b2c3d4e5f6/output/result.json')); p=r['provenance']
+print(r['status'], repr(r['energy_hartree']), r['optimisation_converged'], r['vibrations']['frequencies_cm1'])
+print(p['environment']['modules'], p['environment']['python_version'], p['environment']['packages'].get('pyscf'), [x['name'] for x in p['engine_patches']], p['device'])
+PY
+
+--- stderr
+
+--- exit 0

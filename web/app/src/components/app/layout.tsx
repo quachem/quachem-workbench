@@ -55,5 +55,7 @@ export function Fieldset({ legend, className, children, ...props }: { legend: Re
 }
 
 export function Facts({ className, ...props }: ComponentProps<"dl">) {
-  return <dl className={cn("my-2 grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1.5 [&_dt]:text-muted-foreground [&_dd]:m-0", className)} {...props} />;
+  // Each pair is a row with a quiet dashed rule above it, except the first.
+  return <dl className={cn("my-2 grid grid-cols-[max-content_1fr] gap-x-6 [&>dd]:m-0 [&>dd]:max-w-none [&>dd]:py-1.5 [&>dt]:py-1.5 [&>dt]:text-muted-foreground",
+    "[&>dd]:border-t [&>dd]:border-dashed [&>dt]:border-t [&>dt]:border-dashed [&>dd:first-of-type]:border-t-0 [&>dt:first-of-type]:border-t-0", className)} {...props} />;
 }

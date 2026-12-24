@@ -2,8 +2,9 @@
 // The interface sends the same input a researcher could write by hand, so a job from the
 // interface and one from `qcw submit` go through the same parsing and checks.
 import type { StructureRecord } from "../api/types";
+import { textToBase64 } from "./base64";
 
-export type Task = "single-point" | "opt" | "freq" | "opt-freq";
+export type Task = "single-point" | "opt" | "freq" | "opt-freq" | "ts" | "scan";
 
 export type MoleculeSource =
   | { kind: "smiles"; smiles: string }
@@ -48,8 +49,35 @@ export interface UvVisChoice {
   solvent: string | null;
 }
 
+/** The NMR step of the New job form; with conformerSearch the form submits an NMR set. */
+export interface NmrChoice {
+  enabled: boolean;
+  method: string | null;
+  conformerSearch: boolean;
+}
+
+export const NO_NMR: NmrChoice = { enabled: false, method: null, conformerSearch: false };
+
 export const NO_UV_VIS: UvVisChoice = { enabled: false, method: null, basis: null, approximation: null, states: null,
   minWavelengthNm: null, spin: null, solvent: null };
+
+/** The transition-state step: whether to follow the IRC from the saddle point. */
+export interface TsChoice { irc: boolean }
+
+/** One scanned coordinate: 1-based atoms (2 for a distance, 3 for an angle, 4 for a dihedral) and its range. */
+export interface ScanCoordinateChoice {
+  kind: "distance" | "angle" | "dihedral";
+  atoms: number[];
+  start: number;
+  stop: number;
+  points: number;
+}
+
+/** The relaxed scan of the form: one or two coordinates. */
+export interface ScanChoice { coordinates: ScanCoordinateChoice[] }
+
+export const DEFAULT_TS: TsChoice = { irc: true };
+export const DEFAULT_SCAN: ScanChoice = { coordinates: [{ kind: "distance", atoms: [1, 2], start: 1.0, stop: 2.0, points: 11 }] };
 
 /** A TOML basic string: quotes, backslashes and control characters are escaped. */
 export function tomlString(value: string): string {
@@ -92,7 +120,8 @@ export function tomlRecord(r: StructureRecord): string {
   return `{ ${fields.join(", ")} }`;
 }
 
-export function buildJobInput(calc: CalculationChoice, molecules: readonly MoleculeEntry[], uvVis?: UvVisChoice): string {
+export function buildJobInput(calc: CalculationChoice, molecules: readonly MoleculeEntry[], uvVis?: UvVisChoice,
+  nmr?: NmrChoice, steps: { ts?: TsChoice; scan?: ScanChoice } = {}): string {
   if (molecules.length === 0) {
     throw new Error("a job input needs at least one molecule");
   }
@@ -110,18 +139,63 @@ export function buildJobInput(calc: CalculationChoice, molecules: readonly Molec
     if (uvVis.spin !== null) lines.push(`spin = ${tomlString(uvVis.spin)}`);
     if (uvVis.solvent !== null) lines.push(`solvent = ${tomlString(uvVis.solvent)}`);
   }
-  for (const m of molecules) {
-    lines.push("", "[[molecule]]", `name = ${tomlString(m.name)}`);
-    if (m.source.kind === "smiles") {
-      lines.push(`smiles = ${tomlString(m.source.smiles.trim())}`);
-    } else {
-      lines.push(`xyz = ${tomlString(m.source.xyz.trim())}`);
-    }
-    if (m.charge !== null) lines.push(`charge = ${m.charge}`);
-    if (m.edit !== undefined) {
-      lines.push(`edit_log = ${tomlString(m.edit.log)}`, `edit_start = ${tomlRecord(m.edit.start)}`,
-        `edit_start_charge = ${m.edit.startCharge}`, `edit_end_charge = ${m.edit.endCharge}`);
-    }
+  if (nmr?.enabled) {
+    lines.push("", "[calculation.nmr]");
+    if (nmr.method !== null) lines.push(`method = ${tomlString(nmr.method)}`);
   }
+  if (calc.task === "ts" && steps.ts) lines.push("", "[calculation.ts]", `irc = ${steps.ts.irc}`);
+  if (calc.task === "scan" && steps.scan) {
+    const rows = steps.scan.coordinates.map((c) => `{ kind = ${tomlString(c.kind)}, atoms = ${tomlArray(c.atoms)}, `
+      + `start = ${tomlNumber(c.start)}, stop = ${tomlNumber(c.stop)}, points = ${tomlNumber(c.points)} }`);
+    lines.push("", "[calculation.scan]", `coordinates = [${rows.join(", ")}]`);
+  }
+  for (const m of molecules) lines.push(...moleculeLines(m));
   return lines.join("\n") + "\n";
+}
+
+/** A [[molecule]] entry, with the blank line that comes before it. */
+function moleculeLines(m: MoleculeEntry): string[] {
+  const lines = ["", "[[molecule]]", `name = ${tomlString(m.name)}`];
+  if (m.source.kind === "smiles") {
+    lines.push(`smiles = ${tomlString(m.source.smiles.trim())}`);
+  } else {
+    lines.push(`xyz = ${tomlString(m.source.xyz.trim())}`);
+  }
+  if (m.charge !== null) lines.push(`charge = ${m.charge}`);
+  if (m.edit !== undefined) {
+    lines.push(`edit_log = ${tomlString(m.edit.log)}`, `edit_start = ${tomlRecord(m.edit.start)}`,
+      `edit_start_charge = ${m.edit.startCharge}`, `edit_end_charge = ${m.edit.endCharge}`);
+  }
+  return lines;
+}
+
+/** An input file of a script job, read in the browser: its size and its bytes as base64 text. */
+export interface ScriptInputFile { name: string; bytes: number; base64: string }
+
+/** The researcher's own script on the New job form (core/script.py, ScriptRequest, holds the service's side). */
+export interface ScriptDraft {
+  /** The name the job keeps the script under; it ends in .py. */
+  fileName: string;
+  text: string;
+  inputs: ScriptInputFile[];
+  device: "cpu" | "gpu";
+  /** Left out of the job input when null, so the service applies its provisional default of one day. */
+  timeLimitMinutes: number | null;
+}
+
+/**
+ * The job input of a script job and the files it sends with it: the [script] table, then one [[molecule]]
+ * entry per molecule (each becomes one job; with none, the service makes one job without a structure), and
+ * script_files with the script's text and each input file as base64 text.
+ */
+export function buildScriptInput(script: ScriptDraft, molecules: readonly MoleculeEntry[]): {
+  inputToml: string; scriptFiles: Record<string, string> } {
+  const lines = ["[script]", `file = ${tomlString(script.fileName)}`];
+  if (script.inputs.length > 0) lines.push(`inputs = [${script.inputs.map((i) => tomlString(i.name)).join(", ")}]`);
+  lines.push(`device = ${tomlString(script.device)}`);
+  if (script.timeLimitMinutes !== null) lines.push(`time_limit_minutes = ${tomlNumber(script.timeLimitMinutes)}`);
+  for (const m of molecules) lines.push(...moleculeLines(m));
+  const scriptFiles: Record<string, string> = { [script.fileName]: textToBase64(script.text) };
+  for (const input of script.inputs) scriptFiles[input.name] = input.base64;
+  return { inputToml: lines.join("\n") + "\n", scriptFiles };
 }

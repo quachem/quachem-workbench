@@ -5578,7 +5578,7 @@
       "scipy": "1.18.1"
     },
     "image": {
-      "reference": "/home/clg_74bf5ad83999/qcw/images/qcw-engine-1b1ab36f63fa.sqsh",
+      "reference": "/home/clg_user/qcw/images/qcw-engine-1b1ab36f63fa.sqsh",
       "digest": "sha256:1b1ab36f63fa462d221d043df6cb87ac4ac80870158e37289288c00cae23a010"
     },
     "target": "<cluster>, local",

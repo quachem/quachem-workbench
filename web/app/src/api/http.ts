@@ -11,9 +11,14 @@ import type { EntryQuery, JobQuery, LinkState, SetQuery, LiveEvent, WorkbenchApi
 import type { paths } from "./schema";
 import { readSse } from "./sse";
 import type {
-  ApprovalLimits, ArchiveLinkOut, PaperLinkOut, EntryPage, ErrorOut, HealthOut, JobOut, JobPage, MethodsOut, BasisListOut, BasisCheckOut, MoveIn, NameLookupOut, PrepareIn, PreparedOut, EditorSessionIn, EditorStateOut, CheckOut, DepictIn, DepictOut, ProjectIn, ProjectPatch,
+  ApprovalLimits, ApproveIn, ScriptSwitchesOut, ArchiveLinkOut, PaperLinkOut, EntryPage, ErrorOut, HealthOut, JobOut, JobPage, MethodsOut, BasisListOut, BasisCheckOut, MoveIn, NameLookupOut, FetchedFileOut, PrepareIn, PreparedOut, EditorSessionIn, EditorStateOut, CheckOut, DepictIn, DepictOut, ProjectIn, ProjectPatch,
   ProjectOut, RebuildOut, RegisterIn, ResultOut, ScaleFactorsOut, IrAnnotations, IrAnnotationsIn, UvVisAnnotations, UvVisAnnotationsIn, StartMode, StartModeOut, ServiceOut, SetOut, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, SetPage, Settings, SettingsPatch, SubmissionIn, SubmissionOut, TargetOut,
-  ProgressOut, TargetPatch, AuthAnswerIn, AuthPromptOut, AutomationKeyIn, AutomationSetupOut, ImageBuildIn, TargetConfig,
+  ProgressOut, TargetPatch, AuthAnswerIn, AuthPromptOut, AutomationKeyIn, AutomationSetupOut, ImageBuildIn, TargetConfig, UnvalidatedCheckIn, UnvalidatedCheckOut,
+  ScriptFilesOut, ScriptOut, ScriptResultOut, ScriptTemplateOut, JobScriptOut,
+  QmmmResultOut, PreparationResultOut, ProteinSystem, QmmmCheckIn, QmmmCheckOut,
+  NmrShiftsMatchOut, NmrAnnotationsOut, NmrAnnotationsIn, NmrReferenceOut, NmrSetAverage, NmrSetAnnotationsOut,
+  NmrSetAnnotationsIn, NmrSetIn, NmrSetSubmissionOut,
+  BarrierTable, ReactionAnnotationsIn, ReactionAnnotationsOut, TsFromScanIn,
 } from "./types";
 
 export const SESSION_KEY_STORAGE = "qcwSessionKey";
@@ -140,8 +145,55 @@ export class HttpWorkbench implements WorkbenchApi {
   job(job_id: string): Promise<JobOut> {
     return this.call(() => this.client.GET("/api/v1/jobs/{job_id}", { params: { path: { job_id } } }));
   }
-  result(job_id: string): Promise<ResultOut> {
+  async result(job_id: string): Promise<ResultOut> {
+    const out = await this.anyResult(job_id);
+    if (out.kind !== "calculation") throw new ApiError(409, `job ${job_id} ran a script, so its result is a script result`);
+    return out;
+  }
+  async scriptResult(job_id: string): Promise<ScriptResultOut> {
+    const out = await this.anyResult(job_id);
+    if (out.kind !== "script") throw new ApiError(409, `job ${job_id} ran a calculation, so its result is not a script result`);
+    return out;
+  }
+  async qmmmResult(job_id: string): Promise<QmmmResultOut> {
+    const out = await this.anyResult(job_id);
+    if (out.kind !== "qmmm") throw new ApiError(409, `job ${job_id} did not run QM/MM`);
+    return out;
+  }
+  async preparationResult(job_id: string): Promise<PreparationResultOut> {
+    const out = await this.anyResult(job_id);
+    if (out.kind !== "prepare-protein") throw new ApiError(409, `job ${job_id} did not prepare a protein`);
+    return out;
+  }
+  jobSystem(job_id: string): Promise<ProteinSystem> {
+    return this.call(() => this.client.GET("/api/v1/jobs/{job_id}/system", { params: { path: { job_id } } }));
+  }
+  checkQmmm(body: QmmmCheckIn): Promise<QmmmCheckOut> {
+    return this.call(() => this.client.POST("/api/v1/qmmm/check", { body }));
+  }
+  private anyResult(job_id: string): Promise<ResultOut | ScriptResultOut | QmmmResultOut | PreparationResultOut> {
     return this.call(() => this.client.GET("/api/v1/jobs/{job_id}/result", { params: { path: { job_id } } }));
+  }
+  jobFiles(job_id: string): Promise<ScriptFilesOut> {
+    return this.call(() => this.client.GET("/api/v1/jobs/{job_id}/files", { params: { path: { job_id } } }));
+  }
+  jobFile(job_id: string, path: string): Promise<Blob> {
+    // A file's path may name folders (plots/scan.png): each part is encoded on its own, so the
+    // slashes stay slashes, as the service's {path:path} route expects.
+    const pathSerializer = (pattern: string, params: Record<string, unknown>) =>
+      pattern.replace("{job_id}", encodeURIComponent(String(params.job_id)))
+        .replace("{path}", String(params.path).split("/").map(encodeURIComponent).join("/"));
+    return this.call(() => this.client.GET("/api/v1/jobs/{job_id}/files/{path}",
+      { params: { path: { job_id, path } }, parseAs: "blob", pathSerializer }));
+  }
+  jobScript(job_id: string): Promise<ScriptOut> {
+    return this.call(() => this.client.GET("/api/v1/jobs/{job_id}/script", { params: { path: { job_id } } }));
+  }
+  remoteJobScript(job_id: string): Promise<JobScriptOut> {
+    return this.call(() => this.client.GET("/api/v1/jobs/{job_id}/job-script", { params: { path: { job_id } } }));
+  }
+  scriptTemplates(): Promise<ScriptTemplateOut[]> {
+    return this.call(() => this.client.GET("/api/v1/script-templates"));
   }
   scaleFactors(job_id: string): Promise<ScaleFactorsOut> {
     return this.call(() => this.client.GET("/api/v1/jobs/{job_id}/scale-factors", { params: { path: { job_id } } }));
@@ -160,6 +212,36 @@ export class HttpWorkbench implements WorkbenchApi {
     return this.call(() => this.client.PUT("/api/v1/jobs/{job_id}/uv-vis-annotations",
       { params: { path: { job_id } }, body, keepalive: options.keepalive ?? false }));
   }
+  jobNmr(job_id: string, reference?: string): Promise<NmrShiftsMatchOut> {
+    return this.call(() => this.client.GET("/api/v1/jobs/{job_id}/nmr",
+      { params: { path: { job_id }, query: reference ? { reference } : {} } }));
+  }
+  submitNmrReference(job_id: string): Promise<NmrReferenceOut> {
+    return this.call(() => this.client.POST("/api/v1/jobs/{job_id}/nmr/reference", { params: { path: { job_id } } }));
+  }
+  jobNmrExport(job_id: string, nucleus: "H" | "C", format: "csv" | "jcamp"): Promise<string> {
+    return this.call(() => this.client.GET("/api/v1/jobs/{job_id}/nmr/export",
+      { params: { path: { job_id }, query: { nucleus, format } }, parseAs: "text" }));
+  }
+  jobNmrAnnotations(job_id: string): Promise<NmrAnnotationsOut> {
+    return this.call(() => this.client.GET("/api/v1/jobs/{job_id}/nmr-annotations", { params: { path: { job_id } } }));
+  }
+  saveJobNmrAnnotations(job_id: string, body: NmrAnnotationsIn): Promise<NmrAnnotationsOut> {
+    return this.call(() => this.client.PUT("/api/v1/jobs/{job_id}/nmr-annotations", { params: { path: { job_id } }, body }));
+  }
+  submitNmrSet(body: NmrSetIn): Promise<NmrSetSubmissionOut> {
+    return this.call(() => this.client.POST("/api/v1/sets/nmr", { body }));
+  }
+  setNmr(set_id: string, reference?: string): Promise<NmrSetAverage> {
+    return this.call(() => this.client.GET("/api/v1/sets/{set_id}/nmr",
+      { params: { path: { set_id }, query: reference ? { reference } : {} } }));
+  }
+  setNmrAnnotations(set_id: string): Promise<NmrSetAnnotationsOut> {
+    return this.call(() => this.client.GET("/api/v1/sets/{set_id}/nmr-annotations", { params: { path: { set_id } } }));
+  }
+  saveSetNmrAnnotations(set_id: string, body: NmrSetAnnotationsIn): Promise<NmrSetAnnotationsOut> {
+    return this.call(() => this.client.PUT("/api/v1/sets/{set_id}/nmr-annotations", { params: { path: { set_id } }, body }));
+  }
   cancel(job_id: string): Promise<JobOut> {
     return this.call(() => this.client.POST("/api/v1/jobs/{job_id}/cancel", { params: { path: { job_id } } }));
   }
@@ -177,6 +259,20 @@ export class HttpWorkbench implements WorkbenchApi {
   rerun(job_id: string, target?: string): Promise<SubmissionOut> {
     return this.call(() => this.client.POST("/api/v1/jobs/{job_id}/rerun",
       { params: { path: { job_id } }, body: { target: target ?? null } }));
+  }
+  tsFromScan(job_id: string, body: TsFromScanIn): Promise<SubmissionOut> {
+    return this.call(() => this.client.POST("/api/v1/jobs/{job_id}/ts-from-scan", { params: { path: { job_id } }, body }));
+  }
+  reactionTable(set_id: string, choices: Partial<ReactionAnnotationsIn> = {}): Promise<BarrierTable> {
+    const { thermo, standard_state, wigner } = choices;
+    return this.call(() => this.client.GET("/api/v1/sets/{set_id}/reaction",
+      { params: { path: { set_id }, query: { thermo, standard_state, wigner } } }));
+  }
+  reactionAnnotations(set_id: string): Promise<ReactionAnnotationsOut> {
+    return this.call(() => this.client.GET("/api/v1/sets/{set_id}/reaction-annotations", { params: { path: { set_id } } }));
+  }
+  saveReactionAnnotations(set_id: string, body: ReactionAnnotationsIn): Promise<ReactionAnnotationsOut> {
+    return this.call(() => this.client.PUT("/api/v1/sets/{set_id}/reaction-annotations", { params: { path: { set_id } }, body }));
   }
   sets(project: string, query: SetQuery = {}): Promise<SetPage> {
     return this.call(() => this.client.GET("/api/v1/sets", { params: { query: { project, ...query } } }));
@@ -241,6 +337,12 @@ export class HttpWorkbench implements WorkbenchApi {
   cancelImageBuild(name: string): Promise<TargetOut> {
     return this.call(() => this.client.POST("/api/v1/targets/{name}/image/cancel", { params: { path: { name } } }));
   }
+  checkEnvironment(name: string): Promise<TargetOut> {
+    return this.call(() => this.client.POST("/api/v1/targets/{name}/environment/check", { params: { path: { name } } }));
+  }
+  setupEnvironment(name: string): Promise<TargetOut> {
+    return this.call(() => this.client.POST("/api/v1/targets/{name}/environment/setup", { params: { path: { name } } }));
+  }
   settings(): Promise<Settings> { return this.call(() => this.client.GET("/api/v1/settings")); }
   patchSettings(body: SettingsPatch): Promise<Settings> {
     return this.call(() => this.client.PATCH("/api/v1/settings", { body }));
@@ -249,12 +351,19 @@ export class HttpWorkbench implements WorkbenchApi {
     return this.call(() => this.client.PUT("/api/v1/settings/approval", { body }));
   }
   approvals(): Promise<JobOut[]> { return this.call(() => this.client.GET("/api/v1/approvals")); }
-  approve(job_id: string): Promise<JobOut> {
-    return this.call(() => this.client.POST("/api/v1/approvals/{job_id}/approve", { params: { path: { job_id } } }));
+  approve(job_id: string, body?: ApproveIn): Promise<JobOut> {
+    return this.call(() => this.client.POST("/api/v1/approvals/{job_id}/approve",
+      { params: { path: { job_id } }, body: body ?? null }));
   }
-  approveSubmission(submission_id: string): Promise<JobOut[]> {
+  approveSubmission(submission_id: string, body?: ApproveIn): Promise<JobOut[]> {
     return this.call(() => this.client.POST("/api/v1/approvals/submissions/{submission_id}/approve",
-      { params: { path: { submission_id } } }));
+      { params: { path: { submission_id } }, body: body ?? null }));
+  }
+  setAgentScriptApproval(enabled: boolean): Promise<ScriptSwitchesOut> {
+    return this.call(() => this.client.PUT("/api/v1/settings/agent-script-approval", { body: { enabled } }));
+  }
+  setScriptJobs(enabled: boolean): Promise<ScriptSwitchesOut> {
+    return this.call(() => this.client.PUT("/api/v1/settings/script-jobs", { body: { enabled } }));
   }
   reject(job_id: string): Promise<JobOut> {
     return this.call(() => this.client.POST("/api/v1/approvals/{job_id}/reject", { params: { path: { job_id } } }));
@@ -280,6 +389,9 @@ export class HttpWorkbench implements WorkbenchApi {
   checkSmiles(text: string, signal?: AbortSignal): Promise<CheckOut> {
     return this.call(() => this.client.POST("/api/v1/molecules/check", { body: { text }, signal }));
   }
+  checkUnvalidated(body: UnvalidatedCheckIn, signal?: AbortSignal): Promise<UnvalidatedCheckOut> {
+    return this.call(() => this.client.POST("/api/v1/validation-status/check", { body, signal }));
+  }
   depict(body: DepictIn, signal?: AbortSignal): Promise<Blob> {
     return this.call(() => this.client.POST("/api/v1/molecules/depict", { body, parseAs: "blob", signal }));
   }
@@ -288,6 +400,9 @@ export class HttpWorkbench implements WorkbenchApi {
   }
   lookupName(q: string): Promise<NameLookupOut> {
     return this.call(() => this.client.GET("/api/v1/lookup/name", { params: { query: { q } } }));
+  }
+  fetchPdbEntry(pdb_id: string): Promise<FetchedFileOut> {
+    return this.call(() => this.client.GET("/api/v1/editor/fetch", { params: { query: { pdb_id } } }));
   }
   startMode(): Promise<StartModeOut> { return this.call(() => this.client.GET("/api/v1/service/start-mode")); }
   setStartMode(mode: StartMode): Promise<Settings> {

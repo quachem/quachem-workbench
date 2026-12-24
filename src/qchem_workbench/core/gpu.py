@@ -11,13 +11,22 @@ from typing import Literal
 from pydantic import ValidationError
 
 from .calculation import ResolvedCalculation, Task
-from .methods import METHODS, UV_VIS_METHODS, UvVisMethod
+from .methods import METHODS, UV_VIS_METHODS, UvVisMethod, gpu_enabled_with
 from .patches import has_libxc_host_memory_patch
 from .result import EnginePatch, GpuInfo
+from .script import ScriptJob
 
 # Published GPU4PySCF wheels are built for compute capability 7.0 and later
 # (pyscf/gpu4pyscf .github/workflows/pypi_wheel.yml, read 2026-11-23).
 MIN_COMPUTE_CAPABILITY = (7, 0)
+
+# The arm64 gpu image builds GPU4PySCF and Libxc for the GH200 only (sm_90 machine code and PTX,
+# container/engine/Dockerfile), so its kernels run on compute capability 9.0 and later.
+ARM64_MIN_COMPUTE_CAPABILITY = (9, 0)
+
+# The start of the probe's reason when the engine image has no GPU4PySCF (the cpu image) or no
+# kernels for the GPU; no_gpu_reason() passes such a reason through unchanged.
+NO_GPU_SUPPORT = "this engine image has no GPU support"
 
 
 @dataclass(frozen=True)
@@ -67,6 +76,8 @@ def gpu_is_usable(gpu: GpuInfo | None) -> bool:
 def no_gpu_reason(gpu: GpuInfo | None, probe_reason: str | None) -> str:
     """Why no usable GPU is available, for a GPU that is missing or too old."""
     if gpu is None:
+        if probe_reason and probe_reason.startswith(NO_GPU_SUPPORT):
+            return probe_reason
         base = "no NVIDIA GPU was found"
         return f"{base} (probe: {probe_reason})" if probe_reason else base
     return (f"{gpu.name} has compute capability {gpu.compute_capability}; "
@@ -106,12 +117,38 @@ def uv_vis_step_wants_gpu(calc: ResolvedCalculation) -> bool:
     return device == "gpu" or (device == "auto" and uv_vis_gpu_enabled(method, solvated))
 
 
-def calculation_wants_gpu(calc: ResolvedCalculation) -> bool:
+def nmr_step_wants_gpu(calc: ResolvedCalculation) -> bool:
+    """True when the calculation has an NMR step that may run on the GPU: the GPU was requested
+    (the probe explains a refusal), or the device is auto and the step's method has shielding
+    code on the GPU and is enabled there (runner/device.py, nmr_rule)."""
+    from .methods import NMR_METHODS
+
+    if calc.nmr is None:
+        return False
+    device = calc.value("device")
+    method = NMR_METHODS[calc.nmr["method"].value]
+    return device == "gpu" or (device == "auto" and method.gpu_supported and method.gpu_enabled)
+
+
+def calculation_wants_gpu(calc: ResolvedCalculation, patch_names=None) -> bool:
     """True when the runner probes or uses the GPU for this calculation (runner/run.py,
     _needs_probe): the GPU was requested (the probe explains a refusal), the device is auto and
     the method is enabled on the GPU, the method has no CPU gradients for the task (the probe
-    explains the refusal), or the UV-Vis step may run on the GPU."""
+    explains the refusal), or the UV-Vis or NMR step may run on the GPU. patch_names: the engine
+    patches the target's engine has (None: the engine image's, which has every patch), so an
+    auto job whose method needs a missing patch on the GPU does not ask for one."""
     device, spec = calc.value("device"), METHODS[calc.value("method")]
-    return (device == "gpu" or (device == "auto" and spec.gpu_enabled)
+    enabled = (spec.gpu_enabled if patch_names is None
+               else gpu_enabled_with(spec, patch_names))
+    return (device == "gpu" or (device == "auto" and enabled)
             or (calc.task != Task.SINGLE_POINT and not spec.cpu_gradients)
-            or uv_vis_step_wants_gpu(calc))
+            or uv_vis_step_wants_gpu(calc) or nmr_step_wants_gpu(calc))
+
+
+def job_wants_gpu(calculation: ResolvedCalculation | None, script: ScriptJob | None,
+                  patch_names=None) -> bool:
+    """True when the job uses the GPU: a script job that asked for the GPU, or a calculation by
+    calculation_wants_gpu."""
+    if script is not None:
+        return script.device == "gpu"
+    return calculation is not None and calculation_wants_gpu(calculation, patch_names)

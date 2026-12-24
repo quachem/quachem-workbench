@@ -1,6 +1,198 @@
 {
+  "$defs": {
+    "NmrMember": {
+      "additionalProperties": false,
+      "description": "One job of an NMR set: a conformer of a candidate structure.",
+      "properties": {
+        "candidate": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Candidate",
+          "type": "string"
+        },
+        "conformer": {
+          "minimum": 1,
+          "title": "Conformer",
+          "type": "integer"
+        },
+        "force_field_energy_kj_mol": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Force Field Energy Kj Mol"
+        },
+        "job_id": {
+          "title": "Job Id",
+          "type": "string"
+        },
+        "source": {
+          "enum": [
+            "conformer-search",
+            "researcher"
+          ],
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "job_id",
+        "candidate",
+        "conformer",
+        "source"
+      ],
+      "title": "NmrMember",
+      "type": "object"
+    },
+    "NmrSetInfo": {
+      "additionalProperties": false,
+      "description": "The candidates of an NMR set and their conformers (docs/decisions.md, \"NMR sets\").",
+      "properties": {
+        "candidates": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Candidates",
+          "type": "array"
+        },
+        "conformer_settings": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/ResolvedSetting"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Conformer Settings"
+        },
+        "members": {
+          "items": {
+            "$ref": "#/$defs/NmrMember"
+          },
+          "minItems": 1,
+          "title": "Members",
+          "type": "array"
+        },
+        "rdkit_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rdkit Version"
+        }
+      },
+      "required": [
+        "candidates",
+        "members"
+      ],
+      "title": "NmrSetInfo",
+      "type": "object"
+    },
+    "ReactionMember": {
+      "additionalProperties": false,
+      "description": "One job of a reaction set and its role in the reaction.",
+      "properties": {
+        "count": {
+          "default": 1,
+          "description": "Stoichiometric count, for example 2 for a dimerisation.",
+          "maximum": 4,
+          "minimum": 1,
+          "title": "Count",
+          "type": "integer"
+        },
+        "job_id": {
+          "title": "Job Id",
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "reactant",
+            "product",
+            "ts",
+            "reactant-complex",
+            "product-complex"
+          ],
+          "title": "Role",
+          "type": "string"
+        }
+      },
+      "required": [
+        "job_id",
+        "role"
+      ],
+      "title": "ReactionMember",
+      "type": "object"
+    },
+    "ReactionSetInfo": {
+      "additionalProperties": false,
+      "description": "The members of a reaction set (docs/decisions.md, \"Reaction sets\").",
+      "properties": {
+        "members": {
+          "items": {
+            "$ref": "#/$defs/ReactionMember"
+          },
+          "minItems": 2,
+          "title": "Members",
+          "type": "array"
+        }
+      },
+      "required": [
+        "members"
+      ],
+      "title": "ReactionSetInfo",
+      "type": "object"
+    },
+    "ResolvedSetting": {
+      "properties": {
+        "origin": {
+          "enum": [
+            "user",
+            "default",
+            "method"
+          ],
+          "title": "Origin",
+          "type": "string"
+        },
+        "provisional": {
+          "title": "Provisional",
+          "type": "boolean"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value"
+        }
+      },
+      "required": [
+        "value",
+        "origin",
+        "source",
+        "provisional"
+      ],
+      "title": "ResolvedSetting",
+      "type": "object"
+    }
+  },
   "additionalProperties": false,
-  "description": "sets/<set id>.json: a named group of jobs created by one submission, such as the isomers\nof job 2 or the molecules of a batch run. Its members never change.",
+  "description": "sets/<set id>.json: a named group of jobs created by one submission, such as the isomers\nof job 2 or the molecules of a batch run. Its members never change. Version 2 adds the set's\nkind and the candidates and conformers of an NMR set, or the members of a reaction set\nwith their roles; the reader accepts version 1.",
   "properties": {
     "actor": {
       "anyOf": [
@@ -27,15 +219,47 @@
       "title": "Job Ids",
       "type": "array"
     },
+    "kind": {
+      "default": "plain",
+      "enum": [
+        "plain",
+        "nmr",
+        "reaction"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
     "name": {
       "maxLength": 200,
       "minLength": 1,
       "title": "Name",
       "type": "string"
     },
+    "nmr": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/NmrSetInfo"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
     "project_id": {
       "title": "Project Id",
       "type": "string"
+    },
+    "reaction": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ReactionSetInfo"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "route": {
       "enum": [
@@ -46,8 +270,11 @@
       "type": "string"
     },
     "schema_version": {
-      "const": 1,
-      "default": 1,
+      "default": 2,
+      "enum": [
+        1,
+        2
+      ],
       "title": "Schema Version",
       "type": "integer"
     },

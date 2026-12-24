@@ -4,6 +4,7 @@ factor and line width), the researcher's UV-Vis data (measured bands, a measured
 broadening width, the energy shift and the axis), the job's spectra as files, and the download
 for a paper."""
 
+import contextlib
 import dataclasses
 import logging
 from typing import Annotated, Literal
@@ -13,6 +14,7 @@ from fastapi.responses import Response
 from pydantic import ValidationError
 
 from ..core import scale_factors
+from ..core.bundle import OUTPUT_DIR, STRUCTURE_XYZ, engine_key, structure_files
 from ..core.errors import InputError
 from ..core.result import Result
 from ..core.spectrum_files import (
@@ -23,7 +25,9 @@ from ..core.spectrum_files import (
     uv_vis_csv,
     uv_vis_jcamp,
 )
+from ..core.validation_status import result_notes
 from ..jobs.manager import InvalidOperation
+from ..saved_script import ScriptRefused, save_as_script
 from ..storage.annotations import (
     IrAnnotations,
     IrAnnotationStore,
@@ -34,7 +38,14 @@ from ..storage.annotations import (
     check_size,
 )
 from ..storage.base import CorruptRecord, NotFound
-from ..storage.paper import PaperArchive, PaperEntry, paper_zip
+from ..storage.output_files import OutputFileRefused
+from ..storage.paper import (
+    PaperArchive,
+    PaperEntry,
+    ScriptPaperEntry,
+    paper_zip,
+    script_paper_zip,
+)
 from .app import (
     Ctx,
     Who,
@@ -42,6 +53,7 @@ from .app import (
     _validation_text,
     errors,
     finished_result,
+    finished_script_result,
     uv_vis_display,
 )
 from .downloads import ZipDownload, zip_response
@@ -70,7 +82,7 @@ def job_scale_factors(job_id: str, ctx: Ctx, who: Who) -> ScaleFactorsOut:
     calculation = ctx.storage.spec(job_id).calculation
     found = scale_factors.factors_for_job(calculation.value("method"),
                                           calculation.value("basis"),
-                                          result.provenance.image.digest)
+                                          engine_key(result.provenance))
     return ScaleFactorsOut(
         fitted=ScaleFactorOut(**dataclasses.asdict(found.fitted)) if found.fitted else None,
         fitted_note=found.fitted_note,
@@ -171,7 +183,7 @@ def spectrum_text(ctx, job_id: str, kind: Literal["uv-vis", "ir"],
         calc = spec.calculation
         saved = _store(ctx, job_id).load()
         offers = (scale_factors.factors_for_job(calc.value("method"), calc.value("basis"),
-                                                result.provenance.image.digest)
+                                                engine_key(result.provenance))
                   if result.vibrations is not None else None)
         factor = scale_factors.starting_factor(saved.scale_factor if saved else None, offers)
         fwhm = (saved.fwhm if saved is not None and saved.fwhm is not None
@@ -227,19 +239,62 @@ def paper_entry(ctx, job_id: str, result: Result | None) -> PaperEntry:
                     exc)
     method, basis = calc.value("method"), calc.value("basis")
     # The factors the IR tab offers, so the frequencies are scaled as the IR tab starts.
-    offers = (scale_factors.factors_for_job(method, basis, result.provenance.image.digest)
+    offers = (scale_factors.factors_for_job(method, basis, engine_key(result.provenance))
               if result is not None and result.vibrations is not None else None)
-    return PaperEntry(job_id=job_id, name=spec.name, task=calc.task.value,
+    nmr_files: tuple[tuple[str, str], ...] = ()
+    if result is not None and result.nmr is not None:
+        from .nmr import paper_nmr_files
+
+        nmr_files = paper_nmr_files(ctx, job_id, spec.name)
+    script = None
+    if result is not None:
+        with contextlib.suppress(ScriptRefused):
+            saved = save_as_script(spec.name, spec.molecule, result)
+            script = (saved.file_name, saved.text)
+    return PaperEntry(job_id=job_id, name=spec.name, task=calc.task.value, script=script,
                       method=method, basis=basis, result=result,
                       provisional_defaults=tuple(calc.provisional_defaults()),
-                      annotations=annotations, offers=offers, uv_vis=uv_vis)
+                      annotations=annotations, offers=offers, uv_vis=uv_vis,
+                      nmr_files=nmr_files,
+                      unvalidated=tuple(result_notes(
+                          (u.note for u in spec.unvalidated_notes()), result)))
 
 
 def paper_download(stem: str, archive: PaperArchive) -> ZipDownload:
     return ZipDownload(stem=f"{stem}-for-paper", archive=archive)
 
 
+def script_paper_download(ctx, job_id: str) -> ZipDownload:
+    """The download for a paper of a finished script job: its script, input files, structure,
+    the output files its result lists, its log, its result and README.txt. 409 when the script
+    failed, an input file no longer matches its record, or an output file is missing, is
+    reached through a link or no longer matches the result's record."""
+    result = finished_script_result(ctx, job_id)
+    if result.status != "completed":
+        raise InvalidOperation(f"the script of job {job_id} failed, so there is nothing to "
+                               "download for a paper")
+    spec = ctx.storage.spec(job_id)
+    try:
+        inputs = ctx.storage.script_inputs(job_id)
+    except ValueError as exc:
+        raise InvalidOperation(str(exc)) from exc
+    entry = ScriptPaperEntry(
+        job_id=job_id, name=spec.name, result=result, script_name=spec.script.name,
+        script_text=spec.script.text, inputs=tuple(inputs.items()),
+        structure_xyz=(structure_files(spec.molecule)[STRUCTURE_XYZ]
+                       if spec.molecule is not None else None),
+        output=ctx.storage.bundle_dir(job_id) / OUTPUT_DIR,
+        unvalidated=tuple(result_notes((u.note for u in spec.unvalidated_notes()), result)))
+    try:
+        archive = script_paper_zip(entry)
+    except OutputFileRefused as exc:
+        raise InvalidOperation(f"the output file {exc.path} of job {job_id} {exc}") from None
+    return paper_download(entry.name, archive)
+
+
 def job_paper_download(ctx, job_id: str) -> ZipDownload:
+    if ctx.storage.spec(job_id).script is not None:
+        return script_paper_download(ctx, job_id)
     result = finished_result(ctx, job_id)
     if result.status != "completed" and not result.keeps_ground_state:
         raise InvalidOperation(f"the calculation of job {job_id} failed, so there is nothing "
@@ -260,11 +315,17 @@ def paper_link(ctx, project_id: str, download: ZipDownload) -> PaperLinkOut:
 def job_paper(job_id: str, ctx: Ctx, who: Who) -> Response:
     """A finished job as one ZIP for a paper: the structure (XYZ), the summary (text), the full
     result (JSON), the frequencies scaled by the factor the IR tab starts with (CSV), the measured
-    peaks saved with it (JSON), the UV-Vis spectrum broadened with the saved width and shift and
+    peaks saved with it (JSON), the PySCF script that runs the same calculation when the
+    workbench can write one, the UV-Vis spectrum broadened with the saved width and shift and
     the excited states (CSV, when the UV-Vis step finished with states), the measured UV-Vis bands
     saved with it (JSON), METHODS.md with the methods paragraph and its numbered references, and
-    README.txt, which says what each file holds. 409 for a job without a completed result or a
-    ZIP above 200 MB."""
+    README.txt, which says what each file holds. For a script job the ZIP holds one folder with
+    the script, its input files, its structure, the output files its result lists, its log, its
+    result (JSON) and README.txt with the label "Computed by your script", the job's notes, the
+    methods sentence and a docker run line for the same engine image; an output file is read
+    only while its size and SHA-256 match the result's record, and never through a link. 409 for
+    a job without a completed result, an output file that is missing or changed, or a ZIP above
+    200 MB."""
     return zip_response(job_paper_download(ctx, _checked_id(job_id, "job")))
 
 

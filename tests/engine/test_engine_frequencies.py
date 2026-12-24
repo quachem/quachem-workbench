@@ -9,6 +9,8 @@ from qchem_workbench.runner.frequencies import (
     hessian_and_dipole_derivatives,
 )
 
+from .conftest import pyscf_below_2_15
+
 PLANAR_NH3 = Molecule.from_xyz(
     "N 0 0 0\nH 1.0 0 0\nH -0.5 0.8660254 0\nH -0.5 -0.8660254 0", name="planar ammonia"
 )
@@ -114,7 +116,8 @@ def test_default_r2scan3c_job_on_the_unoptimised_water_fixture_withholds_thermoc
     from qchem_workbench.runner import frequencies
 
     mf, calc, vib, freq_au = r2scan3c_water_analysis
-    monkeypatch.setattr(frequencies, "vibrational_analysis", lambda *args: (vib, freq_au))
+    monkeypatch.setattr(frequencies, "vibrational_analysis",
+                        lambda *args, **kwargs: (vib, freq_au, None))
     assert frequencies.harmonic_analysis_with_ir(mf, calc, "cpu") == (vib, None, None)
 
 
@@ -367,7 +370,10 @@ def test_gpu_frequency_hessian_equals_a_fresh_hessian_kernel(water, request_):
 APT_CASES = [
     pytest.param(dict(method="r2scan-3c"), 1.2e-3, id="r2scan-3c"),
     pytest.param(dict(method="wb97x-3c"), 5e-5, id="wb97x-3c"),
-    pytest.param(dict(method="b3lyp-d3bj", basis="def2-svp"), 2e-5, id="b3lyp-d3bj"),
+    # PySCF 2.14's CPHF solve leaves 1.9e-4 au here (the venv-engine job at the version floor,
+    # 2026-12-12), against 2e-5 on 2.15.1; docs/decisions.md, "Cluster software on Slurm".
+    pytest.param(dict(method="b3lyp-d3bj", basis="def2-svp"),
+                 2.5e-4 if pyscf_below_2_15() else 2e-5, id="b3lyp-d3bj"),
     pytest.param(dict(method="hf", basis="def2-svp"), 1e-5, id="hf"),
 ]
 
@@ -570,3 +576,13 @@ def test_gpu_wb97x_3c_frequency_job_records_the_cpu_residual_gradient(water):
     cpu = np.asarray(residual_gradient(cpu_mf, calc).gradient_hartree_per_bohr)
     gpu = np.asarray(residual_gradient(gpu_mf, calc).gradient_hartree_per_bohr)
     assert np.abs(gpu - cpu).max() < 2e-6
+
+
+def test_a_water_frequency_job_records_three_normal_modes_of_three_atoms(make_bundle, water):
+    from .conftest import run_and_read
+
+    r = run_and_read(make_bundle(water, task="freq", method="hf", basis="def2-svp",
+                                 device="cpu"))
+    modes = r.vibrations.normal_modes
+    assert len(modes) == 3 and all(len(m) == 3 for m in modes)
+    assert r.vibrations.stationary_point in ("minimum", "not stationary")

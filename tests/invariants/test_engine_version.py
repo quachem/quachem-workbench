@@ -2,8 +2,9 @@
 the files that decide what the image computes change.
 
 Those files are everything under container/engine/ (the Dockerfile, its package lists and locks,
-and the patches it applies) and the Python modules that the job runner imports, found by
-following the runner's imports within the package, together with the data files beside them.
+and the patches it applies), the Python modules that the job runner imports, found by
+following the runner's imports within the package, together with the data files beside them,
+and the qcw_script package, which a script job imports inside the image.
 The image also installs the rest of the package and copies pyproject.toml, README.md, LICENSE,
 NOTICE and hatch_build.py to build it, but the runner never imports or reads those, so a change
 to them leaves an existing image valid. src/qchem_workbench/__init__.py is left out because it
@@ -72,6 +73,7 @@ def engine_input_files() -> list[Path]:
     engine = [p for p in (ROOT / "container" / "engine").rglob("*")
               if p.is_file() and "__pycache__" not in p.parts]
     modules = [p for p in runner_modules().values() if p != VERSION_MODULE]
+    modules += [p for p in (SRC / "qcw_script").rglob("*.py") if "__pycache__" not in p.parts]
     folders = {p.parent for p in modules}
     data = [p for folder in folders for p in folder.iterdir()
             if p.is_file() and p.suffix not in (".py", ".pyc")]

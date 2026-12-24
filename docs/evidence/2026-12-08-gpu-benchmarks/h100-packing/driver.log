@@ -1,0 +1,21 @@
+19:24:00 launched gpu_1x_h100_sxm5 in us-south-2: <instance id> at 2026-12-08T19:23:57Z
+19:33:58 active <address>
+19:35:05 ssh ready
+Running timer as unit: qcw-selfterm.timer
+Will run service as unit: qcw-selfterm.service
+19:35:18 on-machine timer set
+19:35:20 upload start
+Loaded image: qcw-engine:0.4.0
+19:40:15 upload done
+19:40:18 bench started
+19:58:52 phase 1 done
+19:58:54 fetched (phase 1): PHASE1_DONE n8 p1-n8 p1-summary.txt p1-warmup p2-L168 
+20:03:56 fetched (phase 2 progress): PHASE1_DONE n8 p1-n8 p1-summary.txt p1-warmup p2-L168 
+20:06:05 bench done
+20:06:07 fetched (final): BENCH_DONE PHASE1_DONE PHASE2_DONE large n8 p1-n8 p1-summary.txt p1-warmup p2-L168 p2-summary.txt 
+20:06:07 terminate (finished)
+200
+20:06:08 status terminating
+20:06:15 driver and watchdog finished
+200 [('<instance id>', 'terminating', '<address>')]
+

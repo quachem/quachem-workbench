@@ -1,0 +1,10 @@
+# Published 1H and 13C shielding regressions sigma = slope * delta_exp + intercept, offered on the
+# NMR view beside TMS and the workbench's own fit when their geometry and shielding levels equal
+# a job's. Each [[regression]] entry has id, geometry_method, geometry_basis, geometry_grid_level,
+# nmr_method, nmr_basis, nmr_grid_level, nucleus, slope, intercept, source, citation and program
+# (the program the authors used).
+#
+# No entries yet. The CHESHIRE tables (http://cheshirenmr.info/ScalingFactors.htm, read
+# 2026-12-21) list gas-phase B3LYP and PBE0 factors only at B3LYP/6-31G(d) or B3LYP/6-31+G(d,p)
+# geometries without a dispersion correction, which no ground-state method of the workbench
+# gives (docs/decisions.md, "NMR references and their programs").

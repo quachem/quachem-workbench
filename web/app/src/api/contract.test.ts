@@ -10,6 +10,14 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { MockWorkbench, remoteSettings, slurmSettings } from "./mock/mockApi";
 import { NOT_USED, OPERATIONS, type LiveEvent, type Operation } from "./port";
 import { REQUIRED_SCHEMAS } from "./types";
+import { standInSystem } from "./mock/protein";
+
+const CHECK_INPUT = `[calculation]
+task = "opt-freq"
+[[molecule]]
+name = "w"
+smiles = "O"
+`;
 
 const OPENAPI_PATH = fileURLToPath(new URL("../../../../docs/api/openapi.json", import.meta.url));
 const document = JSON.parse(readFileSync(OPENAPI_PATH, "utf8")) as {
@@ -23,12 +31,15 @@ const ajv = new Ajv2020({ strict: false, allErrors: true });
 addFormats.default(ajv);
 ajv.addSchema(document as object, "openapi.json");
 
-/** The schema of an operation's success response; null for a response without a body. */
-function responseSchema(op: Operation): object | null {
+/** The schema of an operation's success response; null for a response without a body, and "binary" for a
+ *  file's bytes (application/octet-stream). */
+function responseSchema(op: Operation): object | null | "binary" {
   const { method, path, status } = OPERATIONS[op];
   const response = document.paths[path]?.[method]?.responses[String(status)];
   if (!response) throw new Error(`docs/api/openapi.json has no ${status} response for ${method} ${path}`);
   if (!response.content) return null;
+  if (response.content["application/octet-stream"] && !response.content["application/json"]) return "binary";
+  if (response.content["text/csv"] && !response.content["application/json"]) return "binary";
   const schema = response.content["application/json"]?.schema;
   if (!schema) throw new Error(`the ${status} response of ${method} ${path} is not JSON`);
   return schema;
@@ -39,7 +50,11 @@ function rebase(schema: object): object {
   return JSON.parse(JSON.stringify(schema).replaceAll('"#/components/', '"openapi.json#/components/'));
 }
 
-function expectValid(schema: object | null, value: unknown, label: string): void {
+function expectValid(schema: object | null | "binary", value: unknown, label: string): void {
+  if (schema === "binary") {
+    expect(value, `${label} answers with the file's bytes`).toBeInstanceOf(Blob);
+    return;
+  }
   if (schema === null) {
     expect(value, `${label} answers without a body`).toBeUndefined();
     return;
@@ -80,6 +95,24 @@ describe("the published contract", () => {
   });
 });
 
+/** A fresh demonstration service with one finished QM/MM job or protein preparation, and the job's ID. */
+async function finishedProteinJob(kind: "qmmm" | "prepare"): Promise<[MockWorkbench, string]> {
+  const own = { t: Date.parse("2026-11-24T09:00:00Z"), now() { return this.t; } };
+  const fresh = new MockWorkbench({ clock: own });
+  const setup = { schema_version: 1, system_hash: `sha256:${"0".repeat(64)}`, quantum_atoms: [2, 3, 4, 5], charge: 0, multiplicity: 1 };
+  const out = await fresh.submit(kind === "qmmm"
+    ? { project: "prj-thesis", input_toml: '[qmmm]\nsetup = "a.qmmm.json"\nsystem = "s.system.json"\n',
+      script_files: { "a.qmmm.json": btoa(JSON.stringify(setup)), "s.system.json": btoa(JSON.stringify(standInSystem(null))) },
+      target: "stub", priority: 0 }
+    : { project: "prj-thesis", input_toml: '[prepare]\nstructure = "p.pdb"\n', script_files: { "p.pdb": btoa("END\n") },
+      target: "stub", priority: 0 });
+  for (const seconds of [5, 600]) {
+    own.t += seconds * 1000;
+    fresh.tick();
+  }
+  return [fresh, out.jobs[0]!.job_id];
+}
+
 describe("the mock API answers as the contract says", () => {
   const clock = { t: Date.parse("2026-11-24T09:00:00Z"), now() { return this.t; } };
   const api = new MockWorkbench({ clock });
@@ -96,9 +129,11 @@ describe("the mock API answers as the contract says", () => {
     openEditorSession: () => api.openEditorSession({ structures: [] }),
     closeEditorSession: () => api.closeEditorSession("editor-session-1"),
     lookupName: () => api.lookupName("acetaldehyde"),
+    fetchPdbEntry: () => api.fetchPdbEntry("1L2Y"),
     basisSets: () => api.basisSets("def2"),
     checkBasis: () => api.checkBasis("def2-tzvp", ["C", "H"]),
     checkSmiles: () => api.checkSmiles("CCO"),
+    checkUnvalidated: () => api.checkUnvalidated({ input_toml: CHECK_INPUT, files: {} }),
     depict: () => api.depict({ format: "smiles", text: "CCO", theme: "light" }),
     depictMolblock: () => api.depictMolblock({ format: "smiles", text: "CCO", theme: "light" }),
     startMode: () => api.startMode(),
@@ -116,6 +151,16 @@ describe("the mock API answers as the contract says", () => {
     jobEntries: () => api.jobEntries(),
     job: () => api.job("job-water"),
     result: () => api.result("job-water"),
+    scriptResult: () => api.scriptResult("job-script-scan"),
+    qmmmResult: async () => { const [m, id] = await finishedProteinJob("qmmm"); return m.qmmmResult(id); },
+    preparationResult: async () => { const [m, id] = await finishedProteinJob("prepare"); return m.preparationResult(id); },
+    jobSystem: async () => { const [m, id] = await finishedProteinJob("prepare"); return m.jobSystem(id); },
+    checkQmmm: () => api.checkQmmm({ system: standInSystem(null), setup: { schema_version: 1, system_hash: `sha256:${"0".repeat(64)}`,
+      quantum_atoms: [2, 3, 4, 5], charge: 0, multiplicity: 1, movable_atoms: null }, movable_radius_angstrom: null }),
+    jobFiles: () => api.jobFiles("job-script-scan"),
+    jobFile: () => api.jobFile("job-script-scan", "notes/summary.txt"),
+    jobScript: () => api.jobScript("job-script-scan"),
+    scriptTemplates: () => api.scriptTemplates(),
     scaleFactors: () => api.scaleFactors("job-water"),
     irAnnotations: () => api.irAnnotations("job-water"),
     saveIrAnnotations: () => api.saveIrAnnotations("job-water", { peaks: [{ wavenumber: 1715, label: "C=O", intensity: "s" }],
@@ -128,9 +173,25 @@ describe("the mock API answers as the contract says", () => {
     move: () => api.move("job-after-tonight", { to: "top" }),
     reschedule: () => api.reschedule("job-after-tonight", "2026-11-25T03:00:00Z"),
     rerun: () => api.rerun("job-water"),
+    tsFromScan: () => api.tsFromScan("job-hcn-scan", { irc: true, priority: 0 }),
+    reactionTable: () => api.reactionTable("set-hcn"),
+    reactionAnnotations: () => api.reactionAnnotations("set-hcn"),
+    saveReactionAnnotations: () => api.saveReactionAnnotations("set-hcn", { thermo: "qrrho", standard_state: "1atm", wigner: false, unit: "kj" }),
     sets: () => api.sets("prj-thesis"),
     set: () => api.set("set-c2h4o"),
     setComparison: () => api.setComparison("set-c2h4o"),
+    jobNmr: () => api.jobNmr("job-butanone-nmr"),
+    submitNmrReference: () => api.submitNmrReference("job-butanone-nmr"),
+    jobNmrExport: () => api.jobNmrExport("job-butanone-nmr", "C", "csv"),
+    jobNmrAnnotations: () => api.jobNmrAnnotations("job-butanone-nmr"),
+    saveJobNmrAnnotations: () => api.saveJobNmrAnnotations("job-butanone-nmr", { measured: { H: [], C: [{ value_ppm: 209.3, atoms: [], label: "" }] },
+      merges: [], splits: [], reference: "auto", nucleus_view: "C", base_updated_at: null }),
+    submitNmrSet: () => api.submitNmrSet({ project: "Thesis chapter 3", name: "acetone",
+      input_toml: '[calculation]\ntask = "opt"\n[calculation.nmr]\n[[molecule]]\nname = "acetone"\nsmiles = "CC(C)=O"\n',
+      conformer_search: false, target: "local", files: {}, after: [], priority: 0 }),
+    setNmr: () => api.setNmr("set-menthol-nmr"),
+    setNmrAnnotations: () => api.setNmrAnnotations("set-menthol-nmr"),
+    saveSetNmrAnnotations: () => api.saveSetNmrAnnotations("set-menthol-nmr", { measured: { H: [], C: [{ value_ppm: 71.5, atoms: [], label: "" }] }, reference: "auto" }),
     spectrumMatch: () => api.spectrumMatch("set-c2h4o", { factor: 1, fwhm: 10, peaks: [1748] }),
     cancelSet: () => api.cancelSet("set-c2h4o"),
     rescheduleSet: () => api.rescheduleSet("set-c2h4o", null),
@@ -174,14 +235,31 @@ describe("the mock API answers as the contract says", () => {
       await api.createTarget({ name: "cluster-real", kind: "slurm", engine: "real", max_concurrent: 2,
         cpus_per_job: 8, gpu_devices: null, jobs_per_gpu: 1, run_windows: [], min_free_disk_mb: 1024,
         remote: remoteSettings("cluster.example.org", "alex", slurmSettings()) });
-      return api.buildImage("cluster-real", { image: null });
+      return api.buildImage("cluster-real", { image: null, variant: "auto" });
     },
     cancelImageBuild: () => api.cancelImageBuild("cluster-real"),
+    checkEnvironment: async () => {
+      await api.connectTarget("cluster-real");
+      for (const answer of [{ accept_host_key: true }, { responses: ["demo"] }, { responses: ["1"] }]) {
+        const [prompt] = await api.authPrompts();
+        if (prompt) await api.answerPrompt(prompt.prompt_id, answer);
+      }
+      return api.checkEnvironment("cluster-real");
+    },
+    setupEnvironment: () => api.setupEnvironment("cluster-real"),
+    remoteJobScript: async () => {
+      const out = await api.submit({ project: "prj-thesis", input_toml:
+        '[calculation]\ntask = "single-point"\n\n[[molecule]]\nname = "water"\nsmiles = "O"\n',
+        files: {}, target: "hpc", device: null, not_before: null, after: [], priority: 0, set_name: null });
+      return api.remoteJobScript(out.jobs[0]!.job_id);
+    },
     settings: () => api.settings(),
     patchSettings: () => api.patchSettings({ engine_image: "qcw-engine:0.1.0" }),
     setApprovalLimits: () => api.setApprovalLimits({ max_jobs_per_submission: 10, max_atoms: 80,
-      targets_requiring_approval: [] }),
+      targets_requiring_approval: [], scripts_from_cli: false }),
     approvals: () => api.approvals(),
+    setAgentScriptApproval: () => api.setAgentScriptApproval(true),
+    setScriptJobs: () => api.setScriptJobs(false),
     approve: () => api.approve("job-awaiting"),
     approveSubmission: () => api.approveSubmission(
       api.submitFromCommandLine("claude-code", [{ name: "big pair a", atoms: 90 }, { name: "big pair b", atoms: 90 }]).jobs[0]!.submission_id!),
@@ -206,6 +284,11 @@ describe("the mock API answers as the contract says", () => {
   for (const op of Object.keys(OPERATIONS) as Operation[]) {
     it(`${op} returns a ${OPERATIONS[op].method.toUpperCase()} ${OPERATIONS[op].path} response`, async () => {
       const answer = await calls[op]();
+      if (op === "jobNmrExport") {
+        // A text file: the contract declares it as text/csv or chemical/x-jcamp-dx.
+        expect(answer as string).toContain("group,atoms,element,count,shielding_ppm,shift_ppm");
+        return;
+      }
       if (op === "depict") {
         // The image answer is not JSON: the contract declares it as image/svg+xml.
         expect((answer as Blob).type).toBe("image/svg+xml");
@@ -220,6 +303,20 @@ describe("the mock API answers as the contract says", () => {
       "job-not-minimum", "job-scf-failed", "job-uvvis-step-failed"]) {
       expectValid(responseSchema("result"), await api.result(id), id);
     }
+  });
+
+  it("returns a submitted script job, and its stand-in result once it has finished, in the contract's shape", async () => {
+    const own = { t: clock.t, now() { return this.t; } };
+    const fresh = new MockWorkbench({ clock: own });
+    expectValid(responseSchema("job"), await fresh.job("job-script-running"), "running script job");
+    const out = await fresh.submit({ project: "prj-teaching", input_toml: '[script]\nfile = "run.py"\n',
+      script_files: { "run.py": btoa("print(1)\n") }, target: "stub", priority: 0 });
+    expectValid(responseSchema("submit"), out, "script submission");
+    for (const seconds of [5, 600]) {
+      own.t += seconds * 1000;
+      fresh.tick();
+    }
+    expectValid(responseSchema("scriptResult"), await fresh.scriptResult(out.jobs[0]!.job_id), "stand-in script result");
   });
 
   it("sends live job events whose data is a JobOut", () => {

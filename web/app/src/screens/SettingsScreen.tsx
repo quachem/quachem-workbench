@@ -3,8 +3,8 @@ import { useState, type FormEvent } from "react";
 import { Facts, Field, Fieldset, Hint, Panel, PanelForm } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import type { NotificationSettings, Settings } from "../api/types";
+import { SelectBox, SelectBoxItem } from "@/components/ui/select";
+import type { NotificationSettings, ScriptSwitchesOut, ServiceOut, Settings } from "../api/types";
 import { useApi } from "../app/api-context";
 import { ErrorNote, Marking } from "../ui/Badges";
 import { AppearanceSettings } from "./AppearanceSettings";
@@ -78,8 +78,8 @@ function SettingsForm({ s, defaultRoot }: { s: Settings; defaultRoot: string }) 
           <div className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-x-4">
             <Field label="SMTP server"><Input value={email.smtp_host} onChange={(e) => setEmail({ ...email, smtp_host: e.target.value })} /></Field>
             <Field label="Port"><Input className="w-24" value={String(email.smtp_port)} inputMode="numeric" onChange={(e) => setEmail({ ...email, smtp_port: Number(e.target.value) })} /></Field>
-            <Field label="Security"><NativeSelect value={email.security} onChange={(e) => setEmail({ ...email, security: e.target.value as "starttls" | "ssl" })}>
-              <NativeSelectOption value="starttls">STARTTLS</NativeSelectOption><NativeSelectOption value="ssl">TLS from the start</NativeSelectOption></NativeSelect></Field>
+            <Field label="Security"><SelectBox value={email.security} onValueChange={(value) => setEmail({ ...email, security: value as "starttls" | "ssl" })}>
+              <SelectBoxItem value="starttls">STARTTLS</SelectBoxItem><SelectBoxItem value="ssl">TLS from the start</SelectBoxItem></SelectBox></Field>
             <Field label="User name"><Input value={email.username} onChange={(e) => setEmail({ ...email, username: e.target.value })} /></Field>
             <Field label="From"><Input value={email.from_address} onChange={(e) => setEmail({ ...email, from_address: e.target.value })} /></Field>
             <Field label="To"><Input value={email.to_address} onChange={(e) => setEmail({ ...email, to_address: e.target.value })} /></Field>
@@ -115,6 +115,51 @@ function SettingsForm({ s, defaultRoot }: { s: Settings; defaultRoot: string }) 
   );
 }
 
+/** A switch: a checkbox with the switch role, its label and a sentence under it. */
+function Switch({ label, checked, disabled, onChange, children }: { label: string; checked: boolean; disabled: boolean;
+  onChange: (on: boolean) => void; children: React.ReactNode }) {
+  return (
+    <div className="mt-2">
+      <label className="flex items-center gap-2 font-medium"><input type="checkbox" role="switch" checked={checked} disabled={disabled}
+        onChange={(e) => onChange(e.target.checked)} /> {label}</label>
+      <Hint className="mt-0.5 ml-6">{children}</Hint>
+    </div>
+  );
+}
+
+/** Script jobs and the approval of the scripts agents submit (ServiceOut.scripts). The administrator's policy file can
+ *  switch script jobs off or require the approval, and then the switch is disabled with the reason. */
+function ScriptSettings({ scripts }: { scripts: ScriptSwitchesOut }) {
+  const api = useApi();
+  const client = useQueryClient();
+  const saved = (next: ScriptSwitchesOut) => {
+    client.setQueryData<ServiceOut>(["service"], (s) => (s ? { ...s, scripts: next } : s));
+    void client.invalidateQueries({ queryKey: ["settings"] });
+  };
+  const jobs = useMutation({ mutationFn: (on: boolean) => api.setScriptJobs(on), onSuccess: saved });
+  const approval = useMutation({ mutationFn: (on: boolean) => api.setAgentScriptApproval(on), onSuccess: saved });
+  const jobsByPolicy = scripts.script_jobs === "off_by_policy";
+  const approvalByPolicy = scripts.agent_script_approval === "forced_by_policy";
+  return (
+    <Panel aria-labelledby="script-settings-title">
+      <h2 id="script-settings-title">Script jobs</h2>
+      {scripts.policy_problem && <Marking as="p" tone="warning" role="note">The administrator's policy file could not be
+        used, so the workbench applies every restriction it can make: {scripts.policy_problem}</Marking>}
+      <Switch label="Script jobs" checked={scripts.script_jobs === "on"} disabled={jobsByPolicy || jobs.isPending}
+        onChange={(on) => jobs.mutate(on)}>
+        {jobsByPolicy ? "Switched off on this computer by its administrator." : "Lets you run your own PySCF scripts as jobs."}
+      </Switch>
+      <ErrorNote error={jobs.error} />
+      <Switch label="Ask me to approve scripts my agents submit" checked={scripts.agent_script_approval !== "off"}
+        disabled={approvalByPolicy || approval.isPending} onChange={(on) => approval.mutate(on)}>
+        {approvalByPolicy ? "Required on this computer by its administrator."
+          : "A script that an agent submits with an actor label waits until you have read and approved it. When this is off, such a script runs without waiting, and its job records that it ran without approval."}
+      </Switch>
+      <ErrorNote error={approval.error} />
+    </Panel>
+  );
+}
+
 export function SettingsScreen() {
   const api = useApi();
   const settings = useQuery({ queryKey: ["settings"], queryFn: () => api.settings() });
@@ -126,6 +171,7 @@ export function SettingsScreen() {
       {settings.data && <SettingsForm s={settings.data} defaultRoot={service.data?.default_projects_folder ?? ""} />}
       {/* After the form, whose heading is the page's title; it works whether or not the service answers. */}
       <AppearanceSettings />
+      {service.data && <ScriptSettings scripts={service.data.scripts} />}
       {service.data && (
         <Panel aria-labelledby="service-settings-title">
           <h2 id="service-settings-title">The workbench service</h2>

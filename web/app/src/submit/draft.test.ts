@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { draftProblems, emptyMolecule, fromFragments, moleculeProblem, toSubmission, withArrivingName, withKind, withTypedName, withEditedStructure, withTypedText, xyzAtomCount, type Draft } from "./draft";
+import { draftProblems, emptyMolecule, fromFragments, moleculeProblem, sceneMolecules, toNmrSetSubmission, toSubmission, withArrivingName, withKind, withTypedName, withEditedStructure, withTypedText, xyzAtomCount, type Draft } from "./draft";
 
 const NITROGEN = { schema_version: 1 as const, elements: ["N"], coordinates_angstrom: [[0, 0, 0]] as [number, number, number][], charge: 0, multiplicity: 1, bonds: [] };
 const HISTORY = { log: "element O, 1  # typed\n", start: NITROGEN, startCharge: 0, endCharge: 0 };
@@ -205,5 +205,38 @@ describe("the UV-Vis step in the draft", () => {
       "UV-Vis: the wavelength must be a number of nm between 50 and 2000."]);
     expect(draftProblems(draft({ uvVis: { ...step, states: Number.NaN } }))).toHaveLength(1);
     expect(draftProblems(draft({ uvVis: { ...step, enabled: false, states: 99 } }))).toEqual([]);
+  });
+});
+
+describe("the scan's checks", () => {
+  it("names a dihedral without four different atoms and a scan above 441 points", async () => {
+    const { scanProblems } = await import("./draft");
+    expect(scanProblems({ coordinates: [{ kind: "dihedral", atoms: [1, 2, 2, 4], start: 0, stop: 180, points: 7 }] }))
+      .toEqual(["Scan coordinate 1: a dihedral needs 4 different atom numbers, counted from 1."]);
+    expect(scanProblems({ coordinates: [{ kind: "distance", atoms: [1, 2], start: 1, stop: 2, points: 51 },
+      { kind: "distance", atoms: [2, 3], start: 1, stop: 2, points: 51 }] }))
+      .toEqual(["This scan has 2601 points; a scan can have at most 441. Use fewer points per coordinate."]);
+  });
+});
+
+describe("an NMR set from the New job form", () => {
+  it("is submitted as an NMR set when the NMR step asks for a conformer search", () => {
+    const d = draft({ nmr: { enabled: true, method: null, conformerSearch: true }, setName: "" });
+    const out = toNmrSetSubmission(d)!;
+    expect(out.conformer_search).toBe(true);
+    expect(out.input_toml).toContain("[calculation.nmr]");
+  });
+
+  it("is an ordinary submission without the conformer search", () => {
+    expect(toNmrSetSubmission(draft({ nmr: { enabled: true, method: null, conformerSearch: false } }))).toBeNull();
+  });
+});
+
+
+describe("sceneMolecules", () => {
+  it("makes one xyz molecule of each scene structure, named by the structure or its position", () => {
+    const out = sceneMolecules([{ xyz: "1\n\nO 0 0 0\n", name: "butane conformer 1", charge: 0 }, { xyz: "1\n\nO 0 0 1\n", name: null, charge: -1 }]);
+    expect(out.map((m) => [m.name, m.kind, m.charge, m.nameTyped])).toEqual([["butane conformer 1", "xyz", "0", true], ["structure 2", "xyz", "-1", false]]);
+    expect(out[1]!.origin).toBe("Structure 2 of 2 from the 3D editor's scene.");
   });
 });

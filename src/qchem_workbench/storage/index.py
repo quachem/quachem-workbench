@@ -13,8 +13,9 @@ from pathlib import Path
 from ..jobs.model import JobSpec, JobState, JobStatus
 from .records import JobSetRecord, ProjectRecord
 
-# Version 2 added the search column. An index of another version is rebuilt from the folders.
-SCHEMA_VERSION = "2"
+# Version 2 added the search column and version 3 the kind column (calculation or script). An
+# index of another version is rebuilt from the folders.
+SCHEMA_VERSION = "3"
 _TABLES = ("meta", "projects", "sets", "jobs")
 _SCHEMA = """
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -24,8 +25,8 @@ CREATE TABLE sets (set_id TEXT PRIMARY KEY, project_id TEXT NOT NULL, created_at
                    record_json TEXT NOT NULL);
 CREATE TABLE jobs (job_id TEXT PRIMARY KEY, project_id TEXT NOT NULL, set_id TEXT,
                    target TEXT NOT NULL, state TEXT NOT NULL, created_at TEXT NOT NULL,
-                   position REAL NOT NULL, search TEXT NOT NULL, spec_json TEXT NOT NULL,
-                   status_json TEXT NOT NULL);
+                   position REAL NOT NULL, search TEXT NOT NULL, kind TEXT NOT NULL,
+                   spec_json TEXT NOT NULL, status_json TEXT NOT NULL);
 CREATE INDEX jobs_by_project ON jobs (project_id, created_at);
 CREATE INDEX jobs_by_state ON jobs (state, target);
 CREATE INDEX jobs_by_set ON jobs (set_id);
@@ -36,9 +37,13 @@ _FIELD_SEPARATOR = "\x1f"  # a control character, which a search text never cont
 
 
 def search_text(spec: JobSpec) -> str:
-    """What a job search matches: the job's name, its molecule's name and formula, and its ID,
-    case-folded so that the match ignores case in every script."""
-    fields = (spec.name, spec.molecule.name or "", spec.molecule.formula, spec.job_id)
+    """What a job search matches: the job's name, its molecule's name and formula, a script
+    job's script name, and its ID, case-folded so that the match ignores case in every
+    script."""
+    molecule = ((spec.molecule.name or "", spec.molecule.formula) if spec.molecule is not None
+                else ())
+    script = (spec.script.name,) if spec.script is not None else ()
+    fields = (spec.name, *molecule, *script, spec.job_id)
     return _FIELD_SEPARATOR.join(fields).casefold()
 
 
@@ -58,8 +63,10 @@ class SetFacts:
     targets: list[str] = field(default_factory=list)
     # (task, method, basis, UV-Vis step as stored JSON or None) of each different calculation, in
     # the order of submission. The step is read from each job's stored spec, so an index built
-    # before the step was shown needs no migration.
+    # before the step was shown needs no migration. A script job adds none.
     calculations: list[tuple[str, str, str, str | None]] = field(default_factory=list)
+    # The kinds of the set's jobs ("calculation", "script"), in the order of submission.
+    kinds: list[str] = field(default_factory=list)
 
 
 class Index:
@@ -147,10 +154,11 @@ class Index:
                           record.model_dump_json()))
 
     def upsert_job(self, spec: JobSpec, status: JobStatus) -> None:
-        self._db.execute("INSERT OR REPLACE INTO jobs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        self._db.execute("INSERT OR REPLACE INTO jobs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                          (spec.job_id, spec.project_id, spec.set_id, spec.target,
                           status.state.value, spec.created_at.isoformat(), spec.position,
-                          search_text(spec), spec.model_dump_json(), status.model_dump_json()))
+                          search_text(spec), spec.kind, spec.model_dump_json(),
+                          status.model_dump_json()))
 
     def project_rows(self) -> list[tuple[ProjectRecord, Path]]:
         rows = self._db.execute("SELECT record_json, path FROM projects").fetchall()
@@ -167,7 +175,8 @@ class Index:
     def _job_filters(project_id: str | None, set_id: str | None,
                      states: Iterable[JobState] | None, target: str | None,
                      q: str | None = None, job_ids: Iterable[str] | None = None,
-                     set_ids: Iterable[str] | None = None) -> tuple[str, list]:
+                     set_ids: Iterable[str] | None = None,
+                     kind: str | None = None) -> tuple[str, list]:
         where, args = [], []
         for column, values in (("job_id", job_ids), ("set_id", set_ids)):
             if values is not None:
@@ -178,7 +187,7 @@ class Index:
             where.append("search LIKE ? ESCAPE '\\'")
             args.append(like_pattern(q))
         for column, value in (("project_id", project_id), ("set_id", set_id),
-                              ("target", target)):
+                              ("target", target), ("kind", kind)):
             if value is not None:
                 where.append(f"{column} = ?")
                 args.append(value)
@@ -193,13 +202,15 @@ class Index:
              limit: int | None = None, offset: int = 0,
              newest_first: bool = False, q: str | None = None,
              job_ids: Iterable[str] | None = None,
-             set_ids: Iterable[str] | None = None) -> list[tuple[JobSpec, JobStatus]]:
+             set_ids: Iterable[str] | None = None,
+             kind: str | None = None) -> list[tuple[JobSpec, JobStatus]]:
         """Matching jobs in submission order (creation time, then the order within one
         submission), or with newest_first in the order listings show: creation time, latest
         first, then the order within one submission, then job ID. The position column holds
         the JobSpec's position, which is written once, so it keeps the submission order after a
-        job is moved in its queue."""
-        where, args = self._job_filters(project_id, set_id, states, target, q, job_ids, set_ids)
+        job is moved in its queue. kind: only calculation jobs or only script jobs."""
+        where, args = self._job_filters(project_id, set_id, states, target, q, job_ids, set_ids,
+                                        kind)
         order = ("created_at DESC, position, job_id" if newest_first
                  else "created_at, position, job_id")
         sql = f"SELECT spec_json, status_json FROM jobs{where} ORDER BY {order} LIMIT ? OFFSET ?"
@@ -210,14 +221,15 @@ class Index:
     def job_count(self, project_id: str | None = None, set_id: str | None = None,
                   states: Iterable[JobState] | None = None, target: str | None = None,
                   q: str | None = None, job_ids: Iterable[str] | None = None,
-                  set_ids: Iterable[str] | None = None) -> int:
-        where, args = self._job_filters(project_id, set_id, states, target, q, job_ids, set_ids)
+                  set_ids: Iterable[str] | None = None, kind: str | None = None) -> int:
+        where, args = self._job_filters(project_id, set_id, states, target, q, job_ids, set_ids,
+                                        kind)
         return self._db.execute(f"SELECT COUNT(*) FROM jobs{where}", args).fetchone()[0]
 
     # One entry per job outside a set and one per set with at least one matching job.
-    _ENTRY_KEYS = ("SELECT CASE WHEN set_id IS NULL THEN 'job' ELSE 'set' END AS kind, "
+    _ENTRY_KEYS = ("SELECT CASE WHEN set_id IS NULL THEN 'job' ELSE 'set' END AS entry, "
                    "COALESCE(set_id, job_id) AS key, MAX(created_at) AS at, "
-                   "MAX(position) AS pos FROM jobs{where} GROUP BY kind, key")
+                   "MAX(position) AS pos FROM jobs{where} GROUP BY entry, key")
 
     def entries(self, project_id: str | None = None, states: Iterable[JobState] | None = None,
                 q: str | None = None, limit: int | None = None,
@@ -255,8 +267,9 @@ class Index:
                 f"FROM jobs WHERE set_id IN ({marks}) GROUP BY set_id, state", ids):
             facts[set_id].state_counts[state] = count
             facts[set_id].not_minimum += not_minimum
-        for set_id, target, task, method, basis, uv_vis in self._db.execute(
-                "SELECT DISTINCT set_id, target, json_extract(spec_json, '$.calculation.task'), "
+        for set_id, target, kind, task, method, basis, uv_vis in self._db.execute(
+                "SELECT DISTINCT set_id, target, kind, "
+                "json_extract(spec_json, '$.calculation.task'), "
                 "json_extract(spec_json, '$.calculation.settings.method.value'), "
                 "json_extract(spec_json, '$.calculation.settings.basis.value'), "
                 "json_extract(spec_json, '$.calculation.uv_vis') "
@@ -264,7 +277,9 @@ class Index:
             fact = facts[set_id]
             if target not in fact.targets:
                 fact.targets.append(target)
-            if (task, method, basis, uv_vis) not in fact.calculations:
+            if kind not in fact.kinds:
+                fact.kinds.append(kind)
+            if task is not None and (task, method, basis, uv_vis) not in fact.calculations:
                 fact.calculations.append((task, method, basis, uv_vis))
         return facts
 

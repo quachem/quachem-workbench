@@ -2,7 +2,7 @@ import time
 from datetime import timedelta
 
 import pytest
-from conftest import JOB_A, JOB_B, login, make_bundle, slurm_target
+from conftest import JOB_A, JOB_B, login, make_bundle, make_script_bundle, slurm_target
 
 from qchem_workbench.core.bundle import OUTPUT_DIR, RESULT_FILE
 from qchem_workbench.core.result import is_stub, read_result
@@ -630,3 +630,46 @@ def test_a_job_is_copied_back_from_the_folder_recorded_for_it_not_the_targets_ro
         executor.stage_out(recorded, bundles / JOB_A)
     assert f"tar -cf - -C /home/clg_test/before/jobs/{JOB_A} output qcw-state" in (
         cluster.commands())
+
+
+SCRIPT_FILES = {"bundle.json", "job.sh", "script/run.py", "inputs/a.csv",
+                "structure/structure.xyz", "structure/structure.json"}
+
+
+def _uploaded(folder):
+    return {p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file()}
+
+
+def test_a_slurm_script_job_uploads_its_script_inputs_and_structure(slurm, cluster):
+    executor, bundles = slurm
+    make_script_bundle(bundles / JOB_A)
+    executor.submit(bundles / JOB_A, allocation=Allocation(cpus=8))
+    folder = cluster.job_folder(JOB_A)
+    assert (_uploaded(folder), (folder / "inputs" / "a.csv").read_bytes(),
+            (folder / "output").is_dir()) == (SCRIPT_FILES, b"x,y\n1,2\n", True)
+
+
+def test_a_slurm_script_job_whose_input_changed_is_not_uploaded(slurm, cluster):
+    executor, bundles = slurm
+    make_script_bundle(bundles / JOB_A)
+    (bundles / JOB_A / "inputs" / "a.csv").write_bytes(b"changed")
+    with pytest.raises(SubmissionFailed, match="a.csv"):
+        executor.submit(bundles / JOB_A, allocation=Allocation(cpus=8))
+    assert not any(c.startswith("sbatch") for c in cluster.commands())
+
+
+def test_a_real_slurm_script_job_runs_without_network_on_a_target_that_allows_it(
+        hub, cluster, tmp_path, remote_clock):
+    image = f"{ROOT}/images/engine.sif"
+    cluster.path(image).parent.mkdir(parents=True)
+    cluster.path(image).write_bytes(b"not really an image")
+    hub.set_config(slurm_target(cluster, remote_fields={"isolate_network": False,
+                                                        "image": image}))
+    login(hub, "hpc")
+    bundles = tmp_path / "bundles"
+    executor = SlurmExecutor("hpc", hub, lambda job_id: bundles / job_id, clock=remote_clock)
+    make_script_bundle(bundles / JOB_A)
+    executor.submit(bundles / JOB_A, allocation=Allocation(cpus=8))
+    job_sh = (cluster.job_folder(JOB_A) / "job.sh").read_text()
+    assert ("--net --network none" in job_sh, f"{FOLDER_A}:/bundle:ro" in job_sh,
+            f"{ROOT}/cache" in job_sh) == (True, True, False)

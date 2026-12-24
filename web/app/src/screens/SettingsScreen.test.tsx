@@ -204,3 +204,61 @@ describe("the settings page", () => {
     });
   });
 });
+
+describe("the script job switches in Settings", () => {
+  beforeEach(() => vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ packages: [], components: [] })))));
+  afterEach(() => vi.unstubAllGlobals());
+
+  const open = (api: MockWorkbench) => render(<ApiProvider api={api}><QueryClientProvider client={new QueryClient({ defaultOptions: {
+    queries: { retry: false } } })}><SettingsScreen /></QueryClientProvider></ApiProvider>);
+  const mock = () => new MockWorkbench({ clock: { now: () => Date.parse("2026-11-24T09:00:00Z") } });
+
+  it("switches script jobs off and on again", async () => {
+    const api = mock();
+    open(api);
+    const user = userEvent.setup();
+    const toggle = await screen.findByRole("switch", { name: "Script jobs" });
+    expect((toggle as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByText("Lets you run your own PySCF scripts as jobs.")).toBeTruthy();
+    await user.click(toggle);
+    expect((await api.service()).scripts.script_jobs).toBe("off");
+    await vi.waitFor(() => expect((toggle as HTMLInputElement).checked).toBe(false));
+    await user.click(toggle);
+    expect((await api.service()).scripts.script_jobs).toBe("on");
+  });
+
+  it("asks for the approval of agent scripts by default, turns it off, and turns it back on", async () => {
+    const api = mock();
+    open(api);
+    const user = userEvent.setup();
+    const toggle = await screen.findByRole("switch", { name: "Ask me to approve scripts my agents submit" });
+    expect((toggle as HTMLInputElement).checked).toBe(true);
+    await user.click(toggle);
+    expect((await api.service()).scripts.agent_script_approval).toBe("off");
+    await vi.waitFor(() => expect((toggle as HTMLInputElement).checked).toBe(false));
+    await user.click(toggle);
+    expect((await api.service()).scripts.agent_script_approval).toBe("on");
+  });
+
+  it("disables each switch with the administrator's sentence when the policy file decides it", async () => {
+    const api = mock();
+    api.policySwitchesScriptsOff = true;
+    api.policyForcesAgentApproval = true;
+    open(api);
+    const jobs = await screen.findByRole("switch", { name: "Script jobs" });
+    expect([(jobs as HTMLInputElement).checked, (jobs as HTMLInputElement).disabled]).toEqual([false, true]);
+    expect(screen.getByText("Switched off on this computer by its administrator.")).toBeTruthy();
+    const approval = screen.getByRole("switch", { name: "Ask me to approve scripts my agents submit" });
+    expect([(approval as HTMLInputElement).checked, (approval as HTMLInputElement).disabled]).toEqual([true, true]);
+    expect(screen.getByText("Required on this computer by its administrator.")).toBeTruthy();
+  });
+
+  it("shows the service's refusal when the approval cannot be turned off", async () => {
+    const api = mock();
+    open(api);
+    const toggle = await screen.findByRole("switch", { name: "Ask me to approve scripts my agents submit" });
+    api.policyForcesAgentApproval = true;
+    await userEvent.setup().click(toggle);
+    expect((await screen.findByRole("alert")).textContent).toContain("cannot be turned off");
+  });
+});

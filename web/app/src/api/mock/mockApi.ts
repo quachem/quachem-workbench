@@ -6,11 +6,22 @@
 import { ApiError, JOB_PAGE_SIZE, REASON_MESSAGE, ServiceUnreachable, SET_PAGE_SIZE } from "../port";
 import type { EntryQuery, JobQuery, LinkState, LiveEvent, SetQuery, WorkbenchApi } from "../port";
 import type {
-  ApprovalLimits, EntryPage, HealthOut, HoldOut, JobEntry, SetSummaryOut, JobOut, JobPage, JobState, ArchiveLinkOut, PaperLinkOut, MethodsOut, BasisListOut, BasisCheckOut, NameLookupOut, NameMatch, PrepareIn, PreparedOut, EditorSessionIn, EditorStateOut, CheckOut, DepictIn, DepictOut, SetPage,
+  ApprovalLimits, ApproveIn, ScriptSwitchesOut, EntryPage, HealthOut, HoldOut, JobEntry, SetSummaryOut, JobOut, JobPage, JobState, ArchiveLinkOut, PaperLinkOut, MethodsOut, BasisListOut, BasisCheckOut, NameLookupOut, NameMatch, FetchedFileOut, PrepareIn, PreparedOut, EditorSessionIn, EditorStateOut, CheckOut, DepictIn, DepictOut, SetPage,
   MoveIn, ProjectIn, ProjectOut, ProjectPatch, RebuildOut, RegisterIn, ResultOut, ScaleFactorOut, ScaleFactorsOut, IrAnnotations, IrAnnotationsIn, UvVisAnnotations, UvVisAnnotationsIn, StartMode, StartModeOut, ServiceOut, SetOut, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, Settings, SettingsPatch, SubmissionIn,
   ProgressOut, SubmissionOut, TargetConfig, TargetOut, TargetPatch, Task, AuthAnswerIn, AuthPromptOut, AutomationKeyIn,
-  AutomationSetupOut, ConnectionOut, ImageBuildIn, ImageStateOut, RemoteConfig, SlurmConfig,
+  AutomationSetupOut, ConnectionOut, ImageBuildIn, ImageStateOut, RemoteConfig, SlurmConfig, UnvalidatedCapability,
+  UnvalidatedCheckIn, UnvalidatedCheckOut, ScriptFilesOut, ScriptOut, ScriptResultOut, ScriptTemplateOut,
+  EnvironmentOut, EnvironmentSetupOut, JobScriptOut, QmmmResultOut, PreparationResultOut, ProteinSystem, QmmmSetup,
+  QmmmCheckIn, QmmmCheckOut,
+  NmrShiftsMatchOut, NmrAnnotationsOut, NmrAnnotationsIn, NmrReferenceOut, NmrSetAverage, NmrSetAnnotationsOut,
+  NmrSetAnnotationsIn, NmrSetIn, NmrSetSubmissionOut,
+  BarrierTable, ReactionAnnotationsIn, ReactionAnnotationsOut, TsFromScanIn,
 } from "../types";
+import { CUSTOM_SCRIPT_NOTE, demoFinishedScript, demoRunningScript, type MockScript, readScriptTable, SCRIPT_TEMPLATES,
+  scriptFromSubmission, scriptProgress, sha256Hex, standInScriptResult } from "./scripts";
+import { mockUnvalidated, roughElements } from "./unvalidated";
+import { checkSetup, METAL_NOTE, QMMM_NOTE, qmmmComparison, readProteinTable, standInPreparationResult, standInQmmmResult, standInSystem,
+  type ProteinTable } from "./protein";
 import { nextOpening, parseWindow, windowOpen } from "../../schedule/windows";
 import basisJson from "./basis.json";
 import methodsJson from "./methods.json";
@@ -25,11 +36,19 @@ import { compareIsomers, hillFormula, type IsomerInput } from "./isomers";
 import { BEST_MARGIN, bestMatch, COMMON_EXPLANATION, matchScore, PEAK_EXPLANATION, SPECTRUM_MATCH_NOTE, TRACE_EXPLANATION,
   type MeasuredInput } from "./spectrumMatch";
 import resultsJson from "./results.json";
+import reactionsJson from "./reactions.json";
+import { EMPTY_NMR_RECORD, mockJobNmr, NMR_VIEWS } from "./nmr";
 import { SEED_JOBS, SEED_PROJECTS, SEED_SETS, START } from "./seed";
 
 export { hillFormula };
 
 const RESULTS = resultsJson as unknown as Record<string, ResultOut>;
+/** Why a job has no PySCF script, as saved_script/__init__.py words it. */
+const STAND_IN_REFUSAL = "the demonstration target wrote stand-in values for this job, and no calculation ran";
+const FAILED_REFUSAL = "the job did not complete, so it has no numbers for a script to repeat";
+const OTHER_ENGINE_REFUSAL = "it combines OpenMM with the workbench's own code for proteins, which a plain PySCF script does not have";
+const DEFAULT_REACTION_CHOICES: ReactionAnnotationsOut = { thermo: "rrho", standard_state: "1atm", wigner: false,
+  unit: "kj", updated_at: null };
 const METHODS = methodsJson as unknown as MethodsOut;
 const BASIS_NAMES = basisJson as unknown as [string, string, string][];
 
@@ -95,9 +114,9 @@ const MOCK_CHECKS: Record<string, CheckOut> = {
     fix: "Look the name up, or type the SMILES string; water is O.", position: 0 }] },
 };
 
-const VERSION = "0.4.0";
+const VERSION = "0.8.0";
 // The engine image's own version (ENGINE_VERSION in src/qchem_workbench/__init__.py).
-const ENGINE_VERSION = "0.4.3";
+const ENGINE_VERSION = "0.9.0";
 /** The service's own wording for each start mode, as it gives it on Linux (api/admin.py). */
 const START_MODE_HELP: Record<string, string> = {
   none: "The service starts when a command or the workbench window needs it, and stops when the computer restarts.",
@@ -107,8 +126,10 @@ const START_MODE_HELP: Record<string, string> = {
 };
 const BOOT_COMMAND = "sudo qcw service install --at-boot";
 /** Seconds a job spends in each phase, by task. */
-const RUN_SECONDS: Record<Task, number> = { "single-point": 20, opt: 45, freq: 60, "opt-freq": 90 };
+const RUN_SECONDS: Record<Task, number> = { "single-point": 20, opt: 45, freq: 60, "opt-freq": 90, ts: 120, scan: 120 };
 const SUBMIT_SECONDS = 3;
+/** How long a mock script job runs before the stand-in engine's result is written. */
+const SCRIPT_RUN_SECONDS = 120;
 const LATE_SECONDS = 120;
 const PROVISIONAL = ["device", "grid_level", "method", "opt_convergence", "opt_max_steps",
   "optimizer", "pressure_pa", "scf_conv_tol", "scf_max_cycle", "symmetry_tolerance_bohr",
@@ -163,7 +184,32 @@ interface MockRemote {
   capacity: DemoPodCapacity;
   pod: ConnectionOut["login_pod"];
   automationCheck: ConnectionOut["automation_check"];
+  /** The cluster's own software (runtime cluster): checked once connected, ready after the setup. */
+  // madeWith: how the demonstration ~/quachem/env was made, as the check reads it from its base Python.
+  env: { checked: boolean; ready: boolean; madeWith: "cluster" | "uv" | null; setup: EnvironmentSetupOut };
 }
+
+/** The demonstration cluster's setup commands, as remote/environment.py proposes them on a cluster with a wheel collection. */
+export const DEMO_SETUP_COMMANDS = [
+  "module load python/3.12.4 scipy-stack",
+  "python3 -m venv --clear /home/clg_demo/quachem/env",
+  "source /home/clg_demo/quachem/env/bin/activate",
+  "pip install --no-index pyscf geometric pyscf-dispersion pydantic basis-set-exchange dftd4",
+];
+
+/** The demonstration cluster's uv setup commands, as remote/environment.py proposes them on x86_64 with curl. */
+export const DEMO_UV_SETUP_COMMANDS = [
+  "mkdir -p /home/clg_demo/quachem/bin",
+  "curl -fsSL -o /home/clg_demo/quachem/bin/uv-x86_64-unknown-linux-gnu.tar.gz https://github.com/astral-sh/uv/releases/download/0.13.15/uv-x86_64-unknown-linux-gnu.tar.gz",
+  "echo '0bfe1e1319fcf977189b2cae1e39de6525f9412714a580b5c6d209d03e7dceab  /home/clg_demo/quachem/bin/uv-x86_64-unknown-linux-gnu.tar.gz' | sha256sum -c -",
+  "tar -xzf /home/clg_demo/quachem/bin/uv-x86_64-unknown-linux-gnu.tar.gz -C /home/clg_demo/quachem/bin --strip-components=1",
+  "rm /home/clg_demo/quachem/bin/uv-x86_64-unknown-linux-gnu.tar.gz",
+  "export UV_PYTHON_INSTALL_DIR=/home/clg_demo/quachem/python UV_CACHE_DIR=/home/clg_demo/quachem/cache UV_NO_CONFIG=1",
+  "/home/clg_demo/quachem/bin/uv venv --managed-python --python 3.12 --clear /home/clg_demo/quachem/env",
+  "/home/clg_demo/quachem/bin/uv pip install --python /home/clg_demo/quachem/env --require-hashes --no-deps -r /home/clg_demo/quachem/runner/0.8.0/locks/build.lock",
+  "/home/clg_demo/quachem/bin/uv pip install --python /home/clg_demo/quachem/env --require-hashes --no-deps --no-build-isolation -r /home/clg_demo/quachem/runner/0.8.0/locks/requirements.lock",
+  "/home/clg_demo/quachem/bin/uv cache clean",
+];
 
 export function slurmSettings(): SlurmConfig {
   return { partition: "compute", account: null, time_limit: "24:00:00", mem_per_job: "16G",
@@ -172,8 +218,8 @@ export function slurmSettings(): SlurmConfig {
 
 export function remoteSettings(host: string, username: string, slurm: SlurmConfig | null): RemoteConfig {
   return { host, port: 22, username, identity_file: null, use_agent: true, use_ssh_config: true,
-    remote_root: `/home/${username}/scratch/qcw`, runtime: slurm ? "apptainer" : "docker",
-    image: null, modules: [], isolate_network: true, auto_reconnect: false, poll_seconds: 120,
+    remote_root: `/home/${username}/scratch/qcw`, runtime: slurm ? "cluster" : "docker",
+    image: null, image_variant: "auto", modules: [], environment: null, environment_kind: "venv", setup: "cluster", isolate_network: true, auto_reconnect: false, poll_seconds: 120,
     max_poll_seconds: 600, command_timeout_seconds: 60, max_output_mb: 512, slurm, automation: null };
 }
 
@@ -193,6 +239,13 @@ interface MockJob {
   phaseSince: number;
   /** The job's input has a [calculation.uv_vis] section, so it plans the excited_states stage. */
   uvVis: boolean;
+  /** A script job's script, inputs, files, log and result. */
+  script?: MockScript;
+  /** The structure a script job reads, when it has a molecule. */
+  structure?: { elements: string[]; coordinates_angstrom: [number, number, number][] } | null;
+  /** A protein preparation or QM/MM job's table, its stand-in result once it finishes, and its system. */
+  protein?: { table: ProteinTable; metal: boolean; prepared: boolean;
+    result: QmmmResultOut | PreparationResultOut | null; system: ProteinSystem };
 }
 
 interface MockSet {
@@ -203,6 +256,9 @@ interface MockSet {
   route: "cli" | "interface";
   actor: string | null;
   job_ids: string[];
+  /** "reaction" for the demo's reaction set, whose barrier tables reactions.json holds. */
+  set_kind?: "plain" | "nmr" | "reaction";
+  reaction?: ReactionAnnotationsOut;
 }
 
 export interface MockOptions {
@@ -218,14 +274,18 @@ function slug(text: string): string {
 }
 
 /** The names and task of an input built by submit/jobInput.ts. */
-export function readSubmittedInput(text: string): { task: Task; method: string | null;
-  basis: string | null; uvVis: boolean; uvVisDisplay: string | null; molecules: { name: string; smiles: string | null; atoms: number }[] } {
+export interface SubmittedMolecule { name: string; smiles: string | null; xyz: string | null; charge: number | null; atoms: number }
+
+export function readSubmittedInput(text: string, script = false): { task: Task; method: string | null;
+  basis: string | null; uvVis: boolean; uvVisDisplay: string | null; solvent: string | null; nmr: boolean;
+  molecules: SubmittedMolecule[] } {
   const value = (line: string) => JSON.parse(line.slice(line.indexOf("=") + 1).trim()) as unknown;
   let task: Task = "single-point";
   let method: string | null = null;
   let basis: string | null = null;
-  const molecules: { name: string; smiles: string | null; atoms: number }[] = [];
+  const molecules: SubmittedMolecule[] = [];
   let uvVis = false;
+  let nmr = false;
   const step: UvVisStep = {};
   // The section a line belongs to, so that the UV-Vis step's method and basis are not read as
   // the ground state's.
@@ -234,7 +294,8 @@ export function readSubmittedInput(text: string): { task: Task; method: string |
     const line = raw.trim();
     if (line.startsWith("[")) section = line;
     if (line === "[calculation.uv_vis]") uvVis = true;
-    if (line === "[[molecule]]") molecules.push({ name: "", smiles: null, atoms: 1 });
+    if (line === "[calculation.nmr]") nmr = true;
+    if (line === "[[molecule]]") molecules.push({ name: "", smiles: null, xyz: null, charge: null, atoms: 1 });
     const current = molecules[molecules.length - 1];
     const ground = section === "[calculation]" || section === "";
     if (section === "[calculation.uv_vis]") {
@@ -247,14 +308,43 @@ export function readSubmittedInput(text: string): { task: Task; method: string |
     else if (ground && line.startsWith("basis =")) basis = value(line) as string;
     else if (current && line.startsWith("name =")) current.name = value(line) as string;
     else if (current && line.startsWith("smiles =")) current.smiles = value(line) as string;
+    else if (current && line.startsWith("charge =")) current.charge = value(line) as number;
     else if (current && line.startsWith("xyz =")) {
-      current.atoms = (value(line) as string).split("\n").filter((l) => l.trim().split(/\s+/).length >= 4).length;
+      current.xyz = value(line) as string;
+      current.atoms = current.xyz.split("\n").filter((l) => l.trim().split(/\s+/).length >= 4).length;
     }
   }
-  if (molecules.length === 0) {
+  if (molecules.length === 0 && !script) {
     throw new ApiError(422, "the job input needs at least one [[molecule]] entry");
   }
-  return { task, method, basis, uvVis, uvVisDisplay: uvVis ? uvVisDisplay(step) : null, molecules };
+  return { task, method, basis, uvVis, uvVisDisplay: uvVis ? uvVisDisplay(step) : null, solvent: step.solvent ?? null, nmr,
+    molecules };
+}
+
+/** The notes a molecule of a submitted input would carry (mockUnvalidated). */
+function inputNotes(input: ReturnType<typeof readSubmittedInput>, molecules: readonly SubmittedMolecule[]): UnvalidatedCapability[] {
+  const read = molecules.map((m) => roughElements(m));
+  return mockUnvalidated({ task: input.task, method: input.method, basis: input.basis, uvVis: input.uvVis, solvent: input.solvent,
+    nmr: input.nmr,
+    elements: read.flatMap((r) => r.elements), charges: read.map((r, i) => molecules[i]!.charge ?? r.charge),
+    atomCounts: read.map((r) => r.elements.length) });
+}
+
+/** The fields of a script job's JobOut (api/models.py, job_out): no task, method or basis, the script's summary,
+ *  the time limit among the provisional defaults when the input left it out, and the custom-script note. */
+function scriptFields(script: MockScript): Partial<JobOut> {
+  return { kind: "script", task: null, method: null, basis: null, method_display: null, uv_vis_display: null,
+    script: { name: script.name, sha256: script.sha256, device: script.device, inputs: script.inputs.map((i) => i.name),
+      time_limit_minutes: script.timeLimitMinutes },
+    provisional_defaults: script.defaultLimit ? ["time_limit_minutes"] : [], unvalidated: [CUSTOM_SCRIPT_NOTE] };
+}
+
+/** The structure a script reads from a submitted molecule: its XYZ text, or none for a SMILES string the mock cannot build. */
+function roughStructure(m: SubmittedMolecule): MockJob["structure"] {
+  if (m.xyz === null) return null;
+  const rows = m.xyz.split(/\r?\n/).map((l) => l.trim().split(/\s+/)).filter((p) => p.length >= 4);
+  return { elements: rows.map((p) => p[0]!),
+    coordinates_angstrom: rows.map((p) => [Number(p[1]), Number(p[2]), Number(p[3])] as [number, number, number]) };
 }
 
 /** Which stored result a submitted molecule finishes with. */
@@ -269,12 +359,16 @@ const THRESHOLDS = { energy_hartree: 1e-6, rms_gradient_hartree_per_bohr: 3e-4, 
   rms_displacement_angstrom: 1.2e-3, max_displacement_angstrom: 1.8e-3 };
 const STAGE_SUMMARY: Record<ProgressOut["stage"], string> = { scf: "SCF on the starting structure",
   optimisation: "optimisation: SCF and gradient on the starting structure", final_scf: "SCF on the optimised structure",
-  hessian: "frequencies (Hessian)", ir_intensities: "IR intensities", excited_states: "UV-Vis excited states" };
+  hessian: "frequencies (Hessian)", ir_intensities: "IR intensities", excited_states: "UV-Vis excited states",
+  nmr: "NMR shieldings", script: "running your script", ts_hessian: "Hessian at the transition-state guess",
+  ts_search: "transition-state search", irc: "reaction path (IRC) in both directions",
+  irc_ends: "optimisation of the reaction path's ends", scan: "relaxed scan" };
 const OPT_STEPS = 6;
 
 /** The stages each task runs, in the runner's order (core/progress.py, planned_stages). */
 const PLANNED: Record<Task, ProgressOut["stage"][]> = { "single-point": ["scf"], opt: ["optimisation", "final_scf"],
-  freq: ["scf", "hessian", "ir_intensities"], "opt-freq": ["optimisation", "final_scf", "hessian", "ir_intensities"] };
+  freq: ["scf", "hessian", "ir_intensities"], "opt-freq": ["optimisation", "final_scf", "hessian", "ir_intensities"],
+  ts: ["ts_hessian", "ts_search", "final_scf", "hessian", "ir_intensities", "irc", "irc_ends"], scan: ["scan"] };
 
 /** The stages a job runs: its task's, then "excited_states" when its input has a UV-Vis step. */
 const planned = (task: Task, uvVis: boolean): ProgressOut["stage"][] =>
@@ -341,6 +435,8 @@ export class MockWorkbench implements WorkbenchApi {
   /** The researcher's IR data saved with each job, as researcher/ir.json holds it in the service. */
   private irRecords = new Map<string, IrAnnotations>();
   private uvVisRecords = new Map<string, UvVisAnnotations>();
+  private nmrRecords = new Map<string, NmrAnnotationsOut>();
+  private nmrSetRecords = new Map<string, NmrSetAnnotationsOut>();
   private setsById = new Map<string, MockSet>();
   private targetConfigs = new Map<string, TargetConfig>();
   private unavailable = new Map<string, string>();
@@ -351,6 +447,10 @@ export class MockWorkbench implements WorkbenchApi {
   private checkedAt = new Map<string, number>();
   private checking = new Set<string>();
   private currentSettings: Settings;
+  /** True simulates an administrator's policy file that requires the approval of agent scripts. */
+  policyForcesAgentApproval = false;
+  /** True simulates an administrator's policy file that switches script jobs off. */
+  policySwitchesScriptsOff = false;
   private listeners = new Set<(event: LiveEvent) => void>();
   private seq = 0;
   private counter = 0;
@@ -363,7 +463,7 @@ export class MockWorkbench implements WorkbenchApi {
     this.startedAt = this.clock.now();
     for (const name of ["local", "stub"]) this.checkedAt.set(name, this.startedAt);
     this.targetConfigs.set("local", { name: "local", kind: "local-docker", max_concurrent: 1,
-      cpus_per_job: null, gpu_devices: null, jobs_per_gpu: 1, run_windows: [], min_free_disk_mb: 1024,
+      cpus_per_job: null, gpu_devices: null, jobs_per_gpu: 1, gpu_memory_gb: null, run_windows: [], min_free_disk_mb: 1024,
       engine: "real", remote: null });
     // The service's demonstration target: the stub engine, which writes stand-in results.
     this.targetConfigs.set("stub", { name: "stub", kind: "stub", max_concurrent: 4,
@@ -371,8 +471,8 @@ export class MockWorkbench implements WorkbenchApi {
       engine: "real", remote: null });
     this.currentSettings = {
       schema_version: 1, port: 8765, engine_image: `qcw-engine:${ENGINE_VERSION}`, projects_root: null,
-      start_mode: "login", name_lookup: true,
-      approval: { max_jobs_per_submission: 20, max_atoms: 50, targets_requiring_approval: [] },
+      start_mode: "login", name_lookup: true, script_jobs: true, agent_script_approval: true,
+      approval: { max_jobs_per_submission: 20, max_atoms: 50, targets_requiring_approval: [], scripts_from_cli: false },
       notifications: { desktop: true, email: null,
         kinds: ["job_finished", "job_failed", "job_cancelled", "set_ended", "approval_needed"] },
     };
@@ -417,16 +517,26 @@ export class MockWorkbench implements WorkbenchApi {
       if (!o.confirmed_current && !TERMINAL.includes(o.state)) {
         this.update(job, { confirmed_current: true, confirmation: "current", last_confirmed_at: iso(now) });
       }
+      if (job.script) {
+        this.tickScript(job, now);
+        continue;
+      }
+      if (job.protein) {
+        this.tickProtein(job, now);
+        continue;
+      }
+      const task = o.task;
+      if (task === null) continue;
       if (o.state === "submitted" && now - job.phaseSince >= SUBMIT_SECONDS * 1000) {
         this.moveTo(job, "running", now);
       } else if (o.state === "running" &&
-                 now - job.phaseSince >= RUN_SECONDS[o.task] * 1000) {
+                 now - job.phaseSince >= RUN_SECONDS[task] * 1000) {
         const result = RESULTS[job.result]!;
         this.moveTo(job, "finished", now, { outcome: result.result.status,
           result_available: true, ...minimumMarking(result) });
       } else if (o.state === "running") {
         // Like the service: new progress goes out as a progress event, with no job event.
-        const progress = mockProgress(o.task, now - job.phaseSince,
+        const progress = mockProgress(task, now - job.phaseSince,
           RESULTS[job.result]!.result.energy_hartree ?? -76.0, job.phaseSince, job.uvVis);
         if (progress.summary !== o.progress?.summary) {
           job.out = { ...o, progress };
@@ -435,6 +545,39 @@ export class MockWorkbench implements WorkbenchApi {
         }
       }
     }
+  }
+
+  /** A script job runs for SCRIPT_RUN_SECONDS with one progress message, then finishes with the stand-in result. */
+  private tickScript(job: MockJob, now: number): void {
+    const o = job.out;
+    const script = job.script!;
+    if (o.state === "submitted" && now - job.phaseSince >= SUBMIT_SECONDS * 1000) {
+      this.moveTo(job, "running", now);
+      this.update(job, { progress: scriptProgress(iso(now), iso(now), script.message ?? null) });
+    } else if (o.state === "running" && now - job.phaseSince >= SCRIPT_RUN_SECONDS * 1000) {
+      const started = o.history.find((h) => h.state === "running")?.at ?? iso(job.phaseSince);
+      script.result = standInScriptResult(o.job_id, script, o.target, o.route, o.actor, started, iso(now), job.structure ?? null);
+      this.moveTo(job, "finished", now, { outcome: "completed", result_available: true });
+    }
+  }
+
+  /** Simulate an agent submitting a script with `qcw run`: it waits for approval while the approval of agent scripts is on. */
+  submitScriptFromCommandLine(actor: string, name = "agent_check.py", project = "prj-teaching"): SubmissionOut {
+    const text = `import qcw_script as qcw\n\nqcw.report_value("Answer", 42)\n`;
+    const script = scriptFromSubmission({ file: name, inputs: [], device: "cpu", timeLimitMinutes: null },
+      { [name]: btoa(text) });
+    const switches = this.scriptSwitches();
+    const reasons = [
+      ...(switches.agent_script_approval !== "off" ? [`a script submitted by '${actor}' always needs your approval`] : []),
+      ...(this.currentSettings.approval.scripts_from_cli ? ["scripts from the command line always need approval"] : []),
+    ];
+    const out = this.create({ project_id: project, task: null, script,
+      molecules: [{ name: name.replace(/\.py$/, ""), result: "", atoms: 0, structure: null }],
+      route: "cli", actor, approval_reasons: [], submission_reasons: reasons, target: "stub",
+      not_before: null, after: [], priority: 0, set_name: null,
+      approval_skipped: reasons.length === 0 && switches.agent_script_approval === "off" ? "agent_script_approval_off" : null });
+    this.tick();
+    return out;
   }
 
   /** Simulate the command line (an agent) submitting jobs, held when they exceed the limits. */
@@ -506,13 +649,46 @@ export class MockWorkbench implements WorkbenchApi {
     const busy = [...this.jobsById.values()].some((j) =>
       j.out.state === "queued" || ACTIVE.includes(j.out.state));
     return { version: VERSION, pid: 4242, port: 8765, url: "http://127.0.0.1:8765",
-      started_at: iso(this.startedAt), code_dir: "~/qchem-workbench-src/src/qchem_workbench",
+      started_at: iso(this.startedAt), code_dir: "/home/researcher/qchem-workbench-src/src/qchem_workbench",
       reconciled: true, rebuilding_index: this.rebuilding,
       sleep: busy ? "sleep is prevented while jobs are queued or running"
         : "sleep is allowed: no job is queued or running",
       notifications: "desktop notifications are on", storage_problem: null,
       unavailable_targets: Object.fromEntries(this.unavailable),
-      default_projects_folder: "~/qchem-workbench" };
+      default_projects_folder: "/home/researcher/qchem-workbench", scripts: this.scriptSwitches() };
+  }
+
+  private scriptSwitches(): ScriptSwitchesOut {
+    const state = this.policyForcesAgentApproval ? "forced_by_policy"
+      : this.currentSettings.agent_script_approval ? "on" : "off";
+    const scripts = this.policySwitchesScriptsOff ? "off_by_policy"
+      : this.currentSettings.script_jobs ? "on" : "off";
+    return { script_jobs: scripts, agent_script_approval: state, policy_problem: null };
+  }
+
+  /** Check that the approval of agent scripts may be turned off, as the service does for this window. */
+  private checkAgentApprovalOff(): void {
+    if (this.policyForcesAgentApproval) {
+      throw new ApiError(409, "The administrator of this computer requires the approval of scripts that agents " +
+        "submit, so it cannot be turned off.", "agent_script_approval_forced_by_policy");
+    }
+  }
+
+  async setScriptJobs(enabled: boolean): Promise<ScriptSwitchesOut> {
+    this.ready();
+    if (enabled && this.policySwitchesScriptsOff) {
+      throw new ApiError(409, "The administrator of this computer switched script jobs off, so they cannot be " +
+        "switched on.", "script_jobs_off_by_policy");
+    }
+    this.currentSettings = { ...this.currentSettings, script_jobs: enabled };
+    return this.scriptSwitches();
+  }
+
+  async setAgentScriptApproval(enabled: boolean): Promise<ScriptSwitchesOut> {
+    this.ready();
+    if (!enabled) this.checkAgentApprovalOff();
+    this.currentSettings = { ...this.currentSettings, agent_script_approval: enabled };
+    return this.scriptSwitches();
   }
 
   async projects(): Promise<ProjectOut[]> {
@@ -526,7 +702,7 @@ export class MockWorkbench implements WorkbenchApi {
       throw new ApiError(409, `a project named ${body.name} already exists`);
     }
     const project: ProjectOut = { project_id: this.id("prj"), name: body.name,
-      path: body.path ?? `~/qchem-workbench/${slug(body.name)}`, created_at: iso(this.clock.now()),
+      path: body.path ?? `/home/researcher/qchem-workbench/${slug(body.name)}`, created_at: iso(this.clock.now()),
       route: "interface", actor: null, available: true, job_count: 0, set_count: 0 };
     this.projectList.push(project);
     this.seq += 1;
@@ -564,6 +740,13 @@ export class MockWorkbench implements WorkbenchApi {
   async submit(body: SubmissionIn): Promise<SubmissionOut> {
     this.ready();
     const project = this.findProject(body.project);
+    const protein = readProteinTable(body.input_toml);
+    if (protein !== null) return this.submitProtein(body, project.project_id, protein);
+    const table = readScriptTable(body.input_toml);
+    if (table !== null) return this.submitScript(body, project.project_id, table);
+    if (Object.keys(body.script_files ?? {}).length > 0) {
+      throw new ApiError(422, "the job input: script_files were sent, but the job input has no [script] table");
+    }
     const input = readSubmittedInput(body.input_toml);
     if (!this.targetConfigs.has(body.target ?? "local")) {
       throw new ApiError(404, `there is no compute target named '${body.target}'`);
@@ -575,11 +758,124 @@ export class MockWorkbench implements WorkbenchApi {
     }
     const out = this.create({ project_id: project.project_id, task: input.task,
       molecules: input.molecules.map((m) => ({ name: m.name, result: resultFor(m.smiles),
-        atoms: m.atoms })),
+        atoms: m.atoms, unvalidated: inputNotes(input, [m]) })),
       route: "interface", actor: null, approval_reasons: [], target: body.target ?? "local",
       not_before: body.not_before ?? null, after: body.after ?? [],
       priority: body.priority ?? 0, set_name: body.set_name ?? null,
       method: input.method, basis: input.basis, uvVis: input.uvVis, uvVisDisplay: input.uvVisDisplay });
+    this.tick();
+    return { ...out, jobs: out.jobs.map((j) => structuredClone(this.jobsById.get(j.job_id)!.out)) };
+  }
+
+  /** A [prepare] or [qmmm] submission: one job per setup (several make a set), or one preparation. */
+  private submitProtein(body: SubmissionIn, projectId: string, table: ProteinTable): SubmissionOut {
+    if (!this.targetConfigs.has(body.target ?? "local")) {
+      throw new ApiError(404, `there is no compute target named '${body.target}'`);
+    }
+    const files = body.script_files ?? {};
+    const read = (name: string) => {
+      if (!(name in files)) throw new ApiError(422, `the job input: the file ${name} was not sent with the job input`);
+      return JSON.parse(atob(files[name]!)) as unknown;
+    };
+    const names = table.kind === "qmmm" ? table.setups.map((s) => s.replace(/\.json$/, "").replace(/\.qmmm$/, ""))
+      : [`prepare ${table.structure.replace(/\.[^.]+$/, "")}`];
+    let metals: boolean[] = [false];
+    let prepared = false;
+    if (table.kind === "qmmm") {
+      const system = read(table.system) as ProteinSystem;
+      prepared = system.origin.preparation_job !== null;
+      metals = table.setups.map((name) => {
+        const setup = read(name) as QmmmSetup;
+        const check = checkSetup({ system, setup, movable_radius_angstrom: table.radius });
+        if (check.problems.length > 0) throw new ApiError(422, `${name}: the QM/MM setup cannot run: ${check.problems.join(" ")}`);
+        return check.metal_note !== null;
+      });
+    } else if (!(table.structure in files)) {
+      throw new ApiError(422, `the job input: the structure ${table.structure} was not sent with the job input`);
+    }
+    const out = this.create({ project_id: projectId, task: null, route: "interface", actor: null, approval_reasons: [],
+      molecules: names.map((name, i) => ({ name, result: "", atoms: 0,
+        unvalidated: [{ key: "job-type:qmmm", note: QMMM_NOTE },
+          ...(metals[i] ? [{ key: "elements:metals", note: METAL_NOTE }] : [])] })),
+      target: body.target ?? "local", not_before: body.not_before ?? null, after: body.after ?? [],
+      priority: body.priority ?? 0, set_name: body.set_name ?? null });
+    out.jobs.forEach((j, i) => {
+      const job = this.jobsById.get(j.job_id)!;
+      const qmmm = table.kind === "qmmm";
+      job.out = { ...job.out, kind: qmmm ? "qmmm" : "prepare-protein", task: qmmm ? table.task : null,
+        method: qmmm ? table.method : null, basis: qmmm ? "grimme vdzp" : null,
+        method_display: qmmm ? methodDisplay(table.method, "grimme vdzp") : null,
+        provisional_defaults: qmmm ? ["qmmm.boundary_charges", "qmmm.movable_radius_angstrom"] : [] };
+      job.protein = { table, metal: metals[i] ?? false, prepared, result: null,
+        system: standInSystem(qmmm ? null : j.job_id) };
+      this.emitJob(job.out);
+    });
+    this.tick();
+    return { ...out, jobs: out.jobs.map((j) => structuredClone(this.jobsById.get(j.job_id)!.out)) };
+  }
+
+  /** A protein job runs like a script job, then finishes with its stand-in result. */
+  private tickProtein(job: MockJob, now: number): void {
+    const o = job.out;
+    const protein = job.protein!;
+    if (o.state === "submitted" && now - job.phaseSince >= SUBMIT_SECONDS * 1000) {
+      this.moveTo(job, "running", now);
+    } else if (o.state === "running" && now - job.phaseSince >= SCRIPT_RUN_SECONDS * 1000) {
+      protein.result = protein.table.kind === "qmmm"
+        ? standInQmmmResult(o.job_id, protein.table, protein.metal, protein.prepared, iso(now), o.target)
+        : standInPreparationResult(o.job_id, protein.table.structure, protein.table.ph, iso(now), o.target);
+      this.moveTo(job, "finished", now, { outcome: "completed", result_available: true });
+    }
+  }
+
+  private finishedProtein(jobId: string, kind: "qmmm" | "prepare-protein") {
+    this.ready();
+    const job = this.findJob(jobId);
+    if (job.out.kind !== kind || !job.protein) throw new ApiError(409, `job ${jobId} is not a ${kind} job`);
+    if (job.out.state !== "finished" || !job.protein.result) {
+      throw new ApiError(409, `job ${jobId} has no result (it is ${job.out.state})`);
+    }
+    return job.protein;
+  }
+
+  async qmmmResult(jobId: string): Promise<QmmmResultOut> {
+    return structuredClone(this.finishedProtein(jobId, "qmmm").result as QmmmResultOut);
+  }
+
+  async preparationResult(jobId: string): Promise<PreparationResultOut> {
+    return structuredClone(this.finishedProtein(jobId, "prepare-protein").result as PreparationResultOut);
+  }
+
+  async jobSystem(jobId: string): Promise<ProteinSystem> {
+    this.ready();
+    const job = this.findJob(jobId);
+    if (!job.protein) throw new ApiError(409, `job ${jobId} is not a preparation or QM/MM job, so it has no protein system`);
+    if (job.out.state !== "finished") throw new ApiError(409, `job ${jobId} has no result (it is ${job.out.state})`);
+    return structuredClone(job.protein.system);
+  }
+
+  async checkQmmm(body: QmmmCheckIn): Promise<QmmmCheckOut> {
+    this.ready();
+    return checkSetup(body);
+  }
+
+  /** A [script] submission, as the service takes it: one job per molecule, or one job without a molecule. */
+  private submitScript(body: SubmissionIn, projectId: string, table: NonNullable<ReturnType<typeof readScriptTable>>): SubmissionOut {
+    if (this.scriptSwitches().script_jobs !== "on") {
+      throw new ApiError(409, REASON_MESSAGE.script_jobs_off, "script_jobs_off");
+    }
+    if (!this.targetConfigs.has(body.target ?? "local")) {
+      throw new ApiError(404, `there is no compute target named '${body.target}'`);
+    }
+    const script = scriptFromSubmission(table, body.script_files ?? {});
+    const molecules = readSubmittedInput(body.input_toml, true).molecules;
+    const entries = molecules.length > 0
+      ? molecules.map((m) => ({ name: m.name, result: "", atoms: m.atoms, structure: roughStructure(m) }))
+      : [{ name: script.name.replace(/\.py$/, ""), result: "", atoms: 0, structure: null }];
+    const out = this.create({ project_id: projectId, task: null, script, molecules: entries,
+      route: "interface", actor: null, approval_reasons: [], target: body.target ?? "local",
+      not_before: body.not_before ?? null, after: body.after ?? [], priority: body.priority ?? 0,
+      set_name: body.set_name ?? null });
     this.tick();
     return { ...out, jobs: out.jobs.map((j) => structuredClone(this.jobsById.get(j.job_id)!.out)) };
   }
@@ -635,6 +931,7 @@ export class MockWorkbench implements WorkbenchApi {
         const ids = new Set(matching.filter((j) => j.set_id === set.set_id).map((j) => j.job_id));
         const calculations: SetSummaryOut["calculations"] = [];
         for (const j of all) {
+          if (j.task === null || j.method === null || j.basis === null || j.method_display === null) continue;
           if (!calculations.some((c) => c.task === j.task && c.method === j.method && c.basis === j.basis
             && c.uv_vis_display === j.uv_vis_display)) {
             calculations.push({ task: j.task, method: j.method, basis: j.basis, method_display: j.method_display,
@@ -645,7 +942,8 @@ export class MockWorkbench implements WorkbenchApi {
         const filtered = (query.state?.length ?? 0) > 0 || query.q !== undefined;
         entries.push({ kind: "set", job: null, set: {
           set_id: set.set_id, project_id: set.project_id, name: set.name, created_at: set.created_at,
-          route: set.route, actor: set.actor, job_count: all.length, state_counts,
+          route: set.route, actor: set.actor, kind: all.some((j) => j.kind === "script") ? "script" : all.some((j) => j.kind === "qmmm") ? "qmmm" : "calculation",
+          job_count: all.length, state_counts,
           not_minimum: all.filter((j) => j.state === "finished" && j.outcome === "completed" && j.is_minimum === false).length,
           targets: [...new Set(all.map((j) => j.target))], calculations,
           members: filtered ? structuredClone(all.filter((j) => ids.has(j.job_id))) : null } });
@@ -748,17 +1046,174 @@ export class MockWorkbench implements WorkbenchApi {
     return structuredClone(record);
   }
 
+  async jobNmr(jobId: string, reference?: string): Promise<NmrShiftsMatchOut> {
+    this.ready();
+    const job = this.findJob(jobId);
+    if (job.out.state !== "finished") throw new ApiError(409, `job ${jobId} has no result (it is ${job.out.state})`);
+    const record = this.nmrRecords.get(jobId) ?? EMPTY_NMR_RECORD;
+    const view = mockJobNmr(job.result, record, reference ?? record.reference);
+    if (!view) {
+      throw new ApiError(404, `job ${jobId} has no NMR shieldings: its input has no [calculation.nmr] step, or the step did not finish`);
+    }
+    return { ...view, job_id: jobId };
+  }
+
+  async submitNmrReference(jobId: string): Promise<NmrReferenceOut> {
+    await this.jobNmr(jobId);
+    return { reference_job_id: "job-tms-nmr" };
+  }
+
+  async jobNmrExport(jobId: string, nucleus: "H" | "C", format: "csv" | "jcamp"): Promise<string> {
+    const view = await this.jobNmr(jobId);
+    const name = this.findJob(jobId).out.name;
+    const rows = view.groups.filter((g) => g.element === nucleus)
+      .sort((a, b) => (b.shift_ppm ?? -1e9) - (a.shift_ppm ?? -1e9));
+    const conversion = view.conversions[nucleus] ? `${nucleus === "H" ? "1H" : "13C"} shifts relative to tetramethylsilane optimised and computed at ${view.level}.`
+      : `No ${nucleus === "H" ? "1H" : "13C"} shifts: only shieldings are given.`;
+    if (format === "csv") {
+      return [`# ${name}: computed NMR shifts`, `# ${conversion}`, "# Gas-phase values; measured shifts depend on the solvent.",
+        "group,atoms,element,count,shielding_ppm,shift_ppm",
+        ...rows.map((g) => `${g.key},${g.atoms.map((a) => a + 1).join(" ")},${g.element},${g.count},${g.shielding_ppm.toFixed(4)},${g.shift_ppm === null ? "" : g.shift_ppm.toFixed(4)}`)]
+        .join("\n") + "\n";
+    }
+    return [`##TITLE=${name} computed NMR shifts`, "##JCAMP-DX=5.01", "##DATA TYPE=NMR PEAK TABLE",
+      `##.OBSERVE NUCLEUS=^${nucleus === "H" ? "1H" : "13C"}`, "##XUNITS=PPM", "##YUNITS=ATOMS", `##$QCW CONVERSION=${conversion}`,
+      "##$QCW PHASE=gas", "##PEAK TABLE=(XY..XY)", ...rows.filter((g) => g.shift_ppm !== null).map((g) => `${g.shift_ppm!.toFixed(4)},${g.count}`),
+      "##END="].join("\n") + "\n";
+  }
+
+  async jobNmrAnnotations(jobId: string): Promise<NmrAnnotationsOut> {
+    this.ready();
+    this.findJob(jobId);
+    return structuredClone(this.nmrRecords.get(jobId) ?? EMPTY_NMR_RECORD);
+  }
+
+  /** The service's limits (storage/annotations.py): at most 1,000 shifts per nucleus, each from -50 to 400 ppm. */
+  async saveJobNmrAnnotations(jobId: string, body: NmrAnnotationsIn): Promise<NmrAnnotationsOut> {
+    this.ready();
+    this.findJob(jobId);
+    const savedAt = this.nmrRecords.get(jobId)?.updated_at ?? null;
+    if ((body.base_updated_at ?? null) !== savedAt) {
+      throw new ApiError(409, "another window or the command line saved this job's NMR data after it was read; read it again and repeat the change");
+    }
+    const measured = { H: body.measured?.H ?? [], C: body.measured?.C ?? [] };
+    for (const [nucleus, values] of Object.entries(measured)) {
+      if (values.length > 1000) throw new ApiError(413, `${values.length} measured ${nucleus} shifts is more than 1000, the most a record holds`);
+      for (const v of values) {
+        if (!(v.value_ppm >= -50 && v.value_ppm <= 400)) {
+          throw new ApiError(422, `measured.${nucleus}: Value error, a measured shift must be between -50 and 400 ppm, not ${v.value_ppm}`);
+        }
+      }
+    }
+    const record: NmrAnnotationsOut = { measured: { H: measured.H.map((v) => ({ value_ppm: v.value_ppm, atoms: v.atoms ?? [], label: v.label ?? "" })),
+      C: measured.C.map((v) => ({ value_ppm: v.value_ppm, atoms: v.atoms ?? [], label: v.label ?? "" })) },
+    merges: body.merges ?? [], splits: body.splits ?? [], reference: body.reference ?? "auto", nucleus_view: body.nucleus_view ?? "H",
+    updated_at: this.nextSaveTime(savedAt) };
+    this.nmrRecords.set(jobId, record);
+    return structuredClone(record);
+  }
+
+  async submitNmrSet(body: NmrSetIn): Promise<NmrSetSubmissionOut> {
+    if (!/\[calculation\.nmr\]/.test(body.input_toml)) {
+      throw new ApiError(422, "An NMR set needs a [calculation.nmr] section in its job file.");
+    }
+    const out = await this.submit({ project: body.project, input_toml: body.input_toml, files: body.files ?? {},
+      target: body.target ?? "local", after: body.after ?? [], priority: body.priority ?? 0, set_name: body.name });
+    return { ...out, conformer_searches: [] };
+  }
+
+  async setNmr(setId: string): Promise<NmrSetAverage> {
+    this.ready();
+    const set = this.findSet(setId);
+    const view = NMR_VIEWS.sets[setId];
+    if (!view) throw new ApiError(404, `the job set ${set.name} is not an NMR set`);
+    const { members: _members, ...average } = structuredClone(view);
+    return average;
+  }
+
+  async setNmrAnnotations(setId: string): Promise<NmrSetAnnotationsOut> {
+    await this.setNmr(setId);
+    return structuredClone(this.nmrSetRecords.get(setId) ?? { measured: { H: [], C: [] }, reference: "auto", updated_at: null });
+  }
+
+  async saveSetNmrAnnotations(setId: string, body: NmrSetAnnotationsIn): Promise<NmrSetAnnotationsOut> {
+    await this.setNmr(setId);
+    const measured = { H: body.measured?.H ?? [], C: body.measured?.C ?? [] };
+    if ([...measured.H, ...measured.C].some((v) => (v.atoms ?? []).length > 0)) {
+      throw new ApiError(422, "Atom numbers differ between candidates, so measured shifts for a set cannot name atoms.");
+    }
+    const savedAt = this.nmrSetRecords.get(setId)?.updated_at ?? null;
+    const record: NmrSetAnnotationsOut = { measured: { H: measured.H.map((v) => ({ value_ppm: v.value_ppm, atoms: [], label: v.label ?? "" })),
+      C: measured.C.map((v) => ({ value_ppm: v.value_ppm, atoms: [], label: v.label ?? "" })) }, reference: body.reference ?? "auto",
+    updated_at: this.nextSaveTime(savedAt) };
+    this.nmrSetRecords.set(setId, record);
+    return structuredClone(record);
+  }
+
   async result(jobId: string): Promise<ResultOut> {
     this.ready();
     const job = this.findJob(jobId);
     if (job.out.state !== "finished") {
       throw new ApiError(409, `job ${jobId} has no result (it is ${job.out.state})`);
     }
+    if (job.script) throw new ApiError(409, `job ${jobId} ran a script, so its result is a script result`);
     const stored = structuredClone(RESULTS[job.result]!);
     stored.job_id = jobId;
     stored.result.job_id = jobId;
     stored.result.result_id = `r-${jobId}`;
+    // Every result here is a stand-in, which the service does not save as a script (saved_script/).
+    stored.script_refusal = stored.result.status === "completed" ? STAND_IN_REFUSAL : FAILED_REFUSAL;
+    // As the service does (api/summary.py): the notes of unvalidated capabilities come last among the warnings.
+    stored.summary.warnings = [...stored.summary.warnings, ...job.out.unvalidated.map((u) => u.note)];
     return stored;
+  }
+
+  async scriptResult(jobId: string): Promise<ScriptResultOut> {
+    return structuredClone(this.finishedScript(jobId).result!);
+  }
+
+  async jobFiles(jobId: string): Promise<ScriptFilesOut> {
+    const script = this.finishedScript(jobId);
+    const log = new TextEncoder().encode(script.log);
+    return { job_id: jobId, trust_label: "Computed by your script", unvalidated_notes: [CUSTOM_SCRIPT_NOTE.note],
+      files: [...script.result!.result.files.map((f) => ({ ...f })),
+        { path: "script.log", bytes: log.length, sha256: sha256Hex(log) }] };
+  }
+
+  async jobFile(jobId: string, path: string): Promise<Blob> {
+    const script = this.finishedScript(jobId);
+    if (path === "script.log") return new Blob([script.log], { type: "application/octet-stream" });
+    const bytes = script.result!.result.files.some((f) => f.path === path) ? script.files[path] : undefined;
+    if (!bytes) throw new ApiError(404, `job ${jobId} has no output file '${path}'; GET /jobs/${jobId}/files lists its files`);
+    return new Blob([bytes.slice()], { type: "application/octet-stream" });
+  }
+
+  async jobScript(jobId: string): Promise<ScriptOut> {
+    this.ready();
+    const job = this.findJob(jobId);
+    const script = job.script;
+    if (!script) {
+      const refusal = job.out.kind === "calculation" ? (await this.result(jobId)).script_refusal : OTHER_ENGINE_REFUSAL;
+      throw new ApiError(409, `the workbench cannot save job ${jobId} as a script: ${refusal}`);
+    }
+    return { job_id: jobId, origin: "submitted", name: script.name, text: script.text, sha256: script.sha256, device: script.device,
+      time_limit_minutes: script.timeLimitMinutes, inputs: structuredClone(script.inputs) };
+  }
+
+  async scriptTemplates(): Promise<ScriptTemplateOut[]> {
+    this.ready();
+    return structuredClone(SCRIPT_TEMPLATES);
+  }
+
+  /** A script job that has finished with a result; 409 otherwise, as the service answers. */
+  private finishedScript(jobId: string): MockScript {
+    this.ready();
+    const job = this.findJob(jobId);
+    if (!job.script) throw new ApiError(409, `job ${jobId} runs a preset calculation, not a script`);
+    if (job.out.state !== "finished" || !job.script.result) {
+      throw new ApiError(409, `job ${jobId} has no result (it is ${job.out.state})`);
+    }
+    return job.script;
   }
 
   async cancel(jobId: string): Promise<JobOut> {
@@ -817,13 +1272,73 @@ export class MockWorkbench implements WorkbenchApi {
   async rerun(jobId: string, target?: string): Promise<SubmissionOut> {
     this.ready();
     const old = this.findJob(jobId);
+    if (old.script) {
+      if (this.scriptSwitches().script_jobs !== "on") throw new ApiError(409, REASON_MESSAGE.script_jobs_off, "script_jobs_off");
+      const { result: _result, files: _files, log: _log, message: _message, ...kept } = old.script;
+      const out = this.create({ project_id: old.out.project_id, task: null, script: { ...structuredClone(kept), files: {}, log: "" },
+        molecules: [{ name: old.out.name, result: "", atoms: old.atoms, structure: old.structure ?? null }],
+        route: "interface", actor: null, approval_reasons: [], target: target ?? old.out.target,
+        not_before: null, after: [], priority: 0, set_name: null, rerun_of: jobId });
+      this.tick();
+      return out;
+    }
+    if (old.out.task === null || old.out.method === null || old.out.basis === null) {
+      throw new ApiError(409, `job ${jobId} has no calculation to run again`);
+    }
     const out = this.create({ project_id: old.out.project_id, task: old.out.task,
-      molecules: [{ name: old.out.name, result: old.result, atoms: old.atoms }],
+      molecules: [{ name: old.out.name, result: old.result, atoms: old.atoms, unvalidated: old.out.unvalidated }],
       route: "interface", actor: null, approval_reasons: [], target: target ?? old.out.target,
       not_before: null, after: [], priority: 0, set_name: null, rerun_of: jobId,
       method: old.out.method, basis: old.out.basis, uvVis: old.uvVis, uvVisDisplay: old.out.uv_vis_display });
     this.tick();
     return out;
+  }
+
+  async tsFromScan(jobId: string, body: TsFromScanIn): Promise<SubmissionOut> {
+    this.ready();
+    const scan = this.findJob(jobId);
+    const stored = RESULTS[scan.result]?.result.scan;
+    if (scan.out.task !== "scan" || !stored) throw new ApiError(404, `job ${jobId} is not a relaxed scan`);
+    if (scan.out.state !== "finished") throw new ApiError(409, "The scan has not finished.");
+    const index = body.point ?? stored.guess_point;
+    const point = index === null || index === undefined ? undefined : stored.points[index];
+    if (!point || !point.converged) {
+      throw new ApiError(422, `Point ${(index ?? 0) + 1} of the scan did not converge, so it cannot be used as a guess.`);
+    }
+    const out = this.create({ project_id: scan.out.project_id, task: "ts",
+      molecules: [{ name: `${scan.out.name}, transition-state search from point ${index! + 1}`, result: "job-hcn-ts",
+        atoms: scan.atoms }],
+      route: "interface", actor: null, approval_reasons: [], target: body.target ?? scan.out.target,
+      not_before: null, after: [], priority: body.priority ?? 0, set_name: null,
+      method: scan.out.method, basis: scan.out.basis });
+    this.tick();
+    return out;
+  }
+
+  private reactionSet(setId: string): MockSet {
+    const set = this.findSet(setId);
+    if (set.set_kind !== "reaction") throw new ApiError(404, `the job set ${set.name} is not a reaction set`);
+    return set;
+  }
+
+  async reactionTable(setId: string, choices: Partial<ReactionAnnotationsIn> = {}): Promise<BarrierTable> {
+    this.ready();
+    const saved = this.reactionSet(setId).reaction ?? DEFAULT_REACTION_CHOICES;
+    const key = `${choices.thermo ?? saved.thermo}/${choices.standard_state ?? saved.standard_state}/${String(choices.wigner ?? saved.wigner)}`;
+    return structuredClone((reactionsJson as Record<string, BarrierTable>)[key]!);
+  }
+
+  async reactionAnnotations(setId: string): Promise<ReactionAnnotationsOut> {
+    this.ready();
+    return structuredClone(this.reactionSet(setId).reaction ?? DEFAULT_REACTION_CHOICES);
+  }
+
+  async saveReactionAnnotations(setId: string, body: ReactionAnnotationsIn): Promise<ReactionAnnotationsOut> {
+    this.ready();
+    const set = this.reactionSet(setId);
+    set.reaction = { thermo: body.thermo ?? "rrho", standard_state: body.standard_state ?? "1atm",
+      wigner: body.wigner ?? false, unit: body.unit ?? "kj", updated_at: iso(this.clock.now()) };
+    return structuredClone(set.reaction);
   }
 
   /** Newest first by created_at; sets created together keep their order of submission. */
@@ -847,6 +1362,12 @@ export class MockWorkbench implements WorkbenchApi {
   async setComparison(setId: string): Promise<ComparisonOut> {
     this.ready();
     const set = this.findSet(setId);
+    if (set.job_ids.some((id) => this.jobsById.get(id)!.out.kind === "script")) {
+      throw new ApiError(409, `the job set ${set.name} holds script jobs, whose results have no energy comparison`);
+    }
+    const proteins = set.job_ids.map((id) => this.jobsById.get(id)!);
+    if (proteins.some((j) => j.out.kind === "qmmm")) return qmmmComparison(proteins.map((j) => ({ name: j.out.name,
+      result: j.protein?.result?.kind === "qmmm" ? j.protein.result : null })));
     const results = set.job_ids.map((id) => {
       const job = this.jobsById.get(id)!;
       return { job, result: job.out.state === "finished" ? RESULTS[job.result] : undefined };
@@ -856,7 +1377,7 @@ export class MockWorkbench implements WorkbenchApi {
       const r = result?.result;
       const t = done ? r!.thermochemistry ?? null : null;
       const grid = done ? r!.provenance.settings.grid_level?.value : undefined;
-      return { job_id: job.out.job_id, name: job.out.name, method: job.out.method, basis: job.out.basis,
+      return { job_id: job.out.job_id, name: job.out.name, method: job.out.method ?? "", basis: job.out.basis ?? "",
         elements: done ? [...(r!.final_molecule?.elements ?? [])] : null,
         energy_hartree: done ? r!.energy_hartree ?? null : null,
         charge: done ? r!.final_molecule?.charge ?? 0 : 0,
@@ -882,6 +1403,7 @@ export class MockWorkbench implements WorkbenchApi {
 
   /** The job's ZIP for a paper, built from the stored result as the service builds it (storage/paper.py). */
   async jobPaper(jobId: string): Promise<PaperLinkOut> {
+    if (this.findJob(jobId).script) return this.scriptPaper(jobId);
     const out = await this.result(jobId);
     if (out.summary.status !== "completed" && !out.summary.ground_state_kept) {
       throw new ApiError(409, `the calculation of job ${jobId} failed, so there is nothing to download for a paper`);
@@ -893,8 +1415,30 @@ export class MockWorkbench implements WorkbenchApi {
     return paperLink(`${job.name}-for-paper`, files);
   }
 
+  /** A script job's ZIP for a paper, laid out as the service lays it out (storage/paper.py): the script, its
+   *  inputs' names, the listed files, the log and the result. The mock keeps no input bytes, so it lists their hashes. */
+  private async scriptPaper(jobId: string): Promise<PaperLinkOut> {
+    const out = await this.scriptResult(jobId);
+    if (out.result.status !== "completed") {
+      throw new ApiError(409, `the script of job ${jobId} failed, so there is nothing to download for a paper`);
+    }
+    const job = this.findJob(jobId);
+    const script = job.script!;
+    const stem = job.out.name;
+    const files: Record<string, string> = { [`${stem}/script/${script.name}`]: script.text,
+      [`${stem}/script.log`]: script.log, [`${stem}/result.json`]: JSON.stringify(out.result, null, 1) + "\n" };
+    for (const input of script.inputs) files[`${stem}/inputs/${input.name}.sha256`] = `${input.sha256}  ${input.name}\n`;
+    const dec = new TextDecoder();
+    for (const f of out.result.files) files[`${stem}/files/${f.path}`] = dec.decode(script.files[f.path]);
+    files["README.txt"] = readme(`the job ${stem}`, files);
+    return paperLink(`${stem}-for-paper`, files);
+  }
+
   async setPaper(setId: string): Promise<PaperLinkOut> {
     const set = this.findSet(setId);
+    if (set.job_ids.some((id) => this.findJob(id).script)) {
+      throw new ApiError(409, `the job set ${set.name} holds script jobs, which have no download for a paper as a set`);
+    }
     const comparison = await this.setComparison(setId);
     const results: { job: JobOut; out: ResultOut }[] = [];
     for (const id of set.job_ids) {
@@ -1016,6 +1560,13 @@ export class MockWorkbench implements WorkbenchApi {
     if (body.jobs_per_gpu != null) next.jobs_per_gpu = body.jobs_per_gpu;
     if (body.run_windows != null) next.run_windows = body.run_windows;
     if (body.min_free_disk_mb != null) next.min_free_disk_mb = body.min_free_disk_mb;
+    if (body.gpu_memory_gb != null) {
+      if (body.gpu_memory_gb < 0.25 || body.gpu_memory_gb > 1024) {
+        throw new ApiError(422, "gpu_memory_gb: Input should be from 0.25 to 1024");
+      }
+      next.gpu_memory_gb = body.gpu_memory_gb;
+    }
+    if (body.remote != null && current.remote) next.remote = body.remote;
     for (const key of body.clear ?? []) next[key] = null;
     this.targetConfigs.set(name, next);
     this.tick();
@@ -1208,20 +1759,28 @@ export class MockWorkbench implements WorkbenchApi {
       .map((j) => structuredClone(j));
   }
 
-  async approve(jobId: string): Promise<JobOut> {
+  async approve(jobId: string, body?: ApproveIn): Promise<JobOut> {
     this.ready();
+    if (body?.stop_asking_for_agent_scripts) this.checkAgentApprovalOff();
     const job = this.pending(jobId);
+    if (body?.stop_asking_for_agent_scripts) {
+      this.currentSettings = { ...this.currentSettings, agent_script_approval: false };
+    }
     this.update(job, { approval: "approved" });
     this.tick();
     return structuredClone(job.out);
   }
 
   /** Approve every job of the submission that still waits, as POST /approvals/submissions/{id}/approve does. */
-  async approveSubmission(submissionId: string): Promise<JobOut[]> {
+  async approveSubmission(submissionId: string, body?: ApproveIn): Promise<JobOut[]> {
     this.ready();
+    if (body?.stop_asking_for_agent_scripts) this.checkAgentApprovalOff();
     const waiting = [...this.jobsById.values()].filter((j) => j.out.submission_id === submissionId &&
       j.out.state === "queued" && j.out.approval === "pending" && !j.out.cancel_requested);
     if (waiting.length === 0) throw new ApiError(404, `no job of submission ${submissionId} waits for approval`);
+    if (body?.stop_asking_for_agent_scripts) {
+      this.currentSettings = { ...this.currentSettings, agent_script_approval: false };
+    }
     for (const job of waiting) this.update(job, { approval: "approved" });
     this.tick();
     return waiting.map((j) => structuredClone(j.out));
@@ -1291,6 +1850,15 @@ export class MockWorkbench implements WorkbenchApi {
     return prepared;
   }
 
+  /** The notes the jobs of an input would carry, read roughly: the browser has no RDKit. */
+  async checkUnvalidated(body: UnvalidatedCheckIn): Promise<UnvalidatedCheckOut> {
+    this.ready();
+    // A script job carries the custom-script note, whatever it runs.
+    if (readScriptTable(body.input_toml) !== null) return { unvalidated: [CUSTOM_SCRIPT_NOTE] };
+    const input = readSubmittedInput(body.input_toml);
+    return { unvalidated: inputNotes(input, input.molecules) };
+  }
+
   /**
    * The browser has no RDKit, so the mock explains only the mistakes the service's explanations
    * were written for (chem/smiles_help.py) and reads the strings in prepared.json.
@@ -1327,6 +1895,23 @@ export class MockWorkbench implements WorkbenchApi {
    * The mock knows two names, the ones PubChem answered for when this was written (2026-11-25);
    * it sends nothing anywhere. Like the service, it answers 409 while name lookup is off.
    */
+  /** The demonstration answers one entry, 1L2Y (a trimmed Trp-cage header), and says it has no other. */
+  async fetchPdbEntry(pdbId: string): Promise<FetchedFileOut> {
+    this.ready();
+    if (!this.currentSettings.name_lookup) {
+      throw new ApiError(409, "lookups are turned off in the settings, so nothing is sent to the RCSB; turn them on, " +
+        "or download the file and open it");
+    }
+    const id = pdbId.trim();
+    // The service's rule (structio/rcsb.py, PDB_ID).
+    if (!/^([0-9][A-Za-z0-9]{3}|pdb_[0-9][A-Za-z0-9]{7})$/i.test(id)) {
+      throw new ApiError(422, `"${id.slice(0, 20)}" is not a PDB ID: four characters starting with a digit, such as 1L2Y, or pdb_ and eight characters`);
+    }
+    const upper = id.length === 4 ? id.toUpperCase() : id.toLowerCase();
+    if (upper !== "1L2Y") throw new ApiError(422, `the RCSB has no entry ${upper}`);
+    return { file_name: "1L2Y.cif", text: "data_1L2Y\n#\n" };
+  }
+
   async lookupName(name: string): Promise<NameLookupOut> {
     this.ready();
     if (!this.currentSettings.name_lookup) {
@@ -1552,11 +2137,14 @@ export class MockWorkbench implements WorkbenchApi {
     this.moveTo(job, "submitted", now, late ? { late_start: late } : {});
   }
 
-  private create(spec: { project_id: string; task: Task; route: "cli" | "interface";
-    actor: string | null; molecules: { name: string; result: string; atoms: number; reasons?: string[] }[];
+  private create(spec: { project_id: string; task: Task | null; route: "cli" | "interface";
+    actor: string | null; molecules: { name: string; result: string; atoms: number; reasons?: string[];
+      unvalidated?: UnvalidatedCapability[]; structure?: MockJob["structure"] }[];
     approval_reasons: string[]; submission_reasons?: string[]; target: string; not_before: string | null; after: string[];
     priority: number; set_name: string | null; rerun_of?: string; method?: string | null;
-    basis?: string | null; uvVis?: boolean; uvVisDisplay?: string | null }): SubmissionOut {
+    basis?: string | null; uvVis?: boolean; uvVisDisplay?: string | null;
+    /** A script job's script; each job gets its own copy. */
+    script?: MockScript; approval_skipped?: JobOut["approval_skipped"] }): SubmissionOut {
     const now = this.clock.now();
     const setId = spec.molecules.length > 1 || spec.set_name ? this.id("set") : null;
     const projectName = this.findProject(spec.project_id).name;
@@ -1571,7 +2159,7 @@ export class MockWorkbench implements WorkbenchApi {
       const own = [...spec.approval_reasons, ...(m.reasons ?? [])];
       const out: JobOut = {
         job_id: this.id("job"), project_id: spec.project_id, project_name: projectName, set_id: setId,
-        set_name: setName, name: m.name,
+        set_name: setName, name: m.name, kind: "calculation", script: null,
         target: spec.target, task: spec.task, method,
         basis: spec.basis ?? (method === "r2scan-3c" ? "def2-mtzvpp" : "def2-tzvp"),
         method_display: methodDisplay(method, spec.basis ?? (method === "r2scan-3c" ? "def2-mtzvpp" : "def2-tzvp")),
@@ -1587,11 +2175,14 @@ export class MockWorkbench implements WorkbenchApi {
         last_confirmed_at: iso(now),
         provisional_defaults: [...(spec.method ? PROVISIONAL.filter((k) => k !== "method") : PROVISIONAL),
           ...uvVisProvisional(spec.uvVisDisplay)].sort(),
-        bundle_dir: `~/qchem-workbench/jobs/${spec.project_id}`, begin_at: null, unconfirmed_reason: null, result_available: false,
+        bundle_dir: `/home/researcher/qchem-workbench/jobs/${spec.project_id}`, begin_at: null, unconfirmed_reason: null, result_available: false,
         is_minimum: null, imaginary_count: null, progress: null,
+        unvalidated: m.unvalidated ?? mockUnvalidated({ task: spec.task ?? "single-point", method, basis: spec.basis ?? null,
+          uvVis: spec.uvVis ?? false, solvent: null, elements: [], charges: [] }),
       };
+      if (spec.script) Object.assign(out, scriptFields(spec.script), { approval_skipped: spec.approval_skipped ?? null });
       const job: MockJob = { out, result: m.result, atoms: m.atoms, phaseSince: now,
-        uvVis: spec.uvVis ?? false };
+        uvVis: spec.uvVis ?? false, ...(spec.script ? { script: structuredClone(spec.script), structure: m.structure ?? null } : {}) };
       this.jobsById.set(out.job_id, job);
       this.emitJob(out);
       return out;
@@ -1616,7 +2207,8 @@ export class MockWorkbench implements WorkbenchApi {
     for (const s of SEED_SETS) {
       this.setsById.set(s.set_id, { set_id: s.set_id, project_id: s.project_id, name: s.name,
         created_at: at(s.created), route: s.route, actor: s.actor,
-        job_ids: SEED_JOBS.filter((j) => j.set_id === s.set_id).map((j) => j.job_id) });
+        job_ids: SEED_JOBS.filter((j) => j.set_id === s.set_id).map((j) => j.job_id),
+        set_kind: "set_kind" in s ? s.set_kind : "plain" });
     }
     SEED_JOBS.forEach((seed, index) => {
       const stored = RESULTS[seed.result]!;
@@ -1630,7 +2222,7 @@ export class MockWorkbench implements WorkbenchApi {
       const out: JobOut = {
         job_id: seed.job_id, project_id: seed.project_id, project_name: this.findProject(seed.project_id).name,
         set_id: seed.set_id, set_name: seed.set_id === null ? null : this.setsById.get(seed.set_id)!.name,
-        name: seed.name,
+        name: seed.name, kind: "calculation", script: null,
         target: seed.target, task: seed.task, method: "r2scan-3c", basis: "def2-mtzvpp", method_display: "r2SCAN-3c",
         uv_vis_display: seed.uv_vis_display ?? null,
         route: seed.route, actor: seed.actor, created_at: created, state: seed.state,
@@ -1643,10 +2235,13 @@ export class MockWorkbench implements WorkbenchApi {
         depends_on: seed.depends_on ?? [], depends_on_names: this.dependencyNames(seed.depends_on ?? []), rerun_of: null, holds: [], late_start: null, remote_folder: null, history,
         confirmed_current: true, confirmation: "current", last_confirmed_at: history[history.length - 1]!.at,
         provisional_defaults: seed.uv_vis_display ? [...PROVISIONAL, ...uvVisProvisional(seed.uv_vis_display)].sort() : PROVISIONAL,
-        bundle_dir: `~/qchem-workbench/jobs/${seed.job_id}`,
+        bundle_dir: `/home/researcher/qchem-workbench/jobs/${seed.job_id}`,
         begin_at: null, unconfirmed_reason: null, result_available: seed.state === "finished",
         ...(seed.state === "finished" ? minimumMarking(stored) : { is_minimum: null, imaginary_count: null }),
         progress: null,
+        unvalidated: mockUnvalidated({ task: seed.task, method: "r2scan-3c", basis: null, uvVis: !!seed.uv_vis_display,
+          nmr: !!seed.nmr,
+          solvent: seed.uv_vis_display?.includes(" in ") ? "solvent" : null, elements: [], charges: [] }),
       };
       this.jobsById.set(seed.job_id, { out, result: seed.result, atoms: seed.atoms,
         phaseSince: Date.parse(history[history.length - 1]!.at), uvVis: false });
@@ -1656,8 +2251,40 @@ export class MockWorkbench implements WorkbenchApi {
           axis: "nm", updated_at: at(seed.created + 4), route: "interface", actor: null });
       }
     });
+    this.seedScripts(at);
     this.counter = 100;
     this.tick();
+  }
+
+  /** Two script jobs: a finished angle scan with two energies, a structure, two files and a log, and an agent's
+   *  optimisation script that is running and has sent a progress message. */
+  private seedScripts(at: (minutes: number) => string): void {
+    const base = (jobId: string, name: string, target: string, created: number, script: MockScript,
+      route: "cli" | "interface", actor: string | null, history: JobOut["history"]): JobOut => ({
+      job_id: jobId, project_id: "prj-teaching", project_name: this.findProject("prj-teaching").name, set_id: null, set_name: null,
+      name, target, route, actor, created_at: at(created), state: history[history.length - 1]!.state,
+      outcome: null, failure: null, priority: 0, position: this.jobsById.size + 1, not_before: null,
+      approval: actor ? "approved" : "not_required", approval_reasons: [], submission_id: `sub-${jobId}`,
+      submission_reasons: actor ? [`a script submitted by '${actor}' always needs your approval`] : [],
+      approval_skipped: null, cancel_requested: false, depends_on: [], depends_on_names: [], rerun_of: null, holds: [],
+      late_start: null, remote_folder: null, history, confirmed_current: true, confirmation: "current",
+      last_confirmed_at: history[history.length - 1]!.at, bundle_dir: `/home/researcher/qchem-workbench/jobs/${jobId}`,
+      begin_at: null, unconfirmed_reason: null, result_available: false, is_minimum: null, imaginary_count: null,
+      progress: null, ...scriptFields(script) } as JobOut);
+    const finishedHistory: JobOut["history"] = [{ state: "queued", at: at(-200) }, { state: "submitted", at: at(-199.9) },
+      { state: "running", at: at(-199.8) }, { state: "finished", at: at(-196) }];
+    const scan = demoFinishedScript("job-script-scan", "local", at(-199.8), at(-196));
+    this.jobsById.set("job-script-scan", { out: { ...base("job-script-scan", "water angle scan", "local", -200, scan,
+      "interface", null, finishedHistory), outcome: "completed", result_available: true },
+      result: "", atoms: 0, phaseSince: Date.parse(at(-196)), uvVis: false, script: scan, structure: null });
+    const running = demoRunningScript();
+    const runningHistory: JobOut["history"] = [{ state: "queued", at: at(-1.5) }, { state: "submitted", at: at(-1.4) },
+      { state: "running", at: at(-1.3) }];
+    const water: MockJob["structure"] = { elements: ["O", "H", "H"],
+      coordinates_angstrom: [[0, 0, 0.1173], [0, 0.7572, -0.4692], [0, -0.7572, -0.4692]] };
+    this.jobsById.set("job-script-running", { out: { ...base("job-script-running", "water, agent's optimisation", "stub", -1.5,
+      running, "cli", "claude-code", runningHistory), progress: scriptProgress(at(-1.3), at(-0.5), running.message ?? null) },
+      result: "", atoms: 3, phaseSince: Date.parse(at(-1.3)), uvVis: false, script: running, structure: water });
   }
 
   private withCounts(project: ProjectOut): ProjectOut {
@@ -1704,6 +2331,9 @@ export class MockWorkbench implements WorkbenchApi {
   private setOut(set: MockSet): SetOut {
     return { set_id: set.set_id, project_id: set.project_id, name: set.name,
       created_at: set.created_at, route: set.route, actor: set.actor,
+      kind: set.job_ids.some((id) => this.jobsById.get(id)!.out.kind === "script") ? "script"
+        : set.job_ids.some((id) => this.jobsById.get(id)!.out.kind === "qmmm") ? "qmmm" : "calculation",
+      set_kind: set.set_kind ?? "plain",
       jobs: set.job_ids.map((id) => structuredClone(this.jobsById.get(id)!.out)) };
   }
 
@@ -1731,11 +2361,103 @@ export class MockWorkbench implements WorkbenchApi {
       message: `No engine image yet. Build one with: qcw targets image build ${config.name}` };
   }
 
+  // The variant the target's image_variant setting chooses (remote/images.py, target_variant):
+  // with auto, gpu where the jobs ask for GPUs on the demonstration's x86-64 hosts, once connected.
+  private imageOut(name: string): ImageStateOut {
+    const r = this.remotes.get(name)!;
+    const remote = this.config(name).remote!;
+    const image = structuredClone(r.image);
+    if (this.config(name).engine === "stub") return image;
+    const auto = r.interactive === "open" ? ((remote.slurm?.gpus_per_job ?? 0) > 0 ? "gpu" : "cpu") : null;
+    return { ...image, variant: remote.image_variant === "auto" ? auto : remote.image_variant, variant_note: null,
+      built_variant: null };
+  }
+
   private newRemote(config: TargetConfig): MockRemote {
     return { interactive: "closed", automation: "not_configured", steps: [], prompt: null,
       trusted: false, connectedSince: null, lastChecked: null, lastError: null,
       image: this.newImage(config),
-      flow: "password", capacity: "granted", pod: null, automationCheck: null };
+      flow: "password", capacity: "granted", pod: null, automationCheck: null,
+      env: { checked: false, ready: false, madeWith: null, setup: { state: "idle", commands: [], output: [], started_at: null,
+        finished_at: null, exit_status: null, message: "" } } };
+  }
+
+  private environmentOut(name: string): EnvironmentOut | null {
+    const config = this.config(name);
+    const r = this.remotes.get(name);
+    if (!r || !config.remote || config.remote.runtime !== "cluster" || config.engine !== "real") return null;
+    const home = `/home/${config.remote.username}`;
+    const environment = config.remote.environment ?? `${home}/quachem/env`;
+    const own = config.remote.environment !== null;
+    const uv = !own && config.remote.setup === "uv";
+    const mismatch = !own && r.env.ready && r.env.madeWith !== null && r.env.madeWith !== config.remote.setup;
+    const state = !r.env.checked ? "unchecked" : r.env.ready && !mismatch ? "ready" : "not_set_up";
+    const message = state === "unchecked" ? "The workbench checks the cluster's Python and PySCF when you connect."
+      : state === "ready" ? (uv ? "Ready: uv environment, Python 3.12.16, PySCF 2.15.1." : "Ready: cluster software, PySCF 2.14.0.")
+      : mismatch ? `${environment} was made ${uv ? "from the cluster's packages" : "with uv"}. Set it up again to use ${uv ? "uv" : "the cluster's packages"}.`
+      : `${environment} does not exist yet.`;
+    const ready = state === "ready";
+    return { state, message, checked_at: r.env.checked ? iso(this.clock.now()) : null, home: r.env.checked ? home : null,
+      environment: r.env.checked || own ? environment : null, module_system: r.env.checked ? "lmod" : null,
+      python_modules: r.env.checked ? ["python/3.10.13", "python/3.11.5", "python/3.12.4"] : [],
+      wheelhouse: r.env.checked, python_version: r.env.ready ? (r.env.madeWith === "uv" ? "3.12.16" : "3.12.4") : null,
+      packages: r.env.ready ? (r.env.madeWith === "uv" ? { pyscf: "2.15.1", geometric: "1.1.1", pydantic: "2.14.4" }
+        : { pyscf: "2.14.0", geometric: "1.1", pydantic: "2.14.4" }) : {},
+      made_with: r.env.ready && !own ? r.env.madeWith : null, machine: r.env.checked ? "x86_64" : null,
+      reaches_github: r.env.checked ? true : null, reaches_pypi: r.env.checked ? true : null,
+      setup_commands: r.env.checked && !own ? [...(uv ? DEMO_UV_SETUP_COMMANDS : DEMO_SETUP_COMMANDS)] : [],
+      setup_modules: r.env.checked && !own && !uv ? ["python/3.12.4", "scipy-stack"] : [], setup_problem: null,
+      limits: ready && !uv ? ["UV-Vis spectra with a solvent need PySCF 2.15 or later, which sets the solvent's dielectric constants by name and has the optical one that non-equilibrium excitations use; this environment has pyscf 2.14.0."] : [],
+      setup: structuredClone(r.env.setup) };
+  }
+
+  private requireLogin(name: string): MockRemote {
+    const r = this.remote(name);
+    if (r.interactive !== "open") {
+      throw new ApiError(503, `This operation needs your interactive login to ${this.config(name).remote!.host}. Connect from the workbench window.`);
+    }
+    return r;
+  }
+
+  async checkEnvironment(name: string): Promise<TargetOut> {
+    const r = this.requireLogin(name);
+    if (this.config(name).remote!.runtime !== "cluster" || this.config(name).engine !== "real") throw new ApiError(409, `target ${name} does not run the cluster's own software (runtime cluster)`);
+    r.env.checked = true;
+    this.emitTarget(name);
+    return this.targetOut(name);
+  }
+
+  async setupEnvironment(name: string): Promise<TargetOut> {
+    const r = this.requireLogin(name);
+    const config = this.config(name);
+    if (config.remote!.runtime !== "cluster" || config.engine !== "real") throw new ApiError(409, `target ${name} does not run the cluster's own software (runtime cluster)`);
+    if (config.remote!.environment !== null) throw new ApiError(409, `target ${name} uses its own environment ${config.remote!.environment}; the workbench sets up only ~/quachem/env`);
+    const now = iso(this.clock.now());
+    r.env.checked = true;
+    const uv = config.remote!.setup === "uv";
+    const commands = uv ? DEMO_UV_SETUP_COMMANDS : DEMO_SETUP_COMMANDS;
+    r.env.ready = true;
+    r.env.madeWith = uv ? "uv" : "cluster";
+    r.env.setup = { state: "succeeded", commands: [...commands],
+      output: commands.flatMap((c) => [`$ ${c}`]).concat(["Demonstration: nothing was installed."]),
+      started_at: now, finished_at: now, exit_status: 0,
+      message: uv ? "Ready: uv environment, Python 3.12.16, PySCF 2.15.1." : "Ready: cluster software, PySCF 2.14.0." };
+    this.targetConfigs.set(name, { ...config, remote: { ...config.remote!, modules: uv ? [] : ["python/3.12.4", "scipy-stack"] } });
+    this.emitTarget(name);
+    return this.targetOut(name);
+  }
+
+  async remoteJobScript(jobId: string): Promise<JobScriptOut> {
+    this.ready();
+    const job = this.findJob(jobId);
+    const config = this.targetConfigs.get(job.out.target);
+    if (!config?.remote) throw new ApiError(404, `job ${jobId} has no job script; only jobs sent to an SSH or Slurm target have one`);
+    const folder = `${config.remote.remote_root}/jobs/${jobId}`;
+    const text = ["#!/bin/bash", `#SBATCH --job-name=qcw-${jobId}`, `#SBATCH --chdir=${folder}`,
+      `# Written by Quachem Workbench ${VERSION} for job ${jobId} (demonstration).`, `JOB=${folder}`,
+      "module load python/3.12.4 scipy-stack", "source /home/clg_demo/quachem/env/bin/activate",
+      'python -m qchem_workbench.runner "$JOB"', ""].join("\n");
+    return { job_id: jobId, text };
   }
 
   private config(name: string): TargetConfig {
@@ -1817,7 +2539,8 @@ export class MockWorkbench implements WorkbenchApi {
       last_checked_at: r.lastChecked, next_check_at: r.lastChecked ? iso(Date.parse(r.lastChecked) + 120_000) : null,
       waiting_prompts: waiting,
       facts: r.interactive === "open" ? { user: config.remote.username, cpus: 32,
-        tools: ["apptainer", "sacct", "sbatch", "scancel", "scontrol", "squeue", "srun", "tar"], gpus: [] } : null,
+        tools: ["apptainer", "sacct", "sbatch", "scancel", "scontrol", "squeue", "srun", "tar"], gpus: [],
+        arch: "x86_64", registry_reachable: true } : null,
       host_key_fingerprints: r.trusted ? [DEMO_FINGERPRINT] : [], login_pod: r.pod,
       automation_check: r.automationCheck ?? null };
   }
@@ -1839,7 +2562,8 @@ export class MockWorkbench implements WorkbenchApi {
       queued: jobs.filter((j) => j.out.state === "queued").length,
       checked_at: iso(this.checkedAt.get(name) ?? this.startedAt), checking: this.checking.has(name),
       connection: this.connectionOut(name), automation_guard: null,
-      image: this.remotes.has(name) ? structuredClone(this.remotes.get(name)!.image) : null };
+      image: this.remotes.has(name) ? this.imageOut(name) : null,
+      environment: this.remotes.has(name) ? this.environmentOut(name) : null };
   }
 }
 

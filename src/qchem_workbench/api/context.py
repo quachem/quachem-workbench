@@ -10,9 +10,11 @@ from secrets import token_hex
 from typing import Any
 
 from ..editor.sessions import EditorSessions
+from ..jobs.approval import ScriptRules
 from ..jobs.manager import JobManager
 from ..service.auth import Credentials
 from ..service.home import Home
+from ..service.policy import Policy, script_rules
 from ..service.settings import SettingsStore
 from ..service.signin import SignInFiles
 from ..storage.base import RebuildReport
@@ -85,3 +87,12 @@ class ApiContext:
     # The 3D editor's open sessions (api/editor.py), kept in memory: each run of the service
     # starts with none.
     editor_sessions: EditorSessions = field(default_factory=EditorSessions)
+    # The administrator's policy file as the service read it when it started, and why the file
+    # could not be used, if it could not (service/policy.py, load_policy).
+    policy: Policy = field(default_factory=Policy)
+    policy_problem: str | None = None
+
+    def script_rules(self) -> ScriptRules:
+        """The rules for script jobs now, from the settings and the policy; the job manager
+        reads them through JobManager.script_rules."""
+        return script_rules(self.settings.load(), self.policy)

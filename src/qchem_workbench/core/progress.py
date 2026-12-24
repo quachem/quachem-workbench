@@ -12,6 +12,7 @@ service share it.
 """
 
 import math
+import os
 import sys
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -19,7 +20,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+
+from .safe_files import FileRefused, open_regular
 
 PROGRESS_FILE = "progress.jsonl"
 # The most a single read takes from the file. A job writes a few hundred bytes per step, so this
@@ -30,25 +33,43 @@ MAX_READ_BYTES = 1 << 20
 # geometry optimisation; a record without a step marks its start. final_scf: the SCF on the
 # optimised structure. hessian: the residual gradient and the Hessian of a frequency job.
 # ir_intensities: the dipole derivatives that give the IR intensities. excited_states: the
-# UV-Vis step, its own SCF and the excited states (runner/excited.py).
-Stage = Literal["scf", "optimisation", "final_scf", "hessian", "ir_intensities", "excited_states"]
+# UV-Vis step, its own SCF and the excited states (runner/excited.py). nmr: the NMR step, its
+# own SCF and the shielding tensors (runner/nmr.py). script: a script job's
+# script is running; its records may carry the latest message the script sent through
+# qcw_script.progress. ts_hessian: the analytic Hessian at a transition-state guess. ts_search: the
+# transition-state search, with a step per evaluation like an optimisation. irc: the intrinsic
+# reaction coordinate in both directions. irc_ends: the optimisations of the IRC's two ends.
+# scan: a relaxed scan, one constrained optimisation per point (runner/ts.py, irc.py, scan.py).
+Stage = Literal["scf", "optimisation", "final_scf", "hessian", "ir_intensities",
+                "excited_states", "nmr", "script", "ts_hessian", "ts_search", "irc", "irc_ends",
+                "scan"]
+# Stages whose records carry an optimisation step, an energy and gradient norms.
+STEP_STAGES = ("optimisation", "ts_search")
+MESSAGE_MAX_CHARS = 200
 
 # The stages each task runs, in the runner's order: runner/run.py runs the optimisation, then the
 # SCF on the final structure ("final_scf", or "scf" without an optimisation), then for a
 # frequency task runner/frequencies.py reports "hessian" and, once the Hessian's orbital
-# response is solved, "ir_intensities". A job with a UV-Vis step then runs "excited_states".
+# response is solved, "ir_intensities". A job with a UV-Vis step then runs "excited_states",
+# and a job with an NMR step then runs "nmr".
 _PLANNED: dict[str, tuple[Stage, ...]] = {
     "single-point": ("scf",),
     "opt": ("optimisation", "final_scf"),
     "freq": ("scf", "hessian", "ir_intensities"),
     "opt-freq": ("optimisation", "final_scf", "hessian", "ir_intensities"),
+    "ts": ("ts_hessian", "ts_search", "final_scf", "hessian", "ir_intensities", "irc",
+           "irc_ends"),
+    "scan": ("scan",),
+    "script": ("script",),
 }
 
 
-def planned_stages(task: str, uv_vis: bool = False) -> tuple[Stage, ...]:
-    """The stages a job of this task runs, in order; uv_vis: the job has a UV-Vis step, which
-    runs last."""
-    return _PLANNED[str(task)] + (("excited_states",) if uv_vis else ())
+def planned_stages(task: str, uv_vis: bool = False, nmr: bool = False) -> tuple[Stage, ...]:
+    """The stages a job of this task runs, in order; uv_vis: the job has a UV-Vis step, and nmr:
+    an NMR step, which run after the ground-state task in that order. A script job's task is
+    "script"."""
+    return (_PLANNED[str(task)] + (("excited_states",) if uv_vis else ())
+            + (("nmr",) if nmr else ()))
 
 
 # How many optimisation energies the service keeps for a running job.
@@ -100,6 +121,17 @@ class ProgressRecord(BaseModel):
         "The root mean square of the per-atom gradient norms, as geomeTRIC takes it."))
     thresholds: OptimisationThresholds | None = Field(default=None, description=(
         "The optimiser's convergence thresholds; null outside the optimisation."))
+    # Left out of the line when null, so a preset job's lines are unchanged.
+    message: str | None = Field(default=None, max_length=MESSAGE_MAX_CHARS,
+                                exclude_if=lambda value: value is None, description=(
+        "The latest message a script job's script sent through qcw_script.progress, at most "
+        "200 characters; absent for a preset job's stages."))
+
+    @model_validator(mode="after")
+    def _message_only_for_a_script(self) -> "ProgressRecord":
+        if self.message is not None and self.stage != "script":
+            raise ValueError("only a record of the stage script carries a message")
+        return self
 
 
 @dataclass(frozen=True)
@@ -137,7 +169,7 @@ class ProgressTrail:
                 trail = ProgressTrail(record, trail.first_at, at)
             else:
                 trail = ProgressTrail(record, trail.first_at, trail.stage_started_at)
-            if (record.stage == "optimisation" and record.step is not None
+            if (record.stage in STEP_STAGES and record.step is not None
                     and record.energy_hartree is not None):
                 energies.append(record.energy_hartree)
         return ProgressTrail(trail.latest, trail.first_at, trail.stage_started_at,
@@ -177,13 +209,14 @@ class ProgressWriter:
         self._write(lambda: record)
 
     def optimisation_step(self, step: int, energy: float, gradient: Sequence[Sequence[float]],
-                          opt_convergence: Mapping[str, float]) -> None:
+                          opt_convergence: Mapping[str, float],
+                          stage: Stage = "optimisation") -> None:
         def build() -> ProgressRecord:
             rms, largest = gradient_norms(gradient)
             value = float(energy)
             change = None if self._last_energy is None else value - self._last_energy
             record = ProgressRecord(
-                at=self._clock(), stage="optimisation", step=step, energy_hartree=value,
+                at=self._clock(), stage=stage, step=step, energy_hartree=value,
                 energy_change_hartree=change, max_gradient_hartree_per_bohr=largest,
                 rms_gradient_hartree_per_bohr=rms,
                 thresholds=OptimisationThresholds.from_setting(opt_convergence))
@@ -218,16 +251,21 @@ def read_progress_file(path: Path, offset: int,
     """The complete records after byte `offset` of a progress file, and the offset after the
     last complete line read. A last line without its newline is still being written and is
     left for the next read; a complete line that is not a valid record is skipped. A missing
-    file gives no records; a file shorter than the offset is read again from the start."""
+    file gives no records; a file shorter than the offset is read again from the start. A
+    script job can put anything at the file's name, so a link, a FIFO or another special file
+    gives no records and the read never blocks (core/safe_files.py)."""
     try:
-        with open(path, "rb") as fh:
-            size = fh.seek(0, 2)
-            if size < offset:
-                offset = 0
-            fh.seek(offset)
-            data = fh.read(max_bytes)
-    except FileNotFoundError:
+        fd = open_regular(Path(path))
+    except (FileNotFoundError, FileRefused):
         return [], 0
+    try:
+        size = os.fstat(fd).st_size
+        if size < offset:
+            offset = 0
+        os.lseek(fd, offset, os.SEEK_SET)
+        data = os.read(fd, max_bytes)
+    finally:
+        os.close(fd)
     return parse_progress(data, offset)
 
 
@@ -254,6 +292,13 @@ _STAGE_TEXT: dict[str, str] = {
     "hessian": "frequencies (Hessian)",
     "ir_intensities": "IR intensities",
     "excited_states": "UV-Vis excited states",
+    "nmr": "NMR shieldings",
+    "script": "running your script",
+    "ts_hessian": "Hessian at the transition-state guess",
+    "ts_search": "transition-state search",
+    "irc": "reaction path (IRC) in both directions",
+    "irc_ends": "optimisation of the reaction path's ends",
+    "scan": "relaxed scan",
 }
 
 
@@ -265,9 +310,12 @@ def _sci(value: float) -> str:
 
 def summary(record: ProgressRecord) -> str:
     """The record as one plain line, for the activity lines and the job list."""
-    if record.stage != "optimisation" or record.step is None:
+    if record.stage == "script" and record.message:
+        return f"{_STAGE_TEXT['script']}: {record.message}"
+    if record.stage not in STEP_STAGES or record.step is None:
         return _STAGE_TEXT[record.stage]
-    text = f"optimisation step {record.step}"
+    name = "optimisation" if record.stage == "optimisation" else "transition-state search"
+    text = f"{name} step {record.step}"
     if record.energy_hartree is None:
         return text
     text += f": energy {record.energy_hartree:.4f} hartree"

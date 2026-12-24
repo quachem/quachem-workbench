@@ -173,8 +173,12 @@ def factors_for_job(method: str, basis: str, image_digest: str,
         if found is None:
             note = f"The workbench has not fitted a factor for {display} yet."
         elif found.image_digest != image_digest:
-            note = (f"The workbench's factor for {display} was fitted with another engine image, "
-                    "so it is not used for this result.")
+            note = (f"The workbench's factor for {display} was fitted with another engine "
+                    "image, so it is not used for this result."
+                    if not image_digest.startswith("environment:") else
+                    f"The workbench's factor for {display} was fitted with the engine image, "
+                    "and none has been fitted with this environment's package versions, so "
+                    "it is not used for this result.")
         else:
             fitted = OfferedFactor(factor=found.factor, label=display, source=found.source,
                                    citation=FITTED_CITATION, provisional=found.provisional,

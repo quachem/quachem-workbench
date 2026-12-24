@@ -1,0 +1,76 @@
+$ mkdir -p /home/user/quachem/bin
+$ curl -fsSL -o /home/user/quachem/bin/uv-x86_64-unknown-linux-gnu.tar.gz https://github.com/astral-sh/uv/releases/download/0.13.15/uv-x86_64-unknown-linux-gnu.tar.gz
+$ echo 0bfe1e1319fcf977189b2cae1e39de6525f9412714a580b5c6d209d03e7dceab  /home/user/quachem/bin/uv-x86_64-unknown-linux-gnu.tar.gz | sha256sum -c -
+/home/user/quachem/bin/uv-x86_64-unknown-linux-gnu.tar.gz: OK
+$ tar -xzf /home/user/quachem/bin/uv-x86_64-unknown-linux-gnu.tar.gz -C /home/user/quachem/bin --strip-components=1
+$ rm /home/user/quachem/bin/uv-x86_64-unknown-linux-gnu.tar.gz
+$ export UV_PYTHON_INSTALL_DIR=/home/user/quachem/python UV_CACHE_DIR=/home/user/quachem/cache UV_NO_CONFIG=1
+$ /home/user/quachem/bin/uv venv --managed-python --python 3.12 --clear /home/user/quachem/env
+Downloading cpython-3.12.16-linux-x86_64-gnu (download) (29.6MiB)
+ Downloaded cpython-3.12.16-linux-x86_64-gnu (download)
+Using CPython 3.12.16
+Creating virtual environment at: quachem/env
+Activate with: source quachem/env/bin/activate
+$ /home/user/quachem/bin/uv pip install --python /home/user/quachem/env --require-hashes --no-deps -r /home/user/quachem/runner/0.8.0/locks/build.lock
+Using Python 3.12.16 environment at: quachem/env
+Resolved 7 packages in 211ms
+Prepared 7 packages in 870ms
+Installed 7 packages in 836ms
+ + hatchling==1.33.0
+ + packaging==26.4
+ + pathspec==1.1.1
+ + pluggy==1.7.0
+ + setuptools==84.2.1
+ + tomlkit==0.15.3
+ + trove-classifiers==2026.9.21.13
+$ /home/user/quachem/bin/uv pip install --python /home/user/quachem/env --require-hashes --no-deps --no-build-isolation -r /home/user/quachem/runner/0.8.0/locks/requirements.lock
+Using Python 3.12.16 environment at: quachem/env
+Resolved 24 packages in 2.89s
+Downloading pydantic-core (2.2MiB)
+Downloading pyscf-dispersion (12.6MiB)
+Downloading scipy (33.7MiB)
+Downloading networkx (2.0MiB)
+Downloading pyscf (38.7MiB)
+Downloading h5py (5.2MiB)
+Downloading numpy (15.8MiB)
+Downloading basis-set-exchange (38.3MiB)
+   Building pyscf-properties @ https://github.com/pyscf/properties/archive/4eee5a430fb47eca5962f36fdcaf75c2b87e7ede.tar.gz
+   Building geometric==1.1.1
+ Downloaded pydantic-core
+ Downloaded h5py
+ Downloaded networkx
+      Built pyscf-properties @ https://github.com/pyscf/properties/archive/4eee5a430fb47eca5962f36fdcaf75c2b87e7ede.tar.gz
+      Built geometric==1.1.1
+ Downloaded pyscf-dispersion
+ Downloaded numpy
+ Downloaded scipy
+ Downloaded pyscf
+ Downloaded basis-set-exchange
+Prepared 23 packages in 12.56s
+Installed 23 packages in 12.06s
+ + annotated-types==0.8.0
+ + argcomplete==3.8.0
+ + attrs==26.1.0
+ + basis-set-exchange==0.12
+ + geometric==1.1.1
+ + h5py==3.16.0
+ + jsonschema==4.26.0
+ + jsonschema-specifications==2025.9.1
+ + networkx==3.7
+ + numpy==2.2.6
+ + pydantic==2.14.4
+ + pydantic-core==2.50.5
+ + pyscf==2.15.1
+ + pyscf-dispersion==1.7.0
+ + pyscf-properties==0.1.0 (from https://github.com/pyscf/properties/archive/4eee5a430fb47eca5962f36fdcaf75c2b87e7ede.tar.gz)
+ + referencing==0.37.0
+ + regex==2026.11.19
+ + rpds-py==2026.9.1
+ + scipy==1.18.1
+ + six==1.17.0
+ + typing-extensions==4.16.0
+ + typing-inspection==0.4.5
+ + unidecode==1.4.0
+$ /home/user/quachem/bin/uv cache clean
+Clearing cache at: quachem/cache
+Removed 11305 files (306.1MiB)

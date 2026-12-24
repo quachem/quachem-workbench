@@ -1,0 +1,18 @@
+# Run 2026-12-23 on an RTX 3070 (local), image qcw-engine-test:qmmm with the branch sources mounted, 2 CPU threads, CuPy memory capped at 50%. SCF iteration lines removed.
+PySCF 2.15.1, GPU4PySCF 1.9.2
+2 wB97X-3c with three TIP3P charges: CPU -17.2794913050, GPU -17.2794913050, |diff| = 2.07e-12; ok=True
+3 CPU HF/6-31G* gradient on the charges against central differences (1e-4 bohr): max |diff| = 5.75e-10 hartree/bohr; quantum-atom gradient shape (3, 3); ok=True
+3 GPU HF/6-31G* gradient on the charges against central differences (1e-4 bohr): max |diff| = 3.08e-10 hartree/bohr; quantum-atom gradient shape (3, 3); ok=True
+8 wB97X-3c UKS [Zn(H2O)]+ doublet: CPU -244.24546673 (converged True), GPU -244.24546673 (converged True), |dE| = 3.3e-11, max |dgrad on charges| = 5.9e-08
+ECP def2-svp not found for  O
+ECP def2-svp not found for  Zn
+ECP def2-svp not found for  H
+8 PBE0-D3(BJ)/def2-SVP UKS [Zn(H2O)]+ doublet: CPU -1855.04107370, GPU -1855.04107370, |dE| = 2.2e-10, max |dgrad on charges| = 7.6e-09
+8 wB97X-3c UKS [Fe(H2O)]2+ quintet: CPU -140.66068791 (converged False), GPU -140.64617003 (converged False), |dE| = 1.5e-02, max |dgrad on charges| = 3.4e-04
+ECP def2-svp not found for  Fe
+ECP def2-svp not found for  O
+ECP def2-svp not found for  H
+8 PBE0-D3(BJ)/def2-SVP UKS [Fe(H2O)]2+ quintet: CPU -1339.11065197, GPU -1339.10815589, |dE| = 2.5e-03, max |dgrad on charges| = 4.8e-04
+6/7 wB97X-3c, 60 quantum atoms (20 waters), 5000 charges 8 Å or more away, GPU: SCF, gradient and charge gradient in 586.4 s, GPU memory pool total 0.37 GiB
+6/7 wB97X-3c, 60 quantum atoms (20 waters), 20000 charges 8 Å or more away, GPU: SCF, gradient and charge gradient in 1141.5 s, GPU memory pool total 0.40 GiB
+exit=0 seconds=2435

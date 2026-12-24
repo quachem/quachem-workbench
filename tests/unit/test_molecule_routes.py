@@ -11,7 +11,7 @@ from qchem_workbench.storage.archive import ArchiveChanged
 def test_the_method_list_carries_each_methods_caveat_notes(api_env):
     body = api_env.client.get("/api/v1/methods", headers=api_env.auth()).json()
     r2 = next(m for m in body["methods"] if m["name"] == "r2scan-3c")
-    assert (r2["display"], r2["basis_fixed"], r2["gpu_enabled"]) == ("r2SCAN-3c", True, False)
+    assert (r2["display"], r2["basis_fixed"], r2["gpu_enabled"]) == ("r2SCAN-3c", True, True)
     assert r2["notes"] and r2["source"]
     assert body["default_method"] == "r2scan-3c" and body["default_method_provisional"] is True
     assert {"name": "def2-svp", "display": "def2-SVP"} in body["bases"]

@@ -1,5 +1,6 @@
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Literal
+from typing import Any, Literal
 
 from .errors import SettingError, UnknownMethodError
 
@@ -38,6 +39,9 @@ class MethodSpec:
     # result records as dispersion_hartree. Validation tier A0 removes it before comparing with
     # references that lack it, and the engine tests check it is recorded.
     has_dispersion: bool = False
+    # The engine patch (core/patches.py) the method needs on the GPU, or None. Without its
+    # record the method runs on the CPU (gpu_enabled_with).
+    gpu_patch: str | None = None
     has_dispersion_source: str = ""
     # True when methods_template already says which effective core potentials the method uses,
     # so the methods paragraph does not add a sentence about them.
@@ -46,6 +50,10 @@ class MethodSpec:
     # refuses it, in which case uv_vis_refusal says why.
     uv_vis: str | None = None
     uv_vis_refusal: str = ""
+    # The NMR method this ground-state method resolves to, or None when the NMR step refuses it,
+    # in which case nmr_refusal says why.
+    nmr: str | None = None
+    nmr_refusal: str = ""
 
 
 _DEFS_TABLE = "Spec section 4, chemistry defaults table"
@@ -63,9 +71,14 @@ METHODS: dict[str, MethodSpec] = {
         density_fitting_source="r2SCAN-3c is defined with RI-J density fitting "
         "(Grimme et al., J. Chem. Phys. 2021, 154, 064103; PySCF dft3c)",
         density_fitting_provisional=False,
-        gpu_enabled=False,
-        gpu_source=f"{PROBE}: GPU4PySCF 1.9.2 raises 'Only wb97x-3c is supported'; "
-        "support is merged upstream (pyscf/gpu4pyscf#1032) but unreleased",
+        gpu_enabled=True,
+        gpu_patch="gpu4pyscf-3c-gcp",
+        gpu_source="GPU4PySCF 1.9.2 raises 'Only wb97x-3c is supported' for r2SCAN-3c "
+        f"({PROBE}); the engine image backports pyscf/gpu4pyscf#1032, which adds its D4 "
+        "dispersion and gCP correction (docs/decisions.md). On water and aspirin the GPU and "
+        "CPU energies agree to 2e-11 hartree and the gradients to 3e-6 hartree/bohr (engine "
+        "tests in tests/engine/test_engine_r2scan3c_gpu.py; "
+        "docs/evidence/2026-12-08-r2scan3c-gpu)",
         methods_template="The electronic structure method was r2SCAN-3c {cite:r2scan3c}, "
         "which combines the r2SCAN functional {cite:r2scan} with the D4 dispersion correction "
         "{cite:d4} and the geometrical counterpoise correction gCP {cite:gcp} in the "
@@ -74,8 +87,7 @@ METHODS: dict[str, MethodSpec] = {
         source=f"Grimme et al., J. Chem. Phys. 2021, 154, 064103; {_DEFS_TABLE}",
         notes=(
             "This is the default, a fast all-round method for geometries, "
-            "frequencies and energies. It runs on the CPU only for now, because the"
-            " released GPU engine does not support it yet."
+            "frequencies and energies."
         ),
         hessian_grid_level=5,
         hessian_grid_level_source="PySCF 2.15.1 (pyscf/hessian/rks.py, _check_mgga_grids) "
@@ -90,6 +102,11 @@ METHODS: dict[str, MethodSpec] = {
             "r2SCAN-3c is a meta-GGA without exact exchange, a class that underestimates "
             "excitation energies; in the probe of 2026-11-27 it ran slowest and least "
             "reliably, 44 s and unconverged roots against 9 s for PBE0"
+        ),
+        nmr_refusal=(
+            "r2SCAN-3c cannot run the shieldings: neither engine has a shielding code for "
+            "meta-GGA functionals; in the probe of 2026-11-27 pyscf-properties raised "
+            "NotImplementedError('meta-GGA')"
         ),
     ),
     "b3lyp-d3bj": MethodSpec(
@@ -121,6 +138,7 @@ METHODS: dict[str, MethodSpec] = {
         "The method is B3LYP with the D3 dispersion correction and Becke-Johnson "
         "damping, as its methods_template states"),
         uv_vis="b3lyp",
+        nmr="b3lyp",
     ),
     "pbe0-d3bj": MethodSpec(
         name="pbe0-d3bj", display="PBE0-D3(BJ)", kind="dft", pyscf_xc="pbe0-d3bj",
@@ -148,6 +166,37 @@ METHODS: dict[str, MethodSpec] = {
         "The method is PBE0 with the D3 dispersion correction and Becke-Johnson "
         "damping, as its methods_template states"),
         uv_vis="pbe0",
+        nmr="pbe0",
+    ),
+    "pbe0-d3zero": MethodSpec(
+        name="pbe0-d3zero", display="PBE0-D3(0)", kind="dft", pyscf_xc="pbe0-d3zero",
+        default_basis="def2-tzvp", basis_fixed=False, density_fitting=False,
+        density_fitting_source="The workbench chose exact Coulomb and exchange for non-composite "
+        "methods; provisional",
+        density_fitting_provisional=True,
+        gpu_enabled=True,
+        gpu_source="On water, the GPU total energy matches the CPU's to 1e-8 hartree and its "
+        "dispersion energy to 1e-10 hartree (engine test tests/engine/"
+        "test_engine_pbe0_d3zero.py, run on an RTX 3070 on 2026-12-23)",
+        methods_template="The electronic structure method was PBE0 {cite:pbe0} {cite:libxc}, "
+        "with the D3 dispersion correction with zero damping {cite:d3}, in the {basis} basis "
+        "set {cite:def2}",
+        citations=("pbe0", "libxc", "d3", "def2"),
+        source="QM/MM design of 2026-12-08, decision 8: the published cross-program QM/MM "
+        "comparison (Sun and Ryde, J. Chem. Theory Comput. 2025, 21, 7711) used "
+        "PBE0-D3(0)/6-31G*; PySCF 2.15.1 accepts xc=\"pbe0-d3zero\" "
+        "(docs/evidence/2026-12-08-qmmm-probe, item 4)",
+        notes=(
+            "PBE0 with the original zero-damped D3 correction, offered so results can be "
+            "compared with published work that used it. For new work, PBE0-D3(BJ) is the "
+            "usual choice."
+        ),
+        has_dispersion=True,
+        has_dispersion_source=(
+        "The method is PBE0 with the D3 dispersion correction and zero damping, as its "
+        "methods_template states"),
+        uv_vis="pbe0",
+        nmr="pbe0",
     ),
     "wb97x-3c": MethodSpec(
         name="wb97x-3c", display="ωB97X-3c", kind="composite-3c", pyscf_xc="wb97x-3c",
@@ -176,6 +225,12 @@ METHODS: dict[str, MethodSpec] = {
         "The methods_template of this method states that it includes the D4 dispersion "
         "correction (Müller et al., J. Chem. Phys. 2023, 158, 014103)"),
         uv_vis="wb97x-3c",
+        nmr_refusal=(
+            "ωB97X-3c cannot run the shieldings: its vDZP basis replaces the core electrons of "
+            "carbon and heavier atoms with effective core potentials, which removes the core "
+            "contribution to the shielding; in the probe of 2026-11-27 the methane carbon "
+            "shielding was 4.6 ppm against 195.6 ppm for B3LYP"
+        ),
     ),
     "wb97x-v": MethodSpec(
         name="wb97x-v", display="ωB97X-V", kind="dft", pyscf_xc="wb97x-v",
@@ -207,6 +262,10 @@ METHODS: dict[str, MethodSpec] = {
             "response, PySCF 2.15.1 `get_ab` raises NotImplementedError, so the "
             "CPU-against-GPU test cannot run"
         ),
+        nmr_refusal=(
+            "ωB97X-V cannot run the shieldings: neither engine includes the VV10 term in the "
+            "shielding response"
+        ),
     ),
     "hf": MethodSpec(
         name="hf", display="Hartree-Fock", kind="hf", pyscf_xc=None,
@@ -230,6 +289,7 @@ METHODS: dict[str, MethodSpec] = {
             "useful for teaching and for checking results."
         ),
         uv_vis="hf",
+        nmr="hf",
     ),
 }
 
@@ -329,6 +389,74 @@ UV_VIS_REFUSED: dict[str, str] = {
     name: spec.uv_vis_refusal for name, spec in METHODS.items() if spec.uv_vis is None
 }
 
+
+@dataclass(frozen=True)
+class NmrMethod:
+    name: str
+    display: str
+    kind: Literal["dft", "hf"]
+    pyscf_xc: str | None
+    default_basis: str
+    citations: tuple[str, ...]
+    source: str
+    notes: str
+    # False when the GPU engine has no shielding code for the method.
+    gpu_supported: bool
+    # True only when the GPU-against-CPU engine test passes (test_engine_nmr_gpu.py).
+    gpu_enabled: bool
+    gpu_source: str
+
+
+_NMR_GPU_SOURCE = ("Engine tests test_gpu_and_cpu_isotropic_shieldings_agree_to_1e_3_ppm and "
+                   "test_gpu_and_cpu_tensors_agree_to_1e_3_ppm_for_acetone (methane and acetone, "
+                   "def2-SVP and pcSseg-1): largest difference {d} ppm "
+                   "(docs/evidence/2026-11-28-nmr-gpu-agreement)")
+
+NMR_METHODS: dict[str, NmrMethod] = {m.name: m for m in (
+    NmrMethod(
+        name="b3lyp", display="B3LYP", kind="dft", pyscf_xc="b3lyp", default_basis="pcsseg-2",
+        citations=("b3lyp", "lyp", "libxc"),
+        source="Lodewyk, Siebert and Tantillo, Chem. Rev. 2012, 112, 1839; design 2026-11-28 "
+        "section 3.2",
+        notes="This global hybrid is the default because it is the functional most often used "
+        "for computed 1H and 13C shifts of organic molecules, so its results compare directly "
+        "with published work. The workbench uses the Libxc definition with VWN-RPA correlation.",
+        gpu_supported=True, gpu_enabled=True, gpu_source=_NMR_GPU_SOURCE.format(d="2.34e-4"),
+    ),
+    NmrMethod(
+        name="pbe0", display="PBE0", kind="dft", pyscf_xc="pbe0", default_basis="pcsseg-2",
+        citations=("pbe0", "libxc"), source="Design 2026-11-28 section 3.2",
+        notes="This global hybrid is a common alternative to B3LYP for shieldings.",
+        gpu_supported=True, gpu_enabled=True, gpu_source=_NMR_GPU_SOURCE.format(d="2.19e-4"),
+    ),
+    NmrMethod(
+        name="cam-b3lyp", display="CAM-B3LYP", kind="dft", pyscf_xc="camb3lyp",
+        default_basis="pcsseg-2", citations=("camb3lyp", "libxc"),
+        source="Cohen et al., Molecules 2023, 28, 2449; design section 3.2",
+        notes="This range-separated hybrid runs on the CPU only, because the GPU engine has no "
+        "shielding code for range-separated functionals.",
+        gpu_supported=False, gpu_enabled=False,
+        gpu_source="GPU4PySCF 1.9.2 asserts 'The module of NMR shielding does not support "
+        "range-separated functional yet' (probe of 2026-11-27, probe-gpu.txt), so this method "
+        "runs on the CPU",
+    ),
+    NmrMethod(
+        name="hf", display="Hartree-Fock", kind="hf", pyscf_xc=None, default_basis="pcsseg-2",
+        citations=(), source="Design section 3.1",
+        notes="Hartree-Fock includes no electron correlation; its shieldings are useful for "
+        "teaching and for comparison.",
+        gpu_supported=False, gpu_enabled=False,
+        gpu_source="GPU4PySCF 1.9.2's shielding code reads mf._numint, which a Hartree-Fock "
+        "object lacks ('RHF' object has no attribute '_numint'; probe of 2026-11-27), so "
+        "Hartree-Fock shieldings run on the CPU",
+    ),
+)}
+
+# Ground-state methods the NMR step refuses, with the reason shown to the researcher.
+NMR_REFUSED: dict[str, str] = {
+    name: spec.nmr_refusal for name, spec in METHODS.items() if spec.nmr is None
+}
+
 BASIS_DISPLAY: dict[str, str] = {
     "def2-svp": "def2-SVP", "def2-tzvp": "def2-TZVP", "def2-tzvpp": "def2-TZVPP",
     "def2-qzvp": "def2-QZVP", "def2-mtzvpp": "def2-mTZVPP", "grimme vdzp": "vDZP",
@@ -359,28 +487,58 @@ def method_display(method: str, basis: str) -> str:
     return f"{name}/{BASIS_DISPLAY.get(basis) or display_name(basis)}"
 
 
-def uv_vis_method_name(text: str) -> tuple[str, str | None]:
-    """(UV-Vis method name, resolution note) for a UV-Vis or ground-state name in any case;
-    the note says "B3LYP-D3(BJ) resolves to B3LYP ..." when dispersion was removed.
+def property_method_name(text: str, *, table: Mapping[str, Any], refused: Mapping[str, str],
+                         field: str, step: str) -> tuple[str, str | None]:
+    """(step method name, resolution note) for a step method or a ground-state method name in
+    any case. field is the MethodSpec attribute that maps a ground-state method to the step's
+    method ("uv_vis" or "nmr"); step names the step in messages ("excitations", "shieldings").
+    The note says "B3LYP-D3(BJ) resolves to B3LYP ..." when dispersion was removed.
     Raises SettingError for a refused method, with its reason, and UnknownMethodError otherwise."""
     key = text.strip().lower()
-    for m in UV_VIS_METHODS.values():
+    for m in table.values():
         if key in (m.name, m.display.lower()):
             return m.name, None
     ground = canonical_method_name(text)
     if ground is not None:
         spec = METHODS[ground]
-        if spec.uv_vis is None:
-            raise SettingError(spec.uv_vis_refusal)
-        m = UV_VIS_METHODS[spec.uv_vis]
+        target = getattr(spec, field)
+        if target is None:
+            raise SettingError(refused[ground])
+        m = table[target]
         note = None
         if spec.has_dispersion and m.name != ground:
+            what = "excitation energies" if step == "excitations" else step
             note = (
-                f"{spec.display} resolves to {m.display} for the excitations, because an "
+                f"{spec.display} resolves to {m.display} for the {step}, because an "
                 "empirical dispersion term depends only on the nuclear positions and does not "
-                "change excitation energies (design section 1.3)"
+                f"change {what} (design section 1.3)"
             )
         return m.name, note
+    label = "UV-Vis" if field == "uv_vis" else "NMR"
     raise UnknownMethodError(
-        f"unknown UV-Vis method {text!r}; available methods: {', '.join(sorted(UV_VIS_METHODS))}"
+        f"unknown {label} method {text!r}; available methods: {', '.join(sorted(table))}"
     )
+
+
+def uv_vis_method_name(text: str) -> tuple[str, str | None]:
+    """(UV-Vis method name, resolution note) for a UV-Vis or ground-state name in any case."""
+    return property_method_name(text, table=UV_VIS_METHODS, refused=UV_VIS_REFUSED,
+                                field="uv_vis", step="excitations")
+
+
+def nmr_method_name(text: str) -> tuple[str, str | None]:
+    """(NMR method name, resolution note) for an NMR or ground-state name in any case."""
+    return property_method_name(text, table=NMR_METHODS, refused=NMR_REFUSED, field="nmr",
+                                step="shieldings")
+
+
+def gpu_enabled_with(spec: MethodSpec, patch_names) -> bool:
+    """Whether the method runs on the GPU with the engine patches whose names are given: it is
+    enabled on the GPU, and the patch it needs there, if any, is among them."""
+    return spec.gpu_enabled and (spec.gpu_patch is None or spec.gpu_patch in patch_names)
+
+
+def gpu_patch_missing(spec: MethodSpec) -> str:
+    """Why a method that needs an engine patch on the GPU runs on the CPU without it."""
+    return (f"{spec.display} runs on the GPU only with the engine image's GPU4PySCF patch "
+            f"{spec.gpu_patch}, which the installed GPU4PySCF lacks, so it runs on the CPU")

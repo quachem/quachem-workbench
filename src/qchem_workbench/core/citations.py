@@ -52,6 +52,23 @@ _ALL = [
              "S. Lehtola, C. Steigemann, M. J. T. Oliveira, M. A. L. Marques, Recent "
              "developments in libxc – A comprehensive library of functionals for density "
              "functional theory, SoftwareX 7, 1 (2018)."),
+    # Crossref confirmed on 2026-12-21: 10.1002/jcc.540150102, 10.1021/j100377a021,
+    # 10.1063/1.1749604, 10.1515/zpch-1932-1920 and 10.1002/chem.201200497.
+    Citation("bofill", "Bofill, 1994",
+             "J. M. Bofill, Updated Hessian matrix and the restricted step method for locating "
+             "transition structures, J. Comput. Chem. 15, 1 (1994)."),
+    Citation("gonzalez-schlegel", "Gonzalez and Schlegel, 1990",
+             "C. Gonzalez, H. B. Schlegel, Reaction path following in mass-weighted internal "
+             "coordinates, J. Phys. Chem. 94, 5523 (1990)."),
+    Citation("eyring", "Eyring, 1935",
+             "H. Eyring, The activated complex in chemical reactions, J. Chem. Phys. 3, 107 "
+             "(1935)."),
+    Citation("wigner", "Wigner, 1932",
+             "E. Wigner, Über das Überschreiten von Potentialschwellen bei chemischen "
+             "Reaktionen, Z. Phys. Chem. B 19, 203 (1932)."),
+    Citation("grimme-qrrho", "Grimme, 2012",
+             "S. Grimme, Supramolecular binding thermodynamics by dispersion-corrected density "
+             "functional theory, Chem. Eur. J. 18, 9955 (2012)."),
     Citation("geometric", "Wang and Song, 2016",
              "L.-P. Wang, C. Song, Geometry optimization made simple with translation and "
              "rotation coordinates, J. Chem. Phys. 144, 214108 (2016)."),
@@ -140,11 +157,78 @@ _ALL = [
              "K. A. Peterson, B. C. Shepler, D. Figgen, H. Stoll, On the spectroscopic and "
              "thermochemical properties of ClO, BrO, IO, and their anions, J. Phys. Chem. A "
              "110, 13877 (2006)."),
+    # NMR shieldings, shifts and conformers. Crossref confirmed on 2026-12-21
+    # (docs/decisions.md, "NMR references and their programs").
+    Citation("ditchfield", "Ditchfield, 1974",
+             "R. Ditchfield, Self-consistent perturbation theory of diamagnetism, Mol. Phys. 27, "
+             "789 (1974)."),
+    Citation("wolinski", "Wolinski et al., 1990",
+             "K. Wolinski, J. F. Hinton, P. Pulay, Efficient implementation of the "
+             "gauge-independent atomic orbital method for NMR chemical shift calculations, "
+             "J. Am. Chem. Soc. 112, 8251 (1990)."),
+    Citation("pcsseg", "Jensen, 2015",
+             "F. Jensen, Segmented contracted basis sets optimized for nuclear magnetic "
+             "shielding, J. Chem. Theory Comput. 11, 132 (2015)."),
+    Citation("delta50", "Cohen et al., 2023",
+             "R. D. Cohen, J. S. Wood, Y.-H. Lam, A. V. Buevich, E. C. Sherer, M. Reibarkh, "
+             "R. T. Williamson, G. E. Martin, DELTA50: A highly accurate database of "
+             "experimental 1H and 13C NMR chemical shifts applied to DFT benchmarking, "
+             "Molecules 28, 2449 (2023)."),
+    Citation("etkdg", "Riniker and Landrum, 2015",
+             "S. Riniker, G. A. Landrum, Better informed distance geometry: Using what we know "
+             "to improve conformation generation, J. Chem. Inf. Model. 55, 2562 (2015)."),
+    Citation("etkdgv3", "Wang et al., 2020",
+             "S. Wang, J. Witek, G. A. Landrum, S. Riniker, Improving conformer generation for "
+             "small rings and macrocycles based on distance geometry and experimental "
+             "torsional-angle preferences, J. Chem. Inf. Model. 60, 2044 (2020)."),
+    Citation("mmff94", "Halgren, 1996",
+             "T. A. Halgren, Merck molecular force field. I. Basis, form, scope, "
+             "parameterization, and performance of MMFF94, J. Comput. Chem. 17, 490 (1996)."),
+    Citation("crest", "Pracht et al., 2020",
+             "P. Pracht, F. Bohle, S. Grimme, Automated exploration of the low-energy chemical "
+             "space with fast quantum chemical methods, Phys. Chem. Chem. Phys. 22, 7169 "
+             "(2020)."),
+    Citation("rdkit", "RDKit",
+             "RDKit: Open-source cheminformatics, https://www.rdkit.org."),
+    Citation("pyscf-properties", "pyscf/properties",
+             "pyscf/properties, https://github.com/pyscf/properties, commit "
+             "4eee5a430fb47eca5962f36fdcaf75c2b87e7ede."),
     # Backs the caveat note on the omegaB97X-V method; no method lists it in `citations`.
     Citation("najibi-goerigk-2018", "Najibi and Goerigk, 2018",
              "A. Najibi, L. Goerigk, The nonlocal kernel in van der Waals density functionals "
              "as an additive correction: An extensive analysis with special emphasis on the "
              "B97M-V and ωB97M-V approaches, J. Chem. Theory Comput. 14, 5725 (2018)."),
+    # QM/MM. Crossref confirmed each DOI on 2026-12-21.
+    Citation("openmm8", "Eastman et al., 2024",
+             "P. Eastman et al., OpenMM 8: Molecular dynamics simulation with machine "
+             "learning potentials, J. Phys. Chem. B 128, 109 (2024)."),
+    Citation("ff14sb", "Maier et al., 2015",
+             "J. A. Maier, C. Martinez, K. Kasavajhala, L. Wickstrom, K. E. Hauser, "
+             "C. Simmerling, ff14SB: Improving the accuracy of protein side chain and backbone "
+             "parameters from ff99SB, J. Chem. Theory Comput. 11, 3696 (2015)."),
+    Citation("ff19sb", "Tian et al., 2020",
+             "C. Tian, K. Kasavajhala, K. A. A. Belfon, L. Raguette, H. Huang, A. N. Migues, "
+             "J. Bickel, Y. Wang, J. Pincay, Q. Wu, C. Simmerling, ff19SB: Amino-acid-specific "
+             "protein backbone parameters trained against quantum mechanics energy surfaces in "
+             "solution, J. Chem. Theory Comput. 16, 528 (2020)."),
+    Citation("tip3p", "Jorgensen et al., 1983",
+             "W. L. Jorgensen, J. Chandrasekhar, J. D. Madura, R. W. Impey, M. L. Klein, "
+             "Comparison of simple potential functions for simulating liquid water, J. Chem. "
+             "Phys. 79, 926 (1983)."),
+    Citation("sage", "Boothroyd et al., 2023",
+             "S. Boothroyd et al., Development and benchmarking of Open Force Field 2.0.0: The "
+             "Sage small molecule force field, J. Chem. Theory Comput. 19, 3251 (2023)."),
+    Citation("propka3", "Olsson et al., 2011",
+             "M. H. M. Olsson, C. R. Søndergaard, M. Rostkowski, J. H. Jensen, PROPKA3: "
+             "Consistent treatment of internal and surface residues in empirical pKa "
+             "predictions, J. Chem. Theory Comput. 7, 525 (2011)."),
+    Citation("lin-truhlar-2005", "Lin and Truhlar, 2005",
+             "H. Lin, D. G. Truhlar, Redistributed charge and dipole schemes for combined "
+             "quantum mechanical and molecular mechanical calculations, J. Phys. Chem. A 109, "
+             "3991 (2005)."),
+    Citation("senn-thiel-2009", "Senn and Thiel, 2009",
+             "H. M. Senn, W. Thiel, QM/MM methods for biomolecular systems, Angew. Chem. Int. "
+             "Ed. 48, 1198 (2009)."),
 ]
 
 # Element -> the citation key of the def2 effective core potential that defines it.

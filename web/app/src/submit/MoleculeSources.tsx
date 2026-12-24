@@ -8,6 +8,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Hint } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Box, PenLine, Upload } from "lucide-react";
 import { ApiError } from "../api/port";
 import type { FragmentOut, NameLookupOut, NameMatch, PrepareIn, PreparedOut } from "../api/types";
 import { useApi } from "../app/api-context";
@@ -15,7 +16,7 @@ import { ErrorNote, Marking } from "../ui/Badges";
 import { ConfirmDialog } from "../ui/Dialog";
 import type { EditorSessionIn, StructureIn } from "@qcw/editor";
 import { editedOrigin, EditorDialog } from "../editor/EditorDialog";
-import { fromFragments, withArrivingName, withEditedStructure, type DraftMolecule } from "./draft";
+import { fromFragments, sceneMolecules, withArrivingName, withEditedStructure, type DraftMolecule } from "./draft";
 import { FragmentChoice } from "./FragmentChoice";
 import { compoundPage, NameMatches } from "./NameMatches";
 import { SketchDialog } from "./SketchDialog";
@@ -28,11 +29,39 @@ export const FILE_FORMATS: Record<string, PrepareIn["format"]> = {
 
 /** The service reads structure files of up to 1,000,000 characters. */
 export const MAX_FILE_BYTES = 1_000_000;
+/** The 3D editor opens files of up to 12,000,000 characters (api/editor_models.py). */
+export const MAX_EDITOR_FILE_BYTES = 12_000_000;
+
+/** True for a file the 3D editor opens instead of the preparation route: a crystal (CIF, POSCAR,
+ *  CONTCAR, extended XYZ), an mmCIF file, or a PDB file with ATOM records, which has residues. */
+export function opensInEditor(filename: string, text: string): boolean {
+  const name = filename.split(/[\\/]/).pop() ?? filename;
+  const ext = name.toLowerCase().split(".").pop() ?? "";
+  if (/^(POSCAR|CONTCAR)([._].*)?$/i.test(name)) return true;
+  if (["cif", "mmcif", "vasp", "poscar", "extxyz"].includes(ext)) return true;
+  if (ext === "pdb" || ext === "ent") return /^ATOM {2}/m.test(text);
+  return false;
+}
 
 export const LOOKUP_NOTICE = "Looking a name up sends the name you type to PubChem (NCBI, the US National " +
   "Library of Medicine) over HTTPS, to find its structure. SMILES strings, sketches and " +
   "structure files stay on this computer. You can turn name lookup off in Settings.";
 export const LOOKUP_OFF_NOTICE = "Name lookup is turned off, so no name is sent to PubChem.";
+export const PDB_FETCH_NOTICE = "Fetching sends the PDB ID you type, and only the ID, to the RCSB Protein Data Bank " +
+  "(files.rcsb.org) over HTTPS, and the entry opens in the 3D editor.";
+export const PDB_FETCH_OFF_NOTICE = "Lookups are turned off in Settings, so no PDB ID is sent to the RCSB.";
+/** The service's rule for a PDB ID (structio/rcsb.py, PDB_ID): four characters starting with a digit, or pdb_ and eight. */
+export const PDB_ID = /^([0-9][A-Za-z0-9]{3}|pdb_[0-9][A-Za-z0-9]{7})$/i;
+
+/** What the researcher reads when a fetch fails, in plain words for each answer the service gives. */
+export function fetchProblem(error: unknown): string {
+  if (!(error instanceof ApiError)) {
+    return `The workbench service did not answer, so the entry was not fetched: ${(error as Error).message}`;
+  }
+  if (error.status === 409) return `${PDB_FETCH_OFF_NOTICE} Turn lookups on in Settings to fetch entries.`;
+  const detail = error.detail.charAt(0).toUpperCase() + error.detail.slice(1);
+  return detail.endsWith(".") ? detail : `${detail}.`;
+}
 
 /** The format of a structure file from its name, or null when RDKit cannot read it. */
 export function formatOf(filename: string): PrepareIn["format"] | null {
@@ -99,7 +128,7 @@ export function MoleculeSources({ m, position = 1, onChange, onReplace, lookupRe
   /** Replaces this molecule by several rows, one for each separate molecule of a structure. */
   onReplace: (molecules: DraftMolecule[]) => void; lookupRequest?: LookupRequest | null }) {
   const api = useApi();
-  const ids = { name: useId(), file: useId() };
+  const ids = { name: useId(), file: useId(), pdb: useId() };
   const [query, setQuery] = useState("");
   const [sketching, setSketching] = useState(false);
   // What the 3D editor opens, while it is open: the structure in the field, or an empty one.
@@ -109,12 +138,35 @@ export function MoleculeSources({ m, position = 1, onChange, onReplace, lookupRe
   const [sketchStart, setSketchStart] = useState<string | undefined>(undefined);
   const [opening, setOpening] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  const [fileName, setFileName] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingMatches | null>(null);
   const [choice, setChoice] = useState<PendingChoice | null>(null);
   const [fileProblem, setFileProblem] = useState<string | null>(null);
   const settings = useQuery({ queryKey: ["settings"], queryFn: () => api.settings() });
   // Lookup is offered only once the settings say it is on, so no name can be sent on a guess.
   const lookupOn = settings.data?.name_lookup === true;
+  const [pdbId, setPdbId] = useState("");
+  const [pdbProblem, setPdbProblem] = useState<string | null>(null);
+  const [fetching, setFetching] = useState(false);
+  // A PDB entry opens in the 3D editor, as a protein file does; nothing is sent for an ID of the wrong form.
+  const fetchEntry = async () => {
+    const id = pdbId.trim();
+    setPdbProblem(null);
+    if (!PDB_ID.test(id)) {
+      setPdbProblem(`"${id}" is not a PDB ID. A PDB ID has four characters and starts with a digit, such as 1L2Y.`);
+      return;
+    }
+    setFetching(true);
+    try {
+      const entry = await api.fetchPdbEntry(id);
+      clearFile();
+      setEditing({ file: { name: entry.file_name, text: entry.text } });
+    } catch (error) {
+      setPdbProblem(fetchProblem(error));
+    } finally {
+      setFetching(false);
+    }
+  };
   // `name` is the structure's own name (a file's name without its extension), or null for a
   // drawing, which is named by its formula; `from` says where the name came from (draft.ts,
   // withArrivingName, has the rule).
@@ -131,7 +183,7 @@ export function MoleculeSources({ m, position = 1, onChange, onReplace, lookupRe
       keepTogether(p, name, from, where, fromFile, credit);
     } });
   // A structure that does not come from the chosen file replaces it, so the file input no longer names a file.
-  const clearFile = () => { if (fileInput.current) fileInput.current.value = ""; };
+  const clearFile = () => { if (fileInput.current) fileInput.current.value = ""; setFileName(null); };
   const keepTogether = (p: PreparedOut, name: string | null, from: string, where: string, fromFile: boolean,
     credit?: DraftMolecule["credit"]) => {
     if (p.xyz === null || p.molecule === null) return; // no shared 3D frame: the choice never offers this
@@ -170,9 +222,18 @@ export function MoleculeSources({ m, position = 1, onChange, onReplace, lookupRe
   const readFile = async (file: File) => {
     setFileProblem(null);
     prepare.reset();
+    if (file.size <= MAX_EDITOR_FILE_BYTES) {
+      const text = await file.text();
+      if (opensInEditor(file.name, text)) {
+        // Proteins and crystals keep their residues or lattice in the 3D editor, which writes
+        // the structure back to the form.
+        setEditing({ file: { name: file.name, text } });
+        return;
+      }
+    }
     const format = formatOf(file.name);
     if (format === null) {
-      setFileProblem(`${file.name}: the workbench reads XYZ, MOL, SDF and PDB files.`);
+      setFileProblem(`${file.name}: the workbench reads XYZ, MOL, SDF, PDB, mmCIF, CIF, POSCAR and extended XYZ files.`);
       return;
     }
     if (file.size > MAX_FILE_BYTES) {
@@ -251,13 +312,23 @@ export function MoleculeSources({ m, position = 1, onChange, onReplace, lookupRe
           <Hint>The dot in this SMILES string separates molecules. The workbench finds them and asks what to do with each.</Hint>
         </div>
       )}
-      <div className="my-2 flex flex-wrap items-center gap-2">
-        <label htmlFor={ids.file} className="font-medium">Read a structure file (XYZ, MOL, SDF or PDB)</label>
-        <input id={ids.file} ref={fileInput} type="file" accept=".xyz,.mol,.sdf,.sd,.pdb,.ent" className="max-w-full text-[13px] text-text2 file:mr-3 file:h-8 file:cursor-pointer file:rounded-md file:border file:border-input file:bg-surface file:px-3 file:font-medium file:text-foreground hover:file:bg-head"
-          onChange={(e) => { const f = e.target.files?.[0]; if (f) void readFile(f); }} />
-        <Button type="button" variant="outline" disabled={opening} onClick={() => void openSketcher()}>Draw it</Button>
-        <Button type="button" variant="outline" disabled={opening} onClick={() => void openEditor()}>Open in the 3D editor</Button>
+      <div className="mt-3 mb-1.5">
+        <p className="mb-1.5 text-[13px] font-medium text-foreground">Or start from</p>
+        {/* The native file input is hidden; the Upload a file button opens its dialog. */}
+        <input id={ids.file} ref={fileInput} type="file" accept=".xyz,.mol,.sdf,.sd,.pdb,.ent,.cif,.mmcif,.vasp,.poscar,.extxyz,POSCAR,CONTCAR" className="hidden" tabIndex={-1}
+          aria-label="Read a structure file (XYZ, MOL, SDF, PDB, mmCIF, CIF, POSCAR or extended XYZ)"
+          onChange={(e) => { const f = e.target.files?.[0]; setFileName(f?.name ?? null); if (f) void readFile(f); }} />
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(10.5rem,1fr))] gap-2">
+          <Button type="button" variant="source" aria-describedby={`${ids.file}-formats`} onClick={() => fileInput.current?.click()}>
+            <Upload aria-hidden="true" /> Upload a file</Button>
+          <Button type="button" variant="source" disabled={opening} onClick={() => void openSketcher()}>
+            <PenLine aria-hidden="true" /> Draw it</Button>
+          <Button type="button" variant="source" disabled={opening} onClick={() => void openEditor()}>
+            <Box aria-hidden="true" /> Open in the 3D editor</Button>
+        </div>
       </div>
+      {fileName && <Hint>Chosen file: <span className="font-mono">{fileName}</span></Hint>}
+      <Hint id={`${ids.file}-formats`}>Files: XYZ, MOL, SDF or PDB; proteins (PDB, mmCIF) and crystals (CIF, POSCAR, extended XYZ) open in the 3D editor.</Hint>
       <Hint>Structure files and sketches are read on this computer with RDKit; nothing is sent elsewhere.</Hint>
       <div className="my-2 flex flex-wrap items-center gap-2">
         <label htmlFor={ids.name} className="font-medium">Look up a name</label>
@@ -268,6 +339,17 @@ export function MoleculeSources({ m, position = 1, onChange, onReplace, lookupRe
           aria-busy={lookup.isPending}>{lookup.isPending ? "Looking up..." : "Look up in PubChem"}</Button>
       </div>
       {noticeId === undefined && <LookupNotice id={`${ids.name}-notice`} />}
+      <div className="my-2 flex flex-wrap items-center gap-2">
+        <label htmlFor={ids.pdb} className="font-medium">Fetch a PDB entry</label>
+        <Input id={ids.pdb} value={pdbId} onChange={(e) => setPdbId(e.target.value)} maxLength={12} placeholder="1L2Y" className="w-28"
+          disabled={!lookupOn} aria-describedby={`${ids.pdb}-notice`}
+          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (lookupOn && !fetching) void fetchEntry(); } }} />
+        <Button type="button" variant="outline" disabled={!lookupOn || pdbId.trim() === "" || fetching} onClick={() => void fetchEntry()}
+          aria-busy={fetching}>{fetching ? "Fetching..." : "Fetch from the RCSB"}</Button>
+      </div>
+      <Hint id={`${ids.pdb}-notice`}>
+        {lookupOn ? PDB_FETCH_NOTICE : <>{PDB_FETCH_OFF_NOTICE} <a href="#/settings">Turn lookups on in Settings</a>.</>}</Hint>
+      {pdbProblem && <Marking as="p" tone="error" role="alert">{pdbProblem}</Marking>}
       {m.origin && <Hint>{m.origin}</Hint>}
       {m.credit && <OriginCredit credit={m.credit} />}
       {fileProblem && <Marking as="p" tone="error" role="alert">{fileProblem}</Marking>}
@@ -295,7 +377,8 @@ export function MoleculeSources({ m, position = 1, onChange, onReplace, lookupRe
       )}
       {editing && (
         <EditorDialog open={editing} onClose={() => setEditing(null)}
-          onUse={(edited) => { setEditing(null); clearFile(); onChange(withEditedStructure(m, edited, editedOrigin(edited.log))); }} />
+          onUse={(edited) => { setEditing(null); clearFile(); onChange(withEditedStructure(m, edited, editedOrigin(edited.log))); }}
+          onUseAll={(structures) => { setEditing(null); clearFile(); onReplace(sceneMolecules(structures)); }} />
       )}
       {sketching && (
         <SketchDialog initial={sketchStart} onClose={() => setSketching(false)}

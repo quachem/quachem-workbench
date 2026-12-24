@@ -7,6 +7,7 @@ from pathlib import Path
 from ..core.methods import UV_VIS_METHODS
 from .fetch import ChecksumMismatch, Fetcher, FetchError
 from .jobs import JobRunError, QcwRunner
+from .nmr import load_nmr_a0, run_nmr_a0
 from .parallel import run_in_waves
 from .profiles import Profile
 from .shimanouchi import FUNDAMENTALS_FILE, load_fundamentals
@@ -44,7 +45,7 @@ from .uvvis import (
 )
 from .uvvis import TOLERANCE_SOURCE as UV_VIS_SOURCE
 
-TIERS = ("a0", "gmtkn", "c", "uv-vis")
+TIERS = ("a0", "gmtkn", "c", "uv-vis", "nmr")
 RESULTS_SCHEMA = "qcw.validation.v1"
 
 
@@ -290,6 +291,17 @@ def _run_uvvis(profile, fetcher, runner, sources, a0_entries, a1_entries, b_entr
     return section
 
 
+def _run_nmr(profile, runner, molecules) -> dict:
+    section = {"a0": run_nmr_a0(runner.run, molecules, profile.nmr_a0_methods)}
+    if profile.nmr_c_compounds != ():
+        from .delta50 import NmrCLevel, load_delta50, run_nmr_c
+
+        compounds = _select(load_delta50(), profile.nmr_c_compounds, "DELTA50 compounds")
+        levels = tuple(NmrCLevel(m, b) for m, b in profile.nmr_c_levels)
+        section["c"] = _guarded(lambda: run_nmr_c(runner.run, compounds, levels), _failed)
+    return section
+
+
 def _compute(job_times: dict, job_names: dict | None = None) -> dict | None:
     """The window and total time of the jobs this run used, from the jobs' own provenance, so a
     run that reuses finished jobs reports when they computed and not when it was resumed.
@@ -333,6 +345,8 @@ def run_profile(profile: Profile, fetcher: Fetcher, runner: QcwRunner,
         uv_b = _uvvis_b_entries(profile)
         _uvvis_b_plan(profile)
         uv_c = _uvvis_c_entries(profile)
+    nmr_molecules = (_select(load_nmr_a0(), profile.nmr_a0_molecules, "NMR A0 molecules")
+                     if "nmr" in tiers else None)
     started = datetime.now(UTC)
     results: dict = {"schema": RESULTS_SCHEMA, "profile": profile.name,
                      "image_digest": runner.image_digest, "started_at": started.isoformat(),
@@ -357,6 +371,9 @@ def run_profile(profile: Profile, fetcher: Fetcher, runner: QcwRunner,
             sections["uv-vis"] = _guarded(
                 lambda: _run_uvvis(profile, fetcher, runner, sources, uv_a0, uv_a1, uv_b,
                                    uv_c, uv_vis_device), _failed)
+        if "nmr" in tiers:
+            sections["nmr"] = _guarded(
+                lambda: _run_nmr(profile, runner, nmr_molecules), _failed)
         return sections
 
     results["tiers"] = run_in_waves(compute, runner, parallel, log=log)

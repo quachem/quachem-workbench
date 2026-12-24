@@ -3,7 +3,8 @@
 For one job the ZIP holds the structure (XYZ), the summary as text, the full result (JSON), the
 frequencies scaled by the factor the IR tab starts with (CSV, when the result has frequencies;
 core/scale_factors.py, starting_factor), the measured peaks saved with the job (JSON, when there
-are any), the UV-Vis spectrum broadened with the width and shift saved with the job and the
+are any), the plain PySCF script that runs the same calculation (when the workbench can
+write one), the UV-Vis spectrum broadened with the width and shift saved with the job and the
 table of excited states (CSV, when the UV-Vis step finished with states), the measured UV-Vis
 bands saved with the job (JSON, when there are any), METHODS.md with the methods paragraph and
 its numbered references, and README.txt, which says what each file holds. For a job set it
@@ -16,29 +17,41 @@ to SPOOL_BYTES and written to the system's temporary folder beyond that; the ope
 deletes it when it is closed. Each file's text is made only when it is written. Writing stops
 with PaperTooLarge as soon as the ZIP passes MAX_PAPER_BYTES (200 MB, a workbench bound;
 docs/decisions.md, "The download for a paper (provisional)").
+
+A script job's ZIP (script_paper_zip) holds one folder with the script, its input files, the
+structure it read, the output files its result lists, its log, its result (JSON) and README.txt
+with the trust label, the job's notes, the methods sentence and a docker run line that runs the
+script again in the same engine image. Each output file is read without following a link and
+only while its size and SHA-256 match the result's record (storage/output_files.py).
 """
 
 import json
+import os
 import re
 import tempfile
 import zipfile
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 from typing import IO
 
+from ..core.bundle import SCRIPT_LOG
 from ..core.isomers import IsomerGroup, compare, result_isomer_input
 from ..core.methods import method_display
 from ..core.methods_text import (
     citations_for,
     finished_excited_states,
     methods_paragraph,
+    script_citations,
+    script_methods_paragraph,
     set_citations,
     set_methods_paragraph,
 )
 from ..core.minimum import not_minimum_cause, not_minimum_label
 from ..core.molecule import Molecule
-from ..core.result import UV_VIS_FAILED_LINE, Result, is_stub
+from ..core.result import Result, is_stub, step_failed_line
 from ..core.scale_factors import JobScaleFactors, StartingFactor, common_factor, starting_factor
+from ..core.script_result import TRUST_LABEL, ScriptResult
 from ..core.setting_names import setting_label
 from ..core.spectrum import UvVisDisplay
 from ..core.spectrum_files import (
@@ -49,6 +62,8 @@ from ..core.spectrum_files import (
 from ..core.spectrum_match import GRID_FROM_CM1, GRID_STEP_CM1, GRID_TO_CM1, predicted_curve
 from ..core.units import HARTREE_TO_EV
 from .annotations import IrAnnotations, UvVisAnnotations
+from .docker_run import docker_run_line
+from .output_files import OutputFileRefused, open_inside, read_listed
 
 MAX_PAPER_BYTES = 200 * 1024 * 1024
 SPOOL_BYTES = 4 * 1024 * 1024  # a ZIP larger than this is written to a temporary file on disk
@@ -108,6 +123,15 @@ class PaperEntry:
     annotations: IrAnnotations | None = None
     offers: JobScaleFactors | None = None
     uv_vis: UvVisAnnotations | None = None
+    # The notes of the job's unvalidated capabilities (core/validation_status.py).
+    unvalidated: tuple[str, ...] = ()
+    # The NMR files of a job with shifts, as (name suffix, text): the shifts of each nucleus
+    # with the conversion the NMR view uses, and the measured shifts saved with the job.
+    nmr_files: tuple[tuple[str, str], ...] = ()
+    # The PySCF script that runs the same calculation (saved_script/), or None when the
+    # workbench cannot write one.
+    # Its file name and text.
+    script: tuple[str, str] | None = None
 
     @property
     def uv_vis_display(self) -> UvVisDisplay:
@@ -121,8 +145,13 @@ class PaperEntry:
 
     @property
     def step_failed(self) -> bool:
-        """The ground-state task finished and the UV-Vis step failed."""
+        """The ground-state task finished and a property step failed."""
         return self.result is not None and self.result.keeps_ground_state
+
+    @property
+    def failed_step_text(self) -> str:
+        """"the UV-Vis step of <name>" or "the NMR step of <name>"."""
+        return f"the {self.result.failed_step_name} step of {self.name}"
 
 
 def _file_name(name: str) -> str:
@@ -189,7 +218,7 @@ def summary_text(entry: PaperEntry) -> str:
                   f"  Gibbs energy G (absolute, includes E): {_hartree(t.gibbs_hartree)}"]
     warnings = [w for w in (vib.residual_gradient.warning if vib else None,
                             r.thermochemistry_warning) if w]
-    lines += [f"Warning: {w}" for w in warnings]
+    lines += [f"Warning: {w}" for w in [*warnings, *entry.unvalidated]]
     if entry.provisional_defaults:
         names = ", ".join(setting_label(k) for k in entry.provisional_defaults)
         lines.append(f"Provisional defaults, pending a chemist's review: {names}.")
@@ -245,7 +274,8 @@ def _bands_json(entry: PaperEntry) -> str:
     return json.dumps(body, indent=1, ensure_ascii=False) + "\n"
 
 
-Files = dict[str, Callable[[], str]]  # each file's name and what writes its text
+# Each file's name and what writes it: its text, its bytes, or its bytes in chunks.
+Files = dict[str, Callable[[], str | bytes | Iterable[bytes]]]
 
 
 def _job_files(entry: PaperEntry, stem: str) -> Files:
@@ -267,6 +297,32 @@ def _job_files(entry: PaperEntry, stem: str) -> Files:
         files[f"{stem}-uv-vis-states.csv"] = lambda: uv_vis_states_csv(entry.name, r)
     if entry.uv_vis is not None and entry.uv_vis.bands:
         files[f"{stem}-measured-bands.json"] = lambda: _bands_json(entry)
+    for suffix, text in entry.nmr_files:
+        files[f"{stem}{suffix}"] = lambda text=text: text
+    if entry.script is not None:
+        folder, slash, _ = stem.rpartition("/")
+        name, script = entry.script
+        files[f"{folder}{slash}{name}"] = lambda: script
+    files.update(_ts_files(stem, r))
+    return files
+
+
+def _ts_files(stem: str, r) -> dict:
+    """The transition-state and scan files: the IRC path as CSV and XYZ, the imaginary mode as
+    an XYZ animation, and the scan as CSV (core/ts_exports.py)."""
+    from ..core.ts_exports import irc_csv, irc_xyz, mode_frames, scan_csv
+
+    files = {}
+    if r.irc is not None and r.irc.points:
+        files[f"{stem}-irc.csv"] = lambda: irc_csv(r)
+        files[f"{stem}-irc.xyz"] = lambda: irc_xyz(r)
+    vib = r.vibrations
+    if (vib is not None and vib.normal_modes and r.final_molecule is not None
+            and vib.stationary_point == "first-order saddle"):
+        files[f"{stem}-imaginary-mode.xyz"] = lambda: mode_frames(r.final_molecule,
+                                                                   vib.normal_modes[0])
+    if r.scan is not None:
+        files[f"{stem}-scan.csv"] = lambda: scan_csv(r)
     return files
 
 
@@ -283,11 +339,11 @@ def _methods_document(done: Sequence[PaperEntry], set_name: str | None) -> str:
         pairs = [(e.name, e.result, e.uv_vis_display) for e in done]
         paragraph, citations = set_methods_paragraph(pairs), set_citations(pairs)
     refs = _references(citations)
-    stepped = [e.name for e in done if e.step_failed]
+    stepped = [e for e in done if e.step_failed]
     step = ""
     if stepped:
-        step = ((f"The UV-Vis step of {', '.join(stepped)} failed; the ground-state results are "
-                 "complete and are included.") if set_name else UV_VIS_FAILED_LINE) + "\n\n"
+        step = ((_failed_steps(stepped) + " failed; the ground-state results are complete and "
+                 "are included.") if set_name else step_failed_line(stepped[0].result)) + "\n\n"
     return (f"{title}\n\n{GAS_PHASE}\n\n{step}{paragraph}\n"
             + (f"\n## References\n\n{refs}\n" if refs else ""))
 
@@ -420,13 +476,13 @@ def _readme(entries: Sequence[PaperEntry], done: Sequence[PaperEntry],
         lines += ["", "The results of " + ", ".join(stub) + " are stand-in values from the "
                   "workbench's stub engine: no calculation was run, so they must not be "
                   "reported as results."]
-    stepped = [e.name for e in done if e.step_failed]
+    stepped = [e for e in done if e.step_failed]
     if stepped:
-        lines += ["", "The UV-Vis step of " + ", ".join(stepped) + " failed. The ground-state "
+        lines += ["", _failed_steps(stepped) + " failed. The ground-state "
                   "results are complete and are in this archive, and the energy comparison "
                   "leaves its energy out." if set_name else
-                  "The UV-Vis step of this job failed. The ground-state results are complete "
-                  "and are in this archive."]
+                  f"The {stepped[0].result.failed_step_name} step of this job failed. The "
+                  "ground-state results are complete and are in this archive."]
     missing = [e.name for e in entries if not e.completed]
     if missing:
         lines += ["", "These jobs have no completed result, so the archive holds no files for "
@@ -460,6 +516,21 @@ def _readme(entries: Sequence[PaperEntry], done: Sequence[PaperEntry],
                                        "convergence and orbital pairs"),
                 ("-measured-bands.json", "the measured UV-Vis bands saved with the job, with the "
                                          "broadening width and shift"),
+                ("-nmr-1H.csv", "the computed 1H shifts per group of equivalent atoms, with the "
+                                "conversion the NMR view uses; the file's header states it"),
+                ("-nmr-13C.csv", "the computed 13C shifts per group of equivalent atoms, with "
+                                 "the conversion the NMR view uses; the file's header states it"),
+                ("-nmr-measured.json", "the measured NMR shifts saved with the job"),
+                ("-irc.csv", "the reaction path (IRC) from the backward end through the saddle "
+                             "point to the forward end, with energies relative to the saddle "
+                             "point in kJ/mol"),
+                ("-irc.xyz", "the structures along the reaction path, in the order of the CSV"),
+                ("-imaginary-mode.xyz", "the imaginary mode of the transition state as an "
+                                        "animation for any XYZ viewer"),
+                ("-scan.csv", "the relaxed scan's points with their energies relative to the "
+                              "lowest converged point"),
+                (".py", "the plain PySCF script that runs the same calculation; its header "
+                              "names the packages it needs"),
                 (".xyz", "the final structure in ångström"))
     for name in sorted(files):
         text = described.get(name)
@@ -490,6 +561,14 @@ def folder_names(done: Sequence[PaperEntry]) -> list[str]:
     return folders
 
 
+def _chunks(content: str | bytes | Iterable[bytes]) -> Iterable[bytes]:
+    if isinstance(content, str):
+        content = content.encode("utf-8")
+    if isinstance(content, bytes):
+        return (content[start:start + _CHUNK] for start in range(0, len(content), _CHUNK))
+    return content
+
+
 def _write(files: Files) -> PaperArchive:
     """Write the files into a ZIP in a spooled temporary file, a megabyte at a time, and stop
     with PaperTooLarge as soon as the ZIP passes MAX_PAPER_BYTES."""
@@ -497,10 +576,9 @@ def _write(files: Files) -> PaperArchive:
     try:
         with zipfile.ZipFile(spool, "w", compression=zipfile.ZIP_DEFLATED) as archive:
             for name in sorted(files):
-                data = files[name]().encode("utf-8")
                 with archive.open(name, "w") as dest:
-                    for start in range(0, len(data), _CHUNK):
-                        dest.write(data[start:start + _CHUNK])
+                    for chunk in _chunks(files[name]()):
+                        dest.write(chunk)
                         if spool.tell() > MAX_PAPER_BYTES:
                             raise PaperTooLarge(TOO_LARGE)
                 if spool.tell() > MAX_PAPER_BYTES:
@@ -542,3 +620,158 @@ def paper_zip(entries: Sequence[PaperEntry], *, set_name: str | None,
     names = [*files, "README.txt"]
     files["README.txt"] = lambda: _readme(entries, done, set_name, names)
     return _write(files)
+
+
+# A script job's download for a paper --------------------------------------------------------
+
+@dataclass(frozen=True)
+class ScriptPaperEntry:
+    """A finished script job for the download for a paper: its name, its result, the script and
+    input files as the job record holds them, the structure file the script read (None for a
+    job without a molecule), the job's output folder and the notes of its unvalidated
+    capabilities (core/validation_status.py)."""
+
+    job_id: str
+    name: str
+    result: ScriptResult
+    script_name: str
+    script_text: str
+    inputs: tuple[tuple[str, bytes], ...]
+    structure_xyz: bytes | None
+    output: Path
+    unvalidated: tuple[str, ...] = ()
+
+
+def docker_line(entry: ScriptPaperEntry, script_file: str) -> str:
+    """The command that runs the script again in the engine image that ran the job, from the
+    folder of the download."""
+    p = entry.result.provenance
+    env = {"QCW_SCRIPT_INPUTS": "/work/inputs"} if entry.inputs else {}
+    if p.gpu_mode == "synchronous":  # the launch mode the runner set for this GPU
+        env["CUDA_LAUNCH_BLOCKING"] = "1"
+    return docker_run_line(p.image.digest, f"script/{script_file}", gpu=p.device == "gpu",
+                           workbench_version=p.workbench_version, env=env)
+
+
+def environment_lines(entry: ScriptPaperEntry, script_file: str) -> list[str]:
+    """The commands that run the script again in the cluster environment that ran the job,
+    from the folder of the download on the cluster."""
+    env = entry.result.provenance.environment
+    lines = [f"module load {' '.join(env.modules)}"] if env.modules else []
+    lines.append(f"source {env.path}/bin/activate" if env.kind == "venv"
+                 else f"conda activate {env.path}")
+    inputs = "QCW_SCRIPT_INPUTS=inputs " if entry.inputs else ""
+    lines.append(f"{inputs}python script/{script_file}")
+    return lines
+
+
+def _script_readme(entry: ScriptPaperEntry, described: dict[str, str], log_note: str | None,
+                   script_file: str) -> str:
+    r = entry.result
+    image = r.provenance.image
+    lines = [f"This archive holds the script job {entry.name} for a paper.", "",
+             f"{TRUST_LABEL}. The workbench checks no method, basis set or number in a script, "
+             "so these are your script's results."]
+    lines += [f"Warning: {note}" for note in entry.unvalidated]
+    if is_stub(r):
+        lines += ["", STAND_IN_LINE]
+    if log_note:
+        lines += ["", log_note]
+    lines += ["", "Methods", "", script_methods_paragraph(r)]
+    citations = script_citations(r)
+    if citations:
+        lines += ["", "References", "", _references(citations)]
+    reads = ("reads structure.xyz and the files in inputs/ from this folder"
+             if entry.structure_xyz is not None and entry.inputs else
+             "reads structure.xyz from this folder" if entry.structure_xyz is not None else
+             "reads the files in inputs/" if entry.inputs else "runs in this folder")
+    if image is not None:
+        lines += ["", "To run the script again in the same engine image, run this line in this "
+                  "folder:", "", docker_line(entry, script_file), "",
+                  f"{image.digest} is the ID of the engine image that ran the job "
+                  f"({image.reference}); docker run finds the image by that ID when it is on this "
+                  f"computer. The script {reads}, prints the values it reports and writes its "
+                  "files into this folder.", "", "Files:", ""]
+    else:
+        lines += ["", "To run the script again in the same environment on the cluster, run these "
+                  "lines in this folder there:", "", *environment_lines(entry, script_file), "",
+                  f"The job ran in {r.provenance.environment.describe()}. The script {reads}, "
+                  "prints the values it reports and writes its files into this folder.", "",
+                  "Files:", ""]
+    lines += [f"{name}: {text}" for name, text in sorted(described.items())]
+    return "\n".join(lines) + "\n"
+
+
+def _unique(name: str, used: set[str]) -> str:
+    stored, number = name, 2
+    while stored.lower() in used:
+        head, dot, tail = name.rpartition(".")
+        stored = f"{head}-{number}.{tail}" if dot and "/" not in tail else f"{name}-{number}"
+        number += 1
+    used.add(stored.lower())
+    return stored
+
+
+def script_paper_zip(entry: ScriptPaperEntry) -> PaperArchive:
+    """The ZIP for a paper of one finished script job, in one folder named after the job.
+    NothingToDownload when the script failed; OutputFileRefused (storage/output_files.py) when
+    an output file the result lists is missing, is reached through a link or no longer matches
+    the result's record."""
+    r = entry.result
+    if r.status != "completed":
+        raise NothingToDownload(f"the script of job {entry.job_id} failed, so there is nothing "
+                                "to download for a paper")
+    stem = _file_name(entry.name)
+    files: Files = {}
+    described: dict[str, str] = {}
+    used: set[str] = {"readme.txt", "result.json", "script.log", "structure.xyz"}
+
+    def add(path: str, text: str, write: Callable[[], str | bytes | Iterable[bytes]]) -> str:
+        stored = _unique(path, used)
+        files[f"{stem}/{stored}"] = write
+        described[stored] = text
+        return stored
+
+    script_path = add(f"script/{_file_name(entry.script_name)}", "the script as the job ran it",
+                      lambda: entry.script_text)
+    for name, data in entry.inputs:
+        add(f"inputs/{_file_name(name)}", "an input file of the job, as it was submitted",
+            lambda data=data: data)
+    if entry.structure_xyz is not None:
+        files[f"{stem}/structure.xyz"] = lambda: entry.structure_xyz
+        described["structure.xyz"] = "the job's structure in ångström, which the script read"
+    for record in r.files:
+        path = "/".join(_file_name(part) for part in record.path.split("/"))
+        add(f"files/{path}", f"a file the script wrote ({record.path}), {record.bytes} bytes, "
+            f"SHA-256 {record.sha256}", lambda record=record: read_listed(entry.output, record))
+    log_note = None
+    try:
+        fd, _ = open_inside(entry.output, [SCRIPT_LOG])
+    except OutputFileRefused as exc:  # the log is left out, and README.txt says why
+        log_note = f"The script's log, {SCRIPT_LOG}, is not in this archive: it {exc}."
+    else:
+        os.close(fd)
+        files[f"{stem}/{SCRIPT_LOG}"] = lambda: _log_chunks(entry.output)
+        described[SCRIPT_LOG] = "everything the script printed"
+    files[f"{stem}/result.json"] = lambda: r.model_dump_json(indent=1) + "\n"
+    described["result.json"] = ("the script result with its provenance: the script's and inputs' "
+                                "SHA-256, the engine image and every installed Python package")
+    described["README.txt"] = "this description"
+    script_file = script_path.removeprefix("script/")
+    files[f"{stem}/README.txt"] = lambda: _script_readme(entry, described, log_note, script_file)
+    return _write(files)
+
+
+def _log_chunks(output: Path) -> Iterable[bytes]:
+    fd, _ = open_inside(output, [SCRIPT_LOG])
+    try:
+        while chunk := os.read(fd, _CHUNK):
+            yield chunk
+    finally:
+        os.close(fd)
+
+
+def _failed_steps(entries) -> str:
+    """"The UV-Vis step of a, the NMR step of b": each job whose property step failed."""
+    text = ", ".join(e.failed_step_text for e in entries)
+    return text[0].upper() + text[1:]

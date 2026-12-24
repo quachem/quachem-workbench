@@ -737,7 +737,7 @@ class ConnectionHub:
         self.record_guard_allowed(name)  # the copy installed is this workbench's version
         return guard_path(remote.remote_root)
 
-    def stream(self, name: str, command: Sequence[str], sink: BinaryIO, *, agent: bool,
+    def stream(self, name: str, command: Sequence[str] | str, sink: BinaryIO, *, agent: bool,
                idle_seconds: float, max_bytes: int) -> CommandResult:
         """Run command and write its output to sink as it arrives (SshSession.stream), routed
         as run() routes it. There is no limit on the total time; the copy fails only when no
@@ -746,7 +746,8 @@ class ConnectionHub:
         config = self.config(name)
         session = self._route(name, config, command, agent=agent, interactive_only=False)
         try:
-            return self.loop.run(session.stream(to_command(command), sink,
+            text = command if isinstance(command, str) else to_command(command)
+            return self.loop.run(session.stream(text, sink,
                                                 idle_seconds=idle_seconds, max_bytes=max_bytes))
         except SessionClosed as exc:
             self._announce(name)
@@ -870,6 +871,11 @@ class ConnectionHub:
             login_pod=(None if pod is None or interactive == "open"
                        else "waiting" if summary == "waiting_for_capacity"
                        else pod.state if interactive == "closed" else None))
+
+    def announce(self, name: str) -> None:
+        """Tell the listeners that something about the target changed (for example its
+        environment, remote/environment.py)."""
+        self._announce(name)
 
     def _announce(self, name: str) -> None:
         for listener in list(self.listeners):

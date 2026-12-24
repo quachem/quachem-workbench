@@ -132,3 +132,34 @@ def test_a_rejected_job_no_longer_appears_in_the_approvals_list(api_env):
     api_env.browser().post(f"/api/v1/approvals/{ids[0]}/reject")
     listed = api_env.client.get("/api/v1/approvals", headers=api_env.auth()).json()
     assert [j["job_id"] for j in listed] == [ids[1]]
+
+
+def test_a_request_with_an_actor_label_cannot_get_a_browser_sign_in_code(api_env):
+    r = api_env.client.post("/api/v1/auth/browser-code", headers=api_env.auth("agent"))
+    assert r.status_code == 403 and "actor label" in r.json()["detail"]
+    assert api_env.ctx.credentials.outstanding_codes() == 0
+
+
+def test_a_browser_session_from_a_labelled_requests_code_cannot_turn_off_agent_script_approval(
+        api_env):
+    from conftest import script_request
+
+    [view] = api_env.ctx.manager.submit(script_request(
+        api_env.project_id, "run.py", "print(1)\n", actor="agent"))
+    browser = api_env.browser(issued_by_actor="agent")
+    stop = {"stop_asking_for_agent_scripts": True}
+    assert browser.put("/api/v1/settings/agent-script-approval",
+                       json={"enabled": False}).status_code == 403
+    assert browser.post(f"/api/v1/approvals/{view.spec.job_id}/approve",
+                        json=stop).status_code == 403
+    assert api_env.ctx.settings.load().agent_script_approval is True
+    assert api_env.ctx.manager.view(view.spec.job_id).status.approval == "pending"
+
+
+def test_a_session_signed_in_from_a_tainted_session_inherits_its_actor_label(api_env):
+    tainted = api_env.browser(issued_by_actor="agent")
+    path = tainted.post("/api/v1/auth/browser-code").json()["path"]
+    code = open(path, encoding="utf-8").read().split("code=")[1].split("&")[0]
+    session = api_env.ctx.credentials.redeem_code(code)
+    grant = api_env.ctx.credentials.check_session_grant(session.session, session.key)
+    assert grant is not None and grant.issued_by_actor == "agent"

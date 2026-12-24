@@ -19,7 +19,7 @@ import type { EditorSessionIn } from "@qcw/editor";
 import { Hint } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
 import { useApi } from "../app/api-context";
-import { isEditorMessage, type EditorExportMessage, type EditorOpenMessage, type StructureRecord } from "../editorPage/protocol";
+import { isEditorMessage, type EditorExportMessage, type EditorOpenMessage, type SceneStructure, type StructureRecord } from "../editorPage/protocol";
 import { Marking } from "../ui/Badges";
 import { Dialog } from "../ui/Dialog";
 
@@ -32,6 +32,8 @@ export interface EditedStructure {
   name: string | null;
   charge: number;
   start: { record: StructureRecord; charge: number };
+  /** True when the structure holds a metal, so the form shows "Metals are unvalidated. Please check your work." */
+  hasMetal?: boolean;
 }
 
 const LOAD_TIMEOUT_MS = 15_000;
@@ -44,7 +46,9 @@ const EXPORT_TIMEOUT_MESSAGE = "The 3D editor did not hand the structure over wi
 
 export { editedOrigin, logCommands } from "./editLog";
 
-export function EditorDialog({ open, onUse, onClose }: { open: EditorSessionIn; onUse: (m: EditedStructure) => void; onClose: () => void }) {
+export function EditorDialog({ open, onUse, onUseAll, onClose }: { open: EditorSessionIn; onUse: (m: EditedStructure) => void;
+  /** When given, the dialog offers Use all structures for a scene of several, which hands every structure over. */
+  onUseAll?: (structures: SceneStructure[]) => void; onClose: () => void }) {
   const api = useApi();
   const frame = useRef<HTMLIFrameElement>(null);
   // What the dialog opens, as it was when the dialog opened; a host that renders a new object
@@ -58,6 +62,7 @@ export function EditorDialog({ open, onUse, onClose }: { open: EditorSessionIn; 
   // Use this structure waits until the editor shows a session, and while an export is under way.
   const [showing, setShowing] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [sceneCount, setSceneCount] = useState(1);
   const exportTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // True from Use this structure until the answer or the timeout, so the dialog ignores an
   // answer that arrives after the timeout message (the researcher may have kept editing).
@@ -67,7 +72,7 @@ export function EditorDialog({ open, onUse, onClose }: { open: EditorSessionIn; 
     exportTimer.current = null;
   };
   useEffect(() => stopExportTimer, []);
-  const exportStructure = () => {
+  const exportStructure = (all = false) => {
     const own = frame.current?.contentWindow;
     if (!own) return;
     setProblem(null);
@@ -80,7 +85,7 @@ export function EditorDialog({ open, onUse, onClose }: { open: EditorSessionIn; 
       setExporting(false);
       setProblem(EXPORT_TIMEOUT_MESSAGE);
     }, EXPORT_TIMEOUT_MS);
-    const message: EditorExportMessage = { type: "qcw:editor-export" };
+    const message: EditorExportMessage = all ? { type: "qcw:editor-export", all: true } : { type: "qcw:editor-export" };
     own.postMessage(message, location.origin);
   };
   useEffect(() => {
@@ -142,6 +147,15 @@ export function EditorDialog({ open, onUse, onClose }: { open: EditorSessionIn; 
       } else if (data.type === "qcw:editor-session") {
         sessions.current.add(data.session_id);
         setShowing(true);
+      } else if (data.type === "qcw:editor-scene") {
+        setSceneCount(data.count);
+      } else if (data.type === "qcw:editor-use-all") {
+        if (!exportPending.current) return;
+        exportPending.current = false;
+        stopExportTimer();
+        setExporting(false);
+        setProblem(null);
+        onUseAll?.(data.structures);
       } else if (data.type === "qcw:editor-error") {
         exportPending.current = false;
         stopExportTimer();
@@ -154,12 +168,12 @@ export function EditorDialog({ open, onUse, onClose }: { open: EditorSessionIn; 
         setExporting(false);
         setProblem(null);
         onUse({ xyz: data.xyz, log: data.log, name: data.name, charge: data.molecule.charge ?? 0,
-          start: { record: data.start, charge: data.start_charge } });
+          start: { record: data.start, charge: data.start_charge }, ...(data.has_metal ? { hasMetal: true } : {}) });
       }
     };
     window.addEventListener("message", listen);
     return () => window.removeEventListener("message", listen);
-  }, [onUse]);
+  }, [onUse, onUseAll]);
   useEffect(() => {
     loadTimer.current = setTimeout(() => {
       loadTimer.current = null;
@@ -171,7 +185,10 @@ export function EditorDialog({ open, onUse, onClose }: { open: EditorSessionIn; 
     <Dialog title="Edit in 3D" size="lg" maximisable resizable className="group/editor" initialFocus={frame}
       onClose={() => { stopLoadTimer(); onClose(); }}
       actions={(close) => <>
-        <Button type="button" disabled={!showing || exporting} onClick={exportStructure}>Use this structure</Button>
+        <Button type="button" disabled={!showing || exporting} onClick={() => exportStructure()}>Use this structure</Button>
+        {onUseAll && sceneCount > 1 && (
+          <Button type="button" variant="outline" disabled={!showing || exporting} onClick={() => exportStructure(true)}>Use all {sceneCount} structures</Button>
+        )}
         <Button type="button" variant="outline" onClick={() => close()}>Cancel</Button>
       </>}>
       <div className="flex h-full flex-col">

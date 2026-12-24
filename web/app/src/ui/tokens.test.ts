@@ -1,13 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { COLOURS, labelClass, OTHER_ELEMENT } from "../structure/StructureSlot";
-import { ACCENT_NAMES, ACCENTS, contrast, CVD, DARK, LIGHT, type Accent, type Theme } from "./tokens";
+import { ACCENT_NAMES, ACCENTS, contrast, DARK, LIGHT, type Accent, type Theme } from "./tokens";
 
 // WCAG 2.2: 4.5:1 for text (1.4.3); 3:1 for borders of controls, focus indicators and the
 // graphics that carry a state (1.4.11). Every pair is checked in both themes with every accent.
 type Palette = Theme & Accent;
 type Key = keyof Palette;
 
-const SURFACES: Key[] = ["background", "surface", "head", "accentTint"];
+// The field fill counts as a surface: text is typed on it, and the control border, the chosen
+// segment's accent border and the focus ring are drawn against it.
+const SURFACES: Key[] = ["background", "surface", "head", "accentTint", "field"];
 const TONES: [Key, Key][] = [["ok", "okBg"], ["busy", "busyBg"], ["idle", "idleBg"], ["warning", "warningBg"],
   ["error", "errorBg"], ["review", "reviewBg"], ["standin", "standinBg"]];
 
@@ -21,6 +23,8 @@ function failures(p: Palette): string[] {
     ...TONES.flatMap(([fg, bg]) => [[fg, bg], [fg, "surface"], [fg, "background"], [fg, "accentTint"]] as [Key, Key][]),
     // A marking's paragraphs, and the links in them, are in the foreground colour on the tone's fill.
     ...TONES.map(([, bg]) => ["text", bg] as [Key, Key]),
+    // Labels on the secondary button's fill, at rest and under the pointer.
+    ["text", "button"], ["text", "buttonHover"], ["text2", "button"],
   ];
   const graphics: [Key, Key][] = [
     ...SURFACES.map((bg) => ["control", bg] as [Key, Key]),
@@ -36,10 +40,6 @@ function failures(p: Palette): string[] {
 
 const COMBINATIONS = (["light", "dark"] as const).flatMap((mode) => ACCENT_NAMES.map((accent) => ({
   mode, accent, palette: { ...(mode === "light" ? LIGHT : DARK), ...ACCENTS[accent][mode] } as Palette,
-})));
-
-const CVD_COMBINATIONS = (["light", "dark"] as const).flatMap((mode) => ACCENT_NAMES.map((accent) => ({
-  mode, accent, palette: { ...(mode === "light" ? LIGHT : DARK), ...ACCENTS[accent][mode], ...CVD[mode] } as Palette,
 })));
 
 /** The hue of a colour in degrees (0 red, 120 green, 240 blue). */
@@ -75,21 +75,17 @@ describe("readable contrast", () => {
       expect(contrast(palette.measured, palette.accent)).toBeGreaterThanOrEqual(1.5);
     });
 
-  it.each(CVD_COMBINATIONS)("keeps every text pair at 4.5:1 and every control and focus pair at 3:1 with colour-blind-safe colours in the $mode theme with the $accent accent",
-    ({ palette }) => {
-      expect(failures(palette)).toEqual([]);
-    });
-
-  it.each(["light", "dark"] as const)("draws every chart series at 3:1 on the surface with colour-blind-safe colours in the %s theme", (mode) => {
-    const surface = (mode === "light" ? LIGHT : DARK).surface;
-    for (const s of [CVD[mode].series0, CVD[mode].series1, CVD[mode].series2, CVD[mode].series3]) {
-      expect(contrast(s, surface), s).toBeGreaterThanOrEqual(3);
+  it.each(["light", "dark"] as const)("draws every chart series at 3:1 on the surface in the %s theme", (mode) => {
+    const t = mode === "light" ? LIGHT : DARK;
+    for (const s of [t.series0, t.series1, t.series2, t.series3]) {
+      expect(contrast(s, t.surface), s).toBeGreaterThanOrEqual(3);
     }
   });
 
-  it.each(["light", "dark"] as const)("shows finished jobs in blue, not green, with colour-blind-safe colours in the %s theme", (mode) => {
-    for (const c of [CVD[mode].ok, CVD[mode].dotOk]) expect(hue(c), c).toBeGreaterThanOrEqual(190);
-    for (const c of [CVD[mode].ok, CVD[mode].dotOk]) expect(hue(c), c).toBeLessThanOrEqual(230);
+  it.each(["light", "dark"] as const)("shows finished jobs in blue, not green, in the %s theme", (mode) => {
+    const t = mode === "light" ? LIGHT : DARK;
+    for (const c of [t.ok, t.dotOk]) expect(hue(c), c).toBeGreaterThanOrEqual(190);
+    for (const c of [t.ok, t.dotOk]) expect(hue(c), c).toBeLessThanOrEqual(230);
   });
 
   it("gives the symbol on every atom of the structure view at least 4.5:1, with the label colours of both themes", () => {

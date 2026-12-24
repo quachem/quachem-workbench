@@ -30,13 +30,37 @@ EDIT_EXAMPLES = {
     "addh": "addh",
     "symmetrize": "symmetrize",
     "replicate": "replicate Ci, 9",
+    "group": "group hydroxyl, elem O",
+    "cell": "cell 10, 10, 10, 90, 90, 90",
+    "wrap": "wrap",
+    "supercell": "supercell 1 1 2",
+    "primitive": "primitive",
+    "conventional": "conventional",
+    "slab": "slab 0 0 1, layers 1, vacuum 5",
+    "qmregion": "qmregion index 1 or (neighbor index 1 and hydrogens)",
+    "cluster": "cluster",
+    "multiplicity": "multiplicity 3",
+    "protonate": "protonate",
+    "conformers": "conformers 3",
 }
+# Commands whose example needs a protein: they run on tests/fixtures/structures/hdk.pdb.
+NEEDS_PROTEIN = {"protonate"}
+_BOX = "cell 10, 11, 12, 90, 90, 90"
 SETUP = {"addh": ["delete 9"],  # ethanol has every hydrogen; this one takes the hydroxyl's
-         "symmetrize": ["move 4, 0 0 0.003"]}  # ethanol is exactly Cs; this takes it off the plane
+         "symmetrize": ["move 4, 0 0 0.003"],  # ethanol is exactly Cs; this takes it off the plane
+         "wrap": [_BOX], "supercell": [_BOX], "primitive": [_BOX], "conventional": [_BOX],
+         "slab": [_BOX], "cluster": ["qmregion index 1 or (neighbor index 1 and hydrogens)"]}
 
 
 def edited(ethanol, name: str) -> tuple[Session, object]:
     """A session after the example's setup, and the active structure before the example."""
+    if name in NEEDS_PROTEIN:
+        from pathlib import Path
+
+        from qchem_workbench.structio.pdb import read_pdb
+
+        fixture = Path(__file__).parents[2] / "fixtures" / "structures" / "hdk.pdb"
+        ethanol = read_pdb(fixture.read_text(encoding="utf-8")).structures[0]
     s = Session(REGISTRY, scene_state([ethanol]))
     for line in SETUP.get(name, []):
         assert s.run(line).ok, line
@@ -147,7 +171,7 @@ def test_every_numeric_argument_of_every_command_survives_zero_negative_huge_nan
     # scene's structure number is a text argument since scene name takes a name there, so its
     # bad numbers are added by hand.
     lines += [f"scene {action}, {bad}" for action in ("switch", "remove") for bad in BAD_NUMBERS]
-    assert len(lines) == 143 and "symmetrize Cs, 0" in lines and "scene switch, nan" in lines
+    assert len(lines) == 187 and "symmetrize Cs, 0" in lines and "scene switch, nan" in lines
     for line in lines:
         s = Session(REGISTRY, scene_state([ethanol]))
         started = time.perf_counter()

@@ -166,7 +166,8 @@ def test_methods_json_lists_every_method_with_its_source():
     data = json.loads(runner.invoke(cli.app, ["methods", "--json"]).stdout)
     assert data["schema"] == "qcw.methods.v1"
     names = {m["name"] for m in data["methods"]}
-    assert names == {"r2scan-3c", "wb97x-3c", "wb97x-v", "b3lyp-d3bj", "pbe0-d3bj", "hf"}
+    assert names == {"r2scan-3c", "wb97x-3c", "wb97x-v", "b3lyp-d3bj", "pbe0-d3bj", "pbe0-d3zero",
+                     "hf"}
     assert all(m["source"] and m["notes"] for m in data["methods"])
     assert data["defaults"]["method"]["value"] == "r2scan-3c"
 
@@ -201,32 +202,8 @@ def test_printing_a_job_without_failure_detail_does_not_raise(capsys):
     assert "failed" in capsys.readouterr().out
 
 
-class _FakeBuild:
-    def __init__(self, lines, code):
-        self.stdout, self._code = iter(lines), code
-
-    def wait(self):
-        return self._code
-
-
-def test_a_failed_engine_build_exits_4_names_the_step_and_keeps_stdout_clean(monkeypatch):
-    lines = ["#5 [engine 3/9] RUN pip install x\n", "#5 ERROR: it broke\n"]
-    monkeypatch.setattr(cli.subprocess, "Popen", lambda *a, **k: _FakeBuild(lines, 1))
-    result = runner.invoke(cli.app, ["engine", "build", "--json"])
-    assert result.exit_code == 4
-    error = json.loads(result.stdout)
-    assert error["schema"] == "qcw.error.v1"
-    assert "[engine 3/9] RUN pip install x" in error["error"]
-    assert "it broke" in result.stderr
-
-
-def test_a_successful_engine_build_prints_one_json_document(monkeypatch, fake):
-    monkeypatch.setattr(cli.subprocess, "Popen",
-                        lambda *a, **k: _FakeBuild(["#1 [engine 1/1] FROM x\n"], 0))
-    result = runner.invoke(cli.app, ["engine", "build", "--json"])
-    assert result.exit_code == 0
-    assert json.loads(result.stdout) == {"schema": "qcw.engine-build.v1",
-                                         "image": "qcw-engine:test", "digest": "sha256:" + "e" * 64}
+def test_the_engine_build_refuses_fewer_than_one_compile_job():
+    assert runner.invoke(cli.app, ["engine", "build", "--jobs", "0"]).exit_code == 2
 
 
 @pytest.mark.parametrize("args", [["methods"], ["methods", "--json"]])
@@ -403,3 +380,26 @@ def test_a_run_whose_project_folder_another_run_creates_first_uses_that_project(
             raise ApiError(409, f"{folder} already exists and is not empty; choose a new folder")
 
     assert project_for_folder(RacingClient(), folder) == "made-by-the-other-run"
+
+
+SCAN_OH_TO_ATOM_4 = ('task = "scan"\nmethod = "hf"\nbasis = "def2-svp"\n'
+                     '[calculation.scan]\ncoordinates = [{kind = "distance", atoms = [1, 4], '
+                     'start = 0.9, stop = 1.1, points = 3}]')
+
+
+def test_a_scan_naming_an_atom_beyond_the_molecule_exits_2_before_a_bundle_is_written(
+        tmp_path, fake):
+    path = _write_molecules(tmp_path, SCAN_OH_TO_ATOM_4,
+                            {"water": "O 0 0 0.117;H 0 0.757 -0.469;H 0 -0.757 -0.469"})
+    result = runner.invoke(cli.app, ["run", str(path), "--out", str(tmp_path), "--json"])
+    assert result.exit_code == 2
+    error = json.loads(result.output)["error"]
+    assert "molecule 'water': Atom 4 is not in this molecule, which has 3 atoms." in error
+    assert fake.bundles == []
+
+
+def test_methods_says_where_transition_state_searches_and_scans_run():
+    result = runner.invoke(cli.app, ["methods"])
+    assert result.exit_code == 0
+    assert "relaxed scans (task = \"scan\") use each method's gradients" in " ".join(
+        result.stdout.split())

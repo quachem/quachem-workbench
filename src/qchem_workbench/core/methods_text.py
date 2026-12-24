@@ -1,13 +1,18 @@
 import re
 from collections.abc import Sequence
+from typing import TYPE_CHECKING
 
 from .basis import display_name, pyscf_key
 from .calculation import Task
 from .citations import CITATIONS, ECP_CITATIONS, Citation
 from .elements import ATOMIC_NUMBER
-from .methods import BASIS_DISPLAY, METHODS, UV_VIS_METHODS
+from .methods import BASIS_DISPLAY, METHODS, NMR_METHODS, UV_VIS_METHODS
 from .result import ExcitedState, ExcitedStates, Result, is_stub
 from .spectrum import UvVisDisplay
+
+if TYPE_CHECKING:
+    from .nmr_shifts import NmrDisplay
+    from .script_result import ScriptResult
 
 _TOKEN = re.compile(r"\{cite:([a-z0-9-]+)\}")
 _RUN = re.compile(r"\{cite:[a-z0-9-]+\}(?:\s+\{cite:[a-z0-9-]+\})*")
@@ -45,6 +50,12 @@ def _ecp_sentences(ecp: dict[str, str]) -> list[str]:
     return sentences
 
 
+def gpu4pyscf_version(versions: dict[str, str]) -> str:
+    """GPU4PySCF's version under the name it was installed with: gpu4pyscf-cuda12x from PyPI
+    (the engine image) or gpu4pyscf from a cluster's wheel collection."""
+    return versions.get("gpu4pyscf-cuda12x") or versions.get("gpu4pyscf") or "(version unknown)"
+
+
 def _engine(result: Result, patched: bool | None = None, whose: str = "the job's") -> str:
     """The programs and their versions. When the engine image patched any of them (its record
     is in Provenance.engine_patches; docs/decisions.md, "The engine image patches PySCF's
@@ -54,7 +65,7 @@ def _engine(result: Result, patched: bool | None = None, whose: str = "the job's
     v = prov.engine_versions
     engine = f"PySCF {v['pyscf']} {{cite:pyscf}}"
     if prov.device == "gpu":
-        engine += (f" and GPU4PySCF {v['gpu4pyscf-cuda12x']} "
+        engine += (f" and GPU4PySCF {gpu4pyscf_version(v)} "
                    "{cite:gpu4pyscf-2024a} {cite:gpu4pyscf-2024b}")
     if patched if patched is not None else bool(prov.engine_patches):
         engine += f", with the workbench's patches listed in {whose} provenance"
@@ -106,6 +117,76 @@ def _level_sentences(result: Result, ecp: dict[str, str] | None) -> list[str]:
     return parts
 
 
+_COORDINATE_UNIT = {"distance": "Å", "angle": "°", "dihedral": "°"}
+
+
+def _coordinate_phrase(kind: str, atoms: Sequence[int]) -> str:
+    if kind == "distance":
+        return f"distance between atoms {atoms[0]} and {atoms[1]}"
+    return f"{kind} {'-'.join(str(a) for a in atoms)}"
+
+
+def _ts_sentences(result: Result) -> list[str]:
+    """The transition-state sentences, from what the result contains (design section 4.8). The
+    paragraph never says by itself that the ends correspond to a reactant and a product: only a
+    reaction set's comparison can say that."""
+    prov, vib, irc = result.provenance, result.vibrations, result.irc
+    version = prov.engine_versions.get("geometric", "(version unknown)")
+    parts = []
+    if vib is None or vib.stationary_point != "first-order saddle":
+        parts.append(f"A transition-state search was run with geomeTRIC {version} "
+                     "{cite:geometric} using a partitioned rational-function optimisation "
+                     "{cite:bofill} started from an analytic Hessian, but the structure it "
+                     "reached is not a first-order saddle point.")
+        if vib is not None:
+            parts.append("Harmonic vibrational frequencies and IR intensities were computed "
+                         "from analytic Hessians. Frequencies are unscaled.")
+        return parts
+    imaginary = -min(vib.frequencies_cm1)
+    parts.append(f"The transition state was located with geomeTRIC {version} {{cite:geometric}} "
+                 "using a partitioned rational-function optimisation {cite:bofill} started from "
+                 "an analytic Hessian, and was characterised by a single imaginary frequency of "
+                 f"{imaginary:.1f}i cm⁻¹.")
+    parts.append("Harmonic vibrational frequencies and IR intensities were computed from "
+                 "analytic Hessians. Frequencies are unscaled.")
+    if irc is None:
+        parts.append("The intrinsic reaction coordinate was not followed, so the connection to "
+                     "a reactant and product was not checked.")
+    elif irc.problem is not None:
+        parts.append("The intrinsic reaction coordinate was followed {cite:gonzalez-schlegel}, "
+                     f"but {irc.problem[0].lower()}{irc.problem[1:]}")
+    else:
+        parts.append("The intrinsic reaction coordinate was followed in both directions "
+                     "{cite:gonzalez-schlegel}, and both ends were optimised.")
+    if result.thermochemistry is not None:
+        s = {k: v.value for k, v in prov.settings.items()}
+        parts.append(f"Thermochemical corrections were computed in the rigid-rotor "
+                     f"harmonic-oscillator approximation at {s['temperature_k']:.10g} K and "
+                     f"{s['pressure_pa']:.10g} Pa, omitting the imaginary mode at the "
+                     "transition state.")
+    return parts
+
+
+def _scan_sentences(result: Result) -> list[str]:
+    scan = result.scan
+    if scan is None:
+        return []
+    version = result.provenance.engine_versions.get("geometric", "(version unknown)")
+    phrases = []
+    for c in scan.coordinates:
+        unit = _COORDINATE_UNIT[c.kind]
+        space = " " if unit == "Å" else ""
+        phrases.append(f"the {_coordinate_phrase(c.kind, c.atoms)} from {c.values[0]:.10g} to "
+                       f"{c.values[-1]:.10g}{space}{unit} in {len(c.values)} points")
+    if len(phrases) == 1:
+        return [f"A relaxed scan of {phrases[0]} was computed with geomeTRIC {version} "
+                "{cite:geometric}, each point optimised with that coordinate held fixed."]
+    return [f"A relaxed scan over a grid of {phrases[0]} and {phrases[1]} was computed with "
+            f"geomeTRIC {version} {{cite:geometric}}.",
+            "Each point was optimised with both coordinates held fixed, starting from a "
+            "neighbouring point."]
+
+
 def _device_sentence(result: Result) -> str | None:
     prov = result.provenance
     if prov.device == "gpu" and prov.gpu is not None:
@@ -146,7 +227,7 @@ def finished_excited_states(result: Result) -> ExcitedStates | None:
     without the step and for one whose step failed, so that no sentence, warning or export
     describes excitations that the result does not hold."""
     block = result.excited_states
-    if result.status != "completed" or block is None or not block.states:
+    if not result.uv_vis_finished or block is None or not block.states:
         return None
     return block
 
@@ -178,7 +259,7 @@ def _uv_vis_sentences(result: Result, display: UvVisDisplay,
     v = result.provenance.engine_versions
     engine = f"PySCF {v['pyscf']} {{cite:pyscf}}"
     if block.device == "gpu":
-        engine += (f" and GPU4PySCF {v['gpu4pyscf-cuda12x']} {{cite:gpu4pyscf-2024a}} "
+        engine += (f" and GPU4PySCF {gpu4pyscf_version(v)} {{cite:gpu4pyscf-2024a}} "
                    "{cite:gpu4pyscf-2024b}")
     parts = [f"Vertical excitation energies and oscillator strengths of the lowest "
              f"{block.states_requested} {spin} states were computed with "
@@ -227,6 +308,40 @@ def retry_notes(result: Result) -> list[str]:
     return notes
 
 
+NO_IMAGINARY_AT_GUESS = (
+    "The starting structure had no imaginary frequency, so it was not near a saddle point, and "
+    "the search climbed along the lowest mode. Check that the result is the transition state "
+    "you expected.")
+IRC_SKIPPED = "The IRC was not run, because this structure is not a first-order saddle point."
+
+
+def ts_warnings(result: Result) -> list[str]:
+    """The plain-language warnings of a ts or scan job."""
+    from .stationary import stationary_message
+
+    out = []
+    vib = result.vibrations
+    if result.provenance.task is Task.TS and vib is not None:
+        message = stationary_message(vib.frequencies_cm1, vib.residual_gradient.is_stationary)
+        if message:
+            out.append(message)
+        settings = result.provenance.settings_ts or {}
+        if ("irc" in settings and settings["irc"].value
+                and vib.stationary_point != "first-order saddle"):
+            out.append(IRC_SKIPPED)
+    if result.ts_search is not None and result.ts_search.guess_imaginary_count == 0:
+        out.append(NO_IMAGINARY_AT_GUESS)
+    if result.irc is not None:
+        if result.irc.problem:
+            out.append(result.irc.problem)
+        for end in result.irc.ends:
+            if end.problem:
+                out.append(f"The {end.direction} end of the IRC: {end.problem}")
+    if result.scan is not None and result.scan.guess_warning:
+        out.append(result.scan.guess_warning)
+    return out
+
+
 def uv_vis_warnings(result: Result) -> list[str]:
     """The warnings that go with a UV-Vis spectrum, in plain words; empty for a result without
     finished excited states."""
@@ -262,7 +377,95 @@ def uv_vis_warnings(result: Result) -> list[str]:
     return out
 
 
-def _template(result: Result, display: UvVisDisplay | None = None) -> str:
+def finished_nmr(result: Result):
+    """The NMR block when the step finished; None for a job without one or whose step failed
+    (the runner keeps no shieldings from a failed step)."""
+    return result.nmr
+
+
+def _signed(x: float, digits: int) -> str:
+    """A number with a minus sign (U+2212) when negative, for the regression sentences."""
+    text = f"{abs(x):.{digits}f}"
+    return f"−{text}" if x < 0 else text
+
+
+def _nmr_sentences(result: Result, display: "NmrDisplay | None") -> list[str]:
+    """The NMR sentences of ``result`` (design 2026-11-28 section 3.8)."""
+    block = finished_nmr(result)
+    if block is None:
+        return []
+    method = NMR_METHODS[block.method]
+    cites = "".join(f" {{cite:{k}}}" for k in method.citations)
+    basis = display_name(block.basis)
+    pcs = " {cite:pcsseg}" if "pcsseg" in pyscf_key(block.basis) else (
+        " {cite:def2}" if pyscf_key(block.basis).startswith("def2") else "")
+    v = result.provenance.engine_versions
+    if block.device == "gpu":
+        engine = (f"GPU4PySCF {gpu4pyscf_version(v)} {{cite:gpu4pyscf-2024a}} "
+                  "{cite:gpu4pyscf-2024b}")
+    else:
+        engine = "pyscf-properties at commit 4eee5a4 {cite:pyscf-properties}"
+    parts = [f"NMR shielding tensors were computed with gauge-including atomic orbitals "
+             f"{{cite:ditchfield}} {{cite:wolinski}} using {method.display}{cites} in the "
+             f"{basis} basis set{pcs}, at the structure described above, with {engine}."]
+    conversions = display.conversions if display is not None else None
+    if not conversions:
+        parts.append("Shieldings were converted to shifts as stated with the shift table.")
+    else:
+        from .nmr_shifts import TmsConversion
+
+        kinds = {n: c for n, c in conversions.items() if n in ("H", "C")}
+        if kinds and all(isinstance(c, TmsConversion) for c in kinds.values()):
+            parts.append("Chemical shifts were obtained relative to tetramethylsilane optimised "
+                         "and computed at the same levels.")
+        else:
+            for nucleus, c in kinds.items():
+                name = "1H" if nucleus == "H" else "13C"
+                if isinstance(c, TmsConversion):
+                    parts.append(f"{name} chemical shifts were obtained relative to "
+                                 "tetramethylsilane optimised and computed at the same levels.")
+                    continue
+                formula = (f"δ = (σ − {_signed(c.intercept, 2)})/({_signed(c.slope, 4)}) for "
+                           f"{name}")
+                if c.kind == "published":
+                    parts.append(f"Chemical shifts were obtained from the linear regression "
+                                 f"{formula} published by {c.citation}.")
+                else:
+                    parts.append(f"Chemical shifts were obtained from the linear regression "
+                                 f"{formula}, fitted by the workbench against the measured "
+                                 "shifts of the DELTA50 data set {cite:delta50}.")
+    parts.append("All shieldings refer to the gas phase.")
+    return parts
+
+
+def nmr_warnings(result: Result, *, in_nmr_set: bool = False) -> list[str]:
+    """The warnings that go with NMR shifts, in plain words; empty for a result without a
+    finished NMR block."""
+    block = finished_nmr(result)
+    if block is None:
+        return []
+    out = []
+    vib = result.vibrations
+    if vib is not None and not vib.is_minimum:
+        out.append("The structure is not a minimum, so these shieldings belong to a structure "
+                   "the molecule does not settle in.")
+    if block.cphf_converged is None:
+        out.append("The engine does not report whether the shielding calculation's "
+                   "coupled-perturbed equations converged.")
+    if not in_nmr_set and result.final_molecule is not None:
+        from ..chem.nmr_equivalence import rotatable_bonds
+
+        n = rotatable_bonds(result.final_molecule)
+        if n:
+            bonds = "rotatable bond" if n == 1 else "rotatable bonds"
+            out.append(f"This molecule has {n} {bonds}, so its shifts may depend on its "
+                       "conformation. An NMR set with a conformer search averages them over its "
+                       "conformers.")
+    return out
+
+
+def _template(result: Result, display: UvVisDisplay | None = None,
+              nmr_display: "NmrDisplay | None" = None) -> str:
     prov = result.provenance
     block = finished_excited_states(result)
     scope = ("The ground-state calculations are" if block is not None and block.solvation
@@ -272,6 +475,10 @@ def _template(result: Result, display: UvVisDisplay | None = None) -> str:
         f"through Quachem Workbench {prov.workbench_version}.",
         *_level_sentences(result, prov.ecp),
     ]
+    if prov.task is Task.TS:
+        parts.extend(_ts_sentences(result))
+    if prov.task is Task.SCAN:
+        parts.extend(_scan_sentences(result))
     if prov.task in (Task.FREQ, Task.OPT_FREQ):
         if result.thermochemistry is not None:
             parts.append(_thermo_sentence(result))
@@ -282,6 +489,7 @@ def _template(result: Result, display: UvVisDisplay | None = None) -> str:
             parts.append("Thermochemical corrections were not computed, because the structure "
                          "is not a minimum.")
     parts.extend(_uv_vis_sentences(result, display or UvVisDisplay()))
+    parts.extend(_nmr_sentences(result, nmr_display))
     parts.extend(x for x in (_device_sentence(result), _actor_sentence(result)) if x)
     return " ".join(parts)
 
@@ -291,25 +499,73 @@ def _group(match: re.Match) -> str:
     return "(" + "; ".join(CITATIONS[k].short for k in keys) + ")"
 
 
-def methods_paragraph(result: Result, uv_vis_display: UvVisDisplay | None = None) -> str:
+def methods_paragraph(result: Result, uv_vis_display: UvVisDisplay | None = None,
+                      nmr_display: "NmrDisplay | None" = None) -> str:
     """The methods paragraph of ``result``, built from its provenance and from whether it has
     thermochemistry, so it never states corrections that were not computed. A stub-engine
     result gets a notice instead, because no calculation was run."""
     if is_stub(result):
-        return ("These are stand-in values from the workbench's stub engine. No calculation "
-                "was run, so they must not be reported as results.")
-    text = _template(result, uv_vis_display)
+        return STAND_IN_PARAGRAPH
+    text = _template(result, uv_vis_display, nmr_display)
     return _RUN.sub(_group, text)
 
 
-def citations_for(result: Result, uv_vis_display: UvVisDisplay | None = None) -> list[Citation]:
+def citations_for(result: Result, uv_vis_display: UvVisDisplay | None = None,
+                  nmr_display: "NmrDisplay | None" = None) -> list[Citation]:
     if is_stub(result):
         return []
     seen: list[str] = []
-    for key in _TOKEN.findall(_template(result, uv_vis_display)):
+    for key in _TOKEN.findall(_template(result, uv_vis_display, nmr_display)):
         if key not in seen:
             seen.append(key)
     return [CITATIONS[k] for k in seen]
+
+
+# A script job's methods sentence. The workbench knows the script, the engine image and the
+# programs in it, and nothing of the method the script chose, so the sentence names only those.
+
+STAND_IN_PARAGRAPH = ("These are stand-in values from the workbench's stub engine. No "
+                      "calculation was run, so they must not be reported as results.")
+
+
+def _package(result: "ScriptResult", key: str, package: str) -> str:
+    prov = result.provenance
+    return prov.engine_versions.get(key) or prov.python_packages.get(package) or "(version unknown)"
+
+
+def _script_template(result: "ScriptResult") -> str:
+    prov = result.provenance
+    engine = f"PySCF {_package(result, 'pyscf', 'pyscf')} {{cite:pyscf}}"
+    if prov.device == "gpu":
+        version = gpu4pyscf_version({**prov.python_packages, **prov.engine_versions})
+        engine += f" and GPU4PySCF {version} {{cite:gpu4pyscf-2024a}} {{cite:gpu4pyscf-2024b}}"
+        engine += f" on an {prov.gpu.name} GPU" if prov.gpu is not None else " on a GPU"
+    if prov.image is not None:
+        where = (f"in the engine image of Quachem Workbench {prov.workbench_version} (image "
+                 f"{prov.image.digest})")
+    else:
+        where = (f"by the runner of Quachem Workbench {prov.workbench_version} in "
+                 f"{prov.environment.describe()}")
+    return (f"The calculation was run with a researcher-supplied Python script "
+            f"({prov.script.name}, SHA-256 {prov.script.sha256[:12]}) {where}, with "
+            f"{engine}. The method, basis set and settings are those the script sets.")
+
+
+def script_methods_paragraph(result: "ScriptResult") -> str:
+    """The methods sentence of a script job's result: the script by name and the first 12
+    hexadecimal digits of its SHA-256, the workbench version and the engine image's digest,
+    and the PySCF version, with GPU4PySCF and the GPU for a GPU run. A stub-engine result gets
+    the stand-in notice instead."""
+    if is_stub(result):
+        return STAND_IN_PARAGRAPH
+    return _RUN.sub(_group, _script_template(result))
+
+
+def script_citations(result: "ScriptResult") -> list[Citation]:
+    """The references script_methods_paragraph cites: PySCF, and GPU4PySCF for a GPU run."""
+    if is_stub(result):
+        return []
+    return [CITATIONS[k] for k in dict.fromkeys(_TOKEN.findall(_script_template(result)))]
 
 
 # A job set's methods text: one paragraph per level of theory, each naming its molecules.

@@ -3,7 +3,11 @@ name: host tests
 on:
   push:
     branches: [main]
+  # Pull requests into main only, and not while they are drafts: work in progress is pushed
+  # often, and CI runs once the pull request is marked ready and on each push after that.
   pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
   contents: read
@@ -17,6 +21,7 @@ concurrency:
 
 jobs:
   scope:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     # Which jobs this run needs (.github/scripts/ci-scope.sh): none when main is the merge of a
     # pull request that already passed with the same tree, the decision-record checks alone for a
     # docs-only change, and the suites a code or interface change can affect.
@@ -77,6 +82,21 @@ jobs:
       - run: python -m uv run --extra app pytest tests/unit tests/invariants -q -rfEs
       - run: python -m uv run ruff check .
 
+  venv-engine:
+    # The runner's CPU engine tests in a plain Python environment, outside the engine image, with
+    # the oldest package versions the runner supports (tests/engine/floor-requirements.txt): the
+    # way a target with runtime cluster runs the runner (scripts/venv-engine-tests.sh).
+    needs: scope
+    if: needs.scope.outputs.tested != 'true' && needs.scope.outputs.code == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: bash scripts/venv-engine-tests.sh -q -rfEs
+
   web:
     needs: scope
     if: needs.scope.outputs.tested != 'true' && needs.scope.outputs.web == 'true'
@@ -109,8 +129,8 @@ jobs:
     name: host tests result
     # The one check that branch protection requires: it passes when every job above passed or was
     # skipped because the change could not affect it, and fails otherwise.
-    needs: [scope, docs, host, web]
-    if: always()
+    needs: [scope, docs, host, venv-engine, web]
+    if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
     runs-on: ubuntu-26.04
     steps:
       - run: |

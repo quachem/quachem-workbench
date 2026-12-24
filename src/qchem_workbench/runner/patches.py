@@ -11,11 +11,13 @@ RECORD = Path("/opt/qcw/engine-patches.json")
 
 
 def _site_packages() -> Path:
+    """The engine's site-packages, found through PySCF, which every engine image installs; the
+    record's libraries (gpu4pyscf/..., pyscf/...) are paths inside it."""
     try:
-        return Path(distribution("gpu4pyscf-libxc-cuda12x").locate_file(""))
+        return Path(distribution("pyscf").locate_file(""))
     except PackageNotFoundError as exc:
-        raise ValueError("the engine patch record names a library, but "
-                         "gpu4pyscf-libxc-cuda12x is not installed") from exc
+        raise ValueError("the engine patch record names a library, but pyscf is not "
+                         "installed") from exc
 
 
 def installed_patches(path: Path | None = None,

@@ -31,3 +31,11 @@ if (typeof URL !== "undefined" && !URL.createObjectURL) {
   URL.createObjectURL = () => "blob:test";
   URL.revokeObjectURL = () => {};
 }
+
+// Radix's Select captures the pointer and scrolls its list to the chosen item; jsdom has neither.
+if (typeof Element !== "undefined") {
+  Element.prototype.hasPointerCapture ??= () => false;
+  Element.prototype.setPointerCapture ??= () => {};
+  Element.prototype.releasePointerCapture ??= () => {};
+  Element.prototype.scrollIntoView ??= () => {};
+}

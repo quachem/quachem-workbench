@@ -1,0 +1,223 @@
+{
+ "what": "Pyridine entries of the RTX 3070 pilot of UV-Vis tier B (workstation profile), 2026-12-03, copied from docs/evidence/2026-11-28-uv-vis-validation/pilot-tier-b-timing.json on the uv-vis branch. wall_s is finished_at minus started_at in each result's provenance.",
+ "image": {
+  "reference": "qcw-engine:0.4.0",
+  "digest": "sha256:8d18c527d1ffb2bf6e953acdce2294ae41722854e106b591d5dcff50a7e3befb"
+ },
+ "jobs": [
+  {
+   "molecule": "pyridine",
+   "method": "pbe0",
+   "basis": "def2-tzvpd",
+   "spin": "triplet",
+   "status": "completed",
+   "states_requested": 14,
+   "wall_s": 215.2,
+   "states_computed": 34,
+   "states_reported": 22,
+   "job": "pyridine pbe0 def2-tzvpd triplet"
+  },
+  {
+   "molecule": "pyridine",
+   "method": "b3lyp",
+   "basis": "def2-tzvpd",
+   "spin": "triplet",
+   "status": "completed",
+   "states_requested": 14,
+   "wall_s": 204.1,
+   "states_computed": 34,
+   "states_reported": 26,
+   "job": "pyridine b3lyp def2-tzvpd triplet"
+  },
+  {
+   "molecule": "pyridine",
+   "method": "hf",
+   "basis": "def2-tzvp",
+   "spin": "triplet",
+   "status": "failed",
+   "states_requested": 14,
+   "wall_s": 47.6,
+   "failure": "ground_state_unstable",
+   "job": "pyridine hf def2-tzvp triplet"
+  },
+  {
+   "molecule": "pyridine",
+   "method": "cam-b3lyp",
+   "basis": "def2-tzvpd",
+   "spin": "singlet",
+   "status": "completed",
+   "states_requested": 23,
+   "wall_s": 521.4,
+   "states_computed": 52,
+   "states_reported": 27,
+   "job": "pyridine cam-b3lyp def2-tzvpd singlet"
+  },
+  {
+   "molecule": "pyridine",
+   "method": "wb97x-3c",
+   "basis": "own",
+   "spin": "triplet",
+   "status": "completed",
+   "states_requested": 14,
+   "wall_s": 71.2,
+   "states_computed": 17,
+   "states_reported": 14,
+   "job": "pyridine wb97x-3c own basis triplet"
+  },
+  {
+   "molecule": "pyridine",
+   "method": "hf",
+   "basis": "def2-tzvpd",
+   "spin": "singlet",
+   "status": "completed",
+   "states_requested": 23,
+   "wall_s": 123.6,
+   "states_computed": 26,
+   "states_reported": 23,
+   "job": "pyridine hf def2-tzvpd singlet"
+  },
+  {
+   "molecule": "pyridine",
+   "method": "hf",
+   "basis": "def2-tzvpd",
+   "spin": "triplet",
+   "status": "failed",
+   "states_requested": 14,
+   "wall_s": 60.6,
+   "failure": "ground_state_unstable",
+   "job": "pyridine hf def2-tzvpd triplet"
+  },
+  {
+   "molecule": "pyridine",
+   "method": "b3lyp",
+   "basis": "def2-tzvp",
+   "spin": "triplet",
+   "status": "completed",
+   "states_requested": 14,
+   "wall_s": 163.1,
+   "states_computed": 34,
+   "states_reported": 16,
+   "job": "pyridine b3lyp def2-tzvp triplet"
+  },
+  {
+   "molecule": "pyridine",
+   "method": "cam-b3lyp",
+   "basis": "def2-tzvp",
+   "spin": "triplet",
+   "status": "completed",
+   "states_requested": 14,
+   "wall_s": 194.7,
+   "states_computed": 17,
+   "states_reported": 14,
+   "job": "pyridine cam-b3lyp def2-tzvp triplet"
+  },
+  {
+   "molecule": "pyridine",
+   "method": "cam-b3lyp",
+   "basis": "def2-tzvpd",
+   "spin": "triplet",
+   "status": "completed",
+   "states_requested": 14,
+   "wall_s": 378.8,
+   "states_computed": 34,
+   "states_reported": 19,
+   "job": "pyridine cam-b3lyp def2-tzvpd triplet"
+  },
+  {
+   "molecule": "pyridine",
+   "method": "pbe0",
+   "basis": "def2-tzvpd",
+   "spin": "singlet",
+   "status": "completed",
+   "states_requested": 23,
+   "wall_s": 292.3,
+   "states_computed": 52,
+   "states_reported": 29,
+   "job": "pyridine pbe0 def2-tzvpd singlet"
+  },
+  {
+   "molecule": "pyridine",
+   "method": "cam-b3lyp",
+   "basis": "def2-tzvp",
+   "spin": "singlet",
+   "status": "completed",
+   "states_requested": 23,
+   "wall_s": 192.7,
+   "states_computed": 26,
+   "states_reported": 23,
+   "job": "pyridine cam-b3lyp def2-tzvp singlet"
+  },
+  {
+   "molecule": "pyridine",
+   "method": "b3lyp",
+   "basis": "def2-tzvp",
+   "spin": "singlet",
+   "status": "completed",
+   "states_requested": 23,
+   "wall_s": 236.7,
+   "states_computed": 52,
+   "states_reported": 25,
+   "job": "pyridine b3lyp def2-tzvp singlet"
+  },
+  {
+   "molecule": "pyridine",
+   "method": "pbe0",
+   "basis": "def2-tzvp",
+   "spin": "singlet",
+   "status": "completed",
+   "states_requested": 23,
+   "wall_s": 109.4,
+   "states_computed": 26,
+   "states_reported": 23,
+   "job": "pyridine pbe0 def2-tzvp singlet"
+  },
+  {
+   "molecule": "pyridine",
+   "method": "pbe0",
+   "basis": "def2-tzvp",
+   "spin": "triplet",
+   "status": "completed",
+   "states_requested": 14,
+   "wall_s": 89.5,
+   "states_computed": 17,
+   "states_reported": 14,
+   "job": "pyridine pbe0 def2-tzvp triplet"
+  },
+  {
+   "molecule": "pyridine",
+   "method": "hf",
+   "basis": "def2-tzvp",
+   "spin": "singlet",
+   "status": "completed",
+   "states_requested": 23,
+   "wall_s": 90.9,
+   "states_computed": 26,
+   "states_reported": 23,
+   "job": "pyridine hf def2-tzvp singlet"
+  },
+  {
+   "molecule": "pyridine",
+   "method": "b3lyp",
+   "basis": "def2-tzvpd",
+   "spin": "singlet",
+   "status": "completed",
+   "states_requested": 23,
+   "wall_s": 303.6,
+   "states_computed": 52,
+   "states_reported": 32,
+   "job": "pyridine b3lyp def2-tzvpd singlet"
+  },
+  {
+   "molecule": "pyridine",
+   "method": "wb97x-3c",
+   "basis": "own",
+   "spin": "singlet",
+   "status": "completed",
+   "states_requested": 23,
+   "wall_s": 78.9,
+   "states_computed": 26,
+   "states_reported": 23,
+   "job": "pyridine wb97x-3c own basis singlet"
+  }
+ ]
+}

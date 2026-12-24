@@ -1,3 +1,4 @@
+import importlib.util
 import os
 import shutil
 import stat
@@ -9,9 +10,10 @@ import pytest
 from qchem_workbench.core.bundle import BUNDLE_FILE, LOG_FILE, OUTPUT_DIR, RESULT_FILE
 from qchem_workbench.core.molecule import Molecule
 from qchem_workbench.core.result import read_result
+from qchem_workbench.runner.device import gpu_is_usable
 from qchem_workbench.runner.run import ENGINE_PACKAGES, run_bundle
 
-from .conftest import write_bundle
+from .conftest import GPU, in_image_only, write_bundle
 
 PLANAR_NH3 = Molecule.from_xyz(
     "N 0 0 0\nH 1.0 0 0\nH -0.5 0.8660254 0\nH -0.5 -0.8660254 0", name="planar ammonia"
@@ -42,7 +44,10 @@ def test_opt_freq_bundle_writes_a_completed_minimum_with_provenance(opt_freq_wat
     assert result.status == "completed" and result.phase == "gas"
     assert result.vibrations.is_minimum and result.thermochemistry is not None
     assert result.final_molecule.parent_hash == water.content_hash
-    assert result.provenance.device == "cpu"  # r2SCAN-3c is CPU-only for now
+    # An auto job runs r2SCAN-3c on the GPU when the container has a usable one.
+    assert result.provenance.device == ("gpu" if gpu_is_usable(GPU) else "cpu")
+    assert result.provenance.device_reason
+    assert result.provenance.device_warning is None  # the test sets no QCW_GPU_ASSIGNED
     assert result.provenance.engine_versions["pyscf"] == "2.15.1"
     assert result.provenance.molecule_hash == water.content_hash
     assert (directory / OUTPUT_DIR / LOG_FILE).stat().st_size > 0
@@ -114,10 +119,13 @@ def test_freq_on_distorted_water_is_flagged_and_never_claimed_as_a_minimum(tmp_p
     assert result.thermochemistry is None
 
 
-def test_result_records_the_image_from_the_environment(make_bundle, water):
+@in_image_only
+def test_result_records_the_image_from_the_environment_and_its_variant(make_bundle, water):
     directory = make_bundle(water, task="single-point")
     assert run_bundle(directory) == 0
-    image = result_of(directory).provenance.image
+    provenance = result_of(directory).provenance
+    image = provenance.image
+    assert provenance.engine_variant in ("cpu", "gpu", "cpu-full", "gpu-full")
     assert image.reference == os.environ["QCW_IMAGE_REFERENCE"]
     assert image.digest == os.environ["QCW_IMAGE_DIGEST"]
     assert image.digest.startswith("sha256:")
@@ -134,8 +142,19 @@ def test_engine_versions_cover_every_pinned_package_that_is_installed(make_bundl
     directory = make_bundle(water, task="single-point")
     run_bundle(directory)
     versions = result_of(directory).provenance.engine_versions
-    assert {"pyscf", "gpu4pyscf-cuda12x", "geometric", "numpy"} <= set(versions)
+    expected = {"pyscf", "geometric", "numpy"}
+    if importlib.util.find_spec("gpu4pyscf") is not None:  # the gpu images
+        expected.add("gpu4pyscf-cuda12x")
+    assert expected <= set(versions)
     assert set(versions) <= set(ENGINE_PACKAGES)
+
+
+def test_a_result_records_the_pyscf_properties_commit_that_the_engine_lock_pins(make_bundle, water):
+    directory = make_bundle(water, task="single-point")
+    run_bundle(directory)
+    # container/engine/requirements.lock installs pyscf-properties from this commit's archive.
+    assert result_of(directory).provenance.engine_commits == {
+        "pyscf-properties": "4eee5a430fb47eca5962f36fdcaf75c2b87e7ede"}
 
 
 def test_failed_scf_writes_a_failed_result_and_returns_2(make_bundle, water):
@@ -168,12 +187,6 @@ def test_structure_with_an_imaginary_frequency_is_not_marked_a_minimum(make_bund
     assert result.vibrations.imaginary_count >= 1
     assert result.vibrations.is_minimum is False
     assert result.thermochemistry is None
-
-
-def test_gpu_request_for_r2scan3c_writes_device_unavailable(make_bundle, water):
-    directory = make_bundle(water, task="single-point", device="gpu")
-    assert run_bundle(directory) == 2
-    assert result_of(directory).failure.reason == "device_unavailable"
 
 
 def test_cpu_request_for_wb97xv_optimisation_writes_device_unavailable(make_bundle, water):
@@ -210,6 +223,7 @@ def test_a_second_run_in_the_same_bundle_returns_1_and_keeps_the_first_result(
     assert (directory / OUTPUT_DIR / RESULT_FILE).read_bytes() == first_bytes
 
 
+@in_image_only
 def test_missing_image_variables_return_1_and_write_no_result(
     make_bundle, water, monkeypatch, capsys
 ):
@@ -220,6 +234,7 @@ def test_missing_image_variables_return_1_and_write_no_result(
     assert "QCW_IMAGE_DIGEST" in capsys.readouterr().err
 
 
+@in_image_only
 def test_a_digest_without_the_sha256_prefix_returns_1(make_bundle, water, monkeypatch):
     directory = make_bundle(water, task="single-point")
     monkeypatch.setenv("QCW_IMAGE_DIGEST", "abc123")
@@ -256,7 +271,8 @@ def test_gpu_bundle_records_the_gpu_and_its_launch_mode(make_bundle, water):
     assert prov.device == "gpu" and prov.gpu is not None
     # The engine image carries the Libxc host-memory patch, so it launches normally on any GPU.
     assert prov.gpu_mode == "normal"
-    assert [p.name for p in prov.engine_patches] == ["libxc-host-memory",
+    # The image's record, then the Krylov fix the runner applied at run time.
+    assert [p.name for p in prov.engine_patches] == ["libxc-host-memory", "gpu4pyscf-3c-gcp",
                                                      "pyscf-krylov-per-rhs-lindep"]
 
 
@@ -285,3 +301,17 @@ def test_an_opt_job_with_a_uv_vis_step_writes_states_at_its_optimised_structure(
     assert r.final_molecule.content_hash != water.content_hash
     assert len(r.excited_states.states) == 3
     assert r.provenance.settings_uv_vis["method"].value == "hf"
+
+
+def test_an_opt_job_with_an_nmr_step_writes_shieldings_at_its_optimised_structure(
+    make_bundle, water
+):
+    from qchem_workbench.core.result import read_result
+    from qchem_workbench.runner.run import run_bundle
+
+    bundle = make_bundle(water, task="opt", method="hf", basis="def2-svp", device="cpu",
+                         nmr={"method": "hf", "basis": "def2-svp"})
+    assert run_bundle(bundle) == 0
+    r = read_result(bundle / "output" / "result.json")
+    assert r.nmr.molecule_hash == r.final_molecule.content_hash != water.content_hash
+    assert len(r.nmr.atoms) == 3 and r.provenance.settings_nmr["method"].value == "hf"

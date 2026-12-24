@@ -5,12 +5,12 @@
       "display": "r2SCAN-3c",
       "default_basis": "def2-mtzvpp",
       "basis_fixed": true,
-      "gpu_enabled": false,
+      "gpu_enabled": true,
       "cpu_gradients": true,
       "density_fitting": true,
       "density_fitting_provisional": false,
       "density_fitting_source": "r2SCAN-3c is defined with RI-J density fitting (Grimme et al., J. Chem. Phys. 2021, 154, 064103; PySCF dft3c)",
-      "notes": "This is the default, a fast all-round method for geometries, frequencies and energies. It runs on the CPU only for now, because the released GPU engine does not support it yet.",
+      "notes": "This is the default, a fast all-round method for geometries, frequencies and energies.",
       "source": "Grimme et al., J. Chem. Phys. 2021, 154, 064103; Spec section 4, chemistry defaults table"
     },
     {
@@ -38,6 +38,19 @@
       "density_fitting_source": "The workbench chose exact Coulomb and exchange for non-composite methods; provisional",
       "notes": "This widely used hybrid has no empirical fitting in the functional itself, which makes it a useful second opinion beside B3LYP-D3(BJ).",
       "source": "Spec section 4, chemistry defaults table"
+    },
+    {
+      "name": "pbe0-d3zero",
+      "display": "PBE0-D3(0)",
+      "default_basis": "def2-tzvp",
+      "basis_fixed": false,
+      "gpu_enabled": true,
+      "cpu_gradients": true,
+      "density_fitting": false,
+      "density_fitting_provisional": true,
+      "density_fitting_source": "The workbench chose exact Coulomb and exchange for non-composite methods; provisional",
+      "notes": "PBE0 with the original zero-damped D3 correction, offered so results can be compared with published work that used it. For new work, PBE0-D3(BJ) is the usual choice.",
+      "source": "QM/MM design of 2026-12-08, decision 8: the published cross-program QM/MM comparison (Sun and Ryde, J. Chem. Theory Comput. 2025, 21, 7711) used PBE0-D3(0)/6-31G*; PySCF 2.15.1 accepts xc=\"pbe0-d3zero\" (docs/evidence/2026-12-08-qmmm-probe, item 4)"
     },
     {
       "name": "wb97x-3c",
@@ -1365,5 +1378,103 @@
       "epsilon": 2.3879,
       "refractive_index": 1.4995
     }
-  ]
+  ],
+  "nmr_methods": [
+    {
+      "name": "b3lyp",
+      "display": "B3LYP",
+      "default_basis": "pcsseg-2",
+      "gpu_enabled": true,
+      "notes": "This global hybrid is the default because it is the functional most often used for computed 1H and 13C shifts of organic molecules, so its results compare directly with published work. The workbench uses the Libxc definition with VWN-RPA correlation.",
+      "source": "Lodewyk, Siebert and Tantillo, Chem. Rev. 2012, 112, 1839; design 2026-11-28 section 3.2"
+    },
+    {
+      "name": "pbe0",
+      "display": "PBE0",
+      "default_basis": "pcsseg-2",
+      "gpu_enabled": true,
+      "notes": "This global hybrid is a common alternative to B3LYP for shieldings.",
+      "source": "Design 2026-11-28 section 3.2"
+    },
+    {
+      "name": "cam-b3lyp",
+      "display": "CAM-B3LYP",
+      "default_basis": "pcsseg-2",
+      "gpu_enabled": false,
+      "notes": "This range-separated hybrid runs on the CPU only, because the GPU engine has no shielding code for range-separated functionals.",
+      "source": "Cohen et al., Molecules 2023, 28, 2449; design section 3.2"
+    },
+    {
+      "name": "hf",
+      "display": "Hartree-Fock",
+      "default_basis": "pcsseg-2",
+      "gpu_enabled": false,
+      "notes": "Hartree-Fock includes no electron correlation; its shieldings are useful for teaching and for comparison.",
+      "source": "Design section 3.1"
+    }
+  ],
+  "nmr_refused": [
+    {
+      "name": "r2scan-3c",
+      "display": "r2SCAN-3c",
+      "reason": "r2SCAN-3c cannot run the shieldings: neither engine has a shielding code for meta-GGA functionals; in the probe of 2026-11-27 pyscf-properties raised NotImplementedError('meta-GGA')"
+    },
+    {
+      "name": "wb97x-3c",
+      "display": "ωB97X-3c",
+      "reason": "ωB97X-3c cannot run the shieldings: its vDZP basis replaces the core electrons of carbon and heavier atoms with effective core potentials, which removes the core contribution to the shielding; in the probe of 2026-11-27 the methane carbon shielding was 4.6 ppm against 195.6 ppm for B3LYP"
+    },
+    {
+      "name": "wb97x-v",
+      "display": "ωB97X-V",
+      "reason": "ωB97X-V cannot run the shieldings: neither engine includes the VV10 term in the shielding response"
+    }
+  ],
+  "nmr_defaults": {
+    "method": {
+      "label": "NMR method",
+      "value": "b3lyp",
+      "source": "Lodewyk, Siebert and Tantillo, Chem. Rev. 2012, 112, 1839; design 2026-11-28 section 3.2",
+      "provisional": true
+    },
+    "basis": {
+      "label": "NMR basis set",
+      "value": "pcsseg-2",
+      "source": "Jensen, J. Chem. Theory Comput. 2015, 11, 132; design section 3.2",
+      "provisional": true
+    },
+    "grid_level": {
+      "label": "NMR integration grid",
+      "value": 3,
+      "source": "PySCF 2.15.1 default (dft.gen_grid.Grids.level)",
+      "provisional": true
+    },
+    "scf_conv_tol": {
+      "label": "NMR SCF energy convergence",
+      "value": 1e-10,
+      "source": "Workbench choice: acetone's B3LYP/pcSseg-1 shieldings differed by up to 1.2e-2 ppm between the CPU and the GPU with PySCF's default SCF tolerances for the job (energy 1e-9 hartree, orbital gradient its square root), and by 7.6e-5 ppm with an energy tolerance of 1e-10 hartree and an orbital-gradient tolerance of 1e-6; the GPU does not reach 1e-12 hartree (docs/evidence/2026-11-28-nmr-probe, scf-tolerance.txt)",
+      "provisional": true
+    },
+    "scf_conv_tol_grad": {
+      "label": "NMR SCF gradient convergence",
+      "value": 1e-06,
+      "source": "Workbench choice: acetone's B3LYP/pcSseg-1 shieldings differed by up to 1.2e-2 ppm between the CPU and the GPU with PySCF's default SCF tolerances for the job (energy 1e-9 hartree, orbital gradient its square root), and by 7.6e-5 ppm with an energy tolerance of 1e-10 hartree and an orbital-gradient tolerance of 1e-6; the GPU does not reach 1e-12 hartree (docs/evidence/2026-11-28-nmr-probe, scf-tolerance.txt)",
+      "provisional": true
+    },
+    "gauge": {
+      "label": "gauge origin",
+      "value": "giao",
+      "source": "Ditchfield, Mol. Phys. 1974, 27, 789; Wolinski, Hinton and Pulay, J. Am. Chem. Soc. 1990, 112, 8251; the default of both engines",
+      "provisional": true
+    },
+    "shift_nuclei": {
+      "label": "nuclei with shifts",
+      "value": [
+        "H",
+        "C"
+      ],
+      "source": "Design section 3.3: 1H and 13C first; other nuclei show shieldings until a reference compound and a validation set exist for each",
+      "provisional": true
+    }
+  }
 }

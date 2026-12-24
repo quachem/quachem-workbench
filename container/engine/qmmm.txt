@@ -1,0 +1,7 @@
+# The QM/MM layer of the full engine images: OpenMM (its CPU and OpenCL platforms; the CUDA
+# plugin extra is left out), PDBFixer, PROPKA and the OpenFF force fields. Their other
+# dependencies come from the core lock, so qmmm.lock leaves them out (scripts/engine-locks.sh).
+openmm==8.6.1
+pdbfixer==1.12.0
+propka==3.5.1
+openff-forcefields==2026.11.0.post1

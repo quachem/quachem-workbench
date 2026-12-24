@@ -44,6 +44,21 @@ function chooseUse(frame: HTMLIFrameElement) {
 const settle = () => act(async () => { await Promise.resolve(); });
 
 describe("the 3D editor dialog", () => {
+  it("offers Use all structures for a scene of several and hands every structure to the form", () => {
+    const onUseAll = vi.fn();
+    withApi(<EditorDialog open={{ structures: [] }} onUse={() => {}} onUseAll={onUseAll} onClose={() => {}} />);
+    const frame = screen.getByTitle("3D editor") as HTMLIFrameElement;
+    const post = vi.spyOn(frame.contentWindow!, "postMessage");
+    send(frame.contentWindow, { type: "qcw:editor-session", session_id: "editor-session-1" });
+    expect(screen.queryByRole("button", { name: /Use all/ })).toBeNull();
+    send(frame.contentWindow, { type: "qcw:editor-scene", count: 2 });
+    act(() => { (screen.getByRole("button", { name: "Use all 2 structures" }) as HTMLButtonElement).click(); });
+    expect(post.mock.calls.at(-1)).toEqual([{ type: "qcw:editor-export", all: true }, location.origin]);
+    const structures = [{ xyz: "1\n\nO 0 0 0\n", name: "a", charge: 0 }, { xyz: "1\n\nO 0 0 1\n", name: null, charge: -1 }];
+    send(frame.contentWindow, { type: "qcw:editor-use-all", structures });
+    expect(onUseAll).toHaveBeenCalledWith(structures);
+  });
+
   it("hands the edited structure, its log and its starting structure to the form when the editor says use", () => {
     const onUse = vi.fn();
     withApi(<EditorDialog open={{ structures: [] }} onUse={onUse} onClose={() => {}} />);

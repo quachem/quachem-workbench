@@ -6,6 +6,7 @@ import pytest
 from pyscf import dft, gto, scf
 
 from qchem_workbench.core.calculation import CalculationRequest, Task, resolve
+from qchem_workbench.core.elements import ELEMENTS
 from qchem_workbench.core.methods_text import citations_for, methods_paragraph
 from qchem_workbench.core.molecule import Molecule
 from qchem_workbench.runner.ecp import assign_ecp, check_ecp_applied
@@ -13,6 +14,10 @@ from qchem_workbench.runner.engine import build_scf, ecp_names, run_scf
 from qchem_workbench.runner.frequencies import harmonic_analysis_with_ir
 
 from .test_engine_run_bundle import run_new_bundle
+
+# These checks cover the main-group elements: the d-block elements (groups 3 to 12) and the
+# lanthanides, which version 1 refused until metals were accepted, are left out of them.
+D_BLOCK_AND_LANTHANIDES = frozenset(ELEMENTS[20:30] + ELEMENTS[38:48] + ELEMENTS[56:80])
 
 COVERAGE = json.loads((Path(__file__).parents[2] / "src" / "qchem_workbench" / "core"
                        / "basis_coverage.json").read_text(encoding="utf-8"))
@@ -162,13 +167,13 @@ def _alias_names_with_an_ecp_in_their_file():
     from pyscf.gto import basis as pbasis
     from pyscf.gto.basis import BasisNotFoundError
 
-    from qchem_workbench.core.elements import ELEMENTS, EXCLUDED_IN_V1
+    from qchem_workbench.core.elements import ELEMENTS
 
     found = []
     for key, module in sorted(pbasis.ALIAS.items()):
         if not (isinstance(module, str) and "dat" in module):
             continue  # load_ecp reads only single .dat files
-        for symbol in (e for e in ELEMENTS if e not in EXCLUDED_IN_V1):
+        for symbol in (e for e in ELEMENTS if e not in D_BLOCK_AND_LANTHANIDES):
             try:
                 if pbasis.load_ecp(key, symbol) and pbasis.load(key, symbol):
                     found.append((key, symbol))
@@ -209,10 +214,10 @@ def test_the_ecp_guard_expects_what_the_basis_needs_not_what_was_assigned(monkey
 
 
 def test_minao_needs_an_ecp_by_the_s_shell_count_for_exactly_the_period_5_and_6_p_block():
-    from qchem_workbench.core.elements import ELEMENTS, EXCLUDED_IN_V1
+    from qchem_workbench.core.elements import ELEMENTS
     from qchem_workbench.runner.ecp import needed_elements
 
-    allowed = [e for e in ELEMENTS if e not in EXCLUDED_IN_V1]
+    allowed = [e for e in ELEMENTS if e not in D_BLOCK_AND_LANTHANIDES]
     needed = needed_elements("minao", allowed)[1]
     assert needed == {"In", "Sn", "Sb", "Te", "I", "Xe", "Tl", "Pb", "Bi", "Po", "At", "Rn"}
 

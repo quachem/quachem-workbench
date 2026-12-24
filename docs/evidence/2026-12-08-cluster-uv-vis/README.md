@@ -1,6 +1,6 @@
 # UV-Vis tier A0 CPU jobs on a university Slurm cluster, 2026-12-08 and 09
 
-The 60 CPU jobs of UV-Vis tier A0 (six molecules, five methods and HF, gas phase and ethanol) ran on a university Slurm cluster through the workbench, with `python -m qchem_workbench.validation run --profile workstation --tiers uv-vis --uv-vis-a-only --target <cluster> --devices cpu --parallel 16`. The cluster's GPUs are GTX 1080s, which GPU4PySCF cannot use, so the 60 GPU jobs of tier A0 and the 30 GPU jobs of tier A1 were left for a run on a computer with a supported GPU. That run reuses these CPU jobs from the same runs folder. No A0 comparison has been made yet, so this folder records how the CPU half ran and how long it took, not an A0 result.
+The 60 CPU jobs of UV-Vis tier A0 (six molecules, five methods and HF, gas phase and ethanol) ran on a university Slurm cluster through the workbench, with `python -m qchem_workbench.validation run --profile workstation --tiers uv-vis --uv-vis-a-only --target <cluster> --devices cpu --parallel 16`. The cluster's GPUs are GTX 1080s, which GPU4PySCF cannot use, so the 60 GPU jobs of tier A0 and the 30 GPU jobs of tier A1 were left for a run on a computer with a supported GPU. That run reuses these CPU jobs from the same runs folder. This section records how the CPU half ran and how long it took. The GPU half and the comparison are in `../2026-12-09-validation-workstation-a-only` (before the Davidson fix) and `../2026-12-09-uv-vis-davidson-space` (after it, 60 of 60 pass).
 
 ## What was replaced
 
@@ -27,7 +27,7 @@ The 60 CPU jobs of UV-Vis tier A0 (six molecules, five methods and HF, gas phase
 
 ## Tiers B and C on the CPU, image 1b1ab36f (9 to 11 December 2026)
 
-Tiers A1, B and C then ran on the cluster's CPUs with `--uv-vis-device cpu --devices cpu`, on the same image, `qcw-engine:0.4.0` (`sha256:1b1ab36f…`). This image predates the UV-Vis Davidson fix (#52, #55), so the results below are the results for that image only. The published tier B result will come from the rerun on the fixed image, `qcw-engine:0.4.1`, which has started. The tier A1 jobs of this run are not reported, because the A1 reference data changed after they ran; the rerun replaces them.
+Tiers A1, B and C then ran on the cluster's CPUs with `--uv-vis-device cpu --devices cpu`, on the same image, `qcw-engine:0.4.0` (`sha256:1b1ab36f…`). This image predates the UV-Vis Davidson fix (#52, #55), so the results below are the results for that image only. The rerun on the fixed image, `qcw-engine:0.4.1`, is below. The tier A1 jobs of this run are not reported, because the A1 reference data changed after they ran; the rerun replaces them.
 
 - 750 jobs ran from 9 December at 01:58 UTC, first 16, then 32, then at most 16 jobs at once with 8 CPUs each: 128 of the partition's 160 CPUs. The jobs' own times add up to 924 hours, and the span from the first job's start to the last job's end was 65 hours.
 - Tier B's 600 jobs took a mean of 521 s each with 4 CPUs, and the longest took 7992 s. Tier C's structure optimisations took 15 to 105 minutes each. Its 60 UV-Vis jobs on the dyes took 5.0 to 23.7 hours each. Twelve anthraquinone jobs reached the 24-hour Slurm time limit with 4 CPUs and completed when they were run again with 8 CPUs and a 72-hour limit (`--retry-failed scheduler_time_limit`).

@@ -27,8 +27,9 @@ describe("the mock API", () => {
   it("reads the molecules and task of an input built by the interface", () => {
     expect(readSubmittedInput('[calculation]\ntask = "opt"\nmethod = "hf"\n\n[[molecule]]\n' +
       'name = "a"\nsmiles = "CC=O"\n\n[[molecule]]\nname = "b"\nxyz = "O 0 0 0\\nH 0 0 1"\n'))
-      .toEqual({ task: "opt", method: "hf", basis: null, uvVis: false, uvVisDisplay: null, molecules: [
-        { name: "a", smiles: "CC=O", atoms: 1 }, { name: "b", smiles: null, atoms: 2 }] });
+      .toEqual({ task: "opt", method: "hf", basis: null, uvVis: false, uvVisDisplay: null, solvent: null, nmr: false, molecules: [
+        { name: "a", smiles: "CC=O", xyz: null, charge: null, atoms: 1 },
+        { name: "b", smiles: null, xyz: "O 0 0 0\nH 0 0 1", charge: null, atoms: 2 }] });
   });
 
   it("lists the C2H4O isomers as one entry counting three finished jobs when grouped", async () => {
@@ -184,16 +185,20 @@ describe("the mock API", () => {
   });
 });
 
+/** The seeded jobs: those of seed.ts and the two script jobs the mock adds (seedScripts). */
+const SEEDED = SEED_JOBS.length + 2;
+
 describe("the mock API's list order and paging", () => {
   const many = (count: number) => Array.from({ length: count }, (_, i) => ({ name: `mol-${i + 1}`, atoms: 3 }));
 
   it("lists jobs newest first, and jobs submitted together in the order they were submitted", async () => {
     const { api } = setup();
     const page = await api.jobs();
-    expect(page.items.map((j) => j.job_id)).toEqual(["job-running", "job-awaiting", "job-after-tonight",
-      "job-tonight", "job-acetophenone-uvvis", "job-uvvis-step-failed", "job-scf-failed", "job-not-minimum", "job-acetaldehyde", "job-vinyl-alcohol",
+    expect(page.items.map((j) => j.job_id)).toEqual(["job-running", "job-script-running", "job-awaiting", "job-after-tonight",
+      "job-tonight", "job-hcn-scan", "job-hcn", "job-hcn-ts", "job-hnc", "job-script-scan",
+      "job-menthol-1", "job-menthol-2", "job-menthol-3", "job-tms-nmr", "job-butanone-nmr", "job-acetophenone-uvvis", "job-uvvis-step-failed", "job-scf-failed", "job-not-minimum", "job-acetaldehyde", "job-vinyl-alcohol",
       "job-oxirane", "job-water"]);
-    expect([page.total, page.limit, page.offset]).toEqual([SEED_JOBS.length, 200, 0]);
+    expect([page.total, page.limit, page.offset]).toEqual([SEEDED, 200, 0]);
   });
 
   it("puts a job submitted now at the top of the list", async () => {
@@ -207,10 +212,10 @@ describe("the mock API's list order and paging", () => {
     const { api } = setup();
     api.submitFromCommandLine("claude-code", many(240));
     const first = await api.jobs({ limit: 200 });
-    expect([first.items.length, first.total, first.limit, first.offset]).toEqual([200, SEED_JOBS.length + 240, 200, 0]);
+    expect([first.items.length, first.total, first.limit, first.offset]).toEqual([200, SEEDED + 240, 200, 0]);
     expect([first.items[0]!.name, first.items[1]!.name, first.items[199]!.name]).toEqual(["mol-1", "mol-2", "mol-200"]);
     const second = await api.jobs({ limit: 200, offset: 200 });
-    expect([second.items.length, second.total, second.offset]).toEqual([SEED_JOBS.length + 40, SEED_JOBS.length + 240, 200]);
+    expect([second.items.length, second.total, second.offset]).toEqual([SEEDED + 40, SEEDED + 240, 200]);
     expect([second.items[0]!.name, second.items[39]!.name, second.items[40]!.job_id])
       .toEqual(["mol-201", "mol-240", "job-running"]);
   });
@@ -223,10 +228,10 @@ describe("the mock API's list order and paging", () => {
     }
     const first = await api.sets("prj-thesis", { limit: 50 });
     expect([first.items.length, first.total, first.items[0]!.name, first.items[49]!.name])
-      .toEqual([50, 61, "set 59", "set 10"]);
+      .toEqual([50, 63, "set 59", "set 10"]);
     const second = await api.sets("prj-thesis", { limit: 50, offset: 50 });
     expect([second.items.map((s) => s.name), second.offset])
-      .toEqual([["set 9", "set 8", "set 7", "set 6", "set 5", "set 4", "set 3", "set 2", "set 1", "C2H4O isomers",
+      .toEqual([["set 9", "set 8", "set 7", "set 6", "set 5", "set 4", "set 3", "set 2", "set 1", "HCN isomerisation", "menthol, conformers", "C2H4O isomers",
         "Water, optimised and constrained"], 50]);
   });
 
@@ -452,7 +457,9 @@ describe("the seeded UV-Vis job", () => {
     expect(out.summary.stand_in).toBe(true);
     expect(out.summary.methods_paragraph).toContain("No calculation was run");
     expect(out.summary.warnings).toEqual(["These are vertical excitations in a continuum model of ethanol. " +
-      "Vibronic structure and specific interactions with the solvent, such as hydrogen bonds, are not modelled."]);
+      "Vibronic structure and specific interactions with the solvent, such as hydrogen bonds, are not modelled.",
+      "Thermochemistry is unvalidated. Please check your work.", "IR intensities are unvalidated. Please check your work.",
+      "UV-Vis spectra are unvalidated. Please check your work.", "Solvent models are unvalidated. Please check your work."]);
     const block = out.result.excited_states!;
     expect([block.solvation!.solvent, block.states.length, block.states[0]!.energy_ev]).toEqual(["ethanol", 10, 4]);
   });

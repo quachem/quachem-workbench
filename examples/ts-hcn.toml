@@ -1,0 +1,16 @@
+# A transition-state search for HCN -> HNC from a guess with the hydrogen bridging C and N. The
+# search starts from the analytic Hessian at the guess, the frequencies check for one imaginary
+# mode, and the IRC follows the path to both ends and optimises them.
+# HF/def2-SVP runs in seconds; leave method and basis out for the default r2SCAN-3c.
+# Run with: qcw run examples/ts-hcn.toml, then qcw jobs ts JOB
+[calculation]
+task = "ts"
+method = "hf"
+basis = "def2-svp"
+
+[calculation.ts]
+irc = true
+
+[[molecule]]
+name = "HCN to HNC, transition-state guess"
+xyz = "3\n\nC 0 0 0\nN 1.18 0 0\nH 0.40 1.13 0"
