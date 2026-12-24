@@ -70,6 +70,21 @@ class ConformerRule:
     atoms: tuple[int, int, int, int]
     min_abs_degrees: float = 0.0
     max_abs_degrees: float = 180.0
+    # For a rotor the force field has no minimum at (a nitro group's eclipsed orientation): the
+    # dihedral is set to this value on the chosen conformer, about a bond outside any ring.
+    set_degrees: float | None = None
+
+
+@dataclass(frozen=True)
+class HydrogenCisRule:
+    """Two hydrogens on one carbon reported apart ("1Ha", "1Hb"): ``label``'s hydrogen is the one
+    on the same side as ``reference`` across ``bond`` (reference on bond[0], the carbon is
+    bond[1]), as in the supporting information's coordinates. Map numbers."""
+
+    carbon: int
+    label: str
+    reference: int
+    bond: tuple[int, int]
 
 
 @dataclass(frozen=True)
@@ -84,6 +99,7 @@ class Delta50Compound:
     shifts: tuple[Delta50Shift, ...]
     cis: tuple[CisRule, ...] = ()
     conformer: tuple[ConformerRule, ...] = ()
+    cis_h: tuple[HydrogenCisRule, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -109,7 +125,10 @@ def load_delta50(path: Path = DELTA50_FILE) -> list[Delta50Compound]:
         tuple(CisRule(r["atom"], r["partner"], r["reference"], tuple(r["bond"]))
               for r in c.get("cis", [])),
         tuple(ConformerRule(tuple(r["atoms"]), r.get("min_abs_degrees", 0.0),
-                            r.get("max_abs_degrees", 180.0)) for r in c.get("conformer", [])))
+                            r.get("max_abs_degrees", 180.0), r.get("set_degrees"))
+              for r in c.get("conformer", [])),
+        tuple(HydrogenCisRule(r["carbon"], r["label"], r["reference"], tuple(r["bond"]))
+              for r in c.get("cis_h", [])))
         for c in data["compound"]]
 
 
@@ -203,18 +222,31 @@ def shift_shieldings(compound: Delta50Compound, isotropic: list[float],
     """The computed shielding of each measured shift: the mean over the atoms it names. Of two
     hydrogens reported apart, "a" (the larger measured shift) takes the smaller shielding. A
     compound with cis rules needs the computed structure's coordinates."""
-    if compound.cis and coordinates is None:
+    if (compound.cis or compound.cis_h) and coordinates is None:
         raise ValueError(f"{compound.id}: its cis rules need the computed coordinates")
     swaps = swapped_pairs(compound, coordinates) if compound.cis else []
+    idx = _map_indices(compound.smiles)
+    h_rules = {idx[r.carbon]: r for r in compound.cis_h}
     out = []
     for group in atom_groups(compound, swaps):
         if group and isinstance(group[0], str):
             letter, carbon = group
-            pair = sorted(isotropic[i] for i in hydrogens_on(compound.smiles, carbon))
-            if len(pair) != 2:
-                raise ValueError(f"{compound.id}: atom {carbon + 1} has {len(pair)} hydrogens, "
+            hs = hydrogens_on(compound.smiles, carbon)
+            if len(hs) != 2:
+                raise ValueError(f"{compound.id}: atom {carbon + 1} has {len(hs)} hydrogens, "
                                  "not the pair a and b describe")
-            out.append(pair[0] if letter == "a" else pair[1])
+            rule = h_rules.get(carbon)
+            if rule is None:
+                pair = sorted(isotropic[i] for i in hs)
+                out.append(pair[0] if letter == "a" else pair[1])
+                continue
+            ref, b0, b1 = (coordinates[idx[m]] for m in (rule.reference, *rule.bond))
+            cis = [h for h in hs if abs(dihedral_degrees(ref, b0, b1, coordinates[h])) < 90.0]
+            if len(cis) != 1:
+                raise ValueError(f"{compound.id}: no single hydrogen on atom {rule.carbon} is on "
+                                 f"atom {rule.reference}'s side")
+            chosen = cis[0] if letter == rule.label else next(h for h in hs if h != cis[0])
+            out.append(isotropic[chosen])
         else:
             out.append(sum(isotropic[i] for i in group) / len(group))
     return out
@@ -362,11 +394,19 @@ def starting_structure(smiles: str, name: str, rules: tuple[ConformerRule, ...] 
     ids = list(AllChem.EmbedMultipleConfs(mol, numConfs=50, params=params))
     energies = AllChem.MMFFOptimizeMoleculeConfs(mol, maxIters=2000)
     idx = _map_indices(smiles)
+    from rdkit.Chem import rdMolTransforms
+
+    select = [r for r in rules if r.set_degrees is None]
     for _, cid in sorted((e, cid) for (_, e), cid in zip(energies, ids, strict=True)):
         conf = mol.GetConformer(cid)
         coords = [tuple(conf.GetAtomPosition(i)) for i in range(mol.GetNumAtoms())]
         if all(r.min_abs_degrees <= abs(dihedral_degrees(*(coords[idx[m]] for m in r.atoms)))
-               <= r.max_abs_degrees for r in rules):
+               <= r.max_abs_degrees for r in select):
+            for r in rules:
+                if r.set_degrees is not None:
+                    rdMolTransforms.SetDihedralDeg(conf, *(idx[m] for m in r.atoms),
+                                                   r.set_degrees)
+            coords = [tuple(conf.GetAtomPosition(i)) for i in range(mol.GetNumAtoms())]
             return molecule.model_copy(update={"coordinates_angstrom": tuple(coords)})
     raise ValueError(f"{name}: no conformer of 50 embeddings satisfies its conformer rules")
 

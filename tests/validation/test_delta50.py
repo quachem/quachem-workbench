@@ -345,3 +345,51 @@ def test_n_methylpiperidine_starts_from_its_equatorial_conformer_as_the_paper_ha
 def test_only_the_amides_and_2_methyl_2_butene_carry_cis_rules():
     assert sorted(c.id for c in DATA if c.cis) == [
         "2-methyl-2-butene", "n-n-dimethylacetamide", "n-n-dimethylformamide"]
+
+
+def test_every_pair_of_shifts_the_smiles_cannot_tell_apart_is_assigned_by_a_geometry_rule():
+    from rdkit import Chem
+
+    for c in DATA:
+        mol = Chem.AddHs(Chem.MolFromSmiles(c.smiles))
+        plain = Chem.Mol(mol)
+        for a in plain.GetAtoms():
+            a.SetAtomMapNum(0)
+        ranks = list(Chem.CanonicalRankAtoms(plain, breakTies=False, includeChirality=False))
+        ruled = ({r.atom for r in c.cis} | {r.partner for r in c.cis}
+                 | {r.carbon for r in c.cis_h})
+        classes = {}
+        for shift, group in zip(c.shifts, atom_groups(c), strict=True):
+            idx = [group[1]] if isinstance(group[0], str) else list(group)
+            classes.setdefault((shift.nucleus, ranks[idx[0]]), []).append(shift)
+        for (nucleus, _), shifts in classes.items():
+            if len({s.value_ppm for s in shifts}) > 1:
+                maps = {int(a.rstrip("Hab")) for s in shifts for a in s.atoms}
+                assert maps & ruled, (c.id, nucleus, [s.atoms for s in shifts])
+
+
+def test_a_hydrogen_rule_gives_the_a_shift_to_the_hydrogen_on_the_references_side():
+    from qchem_workbench.validation.delta50 import HydrogenCisRule
+
+    compound = replace(_compound("vinyl", "[CH2:1]=[CH:2][CH3:3]",
+                                 [("H", ["1Ha"], 4.91), ("H", ["1Hb"], 4.83)]),
+                       cis_h=(HydrogenCisRule(1, "a", 3, (2, 1)),))
+    # C1 C2 C3, then H on C1 (3, 4), on C2 (5), on C3 (6, 7, 8). H3 is on C3's side.
+    coords = [(0.0, 0.0, 0.0), (1.34, 0.0, 0.0), (2.0, 1.3, 0.0), (-0.6, 0.9, 0.0),
+              (-0.6, -0.9, 0.0), (1.9, -0.9, 0.0), (3.0, 1.3, 0.1), (1.6, 2.2, 0.1),
+              (2.0, 1.3, 1.0)]
+    iso = [0.0, 0.0, 0.0, 27.0, 26.0, 25.0, 31.0, 31.0, 31.0]
+    assert shift_shieldings(compound, iso, coords) == [27.0, 26.0]
+
+
+def test_nitroethane_starts_with_the_eclipsed_nitro_group_of_the_paper():
+    from qchem_workbench.validation.delta50 import (
+        _map_indices,
+        dihedral_degrees,
+        starting_structure,
+    )
+
+    [c] = [c for c in DATA if c.id == "nitroethane"]
+    m = starting_structure(c.smiles, c.id, c.conformer)
+    idx = _map_indices(c.smiles)
+    assert abs(dihedral_degrees(*(m.coordinates_angstrom[idx[k]] for k in (1, 2, 3, 5)))) < 1.0

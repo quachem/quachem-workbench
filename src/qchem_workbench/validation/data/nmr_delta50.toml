@@ -13,8 +13,9 @@
 # carbon whose two hydrogens are reported apart has "1Ha" and "1Hb" (the coordinate table's atoms are
 # in the note). Equivalent atoms share one row, as in the spreadsheet. formula counts the atoms of the
 # compound's coordinate table.
-# [[compound.cis]] and [[compound.conformer]] record geometry the SMILES cannot (validation/
-# delta50.py, CisRule and ConformerRule), each from the SI coordinates.
+# [[compound.cis]], [[compound.cis_h]] and [[compound.conformer]] record geometry the SMILES
+# cannot (validation/delta50.py, CisRule, HydrogenCisRule and ConformerRule), each from the SI
+# coordinates except where a comment names another source.
 # The paper's probe set of 20 natural products and organic compounds is not transcribed yet.
 
 [[compound]]
@@ -64,6 +65,12 @@ value_ppm = 1.59
 nucleus = "H"
 atoms = ["2H"]
 value_ppm = 4.42
+
+# The SI's conformer (compound 2) eclipses the C-C bond with one N-O bond (dihedral C1-C2-N3-O5
+# 0.1 degrees). MMFF94's only minimum has the nitro group perpendicular, so the dihedral is set.
+[[compound.conformer]]
+atoms = [1, 2, 3, 5]
+set_degrees = 0.0
 
 [[compound]]
 id = "acetaldehyde"
@@ -1236,6 +1243,14 @@ value_ppm = 5.86
 nucleus = "H"
 atoms = ["4H", "5H", "6H"]
 value_ppm = 1.01
+
+# In the SI coordinates (compound 36) hydrogen 7 (4.91 ppm, "a") is on the tert-butyl side of the
+# double bond: dihedral C3-C2-C1-H7 is 0 degrees.
+[[compound.cis_h]]
+carbon = 1
+label = "a"
+reference = 3
+bond = [2, 1]
 
 [[compound]]
 id = "cyclohexane"
