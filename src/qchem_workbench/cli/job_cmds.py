@@ -1040,15 +1040,34 @@ def files(job_id: Annotated[str, typer.Argument(help="Job ID")], out: FilesOutOp
                   unvalidated_notes=listing["unvalidated_notes"]), as_json, text)
 
 
-@jobs_app.command("script", help="Print a script job's script as the job runs it; its device, "
-                  "time limit and input files are in the --json output. Example: qcw jobs "
-                  "script ID > run.py")
+@jobs_app.command("script", help="Print or save a job's script. For a finished calculation it is "
+                  "the plain PySCF script that runs the same calculation; for a script job, the "
+                  "script as the job runs it. The device, time limit and input files are in the "
+                  "--json output. Example: qcw jobs script ID --out run.py")
 def script(job_id: Annotated[str, typer.Argument(help="Job ID")],
+           out: Annotated[Path | None, typer.Option(
+               "--out", help="The file to write; without it, the script is printed")] = None,
+           force: Annotated[bool, typer.Option("--force",
+                                               help="Replace the file if it exists")] = False,
            as_json: JsonOption = False) -> None:
     client = common.service(None, as_json)
     body = api(as_json, lambda: client.get(_url("jobs", job_id, "script")))
-    emit(document("qcw.script.v1", script=body), as_json,
-         lambda: typer.echo(body["text"], nl=False))
+    target = out.resolve() if out is not None else None
+    if target is not None:
+        if target.exists() and not force:
+            fail(f"{target} exists; give --force to replace it", EXIT_INPUT, as_json)
+        try:
+            target.write_text(body["text"], encoding="utf-8", newline="\n")
+        except OSError as exc:
+            fail(f"could not write {target}: {exc.strerror or exc}", EXIT_INPUT, as_json)
+
+    def text() -> None:
+        if target is not None:
+            typer.echo(f"wrote {target}")
+        else:
+            typer.echo(body["text"], nl=False)
+    emit(document("qcw.script.v1", script=body, path=str(target) if target else None), as_json,
+         text)
 
 
 @jobs_app.command("system", help="Print the protein system a finished preparation or QM/MM "

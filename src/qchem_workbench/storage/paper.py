@@ -3,7 +3,8 @@
 For one job the ZIP holds the structure (XYZ), the summary as text, the full result (JSON), the
 frequencies scaled by the factor the IR tab starts with (CSV, when the result has frequencies;
 core/scale_factors.py, starting_factor), the measured peaks saved with the job (JSON, when there
-are any), the UV-Vis spectrum broadened with the width and shift saved with the job and the
+are any), the plain PySCF script that runs the same calculation (when the workbench can
+write one), the UV-Vis spectrum broadened with the width and shift saved with the job and the
 table of excited states (CSV, when the UV-Vis step finished with states), the measured UV-Vis
 bands saved with the job (JSON, when there are any), METHODS.md with the methods paragraph and
 its numbered references, and README.txt, which says what each file holds. For a job set it
@@ -126,6 +127,9 @@ class PaperEntry:
     # The NMR files of a job with shifts, as (name suffix, text): the shifts of each nucleus
     # with the conversion the NMR view uses, and the measured shifts saved with the job.
     nmr_files: tuple[tuple[str, str], ...] = ()
+    # The PySCF script that runs the same calculation (saved_script/), or None when the
+    # workbench cannot write one.
+    script: str | None = None
 
     @property
     def uv_vis_display(self) -> UvVisDisplay:
@@ -293,6 +297,8 @@ def _job_files(entry: PaperEntry, stem: str) -> Files:
         files[f"{stem}-measured-bands.json"] = lambda: _bands_json(entry)
     for suffix, text in entry.nmr_files:
         files[f"{stem}{suffix}"] = lambda text=text: text
+    if entry.script is not None:
+        files[f"{stem}-pyscf.py"] = lambda: entry.script
     files.update(_ts_files(stem, r))
     return files
 
@@ -519,6 +525,8 @@ def _readme(entries: Sequence[PaperEntry], done: Sequence[PaperEntry],
                                         "animation for any XYZ viewer"),
                 ("-scan.csv", "the relaxed scan's points with their energies relative to the "
                               "lowest converged point"),
+                ("-pyscf.py", "the plain PySCF script that runs the same calculation; its header "
+                              "names the packages it needs"),
                 (".xyz", "the final structure in ångström"))
     for name in sorted(files):
         text = described.get(name)

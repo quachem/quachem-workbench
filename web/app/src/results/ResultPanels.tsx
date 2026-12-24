@@ -23,6 +23,7 @@ import { repeatFiles } from "../editor/startFile";
 import { emptyMolecule, withEditedStructure } from "../submit/draft";
 import { handToNewJob } from "../submit/handoff";
 import { TableScroll } from "../ui/TableScroll";
+import { SavedScript } from "./SavedScript";
 
 /** `onShowMode` opens the IR tab with the given modes' rows highlighted. */
 export function ResultSummaryPanel({ out, onShowMode }: { out: ResultOut; onShowMode?: (modes: number[]) => void }) {
@@ -82,7 +83,7 @@ export function ExportPanel({ job, out, labels = {} }: { job: JobOut; out: Resul
       <div className="my-2">
         <PaperDownload fetchLink={() => api.jobPaper(job.job_id)}>Download for a paper (ZIP)</PaperDownload>
         <Hint>One ZIP with the structure, the summary, the full result, the frequencies scaled by the factor
-          saved on the IR tab, your measured peaks, the methods paragraph with its references, and a README
+          saved on the IR tab, your measured peaks,{out.script_refusal === null && " the PySCF script,"} the methods paragraph with its references, and a README
           that says what each file holds.</Hint>
       </div>
       {s.methods_paragraph && (
@@ -108,6 +109,7 @@ export function ExportPanel({ job, out, labels = {} }: { job: JobOut; out: Resul
         <Button type="button" variant="outline" onClick={() => downloadText(`${job.name}-result.json`,
           JSON.stringify(out, null, 2) + "\n", "application/json")}><Download />Download the full result (JSON)</Button>
       </div>
+      <SavedScript job={job} refusal={out.script_refusal} />
       <h2>Summary</h2>
       <CopyBlock as="pre" label="summary" text={text} className="mono overflow-auto rounded-md bg-head p-3 whitespace-pre-wrap">{text}</CopyBlock>
     </>

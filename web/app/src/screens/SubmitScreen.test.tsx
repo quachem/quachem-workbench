@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from "@tanstack/react-router";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { MockWorkbench } from "../api/mock/mockApi";
@@ -9,6 +9,7 @@ import { ApiProvider } from "../app/api-context";
 import { LinkStore, LiveProvider } from "../live/LiveProvider";
 import { LOOKUP_NOTICE } from "../submit/MoleculeSources";
 import type { TargetOut } from "../api/types";
+import { handScriptToNewJob } from "../submit/scriptHandoff";
 import { SubmitScreen, targetLabel } from "./SubmitScreen";
 import { choose, optionNames } from "../test/select";
 
@@ -276,5 +277,30 @@ describe("a script job on the New job form", () => {
     const summary = screen.getByRole("region", { name: "This job" });
     expect(await within(summary).findByText("Script jobs are switched off. Switch them on in Settings, unless the administrator of this computer switched them off.")).toBeTruthy();
     expect(within(summary).queryByRole("button", { name: "Submit" })).toBeNull();
+  });
+});
+
+describe("a script handed over by a finished job", () => {
+  it("opens the form on Your script with it, and submits it without a molecule", async () => {
+    handScriptToNewJob({ name: "water-opt.py", text: "print('hello')\n", device: "gpu" });
+    const { api } = show();
+    const submit = vi.spyOn(api, "submit");
+    expect((await screen.findByRole("radio", { name: "Your script" }) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByLabelText("Script file name") as HTMLInputElement).value).toBe("water-opt.py");
+    expect((screen.getByRole("radio", { name: "GPU" }) as HTMLInputElement).checked).toBe(true);
+    await userEvent.click(screen.getByRole("button", { name: "Submit" }));
+    await waitFor(() => expect(submit).toHaveBeenCalled());
+    const body = submit.mock.calls[0]![0];
+    expect(body.script_files).toEqual({ "water-opt.py": btoa("print('hello')\n") });
+    expect(body.input_toml).not.toContain("[[molecule]]");
+  });
+
+  it("fills one form only", async () => {
+    handScriptToNewJob({ name: "water-opt.py", text: "print('hello')\n", device: "gpu" });
+    show();
+    await screen.findByLabelText("Script file name");
+    cleanup();
+    show();
+    expect((await screen.findByRole("radio", { name: "Preset" }) as HTMLInputElement).checked).toBe(true);
   });
 });

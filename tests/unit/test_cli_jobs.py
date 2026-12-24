@@ -539,10 +539,10 @@ def test_jobs_export_writes_the_jobs_zip_for_a_paper(cli_env, tmp_path):
     out = tmp_path / "water.zip"
     code, body = _invoke("jobs", "export", job_id, "--out", str(out))
     assert code == 0, body
-    assert (body["schema"], body["job_id"], body["files"]) == ("qcw.paper.v1", job_id, 6)
+    assert (body["schema"], body["job_id"], body["files"]) == ("qcw.paper.v1", job_id, 7)
     assert sorted(zipfile.ZipFile(out).namelist()) == [
-        "METHODS.md", "README.txt", "water-1-frequencies.csv", "water-1-result.json",
-        "water-1-summary.txt", "water-1.xyz"]
+        "METHODS.md", "README.txt", "water-1-frequencies.csv", "water-1-pyscf.py",
+        "water-1-result.json", "water-1-summary.txt", "water-1.xyz"]
 
 
 def test_sets_export_writes_one_methods_paragraph_for_the_set(cli_env, tmp_path):

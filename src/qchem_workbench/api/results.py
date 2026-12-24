@@ -4,6 +4,7 @@ factor and line width), the researcher's UV-Vis data (measured bands, a measured
 broadening width, the energy shift and the axis), the job's spectra as files, and the download
 for a paper."""
 
+import contextlib
 import dataclasses
 import logging
 from typing import Annotated, Literal
@@ -26,6 +27,7 @@ from ..core.spectrum_files import (
 )
 from ..core.validation_status import result_notes
 from ..jobs.manager import InvalidOperation
+from ..saved_script import ScriptRefused, save_as_script
 from ..storage.annotations import (
     IrAnnotations,
     IrAnnotationStore,
@@ -244,7 +246,11 @@ def paper_entry(ctx, job_id: str, result: Result | None) -> PaperEntry:
         from .nmr import paper_nmr_files
 
         nmr_files = paper_nmr_files(ctx, job_id, spec.name)
-    return PaperEntry(job_id=job_id, name=spec.name, task=calc.task.value,
+    script = None
+    if result is not None:
+        with contextlib.suppress(ScriptRefused):
+            script = save_as_script(spec.name, spec.molecule, result).text
+    return PaperEntry(job_id=job_id, name=spec.name, task=calc.task.value, script=script,
                       method=method, basis=basis, result=result,
                       provisional_defaults=tuple(calc.provisional_defaults()),
                       annotations=annotations, offers=offers, uv_vis=uv_vis,
@@ -308,7 +314,8 @@ def paper_link(ctx, project_id: str, download: ZipDownload) -> PaperLinkOut:
 def job_paper(job_id: str, ctx: Ctx, who: Who) -> Response:
     """A finished job as one ZIP for a paper: the structure (XYZ), the summary (text), the full
     result (JSON), the frequencies scaled by the factor the IR tab starts with (CSV), the measured
-    peaks saved with it (JSON), the UV-Vis spectrum broadened with the saved width and shift and
+    peaks saved with it (JSON), the PySCF script that runs the same calculation when the
+    workbench can write one, the UV-Vis spectrum broadened with the saved width and shift and
     the excited states (CSV, when the UV-Vis step finished with states), the measured UV-Vis bands
     saved with it (JSON), METHODS.md with the methods paragraph and its numbered references, and
     README.txt, which says what each file holds. For a script job the ZIP holds one folder with
