@@ -16,7 +16,13 @@ from fastapi.responses import StreamingResponse
 from ..core.bundle import OUTPUT_DIR, SCRIPT_LOG
 from ..core.script import DEFAULT_TIME_LIMIT_MINUTES, sha256_hex
 from ..jobs.manager import InvalidOperation
-from ..saved_script import OTHER_ENGINE_REFUSAL, PERIODIC_REFUSAL, SavedScript, ScriptRefused, save_as_script
+from ..saved_script import (
+    OTHER_ENGINE_REFUSAL,
+    PERIODIC_REFUSAL,
+    SavedScript,
+    ScriptRefused,
+    save_as_script,
+)
 from ..script_templates import list_templates
 from ..storage.base import NotFound
 from ..storage.output_files import CHUNK, OutputFileRefused, file_digest, open_inside, open_listed

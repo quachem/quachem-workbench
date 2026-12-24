@@ -20,8 +20,8 @@ from . import ground, saddle, spectra, vibrations
 from .agreement import moves_atoms
 from .writer import Script, ScriptRefused, comment, file_stem, one_line
 
-__all__ = ["OTHER_ENGINE_REFUSAL", "PERIODIC_REFUSAL", "SavedScript", "ScriptRefused", "save_as_script",
-           "script_refusal"]
+__all__ = ["OTHER_ENGINE_REFUSAL", "PERIODIC_REFUSAL", "SavedScript", "ScriptRefused",
+           "save_as_script", "script_refusal"]
 
 # Why a QM/MM job and a protein preparation have no script.
 OTHER_ENGINE_REFUSAL = ("it combines OpenMM with the workbench's own code for proteins, which a "
