@@ -23,7 +23,7 @@ async function formWith(name: string) {
 describe("the size of a crystal job in the New job form", () => {
   it("warns before submission when one element makes the mesh too dense for a CPU job", async () => {
     await formWith("MgO");
-    await waitFor(() => expect(screen.getByTestId("pw-mesh").textContent).toBe("Plane-wave mesh: 139 × 139 × 139, set by Mg"));
+    await waitFor(() => expect(screen.getByTestId("pw-mesh").textContent).toBe("Plane-wave mesh: 99 × 99 × 99, set by Mg, or 169 × 169 × 169 on a GPU"));
     expect(document.body.textContent).toContain("Mg needs a dense plane-wave mesh");
   });
   it("gives the mesh without a warning for a small crystal", async () => {

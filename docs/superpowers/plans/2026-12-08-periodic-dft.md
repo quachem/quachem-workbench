@@ -36,7 +36,7 @@ Where the code differs from the tasks below:
 - **Record (Task 5):** `JobBundle.periodic` and `JobSpec.periodic` hold one `PeriodicJob` with the structure and the resolved settings.
 - **CIF round trip (Task 3):** a CIF stores cell lengths and angles, so a cell read back is turned into the standard orientation and has another content hash. The test compares the cell parameters and the fractional coordinates. `structio/` already has the writers.
 - **Relaxations (Task 9):** every step uses the plane-wave mesh of the first, so the energies belong to one surface, and the job computes the final structure again when its own mesh differs. Fixed atoms are refused with `relax-cell` and with `keep_symmetry`.
-- **GPU cases (Task 11):** aluminium nitride and silicon carbide replace magnesium oxide, whose mesh is too large for the CPU reference (`docs/evidence/2026-12-23-periodic-meshes`).
+- **GPU cases (Task 11):** aluminium nitride and silicon carbide replace magnesium oxide, whose mesh was too large for the CPU reference at PySCF's cutoff (`docs/evidence/2026-12-23-periodic-meshes`). It returned at the default cutoff with lithium fluoride and zinc sulfide.
 - **GPU comparison (Task 11):** the CPU values come from committed files that `scripts/periodic_reference.py` writes, so the GPU tests run no CPU calculation. Each case is one test.
 - **Band path (Task 10):** a cell in which ASE finds no standard lattice gives a warning and no band structure.
 - **Dispersion (Task 8):** the pair sum keeps simple-dftd3's hard cutoff, so its strain derivative is compared with differences on the Ewald sum, and a second test bounds what the cutoff changes (`docs/decisions.md`, "Periodic dispersion").

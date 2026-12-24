@@ -25,7 +25,7 @@ _NOT_COMPARED = ("its GPU-against-CPU engine test (tests/engine/test_engine_peri
                  "not passed yet")
 _GPU_CASES = ("GPU-against-CPU engine tests of 2026-12-23 and 2026-12-24 "
               "(tests/engine/test_engine_periodic_gpu.py, docs/evidence/2026-12-23-periodic-gpu): ")
-_GPU_PBE_D3 = _GPU_CASES + "silicon, aln, hbn, urea, bn-layer and aluminium"
+_GPU_PBE_D3 = _GPU_CASES + "silicon, aln, hbn, urea, bn-layer, aluminium, mgo, lif and zns"
 _GPU_PBESOL_D3 = _GPU_CASES + "silicon-pbesol"
 # simple-dftd3 adds D3(BJ) to a finished SCF on the CPU, so a case with it tests the functional.
 _WITHOUT_D3 = ", which hold the same functional with D3(BJ) added after the SCF"

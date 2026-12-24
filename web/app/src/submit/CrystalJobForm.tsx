@@ -175,7 +175,7 @@ export function CrystalJobForm({ project, projectField, handed }: { project: str
               <li data-testid="kmesh">k-mesh: {meshText(j.kmesh)}{j.kmesh_capped ? ", limited to 12 along a direction" : ""}</li>
               {j.bands && <li>Band structure</li>}
               {j.band_gap_display && <li>Band gap: {j.band_gap_display}</li>}
-              <li data-testid="pw-mesh">Plane-wave mesh: {meshText(j.size.pw_mesh)}, set by {j.size.set_by}</li>
+              <li data-testid="pw-mesh">Plane-wave mesh: {meshText(j.size.pw_mesh)}, set by {j.size.set_by}{j.size.gpu_pw_mesh ? `, or ${meshText(j.size.gpu_pw_mesh)} on a GPU` : ""}</li>
               {j.size.warning && <li><Marking as="p" tone="warning" role="note" className="my-1">{j.size.warning}</Marking></li>}
             </ul>))}
           <Marking as="p" tone="warning" role="note">{PERIODIC_NOTE}</Marking>

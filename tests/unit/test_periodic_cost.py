@@ -21,6 +21,7 @@ from qchem_workbench.core.periodic_cost import (
     periodic_cost,
     periodic_size,
     scf_seconds,
+    single_point_seconds,
 )
 from qchem_workbench.jobs.targets import RemoteConfig, SlurmConfig, TargetConfig
 from qchem_workbench.runner.errors import CalculationFailed
@@ -178,6 +179,23 @@ def test_the_estimated_scf_time_is_within_a_factor_of_three_of_the_probes(
     size = PeriodicSize(functions, "", 0.0, (points, 1, 1))
     # The probe used all four k-points, so the estimate gets the mesh whose half has four.
     assert measured / 3 < scf_seconds(size, volume, 7) < measured * 3
+
+
+@pytest.mark.parametrize(("points", "functions", "volume", "kpoints", "measured"), [
+    pytest.param(27**3, 26, 40.05, 7**3, 348.0, id="silicon"),
+    pytest.param(99**3, 22, 18.67, 9**3, 36665.0, id="MgO"),
+    pytest.param(89 * 89 * 97, 117, 113.0, 180, 25946.0, id="quartz")])
+def test_the_estimate_of_a_single_point_is_within_a_factor_of_one_and_a_half_of_whole_jobs(
+        points, functions, volume, kpoints, measured):
+    # The jobs of docs/evidence/2026-12-23-periodic-defaults on the CPU.
+    size = PeriodicSize(functions, "", 0.0, (points, 1, 1))
+    assert measured / 1.5 < single_point_seconds(size, volume, kpoints) < measured * 1.5
+
+
+def test_a_denser_mesh_for_the_forces_makes_the_estimate_longer():
+    size = PeriodicSize(22, "Mg", 1456.0, (99, 99, 99))
+    same, denser = (single_point_seconds(size, 18.65, 7, points) for points in (None, 169**3))
+    assert denser > same
 
 
 def test_zinc_raises_the_cutoff_of_its_oxide_above_the_shares_that_failed():

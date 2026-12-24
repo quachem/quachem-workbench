@@ -136,19 +136,24 @@ def periodic_size(structure: PeriodicStructure, basis: str,
                         plane_wave_mesh(structure.lattice_vectors_angstrom, cutoff))
 
 
-# Provisional: the time of one SCF cycle for each point of the mesh, from the runs in
-# docs/evidence/2026-12-23-periodic-meshes on 8 threads of a shared cluster. Summing the basis
-# functions over the crystal costs the same for any k-mesh and more in a small cell; the rest grows
-# with the k-points and the basis functions. A run can take twice as long or half as long.
+# Provisional: the time of one SCF cycle for each point of the mesh, on 8 threads of a shared
+# cluster. Summing the basis functions over the crystal costs the same for any k-mesh and more in a
+# small cell (docs/evidence/2026-12-23-periodic-meshes); the rest grows with the k-points and the
+# basis functions, and comes from three whole jobs at the default settings
+# (docs/evidence/2026-12-23-periodic-defaults). A run can take twice as long or half as long.
 CYCLES = 10
 LATTICE_SUM_SECONDS = 3.5e-3  # divided by the cell's volume in Å³
-MATRIX_SECONDS = 1.5e-7  # times the k-points in use and the basis functions
+MATRIX_SECONDS = 2.8e-7  # times the k-points in use and the basis functions
+# What the forces and the stress add, in cycles, from the probe's rows: the forces on their own
+# mesh, the stress on the SCF's.
+FORCE_CYCLES = 1
+STRESS_CYCLES = 3
 ESTIMATE_THREADS = 8
 # Provisional: a silicon SCF, whose mesh is small, used 3.2 GB.
 BASE_MEMORY_GB = 3.0
 # Provisional: a job is worth a warning above these when its target's memory is not known.
 WARN_MEMORY_GB = 8.0
-WARN_SCF_HOURS = 2.0
+WARN_HOURS = 2.0
 
 
 def scf_seconds(size: PeriodicSize, volume_angstrom3: float, kpoints: int) -> float:
@@ -156,6 +161,15 @@ def scf_seconds(size: PeriodicSize, volume_angstrom3: float, kpoints: int) -> fl
     used = kpoints // 2 + 1
     return CYCLES * size.points * (LATTICE_SUM_SECONDS / volume_angstrom3
                                    + MATRIX_SECONDS * used * size.basis_functions)
+
+
+def single_point_seconds(size: PeriodicSize, volume_angstrom3: float, kpoints: int,
+                         force_points: int | None = None) -> float:
+    """A rough time for one SCF on the CPU with its forces and stress. force_points: the points
+    of the mesh for the forces, when it is another one."""
+    forces = FORCE_CYCLES * (force_points or size.points) / size.points
+    return (scf_seconds(size, volume_angstrom3, kpoints)
+            * (CYCLES + forces + STRESS_CYCLES) / CYCLES)
 
 
 def memory_gb(size: PeriodicSize, atoms: int, force_points: int | None = None) -> float:
@@ -172,7 +186,8 @@ def memory_gb(size: PeriodicSize, atoms: int, force_points: int | None = None) -
 class PeriodicCost:
     size: PeriodicSize
     memory_gb: float
-    scf_hours: float  # one SCF on ESTIMATE_THREADS CPU threads
+    # One SCF with its forces and stress on ESTIMATE_THREADS CPU threads.
+    single_point_hours: float
 
     def warning(self, target_memory_gb: float | None = None) -> str | None:
         """What to tell the user before the job runs on the CPU, or None for a job that fits.
@@ -180,13 +195,14 @@ class PeriodicCost:
         it."""
         short = target_memory_gb is not None and self.memory_gb > target_memory_gb
         large = target_memory_gb is None and self.memory_gb > WARN_MEMORY_GB
-        if not (short or large or self.scf_hours > WARN_SCF_HOURS):
+        if not (short or large or self.single_point_hours > WARN_HOURS):
             return None
         mesh = " × ".join(str(n) for n in self.size.pw_mesh)
         text = (f"{self.size.hardest_element} needs a dense plane-wave mesh, {mesh} points in this "
                 f"cell. On the CPU the job needs at least {self.memory_gb:.0f} GB of memory by the "
-                f"workbench's estimate, and each SCF takes roughly {_duration(self.scf_hours)} on "
-                f"{ESTIMATE_THREADS} threads.")
+                f"workbench's estimate, and a single point takes roughly "
+                f"{_duration(self.single_point_hours)} on {ESTIMATE_THREADS} threads. A relaxation "
+                "takes about that long for each step.")
         if short:
             text += (f" The target gives a job {target_memory_gb:g} GB, so the job would probably "
                      "run out of memory.")
@@ -206,4 +222,5 @@ def periodic_cost(structure: PeriodicStructure, basis: str, kmesh: Iterable[int]
     for_forces = None if force_cutoff_hartree is None else math.prod(
         plane_wave_mesh(structure.lattice_vectors_angstrom, force_cutoff_hartree))
     return PeriodicCost(size, memory_gb(size, len(structure.elements), for_forces),
-                        scf_seconds(size, structure.volume_angstrom3, math.prod(kmesh)) / 3600)
+                        single_point_seconds(size, structure.volume_angstrom3, math.prod(kmesh),
+                                             for_forces) / 3600)

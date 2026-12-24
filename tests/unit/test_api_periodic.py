@@ -69,7 +69,9 @@ def test_the_check_and_the_submitted_job_give_the_size_and_warn_about_a_large_me
                             json={"input_toml": toml, "target": "local"})
     [checked] = r.json()["jobs"]
     assert checked["size"]["set_by"] == "Mg"
-    assert checked["size"]["warning"].startswith("Mg needs a dense plane-wave mesh")
+    assert checked["size"]["warning"].startswith(
+        "If the target has no usable GPU, this job runs on the CPU. Mg needs a dense plane-wave")
+    assert checked["size"]["gpu_pw_mesh"] == [169, 169, 169]
     assert submit(api_env, toml)["jobs"][0]["periodic"]["size"] == checked["size"]
 
 

@@ -16,10 +16,10 @@ const value = (text: string, key: string) => new RegExp(`^${key} = (.*)$`, "m").
 /** core/crystal.py, kmesh_for: the density divided by each cell length, rounded up, at most 12. */
 const mesh = (lengths: number[], density: number) => lengths.map((x) => Math.min(12, Math.max(1, Math.ceil(density / x - 1e-9)))) as [number, number, number];
 
-const SMALL: PeriodicSummaryOut["size"] = { pw_mesh: [41, 41, 41], set_by: "Si", memory_gb: 3.1, scf_hours: 0.14, warning: null };
+const SMALL: PeriodicSummaryOut["size"] = { pw_mesh: [41, 41, 41], set_by: "Si", gpu_pw_mesh: null, memory_gb: 3.1, single_point_hours: 0.14, warning: null };
 /** The size of magnesium oxide, which the stand-in gives any crystal named after it. */
-const LARGE: PeriodicSummaryOut["size"] = { pw_mesh: [139, 139, 139], set_by: "Mg", memory_gb: 8.4, scf_hours: 9.79,
-  warning: "Mg needs a dense plane-wave mesh, 139 × 139 × 139 points in this cell. On the CPU the job needs at least 8 GB of memory by the workbench's estimate, and each SCF takes roughly 10 hours on 8 threads." };
+const LARGE: PeriodicSummaryOut["size"] = { pw_mesh: [99, 99, 99], set_by: "Mg", gpu_pw_mesh: [169, 169, 169], memory_gb: 4.9, single_point_hours: 11.76,
+  warning: "If the target has no usable GPU, this job runs on the CPU. Mg needs a dense plane-wave mesh, 99 × 99 × 99 points in this cell. On the CPU the job needs at least 5 GB of memory by the workbench's estimate, and a single point takes roughly 12 hours on 8 threads. A relaxation takes about that long for each step." };
 
 /** The jobs of a [periodic] job input, or null when it has no such table. */
 export function readPeriodicTable(text: string, files: Record<string, string>): PeriodicTable | null {

@@ -41,6 +41,8 @@ def check(input_file: Annotated[Path, typer.Argument(help="The job file")],
             size = job["size"]
             typer.echo(f"  plane-wave mesh {' × '.join(map(str, size['pw_mesh']))}, set by "
                        f"{size['set_by']}; at least {size['memory_gb']:g} GB on the CPU")
+            if size["gpu_pw_mesh"]:
+                typer.echo(f"  on a GPU {' × '.join(map(str, size['gpu_pw_mesh']))}")
             if job["band_gap_display"]:
                 typer.echo(f"  band-gap step: {job['band_gap_display']}")
             if size["warning"]:

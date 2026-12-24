@@ -40,7 +40,7 @@ from ..core.isomers import IsomerGroup
 from ..core.methods import method_display
 from ..core.periodic import PeriodicJob, PeriodicTask
 from ..core.periodic_cost import PeriodicCost, periodic_cost
-from ..core.periodic_gpu import periodic_wants_gpu
+from ..core.periodic_gpu import gpu_mesh, periodic_wants_gpu
 from ..core.periodic_result import PeriodicResult
 from ..core.periodic_sets import PeriodicComparison
 from ..core.prepare_result import PreparationResult
@@ -334,13 +334,18 @@ JobKind = Literal["calculation", "script", "qmmm", "prepare-protein", "periodic"
 class PeriodicSizeOut(BaseModel):
     """The size of a periodic job, which the workbench knows before the job runs."""
 
-    pw_mesh: tuple[int, int, int] = Field(description="The plane-wave mesh of the starting cell.")
+    pw_mesh: tuple[int, int, int] = Field(description=(
+        "The plane-wave mesh of the starting cell on the CPU."))
+    gpu_pw_mesh: tuple[int, int, int] | None = Field(description=(
+        "The mesh when the job runs on the GPU, which uses the mesh of the forces for everything. "
+        "Null when it is the CPU's, or when the job cannot run on the GPU."))
     set_by: str = Field(description=(
         "The element whose basis functions need the densest mesh, so it sets the cell's."))
     memory_gb: float = Field(description=(
         "The least memory the job needs on the CPU, by the workbench's estimate."))
-    scf_hours: float = Field(description=(
-        "A rough time for one SCF on 8 CPU threads, from a few measured crystals."))
+    single_point_hours: float = Field(description=(
+        "A rough time for one SCF with its forces and stress on 8 CPU threads, from a few measured "
+        "crystals. A relaxation takes about this long for each step."))
     warning: str | None = Field(description=(
         "What to consider before the job runs on the CPU: too little memory on the target, or "
         "many hours. For a job that may get a GPU it says so first, because the numbers are for "
@@ -396,6 +401,7 @@ def periodic_summary(job: PeriodicJob, target: TargetConfig | None = None) -> Pe
     step = r.band_gap_method
     cost = periodic_cost(s, r.value("basis"), r.value("kmesh"), r.value("pw_cutoff_hartree"),
                          r.value("force_cutoff_hartree"))
+    on_gpu = gpu_mesh(job)
     return PeriodicSummaryOut(
         task=r.task, name=s.name, formula=s.formula, reduced_formula=s.reduced_formula,
         atoms=len(s.elements), slab=s.is_slab, fixed_atoms=len(s.fixed_atoms), role=job.role,
@@ -406,7 +412,9 @@ def periodic_summary(job: PeriodicJob, target: TargetConfig | None = None) -> Pe
             f"{step.display}, {' × '.join(str(n) for n in r.band_gap['kmesh'].value)} k-mesh"),
         size=PeriodicSizeOut(
             pw_mesh=cost.size.pw_mesh, set_by=cost.size.hardest_element,
-            memory_gb=round(cost.memory_gb, 1), scf_hours=round(cost.scf_hours, 2),
+            memory_gb=round(cost.memory_gb, 1),
+            gpu_pw_mesh=None if on_gpu == cost.size.pw_mesh else on_gpu,
+            single_point_hours=round(cost.single_point_hours, 2),
             warning=_size_warning(job, cost, target)),
         settings=r.settings, settings_band_gap=r.band_gap)
 

@@ -37,11 +37,14 @@ def _template(result: PeriodicResult) -> str:
     d3 = (" with the D3 dispersion correction {cite:d3} with Becke-Johnson damping {cite:bj}"
           if method.dispersion else "")
     fitting = f", {_FITTING[p.density_fitting]}" if p.density_fitting else ""
+    # A GPU job uses the cutoff of the forces for everything (runner/periodic/scf.py).
+    cutoff = value("force_cutoff_hartree" if p.density_fitting == "multigrid"
+                   else "pw_cutoff_hartree")
     potentials = "GTH pseudopotentials made for PBE {cite:gth96} {cite:hgh98} {cite:krack}"
     parts.append(f"The calculation used {_FUNCTIONAL[method.xc]}{d3}, {potentials} and "
                  f"{_basis(p.basis)}, on a Γ-centred {_mesh(p.kmesh)} Monkhorst-Pack k-point "
                  f"mesh {{cite:monkhorst-pack}}{fitting}. The plane-wave cutoff of the density "
-                 f"was {value('pw_cutoff_hartree'):g} hartree.")
+                 f"was {cutoff:g} hartree.")
     scf = f"The SCF converged to {_sci(value('scf_conv_tol'))} hartree per cell"
     if p.smearing is not None:
         scf += (f" with Fermi-Dirac smearing of {value('smearing_width_ev'):.3g} eV; the energy "

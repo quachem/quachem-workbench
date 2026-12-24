@@ -1,7 +1,7 @@
 """The methods paragraph, the summary and the CSV files of a periodic result."""
 
 import pytest
-from periodic_cases import BN_LAYER, periodic_result
+from periodic_cases import BN_LAYER, MGO, periodic_result
 
 from qchem_workbench.core.periodic_exports import bands_csv, dos_csv
 from qchem_workbench.core.periodic_methods import (
@@ -28,6 +28,14 @@ def test_the_paragraph_of_a_silicon_cell_relaxation():
         "filter until the largest force was below 0.023 eV/Å and the largest stress component "
         "below 0.1 GPa, keeping the space group. Space groups were found with spglib 2.8.0 "
         "(Togo et al., 2024).")
+
+
+def test_the_paragraph_of_a_gpu_job_gives_the_cutoff_that_the_gpu_used():
+    result = periodic_result(MGO)
+    on_gpu = result.model_copy(update={"provenance": result.provenance.model_copy(
+        update={"device": "gpu", "density_fitting": "multigrid"})})
+    assert "density was 1456 hartree." in periodic_methods_paragraph(result)
+    assert "density was 4367.9 hartree." in periodic_methods_paragraph(on_gpu)
 
 
 def test_the_paragraph_names_the_hybrid_step_with_its_mesh_and_pseudopotentials():
