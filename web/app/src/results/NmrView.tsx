@@ -49,7 +49,10 @@ export function conversionText(view: NmrShiftsMatchOut, nucleus: Nucleus): strin
   if (!c) return `No ${name} shifts yet: only shieldings are shown.`;
   if (c.kind === "tms") return `${name} shifts are relative to tetramethylsilane optimised and computed at ${view.level}.`;
   const sign = (x: number, d: number) => `${x < 0 ? "−" : ""}${Math.abs(x).toFixed(d)}`;
-  const whose = c.kind === "published" ? `published by ${c.citation}` : "fitted by the workbench against DELTA50";
+  const error = c.kind === "regression" && c.loo_rmsd_ppm != null && c.n
+    ? `, with a leave-one-out RMSD of ${c.loo_rmsd_ppm.toFixed(2)} ppm over the ${c.n} shifts it was fitted to` : "";
+  const whose = c.kind === "published" ? `published by ${c.citation}`
+    : `fitted by the workbench to the measured shifts of DELTA50${error}`;
   return `${name} shifts come from the linear regression δ = (σ − ${sign(c.intercept, 2)})/(${sign(c.slope, 4)}) ${whose}.`;
 }
 

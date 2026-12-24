@@ -10,7 +10,7 @@ import { NMR_VIEWS } from "../api/mock/nmr";
 import results from "../api/mock/results.json";
 import type { JobOut, NmrShiftsMatchOut, ResultOut } from "../api/types";
 import { ApiProvider } from "../app/api-context";
-import { NmrView } from "./NmrView";
+import { NmrView, conversionText } from "./NmrView";
 
 const JOB_ID = "job-butanone-nmr";
 const OUT = (results as unknown as Record<string, ResultOut>)[JOB_ID]!;
@@ -78,5 +78,16 @@ describe("the NMR tab", () => {
     await user.click(rows[3]!);
     await user.click(screen.getByRole("button", { name: "Merge the selected groups" }));
     expect(within(table).getAllByRole("row")[1]!.textContent).toContain("H6, H7, H8, H11, H12, H13");
+  });
+});
+
+
+describe("conversionText", () => {
+  it("states the fitted line's leave-one-out error over its DELTA50 shifts", () => {
+    const view = { level: "B3LYP/pcSseg-2 at r2SCAN-3c structures", conversions: { C: {
+      kind: "regression", nucleus: "C", slope: -1.0571, intercept: 177.718, rmsd_ppm: 2.04,
+      source: "fit", provisional: true, loo_rmsd_ppm: 2.072, n: 143 } } } as unknown as NmrShiftsMatchOut;
+    expect(conversionText(view, "C")).toContain(
+      "fitted by the workbench to the measured shifts of DELTA50, with a leave-one-out RMSD of 2.07 ppm over the 143 shifts it was fitted to");
   });
 });

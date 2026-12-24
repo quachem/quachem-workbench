@@ -58,8 +58,21 @@ KEY_SALT = "batch"
 NOT_RUN = {"reason": "not_run", "message": "the job has no outcome in the runs folder yet"}
 
 
-def batch_key(spec: JobSpec) -> str:
-    return spec.key(KEY_SALT)
+def batch_key(spec: JobSpec, version: str | None = None) -> str:
+    """The job's folder name: its key with the workbench version the runs folder was planned
+    with (plan.json), so a later workbench release still finds the jobs it planned."""
+    return spec.key(KEY_SALT, version)
+
+
+def planned_version(runs_dir: Path) -> str:
+    """The workbench version a runs folder was first planned with, or this one's."""
+    path = Path(runs_dir) / PLAN_FILE
+    if path.is_file():
+        try:
+            return json.loads(path.read_text(encoding="utf-8"))["workbench_version"]
+        except (ValueError, KeyError):
+            pass
+    return __version__
 
 
 def spec_device(spec: JobSpec) -> str:
@@ -112,6 +125,7 @@ class BatchRunner:
 
     def __init__(self, runs_dir: Path, supplied: SuppliedCommit | None = None):
         self.runs_dir = Path(runs_dir).resolve()
+        self.key_version = planned_version(self.runs_dir)
         self.image_digest = "batch"
         self.environment: dict = {}
         self.job_times: dict = {}
@@ -124,10 +138,13 @@ class BatchRunner:
         self.supplied_to: set[str] = set()  # keys of the jobs the supplied commit was applied to
 
     def folder(self, spec: JobSpec) -> Path:
-        return self.runs_dir / JOBS_DIR / batch_key(spec)
+        return self.runs_dir / JOBS_DIR / self.key(spec)
+
+    def key(self, spec: JobSpec) -> str:
+        return batch_key(spec, self.key_version)
 
     def run(self, spec: JobSpec) -> JobOutcome:
-        key = batch_key(spec)
+        key = self.key(spec)
         folder = self.folder(spec)
         outcome = read_outcome(folder, spec)
         if outcome is None:
@@ -194,7 +211,7 @@ def read_outcome(folder: Path, spec: JobSpec | None = None) -> JobOutcome | None
     return JobOutcome(spec, saved["status"], folder, result, saved.get("failure"))
 
 
-def write_job(folder: Path, spec: JobSpec) -> None:
+def write_job(folder: Path, spec: JobSpec, key: str | None = None) -> None:
     """Write a job's input (with fixed coordinates) and its description, once: a job already
     planned keeps the structure it was first given."""
     folder.mkdir(parents=True, exist_ok=True)
@@ -204,7 +221,7 @@ def write_job(folder: Path, spec: JobSpec) -> None:
     _write_atomically(folder / INPUT_FILE, fixed.input_toml())
     _write_atomically(folder / SPEC_FILE, json.dumps(
         {"tier": spec.tier, "label": spec.label, "device": spec_device(spec),
-         "key": batch_key(spec)}, indent=2))
+         "key": key or batch_key(spec)}, indent=2))
 
 
 def read_spec(folder: Path) -> JobSpec:
@@ -234,15 +251,15 @@ def plan(profile, fetcher, tiers: tuple[str, ...], runs_dir: Path) -> dict:
     todo: dict[str, list[str]] = {"cpu": [], "gpu": []}
     jobs = []
     for spec in runner.missing:
-        key = batch_key(spec)
-        write_job(runner.folder(spec), spec)
+        key = runner.key(spec)
+        write_job(runner.folder(spec), spec, key)
         device = spec_device(spec)
         todo[device].append(key)
         jobs.append({"key": key, "tier": spec.tier, "label": spec.label, "device": device})
     for device, name in TODO_FILES.items():
         (runs / name).write_text("".join(f"{k}\n" for k in todo[device]), encoding="utf-8")
     document = {"schema": BATCH_SCHEMA, "profile": profile.name, "tiers": list(tiers),
-                "workbench_version": __version__, "rdkit_version": _rdkit_version(),
+                "workbench_version": runner.key_version, "rdkit_version": _rdkit_version(),
                 "planned_at": datetime.now(UTC).isoformat(),
                 "done": runner.jobs_reused, "to_do": jobs}
     _write_atomically(runs / PLAN_FILE, json.dumps(document, indent=2))

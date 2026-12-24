@@ -18,7 +18,7 @@ import sys
 import time
 from pathlib import Path
 
-from .batch import JOBS_DIR, PLAN_FILE, TODO_FILES, BatchRunner, batch_key, spec_device, write_job
+from .batch import JOBS_DIR, PLAN_FILE, TODO_FILES, BatchRunner, spec_device, write_job
 from .jobs import JobSpec, _write_atomically
 
 TIER = "nmr-benchmark"
@@ -66,13 +66,14 @@ def plan(runs: Path) -> dict:
     _specs(runner)
     todo = {"cpu": [], "gpu": []}
     for spec in runner.missing:
-        write_job(runner.folder(spec), spec)
-        todo[spec_device(spec)].append(batch_key(spec))
+        write_job(runner.folder(spec), spec, runner.key(spec))
+        todo[spec_device(spec)].append(runner.key(spec))
     for device, name in TODO_FILES.items():
         (runner.runs_dir / name).write_text("".join(f"{k}\n" for k in todo[device]),
                                             encoding="utf-8")
-    document = {"schema": "qcw.nmr-benchmark-plan.v1", "done": runner.jobs_reused,
-                "to_do": [{"key": batch_key(s), "label": s.label, "device": spec_device(s)}
+    document = {"schema": "qcw.nmr-benchmark-plan.v1", "workbench_version": runner.key_version,
+                "done": runner.jobs_reused,
+                "to_do": [{"key": runner.key(s), "label": s.label, "device": spec_device(s)}
                           for s in runner.missing]}
     _write_atomically(runner.runs_dir / PLAN_FILE, json.dumps(document, indent=2))
     return document

@@ -53,6 +53,10 @@ class RegressionConversion(BaseModel):
     source: str
     citation: str | None = None
     provisional: bool = True
+    # The workbench's own fit: its leave-one-out RMSD over the DELTA50 shifts it was fitted to,
+    # and their number. None for a published regression.
+    loo_rmsd_ppm: float | None = None
+    n: int | None = None
 
 
 Conversion = TmsConversion | RegressionConversion
@@ -172,7 +176,24 @@ def _regression_conversion(reg, *, published: bool) -> RegressionConversion:
                                     citation=reg.citation)
     return RegressionConversion(kind="regression", nucleus=reg.nucleus, slope=reg.slope,
                                 intercept=reg.intercept, rmsd_ppm=reg.rmsd_ppm,
-                                source=reg.source, provisional=reg.provisional)
+                                source=reg.source, provisional=reg.provisional,
+                                loo_rmsd_ppm=reg.loo_rmsd_ppm, n=reg.n)
+
+
+# The workbench's comparison of shifts against TMS with DELTA50's measured shifts: the mean
+# absolute 13C error of the four levels was 5.0 to 8.9 ppm (docs/evidence/2026-12-24-nmr-delta50).
+TMS_13C_WARNING = ("In the workbench's comparison with the measured shifts of DELTA50, 13C shifts "
+                   "taken directly against TMS were 5 to 9 ppm off on average, depending on the "
+                   "method, so treat them as rough.")
+
+
+def fitted_line_note(name: str, conv: RegressionConversion) -> str:
+    """How a nucleus's shifts come from the workbench's fitted line, with its error."""
+    error = (f", with a leave-one-out RMSD of {conv.loo_rmsd_ppm:.2f} ppm over its {conv.n} "
+             "shifts" if conv.loo_rmsd_ppm is not None and conv.n else "")
+    return (f"{name} shifts use the workbench's line fitted to the measured shifts of DELTA50 "
+            f"(Cohen et al., Molecules 2023){error}. That error comes from the small molecules "
+            "in CDCl3 the line was fitted to, so larger or flexible molecules may be further off.")
 
 
 def choose_conversions(result: Result, *, policy: str, tms: TmsConversion | None,
@@ -209,8 +230,7 @@ def choose_conversions(result: Result, *, policy: str, tms: TmsConversion | None
                     if policy in ("auto", "regression") or published_id else (None, None))
         if reg is not None:
             conversions[nucleus] = _regression_conversion(reg, published=False)
-            notes.append(f"{name} shifts use the workbench's regression fitted against "
-                         "DELTA50.")
+            notes.append(fitted_line_note(name, conversions[nucleus]))
             continue
         if policy == "regression":
             notes.append(f"{name}: {why}")
@@ -222,6 +242,8 @@ def choose_conversions(result: Result, *, policy: str, tms: TmsConversion | None
                              "its shifts are taken against TMS computed at the same level.")
             else:
                 notes.append(f"{name} shifts are taken against TMS computed at the same level.")
+            if nucleus == "C":
+                notes.append(TMS_13C_WARNING)
     if published_id is not None and not matched_published:
         raise ValueError(f"the published regression {published_id!r} was not fitted at this "
                          f"job's levels ({level.label()})")
@@ -240,10 +262,16 @@ def conversion_sentence(shifts: NmrShifts, nucleus: str) -> str:
                 "available yet, so only shieldings are given.")
     if isinstance(conv, TmsConversion):
         sigma = conv.sigma_h_ppm if nucleus == "H" else conv.sigma_c_ppm
-        return (f"{name} shifts relative to tetramethylsilane optimised and computed at "
+        text = (f"{name} shifts relative to tetramethylsilane optimised and computed at "
                 f"{shifts.level} (sigma = {sigma:.4f} ppm, job {conv.job_id}).")
-    whose = (f"published by {conv.citation}" if conv.kind == "published"
-             else "fitted by the workbench against DELTA50")
+        return text + (f" {TMS_13C_WARNING}" if nucleus == "C" else "")
+    if conv.kind == "published":
+        whose = f"published by {conv.citation}"
+    else:
+        whose = "fitted by the workbench to the measured shifts of DELTA50"
+        if conv.loo_rmsd_ppm is not None and conv.n:
+            whose += (f" (leave-one-out RMSD {conv.loo_rmsd_ppm:.2f} ppm over the {conv.n} "
+                      "shifts it was fitted to)")
     return (f"{name} shifts from the linear regression delta = (sigma - {conv.intercept:.4f}) / "
             f"({conv.slope:.6f}) {whose}, at {shifts.level}.")
 

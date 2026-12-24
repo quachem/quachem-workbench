@@ -64,8 +64,7 @@ def load_regressions(path: Path = REGRESSIONS_FILE) -> list[Regression]:
             raise RegressionFileError(
                 f"{path}: expected schema {SCHEMA}, found {document.get('schema')}")
         source = (f"Fitted by the workbench's validation suite against the measured shifts of "
-                  f"DELTA50 (Cohen et al., Molecules 2023, 28, 2449); {document['report']}; "
-                  f"engine {document['image_digest']}")
+                  f"DELTA50 (Cohen et al., Molecules 2023, 28, 2449); {document['report']}")
         return [Regression(
                     level=NmrLevel.model_validate(r["level"]), nucleus=r["nucleus"],
                     slope=r["slope"], intercept=r["intercept"], rmsd_ppm=r["rmsd_ppm"],
