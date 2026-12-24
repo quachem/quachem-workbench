@@ -77,6 +77,17 @@ def test_nmr_submit_dry_run_lists_conformers_without_submitting(cli_client, tmp_
     assert cli_client.ctx.storage.jobs() == []
 
 
+def test_nmr_submit_makes_a_set_with_one_job_per_conformer(cli_client, tmp_path):
+    cli_client.ctx.manager.reference_folder = lambda: tmp_path / "references"
+    path = tmp_path / "butane.toml"
+    path.write_text('[calculation]\ntask = "opt"\nmethod = "hf"\nbasis = "def2-svp"\n'
+                    '[calculation.nmr]\n[[molecule]]\nname = "butane"\nsmiles = "CCCC"\n',
+                    encoding="utf-8")
+    code, body = _invoke("sets", "nmr-submit", str(path), "--project", "Test")
+    assert (code, body["schema"]) == (0, "qcw.nmr-set-submission.v1"), body
+    assert body["submission"]["jobs"][0]["name"] == "butane, conformer 1"
+
+
 def test_nmr_submit_refuses_a_job_file_without_an_nmr_section(cli_client, tmp_path):
     path = tmp_path / "plain.toml"
     path.write_text('[calculation]\ntask = "opt"\n[[molecule]]\nname = "x"\nsmiles = "C"\n',
