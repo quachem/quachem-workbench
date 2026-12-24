@@ -136,7 +136,12 @@ class PeriodicProvenance(BaseModel):
     # The plane-wave mesh of the density fitting; None when the job failed before the cell was
     # built.
     pw_mesh: tuple[int, int, int] | None = None
-    density_fitting: str | None = None
+    density_fitting: str | None = Field(default=None, description=(
+        "The density fitting of the SCF: FFTDF, multigrid or GDF. On the CPU the forces and the "
+        "stress use FFTDF after a multigrid SCF."))
+    density_fitting_correction: str | None = Field(default=None, description=(
+        "What the workbench changed in the engine's density fitting, and why; null for "
+        "nothing."))
     auxiliary_basis: str | None = None
     smearing: str | None = None
     # The most overlap eigenvectors dropped at any k-point.

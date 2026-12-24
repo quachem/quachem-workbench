@@ -30,7 +30,7 @@ FOLDER = Path(__file__).parents[1] / "tests" / "fixtures" / "periodic"
 def semilocal(name: str) -> dict:
     structure, settings = SEMILOCAL_CASES[name]
     r = resolve_periodic(PeriodicRequest(device="cpu", **{**CASE_SETTINGS, **settings}), structure)
-    mf = build_kscf(build_cell(structure, r), r, "cpu")
+    mf = build_kscf(build_cell(structure, r), r, "cpu", integrator="FFTDF")
     found = energy_forces_stress(mf, run_kscf(mf, r), r.method,
                                  force_cutoff_hartree=r.value("force_cutoff_hartree"))
     bands = band_energies(mf, BAND_KPOINTS, r.value("overlap_threshold"))

@@ -37,8 +37,11 @@ def _template(result: PeriodicResult) -> str:
     d3 = (" with the D3 dispersion correction {cite:d3} with Becke-Johnson damping {cite:bj}"
           if method.dispersion else "")
     fitting = f", {_FITTING[p.density_fitting]}" if p.density_fitting else ""
+    if p.density_fitting == "multigrid" and p.device == "cpu":
+        fitting += (" for the SCF, in which the functions of every atom use the whole mesh, and "
+                    "plane-wave density fitting (FFTDF) for the forces and the stress")
     # A GPU job uses the cutoff of the forces for everything (runner/periodic/scf.py).
-    cutoff = value("force_cutoff_hartree" if p.density_fitting == "multigrid"
+    cutoff = value("force_cutoff_hartree" if p.device == "gpu"
                    else "pw_cutoff_hartree")
     potentials = "GTH pseudopotentials made for PBE {cite:gth96} {cite:hgh98} {cite:krack}"
     parts.append(f"The calculation used {_FUNCTIONAL[method.xc]}{d3}, {potentials} and "

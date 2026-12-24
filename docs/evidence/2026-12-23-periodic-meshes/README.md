@@ -164,6 +164,6 @@ PySCF's own cutoff fails, and 1.25 is the lowest share that passes, so the force
 
 The energy changes by only 1.7e-7 hartree per atom when the crystal moves against the mesh at PySCF's cutoff. The two numbers fit one picture: a ripple in the energy with an amplitude A and the period h of the mesh gives a force of 2πA/h, and with h = 0.040 bohr and the measured 3.4e-7 hartree per cell that is 5e-5 hartree/bohr.
 
-**Multigrid** (silicon, 3 × 3 × 3 k-points). PySCF's multigrid SCF on the CPU agrees with plane-wave fitting to 1.6e-10 hartree per atom, but it took 88.2 s against 62.8 s, so the runner did not take it up. On whole default jobs it is far faster, but its energy for magnesium oxide is wrong by 4e-5 hartree per atom (`docs/evidence/2026-12-24-cpu-multigrid`).
+**Multigrid** (silicon, 3 × 3 × 3 k-points). PySCF's multigrid SCF on the CPU agrees with plane-wave fitting to 1.6e-10 hartree per atom, but it took 88.2 s against 62.8 s, so the runner keeps FFTDF for a mesh of this size. For large meshes it uses multigrid with a correction (`docs/evidence/2026-12-24-cpu-multigrid`).
 
 **Symmetry** (silicon, 4 × 4 × 4 k-points). PySCF's space-group symmetry left 8 of 64 k-points and took 83.9 s against 105.3 s. PySCF's own time reversal left 36 of 64 k-points and saved 17% of the time, because its density build evaluates the basis functions at all 64 (`nr_rks` in `pyscf/pbc/dft/numint.py`). `runner/periodic/time_reversal.py` uses the reduced set for the density as well. It has not run yet.

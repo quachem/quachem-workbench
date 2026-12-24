@@ -182,6 +182,7 @@ function Provenance({ out, labels }: { out: PeriodicResultOut; labels: SettingLa
       <dt>Device</dt><dd>{p.device ?? "none"}{p.device_reason ? ` (${p.device_reason})` : ""}</dd>
       <dt>Pseudopotential and basis</dt><dd>{p.pseudopotential}, {p.basis}</dd>
       <dt>Density fitting</dt><dd>{p.density_fitting ?? "none"}{p.pw_mesh ? ` on a ${meshText(p.pw_mesh)} plane-wave mesh` : ""}</dd>
+      {p.density_fitting_correction && <><dt>Density fitting correction</dt><dd>{p.density_fitting_correction}</dd></>}
       {p.dropped_basis_functions != null && <><dt>Dropped basis functions</dt><dd>{p.dropped_basis_functions}</dd></>}
       <dt>Input structure</dt><dd className="mono break-all">{p.structure_hash}</dd>
       <dt>Ran</dt><dd>{formatLocal(p.started_at)} to {formatLocal(p.finished_at)} ({formatDuration(p.started_at, p.finished_at)})</dd>

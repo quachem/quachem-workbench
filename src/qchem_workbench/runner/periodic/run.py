@@ -230,7 +230,14 @@ def _execute(structure: PeriodicStructure, resolved: ResolvedPeriodic, devices: 
              fields: dict, engine: dict, progress: ProgressWriter) -> None:
     """Run the job, recording each finished part in `fields`, and what the engine used in
     `engine` for the provenance, so that a later failure still leaves the earlier parts."""
-    from .scf import build_cell, build_kscf, density_fitting, dropped_functions, run_kscf
+    from .scf import (
+        build_cell,
+        build_kscf,
+        density_fitting,
+        density_fitting_correction,
+        dropped_functions,
+        run_kscf,
+    )
     from .symmetry import space_group
 
     device = devices.main.device
@@ -242,17 +249,20 @@ def _execute(structure: PeriodicStructure, resolved: ResolvedPeriodic, devices: 
         structure = relaxed.structure
     cell = build_cell(structure, resolved, device)
     engine["pw_mesh"] = tuple(int(n) for n in cell.mesh)
-    engine["density_fitting"] = density_fitting(resolved.method, device)
     evaluated = None
     # The relaxation kept its first plane-wave mesh. When the final cell has the same one, the
     # last step already is the calculation at the final structure.
-    if relaxed is not None and tuple(relaxed.mf.cell.mesh) == tuple(cell.mesh):
-        mf, energy = relaxed.mf, relaxed.scf_energy
+    reused = relaxed is not None and tuple(relaxed.mf.cell.mesh) == tuple(cell.mesh)
+    mf = relaxed.mf if reused else build_kscf(cell, resolved, device)
+    engine["density_fitting"] = density_fitting(mf, resolved.method, device)
+    if device == "cpu":
+        engine["density_fitting_correction"] = density_fitting_correction(mf)
+    if reused:
+        energy = relaxed.scf_energy
         if resolved.task is PeriodicTask.RELAX_CELL:
             evaluated = relaxed.values
     else:
         progress.stage("scf" if relaxed is None else "final_scf")
-        mf = build_kscf(cell, resolved, device)
         energy = run_kscf(mf, resolved)
     engine["dropped_basis_functions"] = dropped_functions(mf, resolved.value("overlap_threshold"))
     fields["scf_converged"] = True
@@ -297,7 +307,7 @@ def _band_gap_step(cell, resolved: ResolvedPeriodic, choice: DeviceChoice) -> Ba
     return BandGapStep(
         method=method.name, settings=resolved.band_gap, energy_hartree=energy, band_edges=edges,
         dos=scf_dos(mf, resolved.value("dos_broadening_ev"), edges.vbm_ev),
-        density_fitting=density_fitting(method, choice.device), device=choice.device,
+        density_fitting=density_fitting(mf, method, choice.device), device=choice.device,
         device_reason=choice.reason)
 
 

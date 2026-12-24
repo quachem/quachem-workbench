@@ -1,11 +1,14 @@
 """The cell and the k-point SCF of a periodic job
 (docs/superpowers/specs/2026-12-08-periodic-dft-design.md, sections 5.1 to 5.3).
 
-Density fitting follows from the functional and the device, because only these pairs give an
-energy, forces and stress that agree (docs/evidence/2026-12-08-periodic-probe):
+Density fitting follows from the functional, the device and the size of the plane-wave mesh, because
+only these combinations give an energy, forces and stress that agree
+(docs/evidence/2026-12-08-periodic-probe, docs/evidence/2026-12-24-cpu-multigrid):
 
-- a semilocal functional on the CPU uses FFTDF: PySCF's gradients with Gaussian density fitting
-  fail, and its stress needs FFTDF;
+- a semilocal functional on the CPU uses FFTDF on a small mesh and PySCF's multigrid integrator on a
+  large one, where it is faster (core/periodic_cost.py, cpu_integrator). The forces and the stress
+  use FFTDF after either, because PySCF's gradients with Gaussian density fitting fail, and it has
+  none for multigrid with k-points;
 - a semilocal functional on the GPU uses GPU4PySCF's multigrid integrator, a plane-wave scheme
   that gave the CPU FFTDF energy and stress;
 - a hybrid uses Gaussian density fitting (GDF) on both devices.
@@ -20,7 +23,7 @@ import numpy as np
 from ...core.crystal import PeriodicStructure
 from ...core.gth import BASIS_DISPLAY
 from ...core.periodic import PeriodicMethod, ResolvedPeriodic
-from ...core.periodic_cost import CELL_PRECISION
+from ...core.periodic_cost import CELL_PRECISION, CpuIntegrator, cpu_integrator
 from ...core.units import HARTREE_TO_EV
 from ..engine import to_numpy
 from ..errors import CalculationFailed
@@ -35,12 +38,55 @@ MAX_DROPPED_FRACTION = 0.05
 # PySCF and GPU4PySCF fill the place of a dropped orbital with a huge energy (1e30 and above 1e5
 # hartree); no real orbital comes near this.
 DROPPED_ORBITAL_HARTREE = 1e4
-FITTING = {("cpu", False): "FFTDF", ("gpu", False): "multigrid", ("cpu", True): "GDF",
-           ("gpu", True): "GDF"}
+# What the runner changes in PySCF's multigrid on the CPU, for the job's record.
+WHOLE_MESH_CORRECTION = (
+    "The functions of every atom use the whole mesh (R_RATIO_SUBLOOP = 0), because PySCF's smaller "
+    "boxes around atoms cut off part of the density in cells whose lattice vectors are not at "
+    "right angles.")
 
 
-def density_fitting(method: PeriodicMethod, device: Device) -> str:
-    return FITTING[device, method.hybrid]
+def uses_cpu_multigrid(mf) -> bool:
+    from pyscf.pbc.dft.multigrid import MultiGridNumInt
+
+    return isinstance(getattr(mf, "_numint", None), MultiGridNumInt)
+
+
+def density_fitting(mf, method: PeriodicMethod, device: Device) -> str:
+    """The scheme of an object that build_kscf made, for the job's record."""
+    if method.hybrid:
+        return "GDF"
+    return "multigrid" if device == "gpu" or uses_cpu_multigrid(mf) else "FFTDF"
+
+
+def density_fitting_correction(mf) -> str | None:
+    return WHOLE_MESH_CORRECTION if uses_cpu_multigrid(mf) else None
+
+
+def _with_cpu_multigrid(mf):
+    """mf with PySCF's multigrid integrator, without its boxes of mesh points around atoms, or mf
+    itself when this PySCF has no setting that turns the boxes off. The setting is a constant of
+    PySCF's module that every density build reads, so it stays for the whole process."""
+    from pyscf.pbc.dft.multigrid import multigrid
+
+    if not hasattr(multigrid, "R_RATIO_SUBLOOP"):
+        print("[qcw] note: this PySCF has no R_RATIO_SUBLOOP, so the SCF uses FFTDF and not the "
+              "multigrid integrator")
+        return mf
+    # PySCF uses a box only when its radius is at most this share of the cell.
+    multigrid.R_RATIO_SUBLOOP = 0.0
+    return mf.multigrid_numint()
+
+
+def with_fftdf(mf):
+    """A converged CPU object with PySCF's uniform-mesh integrator, which its gradient and stress
+    need: mf itself, or a copy with the same orbitals when mf used multigrid."""
+    if not uses_cpu_multigrid(mf):
+        return mf
+    from pyscf.pbc.dft.numint import KNumInt
+
+    copy = mf.copy()
+    copy._numint = KNumInt(mf.kpts)
+    return copy
 
 
 def build_cell(structure: PeriodicStructure, resolved: ResolvedPeriodic, device: Device = "cpu"):
@@ -65,8 +111,10 @@ def build_cell(structure: PeriodicStructure, resolved: ResolvedPeriodic, device:
     return cell
 
 
-def build_kscf(cell, resolved: ResolvedPeriodic, device: Device, *, hybrid_step: bool = False):
-    """The restricted k-point Kohn-Sham object of the job, or of its band-gap step."""
+def build_kscf(cell, resolved: ResolvedPeriodic, device: Device, *, hybrid_step: bool = False,
+               integrator: CpuIntegrator | None = None):
+    """The restricted k-point Kohn-Sham object of the job, or of its band-gap step. integrator:
+    the one of a semilocal SCF on the CPU, or None for the one that suits the cell's mesh."""
     method = resolved.band_gap_method if hybrid_step else resolved.method
     kmesh = (resolved.band_gap if hybrid_step else resolved.settings)["kmesh"].value
     kpts = cell.make_kpts(list(kmesh))
@@ -83,6 +131,8 @@ def build_kscf(cell, resolved: ResolvedPeriodic, device: Device, *, hybrid_step:
             mf.grids = dft.gen_grid.UniformGrids(cell)
     elif device == "gpu":
         mf = mf.multigrid_numint()
+    elif (integrator or cpu_integrator(int(np.prod(cell.mesh)))) == "multigrid":
+        mf = _with_cpu_multigrid(mf)
     if resolved.value("smearing") is not None:
         mf = mf.smearing(sigma=resolved.value("smearing_width_ev") / HARTREE_TO_EV,
                          method="fermi")
@@ -156,7 +206,8 @@ def mesh_gap_ev(found: Levels) -> float | None:
 
 
 def halves_its_mesh(mf, smeared: bool) -> bool:
-    """True for a semilocal SCF on the CPU without smearing (runner/periodic/time_reversal.py)."""
+    """True for a semilocal FFTDF SCF on the CPU without smearing
+    (runner/periodic/time_reversal.py). The multigrid's time hardly depends on the k-points."""
     from pyscf.pbc.dft import krks
     from pyscf.pbc.dft.numint import KNumInt
 

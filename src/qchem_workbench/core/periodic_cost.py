@@ -14,6 +14,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
+from typing import Literal
 
 import numpy as np
 
@@ -136,7 +137,22 @@ def periodic_size(structure: PeriodicStructure, basis: str,
                         plane_wave_mesh(structure.lattice_vectors_angstrom, cutoff))
 
 
-# Provisional: the time of one SCF cycle for each point of the mesh, on 8 threads of a shared
+CpuIntegrator = Literal["FFTDF", "multigrid"]
+# Provisional: a semilocal SCF on the CPU uses PySCF's multigrid integrator from this many points of
+# the plane-wave mesh, and plane-wave density fitting (FFTDF) below it. On 8 threads FFTDF was
+# faster in diamond (35³ points: 46 s against 204 s) and silicon (41³, the largest mesh where it
+# was: 63 s against 88 s), and multigrid in magnesium oxide (99³, the smallest mesh where it was:
+# 469 s against 1345 s). The limit is about the geometric mean of 41³ and 99³, because nothing
+# between them has been timed (docs/evidence/2026-12-24-cpu-multigrid).
+MULTIGRID_POINTS = 250_000
+
+
+def cpu_integrator(points: int) -> CpuIntegrator:
+    """The integrator of a semilocal SCF on the CPU whose plane-wave mesh has this many points."""
+    return "multigrid" if points >= MULTIGRID_POINTS else "FFTDF"
+
+
+# Provisional: the time of one FFTDF cycle for each point of the mesh, on 8 threads of a shared
 # cluster. Summing the basis functions over the crystal costs the same for any k-mesh and more in a
 # small cell (docs/evidence/2026-12-23-periodic-meshes); the rest grows with the k-points and the
 # basis functions, and comes from three whole jobs at the default settings
@@ -144,8 +160,14 @@ def periodic_size(structure: PeriodicStructure, basis: str,
 CYCLES = 10
 LATTICE_SUM_SECONDS = 3.5e-3  # divided by the cell's volume in Å³
 MATRIX_SECONDS = 2.8e-7  # times the k-points in use and the basis functions
-# What the forces and the stress add, in cycles, from the probe's rows: the forces on their own
-# mesh, the stress on the SCF's.
+# Provisional: the time of one multigrid cycle, from the SCFs of diamond, silicon, magnesium oxide
+# at 4 and at 729 k-points, and quartz (docs/evidence/2026-12-24-cpu-multigrid). It uses every
+# k-point.
+MULTIGRID_SECONDS = 15.0
+MULTIGRID_POINT_SECONDS = 4.4e-5
+MULTIGRID_KPOINT_SECONDS = 9.4e-9  # times the points, the k-points and the basis functions
+# What the forces and the stress add, in FFTDF cycles, from the probe's rows: the forces on their
+# own mesh, the stress on the SCF's. They use FFTDF after either SCF.
 FORCE_CYCLES = 1
 STRESS_CYCLES = 3
 ESTIMATE_THREADS = 8
@@ -156,20 +178,35 @@ WARN_MEMORY_GB = 8.0
 WARN_HOURS = 2.0
 
 
-def scf_seconds(size: PeriodicSize, volume_angstrom3: float, kpoints: int) -> float:
-    """A rough time for one SCF on the CPU, which computes about half of the k-points."""
+def _fftdf_cycle_seconds(size: PeriodicSize, volume_angstrom3: float, kpoints: int) -> float:
+    """One FFTDF cycle, which computes about half of the k-points."""
     used = kpoints // 2 + 1
-    return CYCLES * size.points * (LATTICE_SUM_SECONDS / volume_angstrom3
-                                   + MATRIX_SECONDS * used * size.basis_functions)
+    return size.points * (LATTICE_SUM_SECONDS / volume_angstrom3
+                          + MATRIX_SECONDS * used * size.basis_functions)
+
+
+def _multigrid_cycle_seconds(size: PeriodicSize, kpoints: int) -> float:
+    return MULTIGRID_SECONDS + size.points * (
+        MULTIGRID_POINT_SECONDS + MULTIGRID_KPOINT_SECONDS * kpoints * size.basis_functions)
+
+
+def scf_seconds(size: PeriodicSize, volume_angstrom3: float, kpoints: int,
+                integrator: CpuIntegrator | None = None) -> float:
+    """A rough time for one semilocal SCF on the CPU. integrator: None for the job's own."""
+    if (integrator or cpu_integrator(size.points)) == "multigrid":
+        return CYCLES * _multigrid_cycle_seconds(size, kpoints)
+    return CYCLES * _fftdf_cycle_seconds(size, volume_angstrom3, kpoints)
 
 
 def single_point_seconds(size: PeriodicSize, volume_angstrom3: float, kpoints: int,
-                         force_points: int | None = None) -> float:
+                         force_points: int | None = None,
+                         integrator: CpuIntegrator | None = None) -> float:
     """A rough time for one SCF on the CPU with its forces and stress. force_points: the points
-    of the mesh for the forces, when it is another one."""
+    of the mesh for the forces, when it is another one. integrator: the SCF's, or None for the
+    job's own."""
     forces = FORCE_CYCLES * (force_points or size.points) / size.points
-    return (scf_seconds(size, volume_angstrom3, kpoints)
-            * (CYCLES + forces + STRESS_CYCLES) / CYCLES)
+    return (scf_seconds(size, volume_angstrom3, kpoints, integrator)
+            + (forces + STRESS_CYCLES) * _fftdf_cycle_seconds(size, volume_angstrom3, kpoints))
 
 
 def memory_gb(size: PeriodicSize, atoms: int, force_points: int | None = None) -> float:

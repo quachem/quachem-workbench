@@ -8135,7 +8135,20 @@
                 "type": "null"
               }
             ],
+            "description": "The density fitting of the SCF: FFTDF, multigrid or GDF. On the CPU the forces and the stress use FFTDF after a multigrid SCF.",
             "title": "Density Fitting"
+          },
+          "density_fitting_correction": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the workbench changed in the engine's density fitting, and why; null for nothing.",
+            "title": "Density Fitting Correction"
           },
           "device": {
             "anyOf": [

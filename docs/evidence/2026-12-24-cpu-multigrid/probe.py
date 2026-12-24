@@ -127,7 +127,7 @@ def terms_part(name: str) -> None:
     structure = off_site(CRYSTALS[name])
     resolved = settings(structure, (2, 2, 1))
     cell = build_cell(structure, resolved)
-    mf = build_kscf(cell, resolved, "cpu").multigrid_numint()
+    mf = build_kscf(cell, resolved, "cpu", integrator="FFTDF").multigrid_numint()
     with constants(**PLAIN), Timer() as t:
         energy = run_kscf(mf, resolved)
     known = FFTDF_ENERGY.get(name)
@@ -176,12 +176,12 @@ def half(name: str) -> None:
     structure = off_site(CRYSTALS[name])
     resolved = settings(structure, (3, 3, 3))
     cell = build_cell(structure, resolved)
-    usual = build_kscf(cell, resolved, "cpu")
+    usual = build_kscf(cell, resolved, "cpu", integrator="FFTDF")
     with Timer() as t:
         reference = run_kscf(usual, resolved)
     say(part="half", crystal=name, scf="FFTDF on half of the k-points", energy_hartree=reference,
         seconds=t.seconds, cycles=int(usual.cycles))
-    whole = build_kscf(cell, resolved, "cpu").multigrid_numint()
+    whole = build_kscf(cell, resolved, "cpu", integrator="FFTDF").multigrid_numint()
     small = _half_object(whole, half_mesh_of(whole))
     small._numint = MultiGridNumInt(cell)
     for label, mf in (("multigrid on all k-points", whole),

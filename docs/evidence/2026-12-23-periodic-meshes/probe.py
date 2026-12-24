@@ -91,7 +91,7 @@ def solve(structure, resolved, mesh=None, dm0=None, multigrid=False, hybrid_step
     cell = build_cell(structure, resolved)
     if mesh is not None:
         cell.mesh = list(mesh)
-    mf = build_kscf(cell, resolved, "cpu", hybrid_step=hybrid_step)
+    mf = build_kscf(cell, resolved, "cpu", hybrid_step=hybrid_step, integrator="FFTDF")
     if multigrid:
         mf = mf.multigrid_numint()
     with Timer() as t:

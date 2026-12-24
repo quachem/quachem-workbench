@@ -38,6 +38,15 @@ def test_the_paragraph_of_a_gpu_job_gives_the_cutoff_that_the_gpu_used():
     assert "density was 4367.9 hartree." in periodic_methods_paragraph(on_gpu)
 
 
+def test_the_paragraph_of_a_cpu_multigrid_job_names_both_integrators_and_the_cpus_cutoff():
+    result = periodic_result(MGO)
+    text = periodic_methods_paragraph(result.model_copy(update={
+        "provenance": result.provenance.model_copy(update={"density_fitting": "multigrid"})}))
+    assert ("with the multigrid integrator for the SCF, in which the functions of every atom use "
+            "the whole mesh, and plane-wave density fitting (FFTDF) for the forces and the "
+            "stress. The plane-wave cutoff of the density was 1456 hartree.") in text
+
+
 def test_the_paragraph_names_the_hybrid_step_with_its_mesh_and_pseudopotentials():
     text = periodic_methods_paragraph(periodic_result(request={"band_gap": {}}))
     assert ("The band gap was computed at the same structure with the HSE06 screened hybrid "

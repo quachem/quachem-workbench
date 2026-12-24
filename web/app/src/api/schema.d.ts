@@ -5605,8 +5605,16 @@ export interface components {
             auxiliary_basis?: string | null;
             /** Basis */
             basis: string;
-            /** Density Fitting */
+            /**
+             * Density Fitting
+             * @description The density fitting of the SCF: FFTDF, multigrid or GDF. On the CPU the forces and the stress use FFTDF after a multigrid SCF.
+             */
             density_fitting?: string | null;
+            /**
+             * Density Fitting Correction
+             * @description What the workbench changed in the engine's density fitting, and why; null for nothing.
+             */
+            density_fitting_correction?: string | null;
             /** Device */
             device: ("cpu" | "gpu") | null;
             /** Device Reason */

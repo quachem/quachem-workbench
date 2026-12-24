@@ -13,4 +13,4 @@ An SCF uses more memory when the job has it, so the peak does not measure what a
 
 Magnesium oxide is the ordinary oxide that has to finish at the defaults, and it did. The largest crystal that has finished on a CPU is quartz, with 9 atoms, in 7.2 hours. The workbench's first estimate counted the SCF alone and gave less than half of what these three jobs took. `core/periodic_cost.py` now takes its constant from them and counts the forces and the stress. It gives 1.1 times the measured time for silicon, 0.9 for magnesium oxide and 1.2 for quartz.
 
-The SCF of both oxides is much faster with PySCF's multigrid, which the runner does not use yet (`docs/evidence/2026-12-24-cpu-multigrid`).
+These jobs used FFTDF for the SCF. Since 2026-12-24 the runner uses PySCF's multigrid for the SCF of both oxides, which is much faster (`docs/evidence/2026-12-24-cpu-multigrid`). The whole jobs have not been run again.

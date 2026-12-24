@@ -17,6 +17,7 @@ from ...core.periodic_cost import plane_wave_mesh
 from ...core.units import BOHR_IN_ANGSTROM, HARTREE_TO_EV
 from ..engine import to_numpy
 from .gradient import periodic_gradient, periodic_stress
+from .scf import with_fftdf
 from .symmetry import forces_vanish
 
 # 1 hartree/bohr³ in GPa, from CODATA 2022: 4.3597447222060e-18 J / (5.29177210544e-11 m)³.
@@ -76,6 +77,7 @@ def energy_forces_stress(mf, energy: float, method: PeriodicMethod, *,
     gradients = mf.Gradients()
     ours = isinstance(gradients, _cpu_gradients()) and not method.hybrid
     if ours:
+        mf = with_fftdf(mf)
         cell = mf.cell
         still = forces_vanish(cell.lattice_vectors() * BOHR_IN_ANGSTROM,
                               cell.get_scaled_atom_coords(), cell.atom_charges())

@@ -68,5 +68,5 @@ done
 digest="$(docker image inspect --format '{{.Id}}' "$tag")"
 MSYS_NO_PATHCONV=1 docker run --rm "${platform_args[@]}" "${gpu_args[@]}" --network none \
   -v "$repo":/repo -w /repo -e OMP_NUM_THREADS="$(nproc)" \
-  -e QCW_IMAGE_REFERENCE="$tag" -e QCW_IMAGE_DIGEST="$digest" \
+  -e QCW_IMAGE_REFERENCE="$tag" -e QCW_IMAGE_DIGEST="$digest" -e QCW_LONG_ENGINE_TESTS \
   "$tag" python -m pytest -p no:cacheprovider "${paths[@]}" "$@"

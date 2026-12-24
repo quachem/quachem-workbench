@@ -15,6 +15,7 @@ from qchem_workbench.core.periodic_cost import (
     FORCE_SHARES,
     TESTED_SHARES,
     PeriodicSize,
+    cpu_integrator,
     default_cutoff,
     default_force_cutoff,
     element_cutoff,
@@ -178,7 +179,7 @@ def test_the_estimated_scf_time_is_within_a_factor_of_three_of_the_probes(
         crystal, points, functions, volume, measured):
     size = PeriodicSize(functions, "", 0.0, (points, 1, 1))
     # The probe used all four k-points, so the estimate gets the mesh whose half has four.
-    assert measured / 3 < scf_seconds(size, volume, 7) < measured * 3
+    assert measured / 3 < scf_seconds(size, volume, 7, "FFTDF") < measured * 3
 
 
 @pytest.mark.parametrize(("points", "functions", "volume", "kpoints", "measured"), [
@@ -187,9 +188,36 @@ def test_the_estimated_scf_time_is_within_a_factor_of_three_of_the_probes(
     pytest.param(89 * 89 * 97, 117, 113.0, 180, 25946.0, id="quartz")])
 def test_the_estimate_of_a_single_point_is_within_a_factor_of_one_and_a_half_of_whole_jobs(
         points, functions, volume, kpoints, measured):
-    # The jobs of docs/evidence/2026-12-23-periodic-defaults on the CPU.
+    # The jobs of docs/evidence/2026-12-23-periodic-defaults on the CPU, whose SCF used FFTDF.
     size = PeriodicSize(functions, "", 0.0, (points, 1, 1))
-    assert measured / 1.5 < single_point_seconds(size, volume, kpoints) < measured * 1.5
+    estimate = single_point_seconds(size, volume, kpoints, integrator="FFTDF")
+    assert measured / 1.5 < estimate < measured * 1.5
+
+
+@pytest.mark.parametrize(("points", "functions", "kpoints", "measured"), [
+    pytest.param(35**3, 26, 27, 204.0, id="diamond"),
+    pytest.param(41**3, 26, 27, 88.2, id="silicon"),
+    pytest.param(99**3, 22, 4, 468.7, id="MgO"),
+    pytest.param(99**3, 22, 729, 1431.0, id="MgO-default"),
+    pytest.param(99 * 99 * 109, 117, 180, 2728.5, id="quartz")])
+def test_the_estimated_multigrid_scf_time_is_within_a_factor_of_two_and_a_half_of_the_probes(
+        points, functions, kpoints, measured):
+    # The runs of docs/evidence/2026-12-24-cpu-multigrid. The volume does not count.
+    size = PeriodicSize(functions, "", 0.0, (points, 1, 1))
+    assert measured / 2.5 < scf_seconds(size, 1.0, kpoints, "multigrid") < measured * 2.5
+
+
+def test_the_mesh_decides_the_integrator_as_the_timed_crystals_did():
+    # FFTDF was faster in diamond and silicon, and multigrid in magnesium oxide.
+    assert [cpu_integrator(n**3) for n in (35, 41, 99)] == ["FFTDF", "FFTDF", "multigrid"]
+    assert [cpu_integrator(n) for n in (249_999, 250_000)] == ["FFTDF", "multigrid"]
+
+
+def test_a_multigrid_scf_makes_the_estimate_of_magnesium_oxide_shorter():
+    size = PeriodicSize(22, "Mg", 1456.0, (99, 99, 99))
+    usual, fast = (single_point_seconds(size, 18.65, 729, integrator=i) for i in ("FFTDF", None))
+    # The forces and the stress still take the time of FFTDF cycles.
+    assert usual / 4 < fast < usual / 2
 
 
 def test_a_denser_mesh_for_the_forces_makes_the_estimate_longer():
