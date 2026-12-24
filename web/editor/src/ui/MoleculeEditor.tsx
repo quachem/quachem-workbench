@@ -255,7 +255,8 @@ export function MoleculeEditor({ client, open, keymapOverrides, onChange, sketch
       const active = state.structures[state.active];
       // A new session or another structure of the scene is a different structure: the view frames it.
       const key = `${state.session_id}:${active?.entry_id ?? state.active}`;
-      viewerRef.current.show({ structures: state.structures, active: state.active, selection: state.selection, key }, { focus: focused, preview });
+      viewerRef.current.show({ structures: state.structures, active: state.active, selection: state.selection, key }, { focus: focused, preview,
+        coordinate: state.reaction_coordinate?.atoms.map((a) => a - 1) ?? null });
       if (reframe.current) {
         reframe.current = false;
         viewerRef.current.fit();

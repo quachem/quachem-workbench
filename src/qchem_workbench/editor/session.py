@@ -149,6 +149,8 @@ class Session:
             elif kind == "select" and result.state is not None:
                 self._change(result.state)
                 self._record(canonical, source, kind, False, route, actor)
+            elif kind == "interface" and result.state is not None:
+                self._change(result.state)  # a mark on the structure: neither undone nor logged
             return Outcome(True, canonical, kind, result.message, action=result.action)
         except EditorError as exc:
             return Outcome(False, canonical, error=str(exc))

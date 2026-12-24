@@ -2065,7 +2065,7 @@ git commit -m "Add the interface's barrier, rate, quasi-RRHO, mode-animation and
   - The editor page's bar gains "Use as transition-state guess" and "Scan this coordinate" beside "Use this structure". The second is enabled only when a coordinate is marked, and its tooltip otherwise says "Mark the coordinate with the reaction_coordinate command first." Both post `qcw:editor-use` with `purpose: "ts-guess" | "scan"` and, for a scan, `coordinate: { kind, atoms (1-based), value }`. `isEditorMessage` accepts `purpose` only from that list and `coordinate` only with 2 to 4 positive integer atoms that match its kind.
   - `EditorDialog`'s `onUse` receives `{ xyz, log, name, purpose, coordinate }`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```python
 # tests/unit/editor/test_reaction_coordinate.py
@@ -2101,7 +2101,7 @@ it.each([
 
 Add to `viewer.test.ts`: "draws a dashed line through the marked atoms" (the scene gains one line object with the marked atoms' positions; read the file's existing assertions on the three.js scene for the pattern). Add to `EditorDialog.test.tsx`: "hands the purpose and the coordinate to the form".
 
-- [ ] **Step 2: Run them (FAIL), Step 3: implement, Step 4: run** the host tests, `npm test` in `web/editor` and `web/app`, and `npm run build` in `web` (PASS; record both bundle figures), **Step 5: commit**
+- [x] **Step 2: Run them (FAIL), Step 3: implement, Step 4: run** the host tests, `npm test` in `web/editor` and `web/app`, and `npm run build` in `web` (PASS; record both bundle figures), **Step 5: commit**
 
 ```bash
 git add src/qchem_workbench/editor src/qchem_workbench/api/editor_models.py web/editor web/app/src/editorPage web/app/src/editor tests docs/decisions.md
@@ -2122,7 +2122,7 @@ git commit -m "Mark a reaction coordinate in the 3D editor and send the structur
   - The "Reaction set" mode shows a role selector (reactant, transition-state guess, product, reactant complex, product complex) and a count beside each molecule, hides the task choice ("Reactants and products run as optimisations with frequencies; the guess runs as a transition-state search."), and submits through `POST /sets/reaction`.
   - From the editor: `purpose = "ts-guess"` sets the task to `ts` and the molecule's XYZ; `purpose = "scan"` sets the task to `scan` and fills `ScanStep` from the coordinate.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
 // web/app/src/submit/jobInput.test.ts (add)
@@ -2168,7 +2168,7 @@ it("counts the points of a two-coordinate scan", () => {
 
 Read `buildJobInput`'s signature after the NMR plan (it takes every property step) and pass the new sections the way it passes those; `WATER` and `D(points)` are literal helpers in the test files. Add `TsStep.test.tsx`: "turning off the IRC writes irc = false" and "the restart checkbox writes hessian_restarts = 1".
 
-- [ ] **Step 2: Run them (FAIL), Step 3: implement, Step 4: run** `npm test` and `npm run build` (PASS), and check the form by eye in the demo (`qcw start --demo`), **Step 5: commit**
+- [x] **Step 2: Run them (FAIL), Step 3: implement, Step 4: run** `npm test` and `npm run build` (PASS), and check the form by eye in the demo (`qcw start --demo`), **Step 5: commit**
 
 ```bash
 git add web/app/src/submit web/app/src/screens/SubmitScreen.tsx
@@ -2188,7 +2188,7 @@ git commit -m "Add transition-state and relaxed-scan sections and a reaction-set
   - `TsView`: a heading with the stationary point in plain words ("First-order saddle point: one imaginary frequency, 1199.7i cm⁻¹" or the message of Task 5 for a higher-order saddle, and the residual-gradient warning for a structure that is not stationary); the structure with the imaginary mode animated, Play/Pause, an amplitude slider (0.1 to 0.6 Å, default 0.3) and "Download animation (XYZ)"; the search's steps (energy and gradient per step, the optimisation-steps component of the UX pass); and, with an IRC, the path chart (x: path in bohr amu^½ from the backward end through the saddle at 0 to the forward end; y: energy relative to the saddle point in kJ/mol or kcal/mol), a slider that steps through the points and shows each point's structure in the slot, both ends with their formulas, energies and the bonds that differ between them, the verdict from the reaction set when the job is in one (with a link to the set) or the standalone note, and "Download path (CSV)" and "Download path (XYZ)".
   - The IR tab's mode table gains "Show", which animates that mode in the slot with the same controls.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```tsx
 // web/app/src/results/TsView.test.tsx
@@ -2226,7 +2226,7 @@ it("never labels a structure as a transition state unless it is a first-order sa
 
 Seed the two extra jobs in the mock for this invariant (a stub `ts` job whose frequencies start −1000.0, −300.0, and one with a residual gradient above the thresholds).
 
-- [ ] **Step 2: Run them (FAIL), Step 3: implement** (the chart follows the SVG chart and crosshair pattern of the IR and UV-Vis views after the UX pass), **Step 4: run** `npm test` and `npm run build` (PASS), and check the animation, the slider and both downloads by eye in the demo, **Step 5: commit**
+- [x] **Step 2: Run them (FAIL), Step 3: implement** (the chart follows the SVG chart and crosshair pattern of the IR and UV-Vis views after the UX pass), **Step 4: run** `npm test` and `npm run build` (PASS), and check the animation, the slider and both downloads by eye in the demo, **Step 5: commit**
 
 ```bash
 git add web/app/src
@@ -2242,7 +2242,7 @@ git commit -m "Add the Transition state tab: the imaginary mode animated in the 
 **Interfaces:**
 - Produces: `ScanView`. For one coordinate: the energy profile (x: the coordinate in Å or degrees; y: relative energy), converged points filled and unconverged points hollow with the tooltip "This point did not converge.", the guess marked, and the guess warning. For two coordinates: a grid of cells coloured on a sequential scale of relative energy (the theme's sequential tokens), with unconverged cells hatched and the saddle points marked. Selecting a point or cell shows its structure, its targets and achieved values. Buttons: "Search for a transition state from this point" (calls `POST /jobs/{id}/ts-from-scan` with the point, then opens the new job), "Open in New job" (the point's structure as a draft with task `ts`), and "Download scan (CSV)". Both buttons are disabled for an unconverged point with the reason as their tooltip.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```tsx
 // web/app/src/results/ScanView.test.tsx
@@ -2265,7 +2265,7 @@ it("disables the search for a point that did not converge and says why", async (
 
 Use the port method name Task 19's route gets in `port.ts`; seed `SCAN_WITH_FAILED_POINT` in the mock.
 
-- [ ] **Step 2: Run them (FAIL), Step 3: implement, Step 4: run** `npm test` and `npm run build` (PASS), and check both layouts by eye in the demo, **Step 5: commit**
+- [x] **Step 2: Run them (FAIL), Step 3: implement, Step 4: run** `npm test` and `npm run build` (PASS), and check both layouts by eye in the demo, **Step 5: commit**
 
 ```bash
 git add web/app/src
@@ -2282,7 +2282,7 @@ git commit -m "Add the Scan tab with the energy profile or energy grid, the gues
 **Interfaces:**
 - Produces: `ReactionSetView`: the members (name, role, count, state, stationary point, a link to each job); the energy diagram (one bar per level: reactants at 0, the reactant complex, the transition state, the product complex, the products; labelled with the chosen quantity and the value, drawn with `diagramPoints`); the table (rows E, E+ZPE, H, G (RRHO), G (quasi-RRHO); columns forward barrier, reverse barrier, reaction energy, and "from the reactant complex" when there is one); the rates with their units, half-lives and the tunnelling note; the connection verdict; warnings, notes and any refusal (a refusal replaces the diagram and the table with its text); the choices (Gibbs energies: RRHO or quasi-RRHO; standard state: 1 atm or 1 mol/L; Wigner tunnelling correction; units: kJ/mol or kcal/mol), saved with `PUT /sets/{id}/reaction-annotations` when changed; "Copy methods text" and "Download barriers (CSV)". A labelled line under the table says "Values refer to the gas phase."
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```tsx
 // web/app/src/sets/ReactionSetView.test.tsx
@@ -2312,7 +2312,7 @@ it("states the standard state wherever a Gibbs barrier is shown", async () => {
 
 Seed `MIXED_LEVEL_SET` in the mock (a reactant at grid level 3).
 
-- [ ] **Step 2: Run them (FAIL), Step 3: implement, Step 4: run** `npm test` and `npm run build` (PASS), and check the diagram and the table by eye in the demo, **Step 5: commit**
+- [x] **Step 2: Run them (FAIL), Step 3: implement, Step 4: run** `npm test` and `npm run build` (PASS), and check the diagram and the table by eye in the demo, **Step 5: commit**
 
 ```bash
 git add web/app/src
@@ -2613,6 +2613,15 @@ The plan was written before the NMR plan, which has not merged; this branch adap
 - Exports: the paper download adds the IRC path, the imaginary mode and the scan. Left: `barriers.csv` in a reaction set's download.
 - Left to run elsewhere (no engine work on the developer's machine): `tests/engine/test_engine_ts_gpu.py` on a GPU (Task 14), and the CPU engine files `test_engine_ts.py`, `test_engine_irc.py`, `test_engine_scan.py`, `test_engine_frequencies.py` and `test_engine_symmetry.py` in a freshly built image. The first four of the TS files passed on 2026-12-21 against an earlier image with the branch's sources; frequencies and symmetry have not run since their monkeypatch change.
 - Not done: Task 1 (the programs behind the barrier subsets need the primary references' full texts), Tasks 28 and 29 (they need Task 1's data and GPU runs), Task 30 (timing runs), Task 31's chemist-review entries are added (D14 to D18) but the spec section is not rewritten, and the website page of Task 32.
+
+**Tasks 23 to 27 finished on 2026-12-24** (branch `barriers-in-browser`). First versions of 24 to 27 were in 0.9.0, so this work fills their gaps and follows the restyled interface. Differences from the task texts:
+
+- **Assembled sets (Task 18's leftover).** `POST /sets/reaction/from-jobs`, `qcw sets reaction-create` and "Compute a barrier from finished jobs" on the project page make a reaction set from finished jobs. A set that no barrier can be computed from is refused when it is made, with the barrier table's reason.
+- **Task 23.** The dialog's own row of buttons holds the two new ones, because Use this structure is there. The editor sends `qcw:editor-coordinate` when the mark changes. `onUse` receives one `purpose` (`{task: "ts"}` or `{task: "scan", coordinate}`), as the form uses it. The viewer draws the dashes as thin cylinders, because browsers draw WebGL lines one pixel wide. Any edit that removes or renumbers atoms clears the mark.
+- **Task 24.** The ts and scan steps are together in `submit/TsScanStep.tsx`. The mode is called "Reaction barrier", and the roles are in a table in the Calculation section. A guess handed over from the editor takes the guess's role when that mode is open. `scanOfMark` in `submit/jobInput.ts` keeps angles between 1° and 179°.
+- **Task 25.** `results/ModeAnimation.tsx` animates a mode, and `StructureSlot` gained only a `fit` prop that keeps the scale steady. The Transition state and Scan tabs show kJ/mol only; the reaction set offers kcal/mol. The selected point's value is shown under the chart in place of a hover tooltip.
+- **Task 27.** The choices, the diagram and the table are as planned. The diagram has no product-complex level, because `BarrierTable.diagram` does not give one.
+- **Still left.** `barriers.csv` in a reaction set's paper download; the set page offers the same table as a CSV.
 
 ## Self-review notes
 

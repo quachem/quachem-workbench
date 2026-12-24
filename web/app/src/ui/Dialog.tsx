@@ -70,7 +70,8 @@ export function Dialog({ title, onClose, children, actions, maximisable, resizab
         <Button type="button" variant="ghost" size="icon" aria-label="Close" title="Close" onClick={close}>
           <X aria-hidden="true" /></Button>
       </div>
-      <div id={bodyId} className="min-h-0 flex-1"><PopoverContainer value={element}>{children}</PopoverContainer></div>
+      {/* A resizable dialog scrolls when its content is taller than it, so its buttons never cover the content. */}
+      <div id={bodyId} className={resizable && !maximised ? "flex-[1_0_auto]" : "min-h-0 flex-1"}><PopoverContainer value={element}>{children}</PopoverContainer></div>
       {actions && <div className="mt-3 flex flex-wrap gap-2">{typeof actions === "function" ? actions(close) : actions}</div>}
     </dialog>
   );

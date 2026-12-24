@@ -2,6 +2,18 @@
 
 Each release has one entry, newest first, written from its GitHub release notes. The steps for a release are in [RELEASING.md](RELEASING.md).
 
+## Unreleased
+
+### Transition states and barriers in the browser
+
+- You can compute a barrier from jobs that have already finished: choose "Compute a barrier from finished jobs" on the project page, or run `qcw sets reaction-create`.
+- The New job form has a "Reaction barrier" mode. You give each molecule a role, and the app submits the reactants, the products and the transition-state guess as one set.
+- In the 3D editor, `rc 1, 3` marks a reaction coordinate. "Scan this coordinate" and "Use as transition-state guess" fill in the New job form.
+- The Transition state tab shows the search, the imaginary mode's motion and the reaction path with its ends. The Scan tab shows one- and two-coordinate scans, and starts a search from the point you choose. The IR tab can show the motion of any vibration.
+- The set page shows each molecule's state, the energy diagram and the barrier table with a CSV download, or says why there is no barrier.
+- Downloaded reaction paths, scans and vibration animations now say so when they hold stand-in values from the demonstration target.
+- Transition-state searches and relaxed scans are unvalidated. Please check your work.
+
 ## 0.9.2 (early preview)
 
 Quachem Workbench 0.9.2 makes predicted 13C NMR shifts much more accurate at the four methods we checked. It uses the same engine image as 0.9.0. Update with `uv tool upgrade quachem`. [Release notes on GitHub](https://github.com/quachem/quachem-workbench/releases/tag/v0.9.2).

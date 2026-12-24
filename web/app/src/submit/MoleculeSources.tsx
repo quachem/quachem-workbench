@@ -17,6 +17,7 @@ import { ConfirmDialog } from "../ui/Dialog";
 import type { EditorSessionIn, StructureIn } from "@qcw/editor";
 import { editedOrigin, EditorDialog } from "../editor/EditorDialog";
 import { fromFragments, sceneMolecules, withArrivingName, withEditedStructure, type DraftMolecule } from "./draft";
+import type { Purpose } from "./handoff";
 import { FragmentChoice } from "./FragmentChoice";
 import { compoundPage, NameMatches } from "./NameMatches";
 import { SketchDialog } from "./SketchDialog";
@@ -120,7 +121,7 @@ export function LookupNotice({ id }: { id: string }) {
 /** The compounds a lookup found, waiting for a choice; `chosen` is set once the researcher has chosen one. */
 interface PendingMatches { query: string; matches: NameMatch[]; fromField: boolean; chosen: NameMatch | null }
 
-export function MoleculeSources({ m, position = 1, onChange, onReplace, lookupRequest = null, noticeId }: { m: DraftMolecule; onChange: (m: DraftMolecule) => void;
+export function MoleculeSources({ m, position = 1, onChange, onReplace, lookupRequest = null, noticeId }: { m: DraftMolecule; onChange: (m: DraftMolecule, purpose?: Purpose) => void;
   /** The id of the PubChem notice when the form shows it once above its molecules; without it each molecule shows its own. */
   noticeId?: string;
   /** The molecule's number in the form, for the question that asks before a structure is replaced. */
@@ -381,7 +382,7 @@ export function MoleculeSources({ m, position = 1, onChange, onReplace, lookupRe
       )}
       {editing && (
         <EditorDialog open={editing} onClose={() => setEditing(null)}
-          onUse={(edited) => { setEditing(null); clearFile(); onChange(withEditedStructure(m, edited, editedOrigin(edited.log))); }}
+          onUse={(edited) => { setEditing(null); clearFile(); onChange(withEditedStructure(m, edited, editedOrigin(edited.log)), edited.purpose); }}
           onUseAll={(structures) => { setEditing(null); clearFile(); onReplace(sceneMolecules(structures)); }} />
       )}
       {sketching && (

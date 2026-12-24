@@ -2151,6 +2151,16 @@
             "title": "Notes",
             "type": "array"
           },
+          "reaction_coordinate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReactionCoordinateOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "revision": {
             "title": "Revision",
             "type": "integer"
@@ -10061,6 +10071,38 @@
           "updated_at"
         ],
         "title": "ReactionAnnotationsOut",
+        "type": "object"
+      },
+      "ReactionCoordinateOut": {
+        "description": "The reaction coordinate marked in the active structure, with its value now.",
+        "properties": {
+          "atoms": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Atoms",
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "distance",
+              "angle",
+              "dihedral"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "kind",
+          "atoms",
+          "value"
+        ],
+        "title": "ReactionCoordinateOut",
         "type": "object"
       },
       "ReactionFromJobsIn": {

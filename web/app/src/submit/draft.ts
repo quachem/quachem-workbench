@@ -4,8 +4,9 @@ import type { FragmentOut, NmrSetIn, ReactionRole, ReactionSetIn, StructureRecor
 import { logCommands } from "../editor/editLog";
 import { fileSize } from "../format/size";
 import { utf8Length } from "./base64";
+import type { Purpose } from "./handoff";
 import { buildJobInput, buildScriptInput, DEFAULT_SCAN, DEFAULT_TS, type EditRecord, type MoleculeEntry, type NmrChoice,
-  type ScanChoice, type ScriptDraft, type Task, type TsChoice, type UvVisChoice } from "./jobInput";
+  scanOfMark, type ScanChoice, type ScriptDraft, type Task, type TsChoice, type UvVisChoice } from "./jobInput";
 
 export interface DraftMolecule {
   name: string;
@@ -197,6 +198,16 @@ export function rolesOf(molecules: readonly Pick<DraftMolecule, "role">[]): Reac
     taken.add(role);
     return role;
   });
+}
+
+/** The draft once molecule `i` came with a purpose. In a reaction barrier a transition-state guess takes that role, and the
+ *  molecule that had it takes molecule i's; otherwise the purpose sets the task, and a marked coordinate the scan. */
+export function withPurpose(d: Draft, i: number, purpose: Purpose | null | undefined): Draft {
+  if (!purpose) return d;
+  if (purpose.task === "scan") return { ...d, mode: "preset", task: "scan", scan: scanOfMark(purpose.coordinate) };
+  if (d.mode !== "reaction") return { ...d, mode: "preset", task: "ts" };
+  const roles = rolesOf(d.molecules);
+  return { ...d, molecules: d.molecules.map((m, j) => ({ ...m, role: j === i ? "ts" as const : roles[j] === "ts" ? roles[i]! : roles[j]! })) };
 }
 
 /** What keeps the molecules from being a reaction. */

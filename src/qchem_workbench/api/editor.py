@@ -24,15 +24,16 @@ from ..core.annotations import Annotations, groups_from
 from ..core.ids import is_plain_id
 from ..core.validation_status import METALS
 from ..editor import commandline
+from ..editor.builtin.reaction import coordinate_value
 from ..editor.commands import Action, ArgSpec
 from ..editor.elements import COVALENT_RADIUS
-from ..editor.errors import EditError, FileError, ReplayError
+from ..editor.errors import EditError, EditorError, FileError, ReplayError
 from ..editor.files import read_file, write_file
 from ..editor.log import format_log, replay_log
 from ..editor.palette import DISPLAY_COLOUR, PALETTE
 from ..editor.selection import SELECTION_KEYWORDS
 from ..editor.sessions import EditorHandle, SessionNotFound
-from ..editor.state import active_structure
+from ..editor.state import EditorState, active_structure
 from ..editor.structure import NO_IMAGE, Bond, Structure, check_coordinates, perceive_bonds
 from ..editor.vocabulary import KEY_DESCRIPTIONS
 from .app import Ctx, Who, errors
@@ -57,6 +58,7 @@ from .editor_models import (
     LigandIn,
     PreviewOut,
     ProblemOut,
+    ReactionCoordinateOut,
     ReplayIn,
     ReplayOut,
     StructureIn,
@@ -178,6 +180,17 @@ def structures_out(entries, active: int, sent: dict | None = None) -> list[Struc
     return out
 
 
+def reaction_coordinate_out(state: EditorState) -> ReactionCoordinateOut | None:
+    atoms = state.reaction_coordinate
+    if atoms is None:
+        return None
+    try:
+        kind, value = coordinate_value(active_structure(state), atoms)
+    except EditorError:
+        return None
+    return ReactionCoordinateOut(kind=kind, atoms=[a + 1 for a in atoms], value=value)
+
+
 def state_out(handle: EditorHandle, full: bool = False) -> EditorStateOut:
     """The session's state. Answers to commands, input, cancel and replay leave out the
     structures this client already holds (structures_out); full sends every structure and is
@@ -192,6 +205,7 @@ def state_out(handle: EditorHandle, full: bool = False) -> EditorStateOut:
                           structures=structures_out(state.entries, state.active, handle.sent),
                           entry_ids=[e.id for e in state.entries],
                           active=state.active, selection=list(state.selection),
+                          reaction_coordinate=reaction_coordinate_out(state),
                           can_undo=session.can_undo, can_redo=session.can_redo,
                           log_lines=len(session.log), notes=list(handle.notes))
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { draftProblems, emptyMolecule, fromFragments, moleculeProblem, reactionProblems, rolesOf, scanAtomProblems, sceneMolecules, toNmrSetSubmission, toSubmission, withArrivingName, withKind, withTypedName, withEditedStructure, withTypedText, xyzAtomCount, type Draft, type DraftMolecule } from "./draft";
+import { draftProblems, emptyMolecule, fromFragments, moleculeProblem, reactionProblems, rolesOf, scanAtomProblems, sceneMolecules, toNmrSetSubmission, toSubmission, withArrivingName, withKind, withTypedName, withEditedStructure, withPurpose, withTypedText, xyzAtomCount, type Draft, type DraftMolecule } from "./draft";
 
 const NITROGEN = { schema_version: 1 as const, elements: ["N"], coordinates_angstrom: [[0, 0, 0]] as [number, number, number][], charge: 0, multiplicity: 1, bonds: [] };
 const HISTORY = { log: "element O, 1  # typed\n", start: NITROGEN, startCharge: 0, endCharge: 0 };
@@ -262,5 +262,21 @@ describe("a scan's atom numbers", () => {
     expect(scanAtomProblems(scan([1, 4]), [water])).toEqual(["Atom 4 is not in this molecule, which has 3 atoms."]);
     expect(scanAtomProblems(scan([1, 3]), [water])).toEqual([]);
     expect(scanAtomProblems(scan([1, 4]), [{ ...emptyMolecule(), text: "O" }])).toEqual([]);
+  });
+});
+
+describe("the purpose a structure from the 3D editor comes with", () => {
+  const draft = (fields: Partial<Draft>): Draft => ({ project: "p", molecules: [emptyMolecule(), emptyMolecule(), emptyMolecule()], task: "opt-freq", method: null, basis: null,
+    target: "", device: "auto", startAt: null, priority: "0", after: [], setName: "", ...fields });
+  it("gives the molecule the guess's role in a reaction barrier, and its own role to the earlier guess", () => {
+    const d = withPurpose(draft({ mode: "reaction" }), 2, { task: "ts" });
+    expect([d.mode, d.task, d.molecules.map((m) => m.role)]).toEqual(["reaction", "opt-freq", ["reactant", "product", "ts"]]);
+  });
+  it("sets the task to a transition-state search for any other job", () => {
+    expect(withPurpose(draft({}), 0, { task: "ts" }).task).toBe("ts");
+  });
+  it("sets a scan of the marked coordinate from its value over the next 1 Å", () => {
+    const d = withPurpose(draft({ mode: "reaction" }), 0, { task: "scan", coordinate: { kind: "distance", atoms: [1, 3], value: 1.065 } });
+    expect([d.mode, d.task, d.scan]).toEqual(["preset", "scan", { coordinates: [{ kind: "distance", atoms: [1, 3], start: 1.065, stop: 2.065, points: 11 }] }]);
   });
 });

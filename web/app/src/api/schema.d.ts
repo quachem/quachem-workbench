@@ -3232,6 +3232,7 @@ export interface components {
             log_lines: number;
             /** Notes */
             notes?: string[];
+            reaction_coordinate?: components["schemas"]["ReactionCoordinateOut"] | null;
             /** Revision */
             revision: number;
             /** Selection */
@@ -6398,6 +6399,21 @@ export interface components {
             updated_at: string | null;
             /** Wigner */
             wigner: boolean;
+        };
+        /**
+         * ReactionCoordinateOut
+         * @description The reaction coordinate marked in the active structure, with its value now.
+         */
+        ReactionCoordinateOut: {
+            /** Atoms */
+            atoms: number[];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "distance" | "angle" | "dihedral";
+            /** Value */
+            value: number;
         };
         /** ReactionFromJobsIn */
         ReactionFromJobsIn: {
