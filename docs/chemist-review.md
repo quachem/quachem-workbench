@@ -752,8 +752,8 @@ Rydberg states need diffuse functions, so their deviations in def2-TZVP are larg
 - Checked by: nobody yet
 
 ### H6. The plane-wave cutoff
-- Now: PySCF's estimate from the tightest basis function of the cell, times 0.4 for hydrogen, carbon, nitrogen, oxygen and silicon, 0.5 for fluorine and magnesium, 0.51 for lithium, 0.751 for calcium and 1.067 for zinc; other elements get the whole estimate, and so do the forces of a cell with magnesium. A job warns when its forces add up to more than 0.0023 eV/Å
-- Check: Are the limits behind the shares sensible (1e-6 hartree per atom, 1e-3 eV in the gap, a tenth of the relaxation thresholds)? Is the error of about 0.0026 eV/Å in forces on magnesium acceptable?
+- Now: PySCF's estimate from the tightest basis function of the cell, times 0.4 for hydrogen, carbon, nitrogen and silicon, 0.5 for oxygen, fluorine and magnesium, 0.51 for lithium, 0.751 for calcium and 1.067 for zinc; other elements get the whole estimate. The forces of a cell with fluorine use the whole estimate, and with magnesium 1.5 times it. A job warns when its forces add up to more than 0.0023 eV/Å
+- Check: Are the limits behind the shares sensible (1e-6 hartree per atom, 1e-3 eV in the gap, a tenth of the relaxation thresholds)? Is a limit of 0.0023 eV/Å for the mesh error of a force acceptable?
 - Source: `docs/evidence/2026-12-23-periodic-meshes`, one crystal for each element
 - Set in: `core/periodic_cost.py` (`TESTED_SHARES`); `runner/periodic/run.py` (`MAX_NET_FORCE_EV_PER_ANGSTROM`)
 - Checked by: nobody yet

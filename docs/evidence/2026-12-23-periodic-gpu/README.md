@@ -10,14 +10,16 @@ The cases below ran on 2026-12-23 at commit c2f6476 on an RTX 3070 with half of 
 | silicon | 5.6e-10 | 2.2e-8 | 3.7e-11 | 8.0e-7 | 87 | 48 | pass |
 | hbn | 3.9e-9 | 8.5e-7 | 1.8e-9 | 3.6e-5 | 78 | 480 | pass |
 | aln | 4.9e-9 | 1.2e-8 | 6.5e-10 | 5.7e-7 | 70 | 359 | pass |
-| silicon-pbesol | | | | | | 46 | not run |
-| bn-layer | | | | | | 278 | not run |
-| aluminium | | | | | | 346 | not run |
+| silicon-pbesol | 4.8e-10 | 7.3e-9 | 4.4e-11 | 7.4e-7 | | 46 | pass |
+| bn-layer | 1.1e-8 | 1.8e-8 | 1.3e-9 | 1.6e-6 | | 278 | pass |
+| aluminium | 7.5e-11 | 2.3e-9 | 2.3e-11 | 4.9e-7 | | 346 | pass |
 | urea | | | | | | | not run |
 | Tolerance, hybrid | 1e-4 | | | 1e-2 | | | |
 | silicon-hse06 | 1.8e-5 | | | 8.6e-6 | 68 | 287 | pass |
 | silicon-pbe0 | 1.8e-5 | | | 3.1e-6 | 87 | 135 | pass |
 | sic-hse06, sic-pbe0 | | | | | | | not run |
+
+`silicon-pbesol`, `bn-layer` and `aluminium` ran on 2026-12-24 at commit 864660a, and nobody recorded their times.
 
 The time of a case includes starting the container and compiling for the GPU, so it says little about long jobs. The hybrid references hold a plane-wave and a Gaussian-fitting calculation.
 

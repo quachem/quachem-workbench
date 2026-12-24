@@ -2,8 +2,10 @@
 2.15.1 printed in engine runs."""
 
 import json
+from itertools import takewhile
 from pathlib import Path
 
+import numpy as np
 import pytest
 from periodic_cases import HBN, MGO, SILICON, UREA
 
@@ -14,6 +16,7 @@ from qchem_workbench.core.periodic_cost import (
     TESTED_SHARES,
     PeriodicSize,
     default_cutoff,
+    default_force_cutoff,
     element_cutoff,
     periodic_cost,
     periodic_size,
@@ -118,26 +121,53 @@ LIMITS = {"energy_per_atom_change": 1e-6, "gap_change_ev": 1e-3, "forces_change"
           "net_force": 4.5e-5, "stress_change": 3.4e-7}
 
 
-def test_every_default_share_passed_the_probe_and_so_did_the_share_below_it():
-    probe = (Path(__file__).parents[2] / "docs" / "evidence" / "2026-12-23-periodic-meshes"
-             / "probe.jsonl")
-    rows = [json.loads(line) for line in probe.read_text(encoding="utf-8").splitlines()]
-    crystal_of = {"H": "lih", "Li": "lih", "N": "aln", "F": "lif", "Si": "silicon",
-                  "O": "sio2", "Mg": "mgo", "Zn": "zno",
-                  "C": "diamond", "Ca": "cao"}
-    assert {e for _, e in TESTED_SHARES} == set(crystal_of)
+# The crystals that test each element. In rock salt only the atom off its site has a force error.
+CRYSTALS_OF = {"H": ["lih"], "Li": ["lih"], "C": ["diamond"], "N": ["aln"], "Si": ["silicon"],
+               "O": ["sio2", "li2o", "cao"], "F": ["lif", "lif-f"], "Mg": ["mgo"], "Ca": ["cao"],
+               "Zn": ["zno", "zns"]}
+
+
+def probe_rows(part: str, crystal: str) -> list[dict]:
+    path = (Path(__file__).parents[2] / "docs" / "evidence" / "2026-12-23-periodic-meshes"
+            / "probe.jsonl")
+    rows = (json.loads(line) for line in path.read_text(encoding="utf-8").splitlines())
+    return [r for r in rows if r["part"] == part and r["crystal"] == crystal]
+
+
+def one_step_above_the_lowest_pass(rows: list[tuple[float, bool]]) -> float:
+    """The cutoff above the lowest one from which every tested cutoff passes. rows: each cutoff
+    and whether it passed."""
+    passing = list(takewhile(lambda row: row[1], sorted(rows, reverse=True)))
+    return passing[-2][0]
+
+
+def test_a_pass_below_a_failure_does_not_lower_a_share():
+    assert one_step_above_the_lowest_pass(
+        [(100, True), (80, True), (60, True), (50, False), (40, True)]) == 80
+
+
+def test_every_default_share_is_one_step_above_the_lowest_that_passed_in_every_crystal():
+    assert {e for _, e in TESTED_SHARES} == set(CRYSTALS_OF)
     for (basis, element), share in TESTED_SHARES.items():
-        hartree = share * element_cutoff(basis, element)
-        measured = sorted((r for r in rows if r["part"] == "cutoff"
-                           and r["crystal"] == crystal_of[element]),
-                          key=lambda r: r["cutoff_hartree"])
-        at_or_below = [r for r in measured if r["cutoff_hartree"] <= hartree + 1][-2:]
-        assert at_or_below[1]["cutoff_hartree"] == pytest.approx(hartree, rel=0.01), element
-        for row in at_or_below:
-            for key, limit in LIMITS.items():
-                if (basis, element) in FORCE_SHARES and "force" in key:
-                    continue  # its forces have a mesh of their own
-                assert abs(row[key]) <= limit, (element, row["fraction"], key)
+        keys = [k for k in LIMITS if (basis, element) not in FORCE_SHARES or "force" not in k]
+        needed = max(one_step_above_the_lowest_pass(
+            [(r["cutoff_hartree"], all(abs(r[k]) <= LIMITS[k] for k in keys))
+             for r in probe_rows("cutoff", crystal)]) for crystal in CRYSTALS_OF[element])
+        assert share >= 0.4 and share * element_cutoff(basis, element) >= needed - 1, element
+
+
+def test_fluorines_forces_get_the_mesh_one_step_above_the_lowest_that_passed():
+    rows = [(r["fraction"], max(abs(r["forces_change"]), r["net_force"]) <= 4.5e-5)
+            for r in probe_rows("cutoff", "lif-f")]
+    assert FORCE_SHARES[(DZVP, "F")] == one_step_above_the_lowest_pass(rows) == 1.0
+
+
+def test_magnesiums_forces_get_the_mesh_one_step_above_the_lowest_that_passed():
+    rows = [r for r in probe_rows("forces", "mgo") if r.get("position") == [0.0, 0.0, 0.0]]
+    finest = np.array(max(rows, key=lambda r: r["fraction"])["forces"])
+    passed = [(r["fraction"], max(np.abs(np.array(r["forces"]) - finest).max(),
+                                  r["net_force"]) <= 4.5e-5) for r in rows]
+    assert FORCE_SHARES[(DZVP, "Mg")] == one_step_above_the_lowest_pass(passed) == 1.5
 
 
 @pytest.mark.parametrize(("crystal", "points", "functions", "volume", "measured"), [
@@ -153,11 +183,13 @@ def test_the_estimated_scf_time_is_within_a_factor_of_three_of_the_probes(
 def test_zinc_raises_the_cutoff_of_its_oxide_above_the_shares_that_failed():
     # At 0.5 of oxygen's cutoff (533.1 hartree) the forces of ZnO change by 7.9e-5 hartree/bohr.
     assert default_cutoff(DZVP, ["Zn", "O"]) == pytest.approx(853.0, abs=0.5)
-    assert default_cutoff(DZVP, ["Si", "O"]) == pytest.approx(426.5, abs=0.1)
+    assert default_cutoff(DZVP, ["Si", "O"]) == pytest.approx(533.1, abs=0.1)
 
 
-def test_only_the_forces_of_magnesium_get_a_denser_mesh():
+def test_only_the_forces_of_magnesium_and_fluorine_get_a_denser_mesh():
     mgo, silicon = (resolve_periodic(PeriodicRequest(), s) for s in (MGO, SILICON))
-    assert mgo.value("force_cutoff_hartree") == pytest.approx(2911.9, abs=0.1)
+    assert mgo.value("force_cutoff_hartree") == pytest.approx(1.5 * 2911.9, abs=0.1)
     assert mgo.value("pw_cutoff_hartree") == pytest.approx(0.5 * 2911.9, abs=0.1)
     assert silicon.value("force_cutoff_hartree") == silicon.value("pw_cutoff_hartree") == 58.1
+    assert default_cutoff(DZVP, ["Li", "F"]) == pytest.approx(676.6, abs=0.1)
+    assert default_force_cutoff(DZVP, ["Li", "F"]) == pytest.approx(1353.2, abs=0.1)

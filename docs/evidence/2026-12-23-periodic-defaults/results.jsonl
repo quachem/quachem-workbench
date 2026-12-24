@@ -1,0 +1,1 @@
+{"crystal": "silicon", "exit": 0, "status": "completed", "failure": null, "atoms": 2, "kmesh": [7, 7, 7], "pw_cutoff_hartree": 58.1, "pw_mesh": [27, 27, 27], "energy_hartree": -7.895638680430797, "gap_ev": 0.6319033028640026, "warnings": [], "seconds": 348.0, "peak_memory_mb": 8988}

@@ -105,18 +105,64 @@ The atom-centred grid caused the systematic error of the two silicon references.
 | diamond | C | 0.4 | 35³ | 6.0e-08 | 7.6e-08 | 1.4e-05 | 1.6e-05 | 1.4e-08 | 7.1e-06 |
 | diamond | C | 0.3 | 31³ | 3.6e-07 | 1.8e-07 | 1.0e-05 | 1.1e-05 | 4.5e-08 | 7.6e-06 |
 | diamond | C | 0.2 | 25³ | 5.9e-07 | 7.9e-07 | 8.4e-05 | 8.4e-05 | 2.4e-07 | 2.3e-06 |
+| li2o | O | 1.0 | 93³ |  | 7.2e-08 |  | 1.1e-05 |  |  |
+| li2o | O | 0.8 | 83³ | 1.8e-08 | 9.4e-08 | 1.4e-05 | 2.0e-05 | 2.3e-09 | 1.1e-06 |
+| li2o | O | 0.6 | 73³ | 4.4e-08 | 1.8e-07 | 2.2e-05 | 2.2e-05 | 8.9e-09 | 1.3e-06 |
+| li2o | O | 0.5 | 67³ | 1.3e-07 | 3.1e-07 | 1.6e-05 | 1.1e-05 | 9.4e-09 | 5.1e-06 |
+| li2o | O | 0.4 | 59³ | 1.8e-07 | 1.8e-07 | 3.2e-05 | 2.1e-05 | 1.7e-08 | 1.0e-05 |
+| li2o | O | 0.3 | 51³ | 7.2e-08 | 5.3e-08 | 4.6e-05 | 3.6e-05 | 1.4e-07 | 3.1e-05 |
+| li2o | O | 0.2 | 43³ | 9.3e-07 | 7.9e-06 | 6.6e-04 | 6.5e-04 | 8.5e-07 | 1.2e-04 |
+| zns | Zn | 1.0 | 95³ |  | 3.6e-09 |  | 3.5e-07 |  |  |
+| zns | Zn | 0.8 | 85³ | 9.6e-09 | 5.4e-08 | 4.4e-06 | 4.7e-06 | 1.9e-08 | 1.1e-07 |
+| zns | Zn | 0.6 | 73³ | 1.7e-09 | 5.9e-07 | 3.7e-05 | 3.8e-05 | 1.5e-08 | 2.3e-07 |
+| zns | Zn | 0.5 | 67³ | 1.8e-08 | 1.5e-06 | 9.2e-05 | 9.2e-05 | 5.7e-08 | 3.7e-06 |
+| zns | Zn | 0.4 | 61³ | 1.8e-07 | 1.1e-07 | 4.3e-05 | 4.3e-05 | 3.8e-07 | 1.6e-05 |
+| zns | Zn | 0.3 | 53³ | 3.3e-06 | 1.3e-05 | 6.7e-04 | 6.7e-04 | 6.4e-07 | 4.7e-05 |
+| zns | Zn | 0.2 | 43³ | 7.5e-06 | 2.6e-06 | 3.1e-03 | 3.1e-03 | 2.1e-06 | 2.4e-04 |
+| lif-f | F | 1.0 | 91³ |  | 5.9e-08 |  | 2.0e-05 |  |  |
+| lif-f | F | 0.8 | 81³ | 2.6e-07 | 4.1e-07 | 3.3e-05 | 4.3e-05 | 5.1e-09 | 2.5e-05 |
+| lif-f | F | 0.6 | 71³ | 3.5e-07 | 5.9e-07 | 7.8e-05 | 7.7e-05 | 1.1e-08 | 2.3e-05 |
+| lif-f | F | 0.5 | 65³ | 7.3e-09 | 2.1e-07 | 7.5e-05 | 6.2e-05 | 3.4e-08 | 2.6e-05 |
+| lif-f | F | 0.4 | 59³ | 3.1e-07 | 6.7e-07 | 3.8e-05 | 1.8e-05 | 3.5e-08 | 2.7e-05 |
+| lif-f | F | 0.3 | 51³ | 2.1e-07 | 3.2e-06 | 1.5e-04 | 1.5e-04 | 3.6e-07 | 4.3e-06 |
+| lif-f | F | 0.2 | 41³ | 3.9e-06 | 1.5e-05 | 1.7e-03 | 1.7e-03 | 2.4e-06 | 5.4e-05 |
 
-**What the rows support.** A share passes when it changes the energy by at most 1e-6 hartree per atom, the gap by at most 1e-3 eV, and the forces and the stress by at most a tenth of a relaxation's default thresholds (4.5e-5 hartree/bohr and 3.4e-7 hartree/bohr³), with the net force inside the same limit. The error does not fall smoothly, and each element has one structure behind it, so the default is one step above the lowest share that passes and never below 0.4: 0.4 for hydrogen, carbon, nitrogen, oxygen and silicon, and 0.5 for fluorine. Lithium's share is what lithium hydride gave it at hydrogen's 0.4, and calcium's is what calcium oxide gave it at oxygen's 0.4. The 0.2 row of calcium oxide has not finished, and it cannot lower a share, because none goes below 0.4. A unit test checks these shares against `probe.jsonl`.
+**What the rows support.** A row passes when it changes the energy by at most 1e-6 hartree per atom, the gap by at most 1e-3 eV, and the forces and the stress by at most a tenth of a relaxation's default thresholds (4.5e-5 hartree/bohr and 3.4e-7 hartree/bohr³), with the net force inside the same limit. The error does not fall smoothly: zinc sulfide's and lithium fluoride's forces come back within the limit at 0.4 after a failure at 0.5. Such a pass is chance, so it does not count. The default is one step above the lowest share from which every row passes, in every crystal that tests the element, and never below 0.4. A unit test applies this rule to `probe.jsonl`.
 
-**What rock salt cannot show.** The probe moves the first atom off its site. The second atom of a rock-salt cell stays at the middle of the cell, where the mesh is symmetric about it, so the mesh puts no error on its force. The rows of calcium oxide therefore test the energy, stress and gap with oxygen, and calcium's force. Oxygen's force rests on silicon dioxide until lithium oxide has run, whose oxygen is the atom that moves. In the same way, lithium fluoride does not test fluorine's force. The crystal `lif-f` moves the fluorine, and it has not run.
+| Element | Share of PySCF's cutoff | Forces, if different | From |
+|---|---|---|---|
+| H, C, N, Si | 0.4 | | LiH, diamond, AlN, Si |
+| O | 0.5 | | Li2O fails at 0.3, by 1e-6 hartree/bohr in a force. SiO2 and CaO pass at 0.3 |
+| F | 0.5 | 1.0 | LiF. Its forces pass at 0.8 and fail at 0.6 |
+| Mg | 0.5 | 1.5 | MgO. Its forces pass at 1.25 and fail at 1.0 |
+| Li | 0.51 | | LiH at hydrogen's 0.4 |
+| Ca | 0.751 | | CaO at 0.4 of oxygen's cutoff |
+| Zn | 1.067 | | ZnO at 0.8 of oxygen's cutoff. ZnS alone would give 0.8 |
 
-**Zinc oxide needs more.** It fails at 0.5 of oxygen's cutoff (533 hartree), where the forces change by 7.9e-5 hartree/bohr, and passes at 0.6 (640 hartree). One step above is 0.8, or 853 hartree, and that is its default. The workbench assigns this cutoff to zinc, as 1.067 of PySCF's estimate for zinc alone, and oxygen keeps 0.4.
+The 0.2 row of calcium oxide has not been added. It cannot lower a share.
 
-The reason is that a cell gets the highest cutoff of its elements, and silicon dioxide passes at 0.3, 0.4 and 0.5 of the same oxygen cutoff, where the forces change by at most 2.7e-5 hartree/bohr. The error therefore probably comes from zinc, whose pseudopotential keeps the 3d electrons. The rows do not prove it: they give only the largest change of any force, and PySCF's own estimate of the error at 533 hartree is larger for oxygen than for zinc. Two crystals that separate the elements can decide it, and neither has finished: zinc sulfide (`zns`), where sulfur needs only 250 hartree, and lithium oxide (`li2o`), where lithium passed at 316. If lithium oxide fails at 0.4 or 0.3, oxygen's share rises. The probe now also prints the change of each atom's force.
+**What rock salt cannot show.** The probe moves the first atom off its site. The second atom of a rock-salt cell stays at the middle of the cell, where the mesh is symmetric about it, so the mesh puts no error on its force. Calcium oxide therefore does not test oxygen's force, and the first lithium fluoride rows do not test fluorine's. `li2o` and `lif-f` move the oxygen and the fluorine. Lithium hydride does not test hydrogen's force either, but moving the whole crystal against the mesh changes its energy by at most 1e-9 hartree per atom at 0.4, too little for a force error near the limit.
 
-**Magnesium is different.** Its energy, stress and gap pass down to 0.4 and fail at 0.3, so the SCF uses 0.5. Its forces do not pass at any share: they change by 7e-5 to 2.8e-4 hartree/bohr between 0.8 and 0.4. The runner therefore computes the forces of a cell with magnesium on a denser mesh, the one of PySCF's whole cutoff. Nobody has run that yet.
+**Fluorine** passes for energy, stress and gap at 0.4 and fails at 0.3, so its SCF keeps 0.5. Its forces need 0.8, and one step above is PySCF's whole cutoff. The runner computes them on that mesh and keeps the SCF, which takes most of the time, on the smaller one.
 
-At PySCF's own cutoff its forces already add up to 5.0e-5 hartree/bohr (0.0026 eV/Å), and at 0.8 of it to 1.1e-4. The energy changes by only 1.7e-7 hartree per atom when the crystal moves against the mesh. The two numbers fit one picture: a ripple in the energy with an amplitude A and the period h of the mesh gives a force of 2πA/h, and with h = 0.040 bohr and the measured 3.4e-7 hartree per cell that is 5e-5 hartree/bohr. So the energies, and probably the stress and the gap, are good, and the error of a force on magnesium is not smaller than about 5e-5 hartree/bohr on this mesh. The ripple falls slowly with the cutoff, by about half from 0.8 to 1.0, which suggests the PBE term near the nucleus, where the density changes fast; that part is a guess. The `forces` part of the probe measures the error on finer meshes and averaged over positions against the mesh.
+**Zinc oxide needs more.** Its forces fail at 0.5 of oxygen's cutoff (533 hartree), where they change by 7.9e-5 hartree/bohr, and it passes from 0.6 (640 hartree). One step above is 853 hartree, and the workbench assigns that to zinc.
+
+Zinc is the likely cause. In lithium oxide the force on oxygen changes by at most 3.2e-5 hartree/bohr from 427 to 853 hartree. In zinc sulfide the change is all on the zinc atom, and it is 9.2e-5 at 400 hartree and 3.7e-5 at 480. The error of one atom depends on where it is between two mesh points, so the pass at 480 does not show that zinc is safe at 533 in another cell. Both zinc crystals pass at every cutoff from 640 hartree. The zinc oxide rows do not give the change of each atom, so this is an inference. The default does not depend on it, because it comes from the zinc oxide rows themselves.
+
+**Magnesium is different.** Its energy, stress and gap pass down to 0.4 and fail at 0.3, so the SCF uses 0.5. The `forces` part of the probe computed the forces of one SCF on finer meshes. The change is from the finest:
+
+| Share | Mesh | Largest change (hartree/bohr) | Net force (hartree/bohr) | Time (s) |
+|---|---|---|---|---|
+| 0.4 | 89³ | 2.6e-04 | 2.7e-04 | 107 |
+| 0.6 | 107³ | 4.5e-05 | 3.4e-05 | 189 |
+| 0.8 | 125³ | 1.2e-04 | 1.1e-04 | 307 |
+| 1.0 | 139³ | 6.0e-05 | 5.0e-05 | 404 |
+| 1.25 | 155³ | 6.0e-06 | 1.5e-05 | 564 |
+| 1.5 | 169³ |  | 1.1e-05 | 726 |
+
+PySCF's own cutoff fails, and 1.25 is the lowest share that passes, so the forces of a cell with magnesium use 1.5. No finer mesh has tested 1.5 itself. The force on magnesium moves by up to 4.2e-4 hartree/bohr between eight positions of the mesh at 0.4, and their mean has a net force of 7.2e-6. Averaging positions could therefore replace the dense mesh later. The runner does not do it.
+
+The energy changes by only 1.7e-7 hartree per atom when the crystal moves against the mesh at PySCF's cutoff. The two numbers fit one picture: a ripple in the energy with an amplitude A and the period h of the mesh gives a force of 2πA/h, and with h = 0.040 bohr and the measured 3.4e-7 hartree per cell that is 5e-5 hartree/bohr.
 
 **Multigrid** (silicon, 3 × 3 × 3 k-points). PySCF's multigrid SCF on the CPU agrees with plane-wave fitting to 1.6e-10 hartree per atom, but it took 88.2 s against 62.8 s, so the runner does not use it.
 

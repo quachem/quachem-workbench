@@ -25,23 +25,28 @@ CELL_PRECISION = 1e-8
 # Provisional: the share of PySCF's cutoff that an element needs in a basis set, for the elements
 # whose energies, forces, stress and gap a probe has compared with those at PySCF's own cutoff
 # (docs/evidence/2026-12-23-periodic-meshes). A share is at least 0.4 and one step above the lowest
-# share that kept every value within the README's limits. Any other element keeps PySCF's cutoff.
+# share from which every tested share up to 1 kept every value within the README's limits, in every
+# crystal that tests the element. Any other element keeps PySCF's cutoff.
 _MOLOPT = "gth-dzvp-molopt-sr"
 TESTED_SHARES: dict[tuple[str, str], float] = {
     (_MOLOPT, "H"): 0.4,  # LiH
     (_MOLOPT, "Li"): 0.51,  # LiH, whose cutoff at hydrogen's 0.4 is 0.51 of lithium's
     (_MOLOPT, "C"): 0.4,  # diamond
     (_MOLOPT, "N"): 0.4,  # AlN
-    (_MOLOPT, "F"): 0.5,  # LiF
-    (_MOLOPT, "O"): 0.4,  # SiO2 in the fluorite structure
+    (_MOLOPT, "F"): 0.5,  # LiF, without its forces
+    (_MOLOPT, "O"): 0.5,  # Li2O; SiO2 and CaO pass at 0.4
     (_MOLOPT, "Mg"): 0.5,  # MgO, without its forces
     (_MOLOPT, "Ca"): 0.751,  # CaO, whose cutoff at oxygen's 0.4 is 0.75 of calcium's
     (_MOLOPT, "Zn"): 1.067,  # ZnO, whose cutoff at 0.8 of oxygen's is 1.067 of zinc's
     (_MOLOPT, "Si"): 0.4,  # Si
 }
 # The elements whose forces need a denser mesh than their energy, stress and gap, with the share for
-# the forces. PySCF's whole cutoff leaves an error of 5e-5 hartree/bohr in magnesium's.
-FORCE_SHARES: dict[tuple[str, str], float] = {(_MOLOPT, "Mg"): 1.0}
+# the forces, by the same rule. PySCF's own cutoff leaves an error of 6e-5 hartree/bohr in
+# magnesium's.
+FORCE_SHARES: dict[tuple[str, str], float] = {
+    (_MOLOPT, "F"): 1.0,  # LiF with the fluorine off its site
+    (_MOLOPT, "Mg"): 1.5,  # MgO, compared with the forces at 1.5
+}
 
 
 @cache
