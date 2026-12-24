@@ -66,7 +66,7 @@ qcw engine build             # download the engine image
 - **In the browser:** on the New job form, draw, paste or look up a molecule, choose a calculation and a method, choose where it runs, and submit. The Jobs page shows the queue, and each result page has the energies, spectra, structure, a methods paragraph and the provenance. [Your first calculation](https://quachem.org/docs/first-calculation/) walks through one job.
 - **From the command line:** download [water-opt-freq.toml](https://github.com/quachem/quachem-workbench/blob/main/examples/water-opt-freq.toml), and `qcw run water-opt-freq.toml` submits the job, waits for it and prints the results, and `--json` gives machine-readable output. `qcw jobs list` and `qcw jobs result JOB_ID` read jobs afterwards.
 - **Your own PySCF script:** `qcw run job.toml` runs a script that a job file names, and [Your own PySCF scripts](https://quachem.org/docs/script-jobs/) explains the format.
-- **On a workstation or cluster:** `qcw targets add-ssh` and `qcw targets add-slurm` add a remote target, and docs/guides/remote-targets.md covers the setup. A cluster uses its own Python and PySCF modules and needs no container image; docs/guides/cluster-software.md explains how, with a section for cluster administrators.
+- **On a workstation or cluster:** `qcw targets discover start` sets up a Slurm cluster from its address, `qcw targets add-ssh` and `qcw targets add-slurm` add a remote target with settings you give, and docs/guides/remote-targets.md covers the setup. A cluster uses its own Python and PySCF modules and needs no container image; docs/guides/cluster-software.md explains how, with a section for cluster administrators.
 - **For agents and scripts:** `qcw guide` covers the workflows, JSON output, exit codes, approvals and actor labels.
 
 ### Platforms
@@ -90,7 +90,7 @@ The project has verified these steps on Windows 11 with Docker Desktop and an RT
 
 ## Roadmap
 
-- **Planned:** published validation of UV-Vis spectra, NMR shifts, transition states and QM/MM, DFT for crystals and surfaces, setting up a cluster from its address alone, and a chemist's review of every default.
+- **Planned:** published validation of UV-Vis spectra, NMR shifts, transition states and QM/MM, DFT for crystals and surfaces, and a chemist's review of every default.
 - **Later:** molecular dynamics, docking, other protein calculations and larger molecules, in an order that chemists' feedback will set.
 
 The [roadmap](https://quachem.org/roadmap/) has the details and what has changed on the main branch since the latest release.

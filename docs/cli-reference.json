@@ -965,6 +965,115 @@
         "--no-input"
       ]
     },
+    "qcw targets discover": {
+      "options": [
+        "--actor",
+        "--no-input"
+      ]
+    },
+    "qcw targets discover accept": {
+      "options": [
+        "--account",
+        "--actor",
+        "--cpus-per-job",
+        "--gpu-type",
+        "--gpus",
+        "--json",
+        "--max-concurrent",
+        "--mem",
+        "--no-input",
+        "--no-partition",
+        "--partition",
+        "--qos",
+        "--root",
+        "--setup",
+        "--time-limit"
+      ]
+    },
+    "qcw targets discover cancel": {
+      "options": [
+        "--actor",
+        "--json",
+        "--no-input"
+      ]
+    },
+    "qcw targets discover check": {
+      "options": [
+        "--actor",
+        "--json",
+        "--no-input",
+        "--wait"
+      ]
+    },
+    "qcw targets discover connect": {
+      "options": [
+        "--actor",
+        "--json",
+        "--no-input",
+        "--wait"
+      ]
+    },
+    "qcw targets discover list": {
+      "options": [
+        "--actor",
+        "--json",
+        "--no-input"
+      ]
+    },
+    "qcw targets discover show": {
+      "options": [
+        "--account",
+        "--actor",
+        "--cpus-per-job",
+        "--gpu-type",
+        "--gpus",
+        "--json",
+        "--max-concurrent",
+        "--mem",
+        "--no-input",
+        "--no-partition",
+        "--partition",
+        "--qos",
+        "--root",
+        "--setup",
+        "--time-limit"
+      ]
+    },
+    "qcw targets discover start": {
+      "options": [
+        "--actor",
+        "--host",
+        "--json",
+        "--key",
+        "--no-agent",
+        "--no-input",
+        "--no-ssh-config",
+        "--port",
+        "--user",
+        "--wait"
+      ]
+    },
+    "qcw targets discover test": {
+      "options": [
+        "--account",
+        "--actor",
+        "--cpus-per-job",
+        "--gpu-type",
+        "--gpus",
+        "--json",
+        "--max-concurrent",
+        "--mem",
+        "--no-input",
+        "--no-partition",
+        "--partition",
+        "--qos",
+        "--root",
+        "--setup",
+        "--show",
+        "--submit",
+        "--time-limit"
+      ]
+    },
     "qcw targets image": {
       "options": [
         "--actor",

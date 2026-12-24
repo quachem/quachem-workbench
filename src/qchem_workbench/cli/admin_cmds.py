@@ -27,6 +27,7 @@ from .common import (
     emit,
     fail,
 )
+from .discover_cmds import discover_app
 from .documents import document, json_schemas, write_schemas
 
 targets_app = typer.Typer(no_args_is_help=True, help="Show and change compute targets.")
@@ -1138,6 +1139,7 @@ def setup_env(name: Annotated[str, typer.Argument(help="Target name")],
 
 targets_app.add_typer(automation_app, name="automation")
 targets_app.add_typer(image_app, name="image")
+targets_app.add_typer(discover_app, name="discover")
 
 
 def register(app: typer.Typer) -> None:

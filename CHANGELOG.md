@@ -2,6 +2,14 @@
 
 Each release has one entry, newest first, written from its GitHub release notes. The steps for a release are in [RELEASING.md](RELEASING.md).
 
+## Unreleased
+
+- You can set up a Slurm cluster from its address. Enter the address and your user name, sign in, and the workbench proposes the account, partition, folder, time limit, memory and GPUs, with a reason for each. You can change any of them before you save the cluster.
+- The workbench looks at the cluster with commands that only read. When one gives no answer, it tries another way and goes on.
+- You can try the settings with a short test job (1 CPU, 2 minutes). You see its script first, and the workbench submits it only when you press the button.
+- When something is missing, the workbench writes a short text that you can send to the cluster's support. It leaves out your user name, home folder and addresses.
+- On the command line, use `qcw targets discover start hpc --host hpc.example.org --user you`.
+
 ## 0.9.2 (early preview)
 
 Quachem Workbench 0.9.2 makes predicted 13C NMR shifts much more accurate at the four methods we checked. It uses the same engine image as 0.9.0. Update with `uv tool upgrade quachem`. [Release notes on GitHub](https://github.com/quachem/quachem-workbench/releases/tag/v0.9.2).

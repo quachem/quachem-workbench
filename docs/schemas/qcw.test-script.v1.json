@@ -1,0 +1,30 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "folder": {
+      "title": "Folder",
+      "type": "string"
+    },
+    "schema": {
+      "const": "qcw.test-script.v1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "script": {
+      "title": "Script",
+      "type": "string"
+    },
+    "sha256": {
+      "title": "Sha256",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "script",
+    "sha256",
+    "folder"
+  ],
+  "title": "TestScriptDocument",
+  "type": "object"
+}

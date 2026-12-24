@@ -55,14 +55,17 @@ The request that submits it carries the SHA-256 of the script that was shown, an
 | `POST /cluster-setups` | `qcw targets discover start NAME --host H --user U` |
 | `POST /cluster-setups/{name}/connect` | `qcw targets discover connect` |
 | `POST /cluster-setups/{name}/check` | `qcw targets discover check` |
+| `POST /cluster-setups/{name}/proposal` | `qcw targets discover show` with settings, such as `--account` |
 | `POST /cluster-setups/{name}/test-script` | `qcw targets discover test --show` |
-| `POST /cluster-setups/{name}/test` | `qcw targets discover test` |
+| `POST /cluster-setups/{name}/test` | `qcw targets discover test`, which asks first, or `--submit SHA256` |
 | `POST /cluster-setups/{name}/accept` | `qcw targets discover accept` |
 | `DELETE /cluster-setups/{name}` | `qcw targets discover cancel` |
 
-A request sends only the settings it changes; the proposal fills the rest. A setting that waits for a choice gives 422 until the request holds it. Every command has `--json` (schemas `qcw.cluster-setup.v1`, `qcw.cluster-setups.v1` and `qcw.test-script.v1`).
+A request sends only the settings it changes; the proposal fills the rest. The time limit, size and GPUs follow the account and partition it names. A setting that waits for a choice gives 422 until the request holds it. Every command has `--json` (schemas `qcw.cluster-setup.v1`, `qcw.cluster-setups.v1` and `qcw.test-script.v1`).
 
-A request with an actor label can read a setup and its test script. It cannot start, sign in, check, test, accept or cancel one, because each of these uses the researcher's login or ends it. A new target cannot take the name of an open setup, so nobody can take over its login that way.
+A `cluster-setup` event follows every change of a setup.
+
+A request with an actor label can read a setup, its proposal and its test script. It cannot start, sign in, check, test, accept or cancel one, because each of these uses the researcher's login or ends it. A new target cannot take the name of an open setup, so nobody can take over its login that way.
 
 ## Screens
 
