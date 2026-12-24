@@ -310,7 +310,8 @@ def test_a_starting_record_with_aromatic_bonds_in_range_is_accepted():
     p for p in EXAMPLE.parent.glob("*.toml") if p.name != "ts-hcn-isomerisation.toml"),
     ids=lambda p: p.name)
 def test_every_example_job_file_parses(path):
-    assert load_job_input(path).molecules
+    job = load_job_input(path)
+    assert job.crystals if job.periodic is not None else job.molecules
 
 
 def test_the_uv_vis_example_computes_its_spectrum_in_ethanol_down_to_200_nm():
