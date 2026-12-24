@@ -10,7 +10,7 @@ import { ApiError, DISK_FULL_MESSAGE, REASON_MESSAGE, ServiceUnreachable } from 
 import type { EntryQuery, JobQuery, LinkState, SetQuery, LiveEvent, WorkbenchApi } from "./port";
 import type { paths } from "./schema";
 import { readSse } from "./sse";
-import type {
+import type { ClusterSettings, ClusterSetupIn, ClusterSetupOut, ClusterTestIn, ClusterTestScriptOut, SetupProposalOut,
   ApprovalLimits, ApproveIn, ScriptSwitchesOut, ArchiveLinkOut, PaperLinkOut, EntryPage, ErrorOut, HealthOut, JobOut, JobPage, MethodsOut, BasisListOut, BasisCheckOut, MoveIn, NameLookupOut, FetchedFileOut, PrepareIn, PreparedOut, EditorSessionIn, EditorStateOut, CheckOut, DepictIn, DepictOut, ProjectIn, ProjectPatch,
   ProjectOut, RebuildOut, RegisterIn, ResultOut, ScaleFactorsOut, IrAnnotations, IrAnnotationsIn, UvVisAnnotations, UvVisAnnotationsIn, StartMode, StartModeOut, ServiceOut, SetOut, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, SetPage, Settings, SettingsPatch, SubmissionIn, SubmissionOut, TargetOut,
   ProgressOut, TargetPatch, AuthAnswerIn, AuthPromptOut, AutomationKeyIn, AutomationSetupOut, ImageBuildIn, TargetConfig, UnvalidatedCheckIn, UnvalidatedCheckOut,
@@ -343,6 +343,31 @@ export class HttpWorkbench implements WorkbenchApi {
   setupEnvironment(name: string): Promise<TargetOut> {
     return this.call(() => this.client.POST("/api/v1/targets/{name}/environment/setup", { params: { path: { name } } }));
   }
+  clusterSetups(): Promise<ClusterSetupOut[]> { return this.call(() => this.client.GET("/api/v1/cluster-setups")); }
+  startClusterSetup(body: ClusterSetupIn): Promise<ClusterSetupOut> {
+    return this.call(() => this.client.POST("/api/v1/cluster-setups", { body }));
+  }
+  async cancelClusterSetup(name: string): Promise<void> {
+    await this.call(() => this.client.DELETE("/api/v1/cluster-setups/{name}", { params: { path: { name } } }));
+  }
+  connectClusterSetup(name: string): Promise<ClusterSetupOut> {
+    return this.call(() => this.client.POST("/api/v1/cluster-setups/{name}/connect", { params: { path: { name } } }));
+  }
+  checkClusterSetup(name: string): Promise<ClusterSetupOut> {
+    return this.call(() => this.client.POST("/api/v1/cluster-setups/{name}/check", { params: { path: { name } } }));
+  }
+  proposeClusterSettings(name: string, body: ClusterSettings): Promise<SetupProposalOut> {
+    return this.call(() => this.client.POST("/api/v1/cluster-setups/{name}/proposal", { params: { path: { name } }, body }));
+  }
+  clusterTestScript(name: string, body: ClusterSettings): Promise<ClusterTestScriptOut> {
+    return this.call(() => this.client.POST("/api/v1/cluster-setups/{name}/test-script", { params: { path: { name } }, body }));
+  }
+  submitClusterTest(name: string, body: ClusterTestIn): Promise<ClusterSetupOut> {
+    return this.call(() => this.client.POST("/api/v1/cluster-setups/{name}/test", { params: { path: { name } }, body }));
+  }
+  acceptClusterSetup(name: string, body: ClusterSettings): Promise<TargetOut> {
+    return this.call(() => this.client.POST("/api/v1/cluster-setups/{name}/accept", { params: { path: { name } }, body }));
+  }
   settings(): Promise<Settings> { return this.call(() => this.client.GET("/api/v1/settings")); }
   patchSettings(body: SettingsPatch): Promise<Settings> {
     return this.call(() => this.client.PATCH("/api/v1/settings", { body }));
@@ -473,6 +498,9 @@ export class HttpWorkbench implements WorkbenchApi {
               if (m.event === "target") {
                 if (m.id !== null) lastId = m.id;
                 listener({ kind: "target", id: m.id ?? "", target: JSON.parse(m.data) as TargetOut });
+              } else if (m.event === "cluster-setup") {
+                if (m.id !== null) lastId = m.id;
+                listener({ kind: "cluster-setup", id: m.id ?? "", setup: JSON.parse(m.data) as ClusterSetupOut });
               } else if (m.event === "job") {
                 if (m.id !== null) lastId = m.id;
                 listener({ kind: "job", id: m.id ?? "", job: JSON.parse(m.data) as JobOut });
