@@ -19,7 +19,8 @@ import type { EditorSessionIn } from "@qcw/editor";
 import { Hint } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
 import { useApi } from "../app/api-context";
-import { isEditorMessage, type EditorExportMessage, type EditorOpenMessage, type SceneStructure, type StructureRecord } from "../editorPage/protocol";
+import { isEditorMessage, type EditorExportMessage, type EditorLigandMessage, type EditorOpenMessage, type SceneStructure, type StructureRecord } from "../editorPage/protocol";
+import { SketchDialog } from "../submit/SketchDialog";
 import { Marking } from "../ui/Badges";
 import { Dialog } from "../ui/Dialog";
 
@@ -63,6 +64,15 @@ export function EditorDialog({ open, onUse, onUseAll, onClose }: { open: EditorS
   const [showing, setShowing] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [sceneCount, setSceneCount] = useState(1);
+  const [sketching, setSketching] = useState(false);
+  // A sketched ligand goes to the editor, which adds it near the selection.
+  const sendLigand = (molfile: string) => {
+    setSketching(false);
+    const own = frame.current?.contentWindow;
+    if (!own) return;
+    const message: EditorLigandMessage = { type: "qcw:editor-ligand", molfile };
+    own.postMessage(message, location.origin);
+  };
   const exportTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // True from Use this structure until the answer or the timeout, so the dialog ignores an
   // answer that arrives after the timeout message (the researcher may have kept editing).
@@ -189,6 +199,7 @@ export function EditorDialog({ open, onUse, onUseAll, onClose }: { open: EditorS
         {onUseAll && sceneCount > 1 && (
           <Button type="button" variant="outline" disabled={!showing || exporting} onClick={() => exportStructure(true)}>Use all {sceneCount} structures</Button>
         )}
+        <Button type="button" variant="outline" disabled={!showing} onClick={() => setSketching(true)}>Sketch a ligand</Button>
         <Button type="button" variant="outline" onClick={() => close()}>Cancel</Button>
       </>}>
       <div className="flex h-full flex-col">
@@ -200,6 +211,7 @@ export function EditorDialog({ open, onUse, onUseAll, onClose }: { open: EditorS
         {ready && !showing && !problem && <p role="status" className="mt-2">Opening the structure...</p>}
         {problem && <Marking as="p" tone="warning" role="alert">{problem}</Marking>}
       </div>
+      {sketching && <SketchDialog onUse={sendLigand} onClose={() => setSketching(false)} />}
     </Dialog>
   );
 }

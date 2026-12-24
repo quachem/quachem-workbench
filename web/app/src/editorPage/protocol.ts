@@ -6,6 +6,8 @@
 // - the editor sends "qcw:editor-session" with the ID of each service session it shows, including
 //   one it opens when it reopens a structure the service lost, so the interface can close the
 //   session when the dialog or the page closes;
+// - the interface sends "qcw:editor-ligand" with a MOL block when the researcher sketches a
+//   ligand from the dialog, and the editor adds it near the selection;
 // - the editor sends "qcw:editor-scene" with the number of structures in the scene after each
 //   answer, so the dialog can offer Use all structures;
 // - the editor sends "qcw:editor-use-all" with every structure of the scene as XYZ text, its name
@@ -25,6 +27,8 @@ export type StructureRecord = ExportOut["start"];
 export type EditorOpenMessage = { type: "qcw:editor-open"; session_id: string };
 /** The interface's request to export the structure the editor shows, sent by Use this structure. */
 export type EditorExportMessage = { type: "qcw:editor-export"; all?: boolean };
+/** The interface's sketched ligand, sent by Sketch a ligand, which the editor adds near the selection. */
+export type EditorLigandMessage = { type: "qcw:editor-ligand"; molfile: string };
 /** One structure of the scene as Use all structures hands it over. */
 export type SceneStructure = { xyz: string; name: string | null; charge: number };
 
@@ -80,6 +84,13 @@ export function isEditorMessage(data: unknown): data is EditorMessage {
 /** True for the interface's request to export the structure the editor shows. */
 export function isEditorExportMessage(data: unknown): data is EditorExportMessage {
   return typeof data === "object" && data !== null && (data as Loose & object).type === "qcw:editor-export";
+}
+
+/** True for the interface's sketched ligand: a MOL block of at most a megabyte. */
+export function isEditorLigandMessage(data: unknown): data is EditorLigandMessage {
+  if (typeof data !== "object" || data === null) return false;
+  const d = data as Loose & object;
+  return d.type === "qcw:editor-ligand" && typeof d.molfile === "string" && d.molfile.length > 0 && d.molfile.length <= 1_000_000;
 }
 
 /** True for the interface's request to show the service session it opened. */

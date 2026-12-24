@@ -101,6 +101,7 @@ function fakeClient() {
     cancel: vi.fn(async () => reply({ feedback: [{ kind: "message", text: "angle cancelled" }] })),
     complete: vi.fn(async () => ({ completions: [] })),
     state: vi.fn(async () => H2),
+    addLigand: vi.fn(async () => outcome({ line: "ligand CO", message: "added CO as 6 atoms near the selection, in the group ligand; no close contacts" })),
   };
 }
 
@@ -630,5 +631,22 @@ describe("the editor's keys and toolbar", () => {
     client.open.mockResolvedValueOnce({ ...H2, notes: ["1 alternate location dropped; the editor keeps the location with the highest occupancy"] });
     await mount();
     expect(screen.getByTestId("output").textContent).toContain("1 alternate location dropped");
+  });
+
+  it("adds a typed SMILES as a ligand with the ligand command", async () => {
+    await mount();
+    fireEvent.change(screen.getByTestId("ligand-smiles"), { target: { value: " c1ccccc1O " } });
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    await waitFor(() => expect(client.command).toHaveBeenCalledWith(SID, "ligand c1ccccc1O", "mouse"));
+  });
+
+  it("adds a ligand the host sketched once, and shows the service's answer", async () => {
+    const sketch = { molfile: "x\nM  END\n", id: 1 };
+    const { rerender } = render(<MoleculeEditor client={client as unknown as EditorClient} open={{}} sketchedLigand={sketch} />);
+    await opened("2 atoms");
+    await waitFor(() => expect(client.addLigand).toHaveBeenCalledWith(SID, "x\nM  END\n"));
+    expect(await screen.findByText(/added CO as 6 atoms near the selection/)).toBeTruthy();
+    rerender(<MoleculeEditor client={client as unknown as EditorClient} open={{}} sketchedLigand={sketch} />);
+    expect(client.addLigand).toHaveBeenCalledTimes(1);
   });
 });

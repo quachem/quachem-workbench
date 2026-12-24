@@ -25,6 +25,9 @@ export interface MoleculeEditorProps {
   readonly keymapOverrides?: Readonly<Record<string, string | null>>;
   /** Called after every answer from the service with the session's state. */
   readonly onChange?: (state: EditorStateOut) => void;
+  /** A ligand the host's sketcher drew, as a MOL block; each new `id` adds it once near the
+   * selection (the host's Sketch a ligand). */
+  readonly sketchedLigand?: { readonly molfile: string; readonly id: number } | null;
 }
 
 type Tool = "select" | "draw";
@@ -85,7 +88,7 @@ export function fixes(problems: readonly { fix?: string | null }[]): string[] {
   return [...new Set(problems.flatMap((p) => (p.fix ? [p.fix] : [])))];
 }
 
-export function MoleculeEditor({ client, open, keymapOverrides, onChange }: MoleculeEditorProps) {
+export function MoleculeEditor({ client, open, keymapOverrides, onChange, sketchedLigand }: MoleculeEditorProps) {
   const [drawing, setDrawing] = useState<Drawing | null>(null);
   const [elements, setElements] = useState<ReadonlySet<string>>(new Set());
   const [vocabulary, setVocabulary] = useState<VocabularyOut | null>(null);
@@ -94,6 +97,8 @@ export function MoleculeEditor({ client, open, keymapOverrides, onChange }: Mole
   const [prompting, setPrompting] = useState<Prompting>(IDLE);
   const [output, setOutput] = useState<FeedbackOut[]>([]);
   const [input, setInput] = useState("");
+  const [ligandSmiles, setLigandSmiles] = useState("");
+  const ligandsAdded = useRef(new Set<number>());
   const [tool, setTool] = useState<Tool>("select");
   const [focusAtom, setFocusAtom] = useState<number | null>(null);
   const [showKeys, setShowKeys] = useState(false);
@@ -650,6 +655,20 @@ export function MoleculeEditor({ client, open, keymapOverrides, onChange }: Mole
     }
   };
 
+  // A ligand the host sketched is added once, when the editor shows a session.
+  useEffect(() => {
+    if (!sketchedLigand || !state || ligandsAdded.current.has(sketchedLigand.id)) return;
+    ligandsAdded.current.add(sketchedLigand.id);
+    client.addLigand(state.session_id, sketchedLigand.molfile).then(finished, failed);
+  }, [sketchedLigand, state, client]);
+
+  const addTypedLigand = () => {
+    const smiles = ligandSmiles.trim();
+    if (smiles === "") return;
+    setLigandSmiles("");
+    void run(`ligand ${smiles}`, "mouse");
+  };
+
   const reopen = () => {
     if (!state) return;
     // The service lost the session (it restarted, or the session expired): open a new one on the
@@ -690,6 +709,12 @@ export function MoleculeEditor({ client, open, keymapOverrides, onChange }: Mole
             {fragments.map((f) => <option key={f} value={f}>{f}</option>)}
           </select>
         </label>
+        <form className="qcw-fragment" onSubmit={(e) => { e.preventDefault(); addTypedLigand(); }}>
+          <label htmlFor="qcw-ligand">Add a ligand</label>
+          <input id="qcw-ligand" className="qcw-ligand-input" value={ligandSmiles} onChange={(e) => setLigandSmiles(e.target.value)}
+            placeholder="SMILES, e.g. c1ccccc1O" spellCheck={false} autoComplete="off" disabled={!state} data-testid="ligand-smiles" />
+          <button type="submit" disabled={!state || ligandSmiles.trim() === ""}>Add</button>
+        </form>
         <label className="qcw-fragment">
           <span>Save as</span>
           <select value="" disabled={!state} onChange={(e) => { if (e.target.value) void saveAs(e.target.value as WriteFormat); }} data-testid="save-as">

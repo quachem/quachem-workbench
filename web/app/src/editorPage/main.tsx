@@ -14,7 +14,7 @@ import { StrictMode, useCallback, useEffect, useMemo, useRef, useState } from "r
 import { createRoot } from "react-dom/client";
 import "../styles/tokens.css";
 import "./editorPage.css";
-import { isEditorExportMessage, isEditorOpenMessage, type EditorMessage } from "./protocol";
+import { isEditorExportMessage, isEditorLigandMessage, isEditorOpenMessage, type EditorMessage } from "./protocol";
 import { editorTransport, signedIn } from "./transport";
 
 const framed = window.parent !== window;
@@ -26,6 +26,7 @@ function post(message: EditorMessage): void {
 function EditorPage() {
   const client = useMemo(() => new EditorClient(editorTransport), []);
   const [open, setOpen] = useState<{ session_id: string } | null>(null);
+  const [ligand, setLigand] = useState<{ molfile: string; id: number } | null>(null);
   const state = useRef<EditorStateOut | null>(null);
   const busy = useRef(false);
 
@@ -80,6 +81,10 @@ function EditorPage() {
       if (event.origin !== location.origin || event.source !== window.parent) return;
       if (isEditorOpenMessage(event.data)) setOpen({ session_id: event.data.session_id });
       else if (isEditorExportMessage(event.data)) void (event.data.all ? useAll() : use());
+      else if (isEditorLigandMessage(event.data)) {
+        const molfile = event.data.molfile;
+        setLigand((previous) => ({ molfile, id: (previous?.id ?? 0) + 1 }));
+      }
     };
     window.addEventListener("message", listen);
     if (framed) post({ type: "qcw:editor-ready" });
@@ -102,7 +107,7 @@ function EditorPage() {
   }
   return (
     <div className="qcw-editor-page">
-      {open !== null && <MoleculeEditor client={client} open={open} onChange={onChange} />}
+      {open !== null && <MoleculeEditor client={client} open={open} onChange={onChange} sketchedLigand={ligand} />}
     </div>
   );
 }

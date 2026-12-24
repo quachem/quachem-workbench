@@ -58,3 +58,13 @@ describe("scene messages", () => {
     expect(isEditorMessage({ type: "qcw:editor-use-all", structures: [{ name: "x", charge: 0 }] })).toBe(false);
   });
 });
+
+
+describe("ligand messages", () => {
+  it("accepts a sketched ligand's MOL block and refuses an empty one", async () => {
+    const { isEditorLigandMessage } = await import("./protocol");
+    expect(isEditorLigandMessage({ type: "qcw:editor-ligand", molfile: "x\nM  END\n" })).toBe(true);
+    expect(isEditorLigandMessage({ type: "qcw:editor-ligand", molfile: "" })).toBe(false);
+    expect(isEditorLigandMessage({ type: "qcw:editor-ligand" })).toBe(false);
+  });
+});
