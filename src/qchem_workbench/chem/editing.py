@@ -224,7 +224,10 @@ def _residue_problems(s: Structure) -> tuple[Problem, ...]:
                     coordinates=tuple(s.coordinates[i] for i in keep),
                     bonds=tuple(Bond(position[b.a], position[b.b], b.order) for b in s.bonds
                                 if b.a in position and b.b in position and b.a != b.b),
-                    charge=0)
+                    # Residues that carry their own charge, such as a charged ligand, give it, so
+                    # the charge rule places it (chem/rdmol.py) instead of reporting radicals.
+                    charge=sum(a.residues[r].formal_charge or 0
+                               for r in {a.residue_index[i] for i in keep}))
     found = _find_problems(sub)
     out = []
     for problem in found:

@@ -1576,6 +1576,20 @@
           "title": "Chain",
           "type": "string"
         },
+        "formal_charge": {
+          "anyOf": [
+            {
+              "maximum": 20,
+              "minimum": -20,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Formal Charge"
+        },
         "hetero": {
           "default": false,
           "title": "Hetero",

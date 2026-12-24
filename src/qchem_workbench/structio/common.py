@@ -44,12 +44,17 @@ def template_bonds(bonds: Sequence[Bond], atom_names: Sequence[str],
 def residue_charge(atom_names: Sequence[str], residue_index: Sequence[int],
                    residues: Sequence[Residue]) -> int:
     """The total of the template formal charges (core/protein.py, template_formal_charge), as a
-    QM/MM system counts them."""
+    QM/MM system counts them, with each residue that carries its own formal charge counted by
+    it."""
     members: dict[int, list[int]] = {}
     for i, r in enumerate(residue_index):
         members.setdefault(r, []).append(i)
     total = 0
     for r, atoms in members.items():
+        if residues[r].formal_charge is not None:
+            # A residue that carries its own charge, such as a ligand added from SMILES.
+            total += residues[r].formal_charge
+            continue
         names = frozenset(atom_names[i] for i in atoms)
         total += sum(template_formal_charge(residues[r].name, atom_names[i], names)
                      for i in atoms)

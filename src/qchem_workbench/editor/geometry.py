@@ -254,3 +254,23 @@ def translate_atoms(s: Structure, atoms, by: Vec3) -> Structure:
     moved = set(atoms)
     return s.derive(coordinates=tuple(add(p, by) if i in moved else p
                                       for i, p in enumerate(s.coordinates)))
+
+
+def pivot_atoms(s: Structure, atoms, axis: Vec3, degrees: float) -> Structure:
+    """Turns the given atoms as one rigid body about the line through their centre along `axis`
+    by `degrees` (right-handed). A proper rotation, so bond lengths, angles and the handedness of
+    every stereocentre among the atoms are kept; the other atoms stay where they are."""
+    chosen = sorted(set(atoms))
+    check_atoms(s, chosen)
+    if not chosen:
+        raise GeometryError("the selection names no atoms")
+    if not math.isfinite(degrees) or abs(degrees) > 36000:
+        raise GeometryError("the angle must be a finite number of degrees, at most 36000")
+    if not all(math.isfinite(c) for c in axis) or norm(axis) < 1e-9:
+        raise GeometryError("the axis must be a direction, such as y or 0 0 1")
+    n = len(chosen)
+    centre = tuple(sum(s.coordinates[i][k] for i in chosen) / n for k in range(3))
+    angle = math.radians(degrees)
+    moved = set(chosen)
+    return s.derive(coordinates=tuple(rotate_about(p, centre, axis, angle) if i in moved else p
+                                      for i, p in enumerate(s.coordinates)))

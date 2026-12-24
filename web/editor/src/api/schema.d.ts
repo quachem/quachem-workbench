@@ -6656,6 +6656,8 @@ export interface components {
              * @default A
              */
             chain: string;
+            /** Formal Charge */
+            formal_charge?: number | null;
             /**
              * Hetero
              * @default false

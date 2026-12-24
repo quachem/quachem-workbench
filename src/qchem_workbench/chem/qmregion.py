@@ -80,6 +80,11 @@ def _formal_charges(s: Structure, system: ProteinSystem | None) -> list[int]:
             members.setdefault(r, []).append(i)
         charges = [0] * len(s.elements)
         for r, atoms in members.items():
+            if a.residues[r].formal_charge is not None:
+                # The residue's own charge sits on its first atom; qm_region refuses a region
+                # that splits such a residue.
+                charges[atoms[0]] = a.residues[r].formal_charge
+                continue
             names = frozenset(a.atom_names[i] for i in atoms)
             for i in atoms:
                 charges[i] = template_formal_charge(a.residues[r].name, a.atom_names[i], names)
@@ -123,6 +128,17 @@ def qm_region(s: Structure, atoms, system: ProteinSystem | None = None,
               and {a.atom_names[q], a.atom_names[m]} not in _CLEAN_CUTS):
             warnings.append(f"The selection cuts {cut} inside a residue; CA-CB, CA-C and CA-N "
                             "keep the residue's chemistry clearer.")
+    if system is None and a.has_residues:
+        members: dict[int, set[int]] = {}
+        for i, r in enumerate(a.residue_index):
+            members.setdefault(r, set()).add(i)
+        for r, atoms_of in members.items():
+            residue = a.residues[r]
+            inside = atoms_of & quantum
+            if residue.formal_charge is not None and inside and inside != atoms_of:
+                problems.append(f"The selection splits {residue.label()}, whose charge of "
+                                f"{residue.formal_charge} belongs to the whole residue; put all "
+                                "of it in the quantum region or none.")
     if system is None and len(chosen) == len(s.elements):
         charge = s.charge
     else:

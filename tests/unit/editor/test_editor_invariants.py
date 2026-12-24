@@ -43,6 +43,7 @@ EDIT_EXAMPLES = {
     "protonate": "protonate",
     "conformers": "conformers 3",
     "ligand": "ligand O",
+    "pivot": "pivot index 1-3, y, 30",
 }
 # Commands whose example needs a protein: they run on tests/fixtures/structures/hdk.pdb.
 NEEDS_PROTEIN = {"protonate"}
@@ -172,7 +173,7 @@ def test_every_numeric_argument_of_every_command_survives_zero_negative_huge_nan
     # scene's structure number is a text argument since scene name takes a name there, so its
     # bad numbers are added by hand.
     lines += [f"scene {action}, {bad}" for action in ("switch", "remove") for bad in BAD_NUMBERS]
-    assert len(lines) == 187 and "symmetrize Cs, 0" in lines and "scene switch, nan" in lines
+    assert len(lines) == 198 and "symmetrize Cs, 0" in lines and "scene switch, nan" in lines
     for line in lines:
         s = Session(REGISTRY, scene_state([ethanol]))
         started = time.perf_counter()

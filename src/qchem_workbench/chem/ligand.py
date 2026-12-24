@@ -175,7 +175,7 @@ def add_ligand(s: Structure, smiles: str, near=()) -> Placement:
         number = max(r.number for r in a.residues) + 1
         chain = a.residues[a.residue_index[near[0]]].chain if near else a.residues[-1].chain
         residues = a.residues + (Residue(chain=chain, name=LIGAND_RESIDUE, number=number,
-                                         hetero=True),)
+                                         hetero=True, formal_charge=molecule.charge),)
         counts: dict[str, int] = {}
         names = []
         for e in molecule.elements:
