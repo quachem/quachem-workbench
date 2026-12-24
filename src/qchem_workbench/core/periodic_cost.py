@@ -34,6 +34,7 @@ TESTED_SHARES: dict[tuple[str, str], float] = {
     (_MOLOPT, "F"): 0.5,  # LiF
     (_MOLOPT, "O"): 0.4,  # SiO2 in the fluorite structure
     (_MOLOPT, "Mg"): 0.5,  # MgO, without its forces
+    (_MOLOPT, "Zn"): 1.067,  # ZnO, whose cutoff at 0.8 of oxygen's is 1.067 of zinc's
     (_MOLOPT, "Si"): 0.4,  # Si
 }
 # The elements whose forces need a denser mesh than their energy, stress and gap, with the share for

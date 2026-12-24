@@ -23,6 +23,16 @@ Each release has one entry, newest first, written from its GitHub release notes.
 - Periodic DFT is unvalidated. Please check your work.
 - Periodic jobs run on the CPU only. Small crystals of light, soft elements such as silicon take minutes to hours. By the workbench's estimate, an oxide of up to about ten atoms takes a night or longer, and larger oxides and most molecular crystals are not practical yet.
 
+## 0.9.1 (early preview)
+
+You can now install Quachem Workbench with one command: `uv tool install quachem`. You no longer need Git, Node.js or the source code. It uses the same engine image as 0.9.0, so there is nothing new to download if you already have that one. [Release notes on GitHub](https://github.com/quachem/quachem-workbench/releases/tag/v0.9.1).
+
+- The app is published on [PyPI](https://pypi.org/project/quachem/) as `quachem`, with the browser interface built in. The command is still `qcw`, and you still need Docker to run calculations on your own computer.
+- `uv tool upgrade quachem` installs a newer release.
+- `qcw --version` prints the version.
+- If you run the workbench from its source code, `uv sync --extra app` works as before, and your projects and settings do not change.
+- Each package is installed and started on Linux and Windows before it is published. Test: `scripts/package_smoke.py`.
+
 ## 0.9.0 (early preview)
 
 Quachem Workbench 0.9.0 fixes UV-Vis spectra computed on a GPU, and adds NMR shifts, transition states and barriers, QM/MM on proteins, a 3D editor for proteins and crystals, and saving a job as a PySCF script. It needs a new engine image: run `qcw engine build`. [Release notes on GitHub](https://github.com/quachem/quachem-workbench/releases/tag/v0.9.0).

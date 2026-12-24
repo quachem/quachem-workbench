@@ -18,8 +18,8 @@ Parts, each its own process; every line of output is a JSON object:
                      of it, and averaged over positions of the crystal against the mesh. The
                      net force and the change between positions are errors of the mesh.
 
-Crystals: silicon diamond aln mgo lif lih nacl zno cao sio2 (silicon dioxide in the fluorite structure, a
-small covalent oxide).
+Crystals: silicon diamond aln mgo lif lih nacl zno zns cao li2o sio2 (silicon dioxide in the fluorite
+structure, a small covalent oxide).
 """
 
 import json
@@ -32,7 +32,7 @@ import numpy as np
 
 from qchem_workbench.core.crystal import PeriodicStructure
 from qchem_workbench.core.periodic import PeriodicRequest, resolve_periodic
-from qchem_workbench.core.periodic_cost import element_cutoff, hardest_element, plane_wave_mesh
+from qchem_workbench.core.periodic_cost import element_cutoff, plane_wave_mesh
 from qchem_workbench.runner.periodic.bands import band_edges
 from qchem_workbench.runner.periodic.forces import energy_forces_stress
 from qchem_workbench.runner.periodic.scf import build_cell, build_kscf, run_kscf
@@ -52,10 +52,18 @@ CRYSTALS = {
     "nacl": from_prototype("NaCl", "rocksalt", ["Na", "Cl"], 5.64),
     "cao": from_prototype("CaO", "rocksalt", ["Ca", "O"], 4.80),
     "sio2": from_prototype("SiO2", "fluorite", ["Si", "O"], 4.58),
+    "li2o": from_prototype("Li2O", "fluorite", ["O", "Li"], 4.62),
+    "zns": from_prototype("ZnS", "zincblende", ["Zn", "S"], 5.41),
     "zno": from_cell("ZnO", (3.25, 3.25, 5.207, 90, 90, 120), [
         ("Zn", 1 / 3, 2 / 3, 0.0), ("Zn", 2 / 3, 1 / 3, 0.5),
         ("O", 1 / 3, 2 / 3, 0.382), ("O", 2 / 3, 1 / 3, 0.882)]),
 }
+
+
+def setting_element(structure: PeriodicStructure) -> str:
+    """The element that sets PySCF's own cutoff. The workbench's defaults play no part, so the
+    fractions mean the same whatever shares it has."""
+    return max(sorted(set(structure.elements)), key=lambda e: element_cutoff(BASIS, e))
 
 
 def say(**values) -> None:
@@ -92,7 +100,7 @@ def solve(structure, resolved, mesh=None, dm0=None, multigrid=False, hybrid_step
 def cutoff(name: str) -> None:
     structure = off_site(CRYSTALS[name])
     resolved = settings(structure, (2, 2, 1))
-    element = hardest_element(BASIS, structure.elements)
+    element = setting_element(structure)
     shifted = structure.moved(np.array(structure.coordinates_angstrom) + SHIFT)
     reference = dm0 = None
     for fraction in FRACTIONS:
@@ -111,6 +119,9 @@ def cutoff(name: str) -> None:
             energy_per_atom_change=(energy - reference["energy"]) / len(structure.elements),
             shift_changes_energy_per_atom=(moved - energy) / len(structure.elements),
             forces_change=float(abs(values["forces"] - reference["forces"]).max()),
+            forces_change_by_atom=dict(zip(
+                (f"{e}{i}" for i, e in enumerate(structure.elements, 1)),
+                abs(values["forces"] - reference["forces"]).max(axis=1).tolist())),
             net_force=float(abs(values["forces"].sum(axis=0)).max()),
             stress_change=float(abs(values["stress"] - reference["stress"]).max()),
             gap_change_ev=values["gap"] - reference["gap"], scf_seconds=scf_seconds,
@@ -122,7 +133,7 @@ def forces(name: str) -> None:
 
     structure = off_site(CRYSTALS[name])
     resolved = settings(structure, (2, 2, 1))
-    estimate = element_cutoff(BASIS, hardest_element(BASIS, structure.elements))
+    estimate = element_cutoff(BASIS, setting_element(structure))
 
     def mesh_at(fraction):
         return plane_wave_mesh(structure.lattice_vectors_angstrom, fraction * estimate)

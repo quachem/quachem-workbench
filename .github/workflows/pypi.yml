@@ -1,0 +1,103 @@
+name: python package
+
+# Publishes the quachem package. A release tag (v*) publishes to PyPI. A manual run builds the
+# chosen branch as X.Y.Z.devN, where N is the run number, and publishes it to TestPyPI, so a
+# trial never uses up a release's version.
+#
+#   build    the interface, the source archive and the wheel, which is built from that archive
+#   check    installs the wheel on Linux and Windows (a Mac is checked by hand, RELEASING.md) with no source
+#            checkout's packages, and runs scripts/package_smoke.py on it
+#   publish  uploads both files with PyPI's trusted publishing: PyPI accepts this workflow in the
+#            pypi or testpypi environment, and no password or token is stored
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pypi-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: python -m pip install uv==0.13.9
+      - id: version
+        env:
+          TRIAL: ${{ github.event_name == 'workflow_dispatch' && github.run_number || '' }}
+        run: python scripts/package_version.py >> "$GITHUB_OUTPUT"
+      - run: npm ci
+        working-directory: web
+      - run: npm run build
+        working-directory: web
+      - run: python -m uv build
+      - run: python -m uv tool run twine==7.0.0 check --strict dist/*.whl dist/*.tar.gz
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: |
+            dist/*.whl
+            dist/*.tar.gz
+          if-no-files-found: error
+
+  check:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-26.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      - run: python -m pip install uv==0.13.9
+      - run: python -m uv tool install --python 3.12 dist/*.whl
+      - run: python scripts/package_smoke.py "$(python -m uv tool dir --bin)/qcw" "${{ needs.build.outputs.version }}"
+
+  publish:
+    needs: [build, check]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    environment:
+      name: ${{ github.event_name == 'push' && 'pypi' || 'testpypi' }}
+    permissions:
+      id-token: write
+    env:
+      UV_PUBLISH_URL: ${{ github.event_name == 'push' && 'https://upload.pypi.org/legacy/' || 'https://test.pypi.org/legacy/' }}
+    steps:
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      - run: python -m pip install uv==0.13.9
+      - run: python -m uv publish --trusted-publishing always dist/*

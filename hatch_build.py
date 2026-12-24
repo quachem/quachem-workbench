@@ -1,11 +1,13 @@
-"""Build hook: put the built interface bundle (web/app/dist, from `npm run build` in web/) into
-the package as qchem_workbench/web, where api/webapp.py serves it.
+"""Build hooks: write the package's dependencies into its metadata, and put the built interface
+bundle (web/app/dist, from `npm run build` in web/) into the package as qchem_workbench/web,
+where api/webapp.py serves it.
 
 A wheel or source archive built without the bundle would start a service that answers "the
 interface is not built", so those builds stop with a message. An editable install (`uv sync`,
 `uv run`) needs no bundle: a source checkout serves web/app/dist when it exists. The engine image
 also builds without it: the image runs only the job runner and never the service, so its
 Dockerfile sets QCW_BUILD_WITHOUT_INTERFACE=1 and the wheel it installs leaves the interface out.
+That wheel also requires only the runner's packages, since the image holds none of the app's.
 
 A bundle that holds the 2D sketcher must also hold its licence notice: the sketcher carries the
 InChI library under a modified LGPL (docs/decisions.md, "The 2D sketcher (Ketcher)"), and the
@@ -16,12 +18,14 @@ licence text, stops with a message.
 
 import json
 import os
+import tomllib
 from pathlib import Path
 
 try:
     from hatchling.builders.hooks.plugin.interface import BuildHookInterface
+    from hatchling.metadata.plugin.interface import MetadataHookInterface
 except ImportError:  # the checks below are also run by the tests, which do not need hatchling
-    BuildHookInterface = object
+    BuildHookInterface = MetadataHookInterface = object
 
 BUNDLE = Path("web") / "app" / "dist"
 REGISTRY = Path("web") / "bundled-components.json"
@@ -57,6 +61,20 @@ def licence_notice_problems(bundle: Path, registry_file: Path, web: Path) -> lis
                             f"{entry['component']} {entry['version']} than "
                             f"{entry['licenceFile']}: {HOW}")
     return problems
+
+
+def dependencies(lists: dict[str, list[str]], without_interface: bool) -> list[str]:
+    """What the package requires, from the lists in pyproject.toml's [tool.quachem.dependencies]."""
+    return lists["runner"] + ([] if without_interface else lists["app"])
+
+
+class DependenciesHook(MetadataHookInterface):
+    PLUGIN_NAME = "custom"
+
+    def update(self, metadata: dict) -> None:
+        project = tomllib.loads((Path(self.root) / "pyproject.toml").read_text(encoding="utf-8"))
+        metadata["dependencies"] = dependencies(project["tool"]["quachem"]["dependencies"],
+                                                os.environ.get(WITHOUT_INTERFACE) == "1")
 
 
 class InterfaceBundleHook(BuildHookInterface):

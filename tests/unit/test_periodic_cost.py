@@ -13,6 +13,7 @@ from qchem_workbench.core.periodic_cost import (
     FORCE_SHARES,
     TESTED_SHARES,
     PeriodicSize,
+    default_cutoff,
     element_cutoff,
     periodic_cost,
     periodic_size,
@@ -122,7 +123,7 @@ def test_every_default_share_passed_the_probe_and_so_did_the_share_below_it():
              / "probe.jsonl")
     rows = [json.loads(line) for line in probe.read_text(encoding="utf-8").splitlines()]
     crystal_of = {"H": "lih", "Li": "lih", "N": "aln", "F": "lif", "Si": "silicon",
-                  "O": "sio2", "Mg": "mgo"}
+                  "O": "sio2", "Mg": "mgo", "Zn": "zno"}
     assert {e for _, e in TESTED_SHARES} == set(crystal_of)
     for (basis, element), share in TESTED_SHARES.items():
         hartree = share * element_cutoff(basis, element)
@@ -146,6 +147,12 @@ def test_the_estimated_scf_time_is_within_a_factor_of_three_of_the_probes(
     size = PeriodicSize(functions, "", 0.0, (points, 1, 1))
     # The probe used all four k-points, so the estimate gets the mesh whose half has four.
     assert measured / 3 < scf_seconds(size, volume, 7) < measured * 3
+
+
+def test_zinc_raises_the_cutoff_of_its_oxide_above_the_shares_that_failed():
+    # At 0.5 of oxygen's cutoff (533.1 hartree) the forces of ZnO change by 7.9e-5 hartree/bohr.
+    assert default_cutoff(DZVP, ["Zn", "O"]) == pytest.approx(853.0, abs=0.5)
+    assert default_cutoff(DZVP, ["Si", "O"]) == pytest.approx(426.5, abs=0.1)
 
 
 def test_only_the_forces_of_magnesium_get_a_denser_mesh():
