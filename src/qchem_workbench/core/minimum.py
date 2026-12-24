@@ -30,10 +30,23 @@ def not_minimum_cause(imaginary_cm1: Sequence[float], gradient_above: bool) -> s
     return " and ".join(parts)
 
 
-def not_minimum_label(imaginary_count: int | None) -> str:
-    """The short marking in job lists, which know only how many imaginary frequencies a result
-    has: "NOT A MINIMUM: 1 imaginary frequency", or "NOT A MINIMUM" when it has none."""
-    if not imaginary_count:
-        return "NOT A MINIMUM"
-    return (f"NOT A MINIMUM: {imaginary_count} imaginary "
-            f"frequenc{'y' if imaginary_count == 1 else 'ies'}")
+def is_expected_saddle(task: str | None, imaginary_count: int | None) -> bool:
+    """Whether a structure that is not a minimum has what its job looked for: a
+    transition-state search ends at a structure with exactly one imaginary frequency."""
+    return task == "ts" and imaginary_count == 1
+
+
+def not_minimum_label(imaginary_count: int | None, task: str | None = None,
+                      cause: str | None = None) -> str:
+    """The marking of a structure that is not a minimum: "NOT A MINIMUM: 1 imaginary frequency",
+    or "NOT A MINIMUM" when it has none. Job lists know only the count; `cause` is
+    not_minimum_cause's sentence where the result is at hand. For a transition-state search (task
+    "ts") one imaginary frequency is the expected result, and any other count is marked
+    "NOT A TRANSITION STATE"."""
+    if cause is None and imaginary_count:
+        cause = (f"{imaginary_count} imaginary "
+                 f"frequenc{'y' if imaginary_count == 1 else 'ies'}")
+    if is_expected_saddle(task, imaginary_count) and GRADIENT_ABOVE not in (cause or ""):
+        return f"{cause}, as a transition state has"
+    head = "NOT A TRANSITION STATE" if task == "ts" else "NOT A MINIMUM"
+    return f"{head}: {cause}" if cause else head

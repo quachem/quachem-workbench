@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, tzinfo
 from typing import Any
 
+from ..core.minimum import not_minimum_label
 from .client import ServiceUnavailable, service_running
 from .job_cmds import GPU_UNAVAILABLE_LINE, _EventListener
 
@@ -91,10 +92,7 @@ def _finished(job: dict, summary: dict | None) -> str:
     if summary.get("energy_hartree") is not None:
         text += f", E = {summary['energy_hartree']:.10f} hartree"
     if summary.get("is_minimum") is False:
-        text += ", NOT A MINIMUM"
-        count = summary.get("imaginary_count") or 0
-        if count:
-            text += f": {count} imaginary frequenc{'y' if count == 1 else 'ies'}"
+        text += ", " + not_minimum_label(summary.get("imaginary_count"), job.get("task"))
     if summary.get("stand_in"):
         text += ", STAND-IN VALUES from the stub engine (no calculation was run)"
     return text

@@ -719,7 +719,8 @@ class SetSummaryOut(BaseModel):
         "How many of the set's jobs are in each state, counted over every job of the set."))
     not_minimum: int = Field(description=(
         "How many of the set's finished jobs have a structure that is not a minimum "
-        "(is_minimum false, as recorded when each job finished)."))
+        "(is_minimum false, as recorded when each job finished). A transition-state search with "
+        "one imaginary frequency is not counted."))
     targets: list[str] = Field(description=(
         "The targets of the set's jobs, every job counted, in the order of submission."))
     calculations: list[SetCalculation] = Field(description=(

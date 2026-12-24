@@ -458,7 +458,7 @@ def run_entry(client: ServiceClient, job: dict) -> dict:
     "script", no phase, and its reports in "script"."""
     is_script = job.get("kind") == "script"
     entry: dict[str, Any] = {"job_id": job["job_id"], "molecule": job["name"],
-                             "directory": job["bundle_dir"],
+                             "task": job.get("task"), "directory": job["bundle_dir"],
                              "phase": None if is_script else "gas",
                              "provisional_defaults": job["provisional_defaults"]}
     if is_script:
@@ -570,7 +570,7 @@ def job_line(job: dict) -> str:
     elif job["outcome"] == "failed":
         line += "  script failed" if job.get("kind") == "script" else "  calculation failed"
     if job.get("is_minimum") is False:  # the same marking as qcw run and the interface
-        line += "  " + not_minimum_label(job.get("imaginary_count"))
+        line += "  " + not_minimum_label(job.get("imaginary_count"), job.get("task"))
     if job["failure"]:
         line += f"  {job['failure']['reason']}: {job['failure']['message']}"
     if job.get("progress"):

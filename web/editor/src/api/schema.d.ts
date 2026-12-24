@@ -7544,7 +7544,7 @@ export interface components {
             name: string;
             /**
              * Not Minimum
-             * @description How many of the set's finished jobs have a structure that is not a minimum (is_minimum false, as recorded when each job finished).
+             * @description How many of the set's finished jobs have a structure that is not a minimum (is_minimum false, as recorded when each job finished). A transition-state search with one imaginary frequency is not counted.
              */
             not_minimum: number;
             /** Project Id */

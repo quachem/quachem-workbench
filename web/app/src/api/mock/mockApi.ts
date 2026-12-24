@@ -944,7 +944,8 @@ export class MockWorkbench implements WorkbenchApi {
           set_id: set.set_id, project_id: set.project_id, name: set.name, created_at: set.created_at,
           route: set.route, actor: set.actor, kind: all.some((j) => j.kind === "script") ? "script" : all.some((j) => j.kind === "qmmm") ? "qmmm" : "calculation",
           job_count: all.length, state_counts,
-          not_minimum: all.filter((j) => j.state === "finished" && j.outcome === "completed" && j.is_minimum === false).length,
+          not_minimum: all.filter((j) => j.state === "finished" && j.outcome === "completed" && j.is_minimum === false
+            && !(j.task === "ts" && j.imaginary_count === 1)).length,
           targets: [...new Set(all.map((j) => j.target))], calculations,
           members: filtered ? structuredClone(all.filter((j) => ids.has(j.job_id))) : null } });
       }

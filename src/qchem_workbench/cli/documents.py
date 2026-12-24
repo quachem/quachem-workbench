@@ -86,6 +86,8 @@ class RunEntry(BaseModel):
     job_id: str
     kind: Literal["calculation", "script"] = "calculation"
     molecule: str | None
+    # The calculation's task, such as "ts"; None for a script job.
+    task: str | None = None
     directory: str
     phase: Literal["gas"] | None
     provisional_defaults: list[str]

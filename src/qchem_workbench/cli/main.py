@@ -385,9 +385,8 @@ def run(
 def _print_ground_state(entry: dict, label: str) -> None:
     line = f"  {label}: E = {entry['energy_hartree']:.10f} hartree"
     if entry["is_minimum"] is False:
-        cause = entry.get("not_minimum_cause")
-        line += (f"  NOT A MINIMUM: {cause}" if cause
-                 else "  " + not_minimum_label(entry["imaginary_count"]))
+        line += "  " + not_minimum_label(entry["imaginary_count"], entry.get("task"),
+                                         entry.get("not_minimum_cause"))
     typer.echo(line)
     if entry.get("stand_in"):
         typer.echo("  STAND-IN VALUES from the stub engine: no calculation was run, so they "

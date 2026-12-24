@@ -46,7 +46,7 @@ export function ResultSummaryPanel({ out, onShowMode }: { out: ResultOut; onShow
     <>
       {banner}
       <GasPhaseNote />
-      {s.is_minimum === false && <NotMinimum count={s.imaginary_count} frequencies={r.vibrations?.frequencies_cm1}
+      {s.is_minimum === false && <NotMinimum count={s.imaginary_count} task={r.provenance.task} frequencies={r.vibrations?.frequencies_cm1}
         residualGradient={r.vibrations?.residual_gradient} onShowMode={onShowMode} />}
       {s.warnings.map((w) => <Marking as="p" key={w} tone="warning" role="note">{w}</Marking>)}
       <dl className="my-3 grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-x-4 gap-y-3">

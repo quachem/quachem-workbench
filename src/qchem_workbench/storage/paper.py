@@ -198,7 +198,7 @@ def summary_text(entry: PaperEntry) -> str:
     if vib is not None and not vib.is_minimum:
         cause = not_minimum_cause([f for f in vib.frequencies_cm1 if f < 0],
                                   not vib.residual_gradient.is_stationary)
-        lines.append(f"NOT A MINIMUM: {cause}" if cause else not_minimum_label(0))
+        lines.append(not_minimum_label(vib.imaginary_count, entry.task, cause or None))
     if r.dipole_debye:
         x, y, z = r.dipole_debye
         magnitude = (x * x + y * y + z * z) ** 0.5
