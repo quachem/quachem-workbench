@@ -5,6 +5,7 @@ The script imports PySCF and the packages the job used, never this package. It i
 the settings the result records, and the workbench refuses, with a plain reason, a job whose
 numbers a script would not repeat."""
 
+import re
 from dataclasses import dataclass
 from typing import Literal
 
@@ -15,6 +16,7 @@ from ..core.patches import PYSCF_KRYLOV_PER_RHS_LINDEP
 from ..core.result import Result, is_stub
 from ..core.script import SCRIPT_MAX_BYTES
 from . import ground, saddle, spectra, vibrations
+from .agreement import moves_atoms
 from .writer import Script, ScriptRefused, comment, file_stem, one_line
 
 __all__ = ["OTHER_ENGINE_REFUSAL", "SavedScript", "ScriptRefused", "save_as_script",
@@ -27,10 +29,18 @@ OTHER_ENGINE_REFUSAL = ("it combines OpenMM with the workbench's own code for pr
 _TASK_TEXT = {Task.SINGLE_POINT: "a single point", Task.OPT: "an optimisation",
               Task.FREQ: "frequencies", Task.OPT_FREQ: "an optimisation and frequencies",
               Task.TS: "a transition-state search", Task.SCAN: "a relaxed scan"}
-_MOVES_ATOMS = {Task.OPT, Task.OPT_FREQ, Task.TS}
-_WRITTEN = {Task.SINGLE_POINT, Task.FREQ, *_MOVES_ATOMS}
-# Packages of the full images that no saved script uses.
-_UNRELATED = {"openmm", "pdbfixer", "propka", "openff-forcefields"}
+_WRITTEN = {Task.SINGLE_POINT, Task.FREQ, Task.OPT, Task.OPT_FREQ, Task.TS}
+# The distributions that a package of Script.need installs, as the engine's records name them.
+_DISTRIBUTIONS = {
+    "pyscf": ("pyscf", "numpy", "scipy"),
+    "gpu4pyscf": ("gpu4pyscf-cuda12x", "gpu4pyscf", "gpu4pyscf-libxc-cuda12x", "cupy-cuda12x",
+                  "cupy", "cutensor-cu12"),
+}
+_PROPERTIES = ("pyscf-properties @ https://github.com/pyscf/properties/archive/"
+               "4eee5a430fb47eca5962f36fdcaf75c2b87e7ede.tar.gz")
+# The image names a script may give. A cluster's image is a file whose path names the
+# researcher's account, so any other name is left out.
+_PUBLIC_IMAGE = re.compile(r"(?:ghcr\.io/quachem/[a-z0-9._/-]+|qcw-engine)(?::[A-Za-z0-9._-]+)?")
 
 
 @dataclass(frozen=True)
@@ -69,9 +79,10 @@ def _write_patch_notes(script: Script, result: Result, *, gpu: bool) -> None:
         script.note(f"{spec.display} on the GPU needs a GPU4PySCF that includes "
                     "pyscf/gpu4pyscf pull request 1032. The workbench's engine has it. "
                     "GPU4PySCF 1.9.2 as published stops with \"Only wb97x-3c is supported\".")
-    if gpu and "libxc-host-memory" in names:
-        script.note("The job ran with a patched Libxc. On Windows (WSL2), GPU4PySCF with the "
-                    "published Libxc can crash; set CUDA_LAUNCH_BLOCKING=1 there.")
+    if gpu and not script.synchronous:
+        script.note("On Windows (WSL2), GPU4PySCF with the published Libxc can crash. The "
+                    "workbench's engine has a patched Libxc; without it, set "
+                    "CUDA_LAUNCH_BLOCKING=1 there.")
     if (PYSCF_KRYLOV_PER_RHS_LINDEP in names
             and (result.vibrations is not None or result.nmr is not None)):
         script.note("The workbench's engine fixes a fallback in PySCF 2.15.1's solver for the "
@@ -79,21 +90,53 @@ def _write_patch_notes(script: Script, result: Result, *, gpu: bool) -> None:
                     "matrix\" for some molecules.")
 
 
+def _install_line(script: Script, result: Result) -> str:
+    """pip install for the packages the script needs, at the versions the job used. A cluster's
+    local version suffix (2.15.1+site) is left out."""
+    recorded = result.provenance.engine_versions
+    parts = []
+    for package in script.packages:
+        if package == "pyscf-properties":
+            parts.append(f"\"{_PROPERTIES}\"")
+            continue
+        found = [n for n in _DISTRIBUTIONS.get(package, (package,)) if n in recorded]
+        parts += [f"{n}=={recorded[n].split('+')[0]}" for n in found] or [package]
+    return "pip install " + " ".join(dict.fromkeys(parts))
+
+
+def _run_lines(script: Script, result: Result, file_name: str, *, gpu: bool) -> list[str]:
+    """How to get the software the job used: the pip line, and the docker run line when the job
+    ran in an engine image with a public name."""
+    lines = ["#", *comment("To install the versions the job used (PySCF runs on Linux and macOS, "
+                           "and on Windows under WSL):"),
+             f"#   {_install_line(script, result)}"]
+    image = result.provenance.image
+    if image is None or not _PUBLIC_IMAGE.fullmatch(image.reference):
+        return lines
+    # From 0.8.0 on, the engine image applies its PySCF fix through this module.
+    version = re.match(r"(\d+)\.(\d+)", result.provenance.workbench_version)
+    fixed = version is not None and (int(version[1]), int(version[2])) >= (0, 8)
+    run = f"-m qchem_workbench.runner.scriptboot {file_name}" if fixed else file_name
+    return [*lines, *comment(f"To run it as the job ran, in the engine image {image.reference}, on "
+                             "a computer that has that image, from this file's folder:"),
+            f"#   docker run --rm --network none{' --gpus all' if gpu else ''} "
+            "--user \"$(id -u):$(id -g)\" -e HOME=/tmp -v \"$PWD:/work\" -w /work "
+            f"--entrypoint python {image.digest} {run}"]
+
+
 def _header(name: str, result: Result) -> list[str]:
     p = result.provenance
     settings = p.settings
     level = method_display(settings["method"].value, settings["basis"].value)
     what = " and ".join([f"{_TASK_TEXT[p.task]} with {level}", *spectra.step_display(result)])
-    versions = ", ".join(f"{k} {v}" for k, v in p.engine_versions.items()
-                         if k not in _UNRELATED)
     lines = [*comment(f"The job \"{one_line(name)}\" of Quachem Workbench as a PySCF script."),
              "#", *comment(f"It runs the same calculation as the job: {what}."),
              "#", *comment(f"Job ID: {result.job_id}"),
-             *comment(f"Workbench version: {p.workbench_version}"),
-             *comment(f"The job ran with: {versions}")]
+             *comment(f"Workbench version: {p.workbench_version}")]
     if p.memory is not None:
         lines += comment(f"PySCF planned for {p.memory.max_memory_mb} MB of memory. Set "
-                         "PYSCF_MAX_MEMORY (in MB) to change its own default of 4000.")
+                         "PYSCF_MAX_MEMORY (in MB) to change its own default of 4000, and "
+                         "OMP_NUM_THREADS to set the CPU threads.")
     return lines
 
 
@@ -134,7 +177,7 @@ def _write(name: str, molecule: Molecule, result: Result) -> SavedScript:
             ground.write_optimisation(script, p.settings)
         elif p.task is Task.TS:
             saddle.write_search(script, result)
-        ground.write_energy(script, moved=p.task in _MOVES_ATOMS)
+        ground.write_energy(script, result, moved=moves_atoms(p.task))
         if result.vibrations is not None:
             vibrations.write_vibrations(script, result)
         if p.task is Task.TS:
@@ -145,8 +188,14 @@ def _write(name: str, molecule: Molecule, result: Result) -> SavedScript:
         spectra.write_uv_vis(script, molecule, result)
     if result.nmr is not None:
         spectra.write_nmr(script, molecule, result)
-    text = script.text(_header(name, result))
+    script.note("The script prints the job's value beside each of its own, with the difference. "
+                "The limits come from the workbench's tests on small molecules, with the same "
+                "versions on the same kind of device. A larger molecule, another version or "
+                "another device can differ more.")
+    file_name = f"{file_stem(name)}-{p.task.value}.py"
+    text = script.text(_header(name, result)
+                       + _run_lines(script, result, file_name, gpu=gpu))
     if len(text.encode("utf-8")) > SCRIPT_MAX_BYTES:
         raise ScriptRefused("the script would be larger than the 256 KiB a script job takes")
-    return SavedScript(file_name=f"{file_stem(name)}-{p.task.value}.py", text=text,
+    return SavedScript(file_name=file_name, text=text,
                        device="gpu" if gpu else "cpu")

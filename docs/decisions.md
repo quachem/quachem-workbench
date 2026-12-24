@@ -605,6 +605,10 @@ A script job runs the researcher's own PySCF script (design: `docs/superpowers/s
 - **IR intensities.** The script holds the dipole derivatives of `runner/frequencies.py`, from pyscf-properties and GPU4PySCF (both Apache-2.0).
 - **The IRC's direction.** The sign of the imaginary mode is arbitrary, so two runs can swap the forward and backward ends. The script turns its path to match the job's, by the interatomic distance that differs most between the job's two ends. When no distance tells them apart, as for mirror images, a comment says that the ends can swap.
 - **The log.** The script passes `dump_input=False`, because PySCF otherwise copies the script into its log at `verbose=4`.
+- **Licence.** A saved script is under Apache-2.0, as the workbench is, because it contains the workbench's functions and some adapted from Apache-2.0 PySCF projects. The header has the notice and names each upstream file.
+- **Limits of agreement.** The script compares its numbers with the job's within `saved_script/agreement.py`. The engine tests check the same limits on small molecules. The limits for a UV-Vis or NMR step after a GPU optimisation are estimates, because no test runs one.
+- **Settings coverage.** A unit test fails when the resolver has a setting that the script's writer neither reads nor lists with a reason in `saved_script/coverage.py`.
+- **Privacy.** A script names only the workbench's own images, never a path, a target or an actor (`tests/invariants/test_invariants.py`).
 - **When the runner changes.** A change to how the runner sets up a calculation needs the same change in `saved_script/`. `tests/engine/test_engine_saved_script.py` runs each kind of job and its script and compares the numbers.
 
 ### The containerised Slurm test cluster

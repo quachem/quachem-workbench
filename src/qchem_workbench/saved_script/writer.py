@@ -10,6 +10,9 @@ from dataclasses import dataclass, field
 from ..core.setting import ResolvedSetting
 
 WIDTH = 99
+LICENCE = ("Licence: this script is under the Apache License, Version 2.0 "
+           "(https://www.apache.org/licenses/LICENSE-2.0). Copyright 2026 the qchem-workbench "
+           "authors. You may use and change it; keep this notice.")
 # Where a setting's value came from, as the script's comments say it.
 ORIGIN = {"user": "set in the job", "default": "the workbench's default",
           "method": "part of the method"}
@@ -60,8 +63,10 @@ def explained(code: str, meaning: str, indent: int = 4) -> list[str]:
 def setting(code: str, resolved: ResolvedSetting, meaning: str, indent: int = 4) -> list[str]:
     """A line of code that applies a resolved setting, with its meaning and origin."""
     origin = ORIGIN[resolved.origin]
+    if resolved.origin == "default" and resolved.provisional:
+        origin += ", provisional"
     if resolved.origin == "method" and resolved.provisional:  # not in the method's definition
-        origin = "the workbench's default for this method"
+        origin = "the workbench's default for this method, provisional"
     return explained(code, f"{meaning}; {origin}", indent)
 
 
@@ -83,11 +88,39 @@ def _import_lines(imports: set[str]) -> list[str]:
               for module in sorted(names))]
 
 
+# Prints a value beside the job's own (the JOB table that Script.text writes above it).
+REPORT = '''
+def report(name, value, digits, unit, index=None, label=None):
+    """Print a value beside the one the job recorded, and whether they agree."""
+    recorded, tolerance = JOB.get(name, (None, None))
+    if index is not None:
+        label = label or f"{name} {index + 1}"
+        recorded = recorded[index] if recorded and index < len(recorded) else None
+    line = f"{label or name}: {value:.{digits}f} {unit}".rstrip()
+    if recorded is not None:
+        difference = value - recorded
+        agreed.append(bool(abs(difference) <= tolerance))
+        line += f" (job: {recorded:.{digits}f}, difference {difference:+.1e}"
+        line += ")" if agreed[-1] else f", more than {tolerance:g})"
+    print(line)
+'''
+
+
+def _recorded_lines(name: str, value: float | list[float], tolerance: float) -> list[str]:
+    """One entry of the JOB table."""
+    if not isinstance(value, list):
+        return [f"    {literal(name)}: ({literal(float(value))}, {literal(tolerance)}),"]
+    numbers = textwrap.wrap(", ".join(literal(float(v)) for v in value), WIDTH - 9)
+    return [f"    {literal(name)}: ([", *(f"        {row}" for row in numbers),
+            f"    ], {literal(tolerance)}),"]
+
+
 @dataclass
 class Script:
     """A script being written. `stdlib` and `imports` hold import lines, `packages` what the
     script needs installed, `notes` what it does otherwise than the job, `helpers` functions,
-    `body` the calculation and `results` the lines that print its results."""
+    `body` the calculation, `results` the lines that print its results, `recorded` the job's own
+    values with their tolerances, and `ported` the functions taken from other projects."""
 
     stdlib: set[str] = field(default_factory=set)
     imports: set[str] = field(default_factory=set)
@@ -96,7 +129,18 @@ class Script:
     helpers: dict[str, str] = field(default_factory=dict)
     body: list[str] = field(default_factory=list)
     results: list[str] = field(default_factory=list)
+    recorded: dict[str, tuple[float | list[float], float]] = field(default_factory=dict)
+    ported: list[str] = field(default_factory=list)
     synchronous: bool = False
+
+    def record(self, name: str, value: float | list[float] | None, tolerance: float) -> None:
+        """The job's own value for report(name, ...); None when the job recorded none."""
+        if value is not None:
+            self.recorded[name] = (value, tolerance)
+
+    def port(self, text: str) -> None:
+        if text not in self.ported:
+            self.ported.append(text)
 
     def need(self, *packages: str) -> None:
         self.packages += [p for p in packages if p not in self.packages]
@@ -113,11 +157,13 @@ class Script:
 
     def text(self, header: list[str]) -> str:
         lines = list(header)
-        lines += ["#", *comment("Packages: " + ", ".join(self.packages) + ".")]
         if self.notes:
             lines += ["#", "# What to know before you compare its numbers with the job's:"]
             for note in self.notes:
                 lines += comment(note, bullet="- ")
+        lines += ["#", *comment(LICENCE)]
+        for port in self.ported:
+            lines += comment(port, bullet="- ")
         lines.append("")
         stdlib = self.stdlib | ({"import os"} if self.synchronous else set())
         if stdlib:
@@ -129,5 +175,12 @@ class Script:
         for code in self.helpers.values():
             lines += ["", "", code]
         lines += ["", *self.body]
-        lines += ["", "# --- Results ---", 'print("\\n=== Results ===")', *self.results]
+        lines += ["", "# --- The job's own numbers ---",
+                  "# name: (the value the workbench recorded, how far a rerun may differ)",
+                  "JOB = {"]
+        for name, (value, tolerance) in self.recorded.items():
+            lines += _recorded_lines(name, value, tolerance)
+        lines += ["}", "agreed = []", "", REPORT, "",
+                  "# --- Results ---", 'print("\\n=== Results ===")', *self.results,
+                  'print(f"{sum(agreed)} of {len(agreed)} values agree with the job\'s.")']
         return "\n".join(lines) + "\n"

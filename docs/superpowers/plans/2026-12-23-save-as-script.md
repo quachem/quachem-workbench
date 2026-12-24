@@ -8,7 +8,7 @@ The workbench saves a finished job as the plain PySCF script that runs the same 
 - **Only completed jobs.** A failed, cancelled or stand-in (demonstration target) job has no numbers to repeat, so the workbench refuses with that reason. A job whose UV-Vis or NMR step failed is refused too.
 - **The device is the one that ran.** Each part of the job (ground state, UV-Vis step, NMR step) uses the device its result records.
 - **Plain output.** The script prints a "Results" block and writes the final structure as XYZ when the job moved the atoms. It does not import `qcw_script`, so as a script job its numbers are in the log and not under Reported values.
-- **Private data.** The header holds the job's name and ID, the workbench version and the package versions. The target, the actor, folders, image references and the GPU's name are left out. The job's name is written on one comment line with control characters removed, so a name can never become code.
+- **Private data.** The header holds the job's name and ID, the workbench version and the package versions. The target, the actor, folders and the GPU's name are left out. An image is named only when it is the workbench's own (`qcw-engine` or `ghcr.io/quachem/...`), because a cluster's image is a file whose path names the researcher's account. A cluster's local version suffix is cut from the package versions. An invariant checks this. The job's name is written on one comment line with control characters removed, so a name can never become code.
 - **No change to the engine.** The code is in `src/qchem_workbench/saved_script/`, which the runner does not import.
 
 ## Each kind of job
@@ -27,6 +27,25 @@ The workbench saves a finished job as the plain PySCF script that runs the same 
 | Periodic | Refused until its branch is merged. `saved_script/__init__.py` marks the place | |
 
 Engine patches named in the job's provenance are listed in the header when they matter to the calculation. A basis set whose effective core potential plain PySCF cannot load by name is refused.
+
+## What came from the earlier design
+
+A design from 2026-12-03 is on the branch `script-export-design` (PR #31, closed because running your own scripts came first). The second pass took these points from it:
+
+- **Licence.** The header puts the script under Apache-2.0 and names each function adapted from PySCF, GPU4PySCF or pyscf-properties, with its file.
+- **The job's own numbers.** The script holds them in a table and prints each beside its own value, with the difference. It says when a difference is above the limit and counts the values that agree. The limits are in `saved_script/agreement.py`, and the engine tests check that every value agrees within them.
+- **Settings coverage.** `saved_script/coverage.py` lists each setting a script does not use, with the reason. A unit test fails for a setting that the writer neither reads nor finds there.
+- **Install and run lines.** The header has a `pip install` line with the job's versions, and a `docker run` line when the job ran in a public engine image.
+- **Provisional defaults** are marked in the comment beside the value.
+
+These points were left out:
+
+- **The source of each default.** The texts are long and would hide the chemistry. The Provenance tab and the result file in the download for a paper have them.
+- **Functions copied from the runner's source.** The script's versions are shorter and easier to read, and the engine tests compare their numbers with the runner's.
+- **A results file in JSON.** The script prints the same numbers, and the log keeps them.
+- **Scripts for failed jobs.** They have no numbers to repeat.
+- **The IR scale factor.** It is a display choice on the IR tab. The script gives the unscaled values that the result records.
+- **How to switch between CPU and GPU.** The classes and corrections differ by method, so one sentence would be wrong for some. Run the job on the other device and save that script.
 
 ## Where it is offered
 

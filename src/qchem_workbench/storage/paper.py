@@ -129,7 +129,8 @@ class PaperEntry:
     nmr_files: tuple[tuple[str, str], ...] = ()
     # The PySCF script that runs the same calculation (saved_script/), or None when the
     # workbench cannot write one.
-    script: str | None = None
+    # Its file name and text.
+    script: tuple[str, str] | None = None
 
     @property
     def uv_vis_display(self) -> UvVisDisplay:
@@ -298,7 +299,9 @@ def _job_files(entry: PaperEntry, stem: str) -> Files:
     for suffix, text in entry.nmr_files:
         files[f"{stem}{suffix}"] = lambda text=text: text
     if entry.script is not None:
-        files[f"{stem}-pyscf.py"] = lambda: entry.script
+        folder, slash, _ = stem.rpartition("/")
+        name, script = entry.script
+        files[f"{folder}{slash}{name}"] = lambda: script
     files.update(_ts_files(stem, r))
     return files
 
@@ -525,7 +528,7 @@ def _readme(entries: Sequence[PaperEntry], done: Sequence[PaperEntry],
                                         "animation for any XYZ viewer"),
                 ("-scan.csv", "the relaxed scan's points with their energies relative to the "
                               "lowest converged point"),
-                ("-pyscf.py", "the plain PySCF script that runs the same calculation; its header "
+                (".py", "the plain PySCF script that runs the same calculation; its header "
                               "names the packages it needs"),
                 (".xyz", "the final structure in ångström"))
     for name in sorted(files):

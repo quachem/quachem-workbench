@@ -249,7 +249,8 @@ def paper_entry(ctx, job_id: str, result: Result | None) -> PaperEntry:
     script = None
     if result is not None:
         with contextlib.suppress(ScriptRefused):
-            script = save_as_script(spec.name, spec.molecule, result).text
+            saved = save_as_script(spec.name, spec.molecule, result)
+            script = (saved.file_name, saved.text)
     return PaperEntry(job_id=job_id, name=spec.name, task=calc.task.value, script=script,
                       method=method, basis=basis, result=result,
                       provisional_defaults=tuple(calc.provisional_defaults()),

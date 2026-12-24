@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 from conftest import make_provenance
 
+from qchem_workbench.core.bundle import EngineImage
 from qchem_workbench.core.calculation import Task
 from qchem_workbench.core.methods import METHODS
 from qchem_workbench.core.molecule import Molecule
@@ -36,6 +37,7 @@ from qchem_workbench.core.result import (
 )
 from qchem_workbench.core.script import ScriptRequest, resolve_script
 from qchem_workbench.saved_script import ScriptRefused, save_as_script
+from qchem_workbench.saved_script.coverage import left_out
 from qchem_workbench.saved_script.saddle import _orientation
 
 FIXTURES = Path(__file__).parents[1] / "fixtures" / "saved-scripts"
@@ -256,9 +258,102 @@ def test_a_job_name_never_becomes_code(water, name):
     assert ast.dump(tree) == ast.dump(plain)
 
 
-def test_the_script_leaves_out_the_target_the_actor_and_the_image(water):
-    text = saved(water, method="hf", provenance={"target": "secret-host", "actor": "secret-actor"})
-    assert "secret" not in text and "sha256" not in text and "qcw-engine" not in text
+class Watched(dict):
+    """Resolved settings that note which of them the writer reads."""
+
+    def __init__(self, settings, prefix, read):
+        super().__init__(settings)
+        self.prefix, self.read = prefix, read
+
+    def __getitem__(self, key):
+        self.read.add(self.prefix + key)
+        return super().__getitem__(key)
+
+
+UV_VIS_CASES = [None, {}, {"solvent": "ethanol"}, {"min_wavelength_nm": 200, "spin": "both"},
+                {"approximation": "tda", "method": "b3lyp-d3bj"}, {"method": "hf"}]
+NMR_CASES = [None, {}, {"method": "b3lyp-d3bj"}, {"method": "hf"}]
+
+
+@pytest.mark.parametrize("method", ["r2scan-3c", "b3lyp-d3bj", "hf"])
+@pytest.mark.parametrize("task", list(Task))
+def test_every_resolved_setting_is_used_by_the_script_or_left_out_with_a_reason(water, task,
+                                                                               method):
+    minimum = task not in (Task.TS, Task.SCAN)  # only a job at a minimum takes a property step
+    cases = [{"uv_vis": u} for u in UV_VIS_CASES] + [{"nmr": n} for n in NMR_CASES]
+    if task is Task.TS:
+        cases = [{"ts": {"irc": True}}, {"ts": {"irc": False}}]
+    for case in cases if minimum or task is Task.TS else [{}]:
+        result = job(water, task, method=method, **case)
+        if case.get("ts") == {"irc": False}:
+            result = result.model_copy(update={"irc": None})
+        record, read = result.provenance, set()
+        steps = {"settings": "", "settings_uv_vis": "uv_vis.", "settings_nmr": "nmr.",
+                 "settings_ts": "ts.", "settings_scan": "scan."}
+        resolved = {prefix + key for name, prefix in steps.items()
+                    for key in getattr(record, name) or {}}
+        watched = {name: Watched(getattr(record, name), prefix, read)
+                   for name, prefix in steps.items() if getattr(record, name) is not None}
+        save_as_script("water", water, result.model_copy(
+            update={"provenance": record.model_copy(update=watched)}))
+        reasons = left_out(record)
+        assert resolved - read == set(reasons) & resolved == set(reasons), case
+        assert all(reasons.values())
+
+
+def test_the_script_leaves_out_the_target_the_actor_and_a_private_image(water):
+    private = EngineImage(reference="/home/secret/engine.sif", digest="sha256:" + "a" * 64)
+    text = saved(water, method="hf", provenance={"target": "secret-host", "actor": "secret-actor",
+                                                 "image": private})
+    assert "secret" not in text and "docker run" not in text
+
+
+def test_the_script_says_how_to_install_and_run_what_the_job_used(water):
+    versions = {"pyscf": "2.15.1+site", "numpy": "2.4.0", "openmm": "8.4",
+                "pyscf-properties": "0.1"}
+    image = EngineImage(reference="ghcr.io/quachem/engine:0.9.0-cpu", digest="sha256:" + "a" * 64)
+    lines = saved(water, method="hf", nmr={"basis": "def2-svp"}, provenance={
+        "engine_versions": versions, "image": image, "workbench_version": "0.9.0"}).splitlines()
+    assert ("#   pip install pyscf==2.15.1 numpy==2.4.0 \"pyscf-properties @ https://github.com/"
+            "pyscf/properties/archive/4eee5a430fb47eca5962f36fdcaf75c2b87e7ede.tar.gz\"") in lines
+    assert ("#   docker run --rm --network none --user \"$(id -u):$(id -g)\" -e HOME=/tmp "
+            "-v \"$PWD:/work\" -w /work --entrypoint python sha256:" + "a" * 64
+            + " -m qchem_workbench.runner.scriptboot water-single-point.py") in lines
+
+
+def test_every_script_carries_the_licence_and_names_what_it_adapts(water):
+    plain, ported = saved(water, method="hf"), saved(water, Task.TS, method="hf")
+    assert "under the Apache License, Version 2.0" in words(plain)
+    assert "adapted from" not in words(plain)
+    assert "run_geometric is adapted from kernel in PySCF 2.15.1" in words(ported)
+    assert ("dipole_derivatives and ir_intensities are adapted from pyscf-properties"
+            in words(ported))
+
+
+def printed_report(text: str, calls: str, capsys) -> list[str]:
+    """What the script's own report function prints for `calls`."""
+    start = text.index("# --- The job's own numbers ---")
+    code = text[start:text.index("# --- Results ---")]
+    exec(code + calls + text[text.rindex("print(f\"{sum(agreed)}"):], {})
+    return capsys.readouterr().out.splitlines()
+
+
+def test_a_value_is_printed_beside_the_jobs_with_the_difference_and_the_limit(water, capsys):
+    text = saved(water, method="hf")
+    assert printed_report(text, 'report("Total energy", -76.000000001, 10, "hartree")\n'
+                          'report("Total energy", -75.5, 10, "hartree")\n', capsys) == [
+        "Total energy: -76.0000000010 hartree (job: -76.0000000000, difference -1.0e-09)",
+        "Total energy: -75.5000000000 hartree (job: -76.0000000000, difference +5.0e-01, more "
+        "than 1e-08)", "1 of 2 values agree with the job's."]
+
+
+def test_a_value_the_job_does_not_have_is_printed_alone(water, capsys):
+    text = saved(water, Task.FREQ)  # three modes
+    assert printed_report(text, 'report("Frequency", 1636.59, 3, "cm-1", 0)\n'
+                          'report("Frequency", 9.0, 3, "cm-1", 3)\n', capsys) == [
+        "Frequency 1: 1636.590 cm-1 (job: 1636.550, difference +4.0e-02)",
+        "Frequency 4: 9.000 cm-1",
+        "1 of 1 values agree with the job's."]
 
 
 def test_the_file_name_comes_from_the_jobs_name(water):

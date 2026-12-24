@@ -4,14 +4,24 @@
 #
 # Job ID: 22222222-2222-4222-8222-222222222222
 # Workbench version: 0.1.0
-# The job ran with: pyscf 2.15.1, geometric 1.1.1, gpu4pyscf-cuda12x 1.9.2
 #
-# Packages: pyscf, gpu4pyscf, pyscf-dispersion, basis-set-exchange, geometric.
+# To install the versions the job used (PySCF runs on Linux and macOS, and on Windows under WSL):
+#   pip install pyscf==2.15.1 gpu4pyscf-cuda12x==1.9.2 pyscf-dispersion basis-set-exchange geometric==1.1.1
+# To run it as the job ran, in the engine image qcw-engine:0.1.0, on a computer that has that
+# image, from this file's folder:
+#   docker run --rm --network none --gpus all --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/work" -w /work --entrypoint python sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa water-opt.py
 #
 # What to know before you compare its numbers with the job's:
 # - r2SCAN-3c on the GPU needs a GPU4PySCF that includes pyscf/gpu4pyscf pull request 1032. The
 #   workbench's engine has it. GPU4PySCF 1.9.2 as published stops with "Only wb97x-3c is
 #   supported".
+# - The script prints the job's value beside each of its own, with the difference. The limits come
+#   from the workbench's tests on small molecules, with the same versions on the same kind of
+#   device. A larger molecule, another version or another device can differ more.
+#
+# Licence: this script is under the Apache License, Version 2.0
+# (https://www.apache.org/licenses/LICENSE-2.0). Copyright 2026 the qchem-workbench authors. You
+# may use and change it; keep this notice.
 
 import os
 
@@ -48,19 +58,21 @@ def make_scf(atoms):
     mf = gpu_rks.RKS(mf.mol, xc="r2scan-3c")
     mf = mf.density_fit()  # density fitting; part of the method
     mf.with_df.auxbasis = "def2-mTZVPP-RIJ"  # the Coulomb-fitting basis
-    mf.conv_tol = 1e-09  # SCF energy convergence, hartree; the workbench's default
-    mf.max_cycle = 100  # most SCF cycles; the workbench's default
-    mf.grids.level = 3  # DFT integration grid, 0 to 9; the workbench's default
+    mf.conv_tol = 1e-09  # SCF energy convergence, hartree; the workbench's default, provisional
+    mf.max_cycle = 100  # most SCF cycles; the workbench's default, provisional
+    mf.grids.level = 3  # DFT integration grid, 0 to 9; the workbench's default, provisional
     return mf
 
 
 # When geomeTRIC takes a structure as converged
 CONVERGENCE = {
-    "convergence_energy": 1e-06,  # energy change, hartree; the workbench's default
-    "convergence_grms": 0.0003,  # RMS gradient, hartree/bohr; the workbench's default
-    "convergence_gmax": 0.00045,  # largest gradient, hartree/bohr; the workbench's default
-    "convergence_drms": 0.0012,  # RMS displacement, angstrom; the workbench's default
-    "convergence_dmax": 0.0018,  # largest displacement, angstrom; the workbench's default
+    "convergence_energy": 1e-06,  # energy change, hartree; the workbench's default, provisional
+    "convergence_grms": 0.0003,  # RMS gradient, hartree/bohr; the workbench's default, provisional
+    # largest gradient, hartree/bohr; the workbench's default, provisional
+    "convergence_gmax": 0.00045,
+    "convergence_drms": 0.0012,  # RMS displacement, angstrom; the workbench's default, provisional
+    # largest displacement, angstrom; the workbench's default, provisional
+    "convergence_dmax": 0.0018,
 }
 
 
@@ -74,7 +86,7 @@ def optimise(atoms):
     """The atoms optimised by geomeTRIC. An SCF that does not converge stops the script."""
     converged, mol = geometric_solver.kernel(
         make_scf(atoms), assert_convergence=True,
-        maxsteps=100,  # most optimisation steps; the workbench's default
+        maxsteps=100,  # most optimisation steps; the workbench's default, provisional
         **CONVERGENCE,
     )
     if not converged:
@@ -108,15 +120,39 @@ orbital_energies, occupations = to_numpy(mf.mo_energy), to_numpy(mf.mo_occ)
 homo = orbital_energies[occupations > 0].max()
 virtual = orbital_energies[occupations == 0]
 
+# --- The job's own numbers ---
+# name: (the value the workbench recorded, how far a rerun may differ)
+JOB = {
+    "Total energy": (-76.0, 1e-06),
+}
+agreed = []
+
+
+def report(name, value, digits, unit, index=None, label=None):
+    """Print a value beside the one the job recorded, and whether they agree."""
+    recorded, tolerance = JOB.get(name, (None, None))
+    if index is not None:
+        label = label or f"{name} {index + 1}"
+        recorded = recorded[index] if recorded and index < len(recorded) else None
+    line = f"{label or name}: {value:.{digits}f} {unit}".rstrip()
+    if recorded is not None:
+        difference = value - recorded
+        agreed.append(bool(abs(difference) <= tolerance))
+        line += f" (job: {recorded:.{digits}f}, difference {difference:+.1e}"
+        line += ")" if agreed[-1] else f", more than {tolerance:g})"
+    print(line)
+
+
 # --- Results ---
 print("\n=== Results ===")
-print(f"Total energy: {energy:.10f} hartree")
-print(f"Dipole moment: {np.linalg.norm(dipole):.5f} debye")
-print(f"HOMO: {homo:.8f} hartree")
+report("Total energy", energy, 10, "hartree")
+report("Dipole moment", np.linalg.norm(dipole), 5, "debye")
+report("HOMO", homo, 8, "hartree")
 if virtual.size:
-    print(f"LUMO: {virtual.min():.8f} hartree")
+    report("LUMO", virtual.min(), 8, "hartree")
 with open("final-structure.xyz", "w", encoding="utf-8") as xyz:
     xyz.write(f"{len(atoms)}\nfinal structure, energy {energy:.10f} hartree\n")
     for element, (x, y, z) in atoms:
         xyz.write(f"{element} {x:.10f} {y:.10f} {z:.10f}\n")
 print("Final structure: final-structure.xyz")
+print(f"{sum(agreed)} of {len(agreed)} values agree with the job's.")

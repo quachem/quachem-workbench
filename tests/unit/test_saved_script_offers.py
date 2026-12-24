@@ -83,8 +83,8 @@ def test_the_download_for_a_paper_holds_the_script_and_describes_it(api_env, com
     job_id = finish(api_env, completed_result)
     archive = zipfile.ZipFile(io.BytesIO(_get(api_env, f"/jobs/{job_id}/paper").content))
     script = _get(api_env, f"/jobs/{job_id}/script").json()["text"]
-    assert archive.read("water-1-pyscf.py").decode() == script
-    assert "water-1-pyscf.py: the plain PySCF script" in archive.read("README.txt").decode()
+    assert archive.read("water-1-opt-freq.py").decode() == script
+    assert "water-1-opt-freq.py: the plain PySCF script" in archive.read("README.txt").decode()
 
 
 def test_qcw_jobs_script_writes_the_script_and_refuses_to_replace_a_file(

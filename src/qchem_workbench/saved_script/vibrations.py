@@ -2,6 +2,7 @@
 computes them."""
 
 from ..core.result import Result
+from .agreement import ground_tolerances
 from .writer import Script, literal, setting
 
 HESSIAN = '''
@@ -25,7 +26,7 @@ def hessian_and_response(mf):
 CPU_DIPOLE = '''
 def dipole_derivatives(mf, response):
     """How the dipole moment changes with each nuclear coordinate, indexed [atom, coordinate,
-    dipole component]. From pyscf-properties, infrared/rhf.py (Apache-2.0)."""
+    dipole component]."""
     mol, coefficients, density = mf.mol, mf.mo_coeff, mf.make_rdm1()
     occupied = coefficients[:, mf.mo_occ > 0]
     overlap = mf.get_ovlp()
@@ -48,7 +49,7 @@ def dipole_derivatives(mf, response):
 GPU_DIPOLE = '''
 def dipole_derivatives(mf, response):
     """How the dipole moment changes with each nuclear coordinate, indexed [atom, coordinate,
-    dipole component]. From GPU4PySCF, properties/ir.py (Apache-2.0)."""
+    dipole component]."""
     mol, coefficients, density = mf.mol, cupy.asarray(mf.mo_coeff), cupy.asarray(mf.make_rdm1())
     occupied = coefficients[:, cupy.asarray(mf.mo_occ) > 0]
     response = cupy.asarray(response)
@@ -100,16 +101,27 @@ def write_vibrations(script: Script, result: Result) -> None:
     script.helper("hessian_and_response", HESSIAN)
     script.helper("dipole_derivatives", GPU_DIPOLE if gpu else CPU_DIPOLE)
     script.helper("ir_intensities", INTENSITIES)
+    if gpu:
+        script.port("dipole_derivatives is adapted from GPU4PySCF 1.9.2, "
+                    "gpu4pyscf/properties/ir.py (Apache-2.0, the PySCF developers).")
+    script.port(("ir_intensities is" if gpu else "dipole_derivatives and ir_intensities are")
+                + " adapted from pyscf-properties, pyscf/prop/infrared/rhf.py at commit 4eee5a43 "
+                "(Apache-2.0, the PySCF developers).")
     script.section("Frequencies and IR intensities", ANALYSIS)
-    limits = result.provenance.settings["opt_convergence"].value
+    thresholds = result.provenance.settings["opt_convergence"].value
     script.results += [
-        f"# A stationary point has gradients below {literal(limits['convergence_grms'])} (RMS) "
-        f"and {literal(limits['convergence_gmax'])} (largest) in the job.",
+        f"# A stationary point has gradients below {literal(thresholds['convergence_grms'])} "
+        f"(RMS) and {literal(thresholds['convergence_gmax'])} (largest) in the job.",
         'print(f"RMS gradient: {np.sqrt((gradient**2).mean()):.3e} hartree/bohr")',
         'print(f"Largest gradient: {gradient.max():.3e} hartree/bohr")',
         'print(f"Imaginary frequencies: {(frequencies < 0).sum()}")',
-        "for i, (frequency, intensity) in enumerate(zip(frequencies, intensities), 1):",
-        '    print(f"Mode {i}: {frequency:.3f} cm-1, IR intensity {intensity:.4f} km/mol")']
+        "for i, (frequency, intensity) in enumerate(zip(frequencies, intensities)):",
+        '    report("Frequency", frequency, 3, "cm-1", i)',
+        '    report("IR intensity", intensity, 4, "km/mol", i)']
+    limits = ground_tolerances(result.provenance.task, result.provenance.device)
+    script.record("Frequency", list(result.vibrations.frequencies_cm1), limits.frequency)
+    script.record("IR intensity", list(result.vibrations.ir_intensities_km_mol),
+                  limits.intensity)
     _write_thermochemistry(script, result)
 
 
@@ -150,7 +162,12 @@ def _write_thermochemistry(script: Script, result: Result) -> None:
         'entropy = data["S_tot"][0] + change',
         'gibbs = data["G_tot"][0] - TEMPERATURE * change']))
     script.results += [
-        '''print(f"Zero-point energy: {data['ZPE'][0]:.10f} hartree")''',
-        '''print(f"Enthalpy: {data['H_tot'][0]:.10f} hartree")''',
-        'print(f"Gibbs energy: {gibbs:.10f} hartree")',
-        'print(f"Entropy: {entropy:.12f} hartree/K")']
+        'report("Zero-point energy", data["ZPE"][0], 10, "hartree")',
+        'report("Enthalpy", data["H_tot"][0], 10, "hartree")',
+        'report("Gibbs energy", gibbs, 10, "hartree")',
+        'report("Entropy", entropy, 12, "hartree/K")']
+    limits = ground_tolerances(result.provenance.task, result.provenance.device)
+    script.record("Zero-point energy", t.zpe_hartree, limits.thermal)
+    script.record("Enthalpy", t.enthalpy_hartree, limits.thermal)
+    script.record("Gibbs energy", t.gibbs_hartree, limits.gibbs)
+    script.record("Entropy", t.entropy_hartree_per_k, limits.entropy)

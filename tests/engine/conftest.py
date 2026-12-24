@@ -102,6 +102,7 @@ NEEDS_PYSCF_2_15 = {
         "test_the_step_records_the_cphf_settings_the_engine_used",
         "test_an_opt_job_with_an_nmr_step_writes_shieldings_at_its_optimised_structure",
         "test_a_saved_nmr_step_gives_the_jobs_shieldings",
+        "test_a_saved_optimisation_with_uv_vis_and_nmr_steps_gives_the_jobs_numbers",
     },
     "These tests check the engine image's own pins: the basis coverage file made with PySCF "
     "2.15.1, pyscf-properties, which only the image installs, and the image's PySCF version": {
