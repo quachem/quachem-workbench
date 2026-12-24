@@ -15,11 +15,10 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .calculation import CalculationRequest, Device, ResolvedCalculation, Task, resolve
 from .defaults import QMMM_DEFAULTS
-from .elements import ATOMIC_NUMBER
+from .elements import ATOMIC_NUMBER, METALS
 from .methods import canonical_method_name
 from .protein import ProteinSystem
 from .setting import ResolvedSetting
-from .validation_status import METALS
 
 METAL_NOTE = "Metals are unvalidated. Please check your work."
 BoundaryScheme = Literal["rcd", "z1"]

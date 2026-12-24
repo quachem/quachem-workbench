@@ -21,8 +21,8 @@ from starlette.concurrency import run_in_threadpool
 
 from ..chem.editing import Problem, cached_problems, chemistry_problems
 from ..core.annotations import Annotations, groups_from
+from ..core.elements import METALS
 from ..core.ids import is_plain_id
-from ..core.validation_status import METALS
 from ..editor import commandline
 from ..editor.commands import Action, ArgSpec
 from ..editor.elements import COVALENT_RADIUS

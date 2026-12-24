@@ -25,7 +25,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 from .calculation import ResolvedCalculation, Task
-from .elements import ELEMENTS
+from .elements import ELEMENTS, METALS
 from .methods import METHODS, method_display
 
 # validated: a published validation report compares the capability with reference data.
@@ -47,11 +47,6 @@ _HESSIAN_TASKS = frozenset({Task.FREQ, Task.OPT_FREQ, Task.TS})
 # The elements of the molecules the published tiers computed: GMTKN55 ISO34, TAUT15, ACONF, SCONF,
 # BUT14DIOL and Amino20x4 (H, C, N, O and S), and the Shimanouchi set (adds F and Cl).
 VALIDATED_ELEMENTS: frozenset[str] = frozenset({"H", "C", "N", "O", "F", "S", "Cl"})
-_NONMETALS = frozenset({"H", "He", "B", "C", "N", "O", "F", "Ne", "Si", "P", "S", "Cl", "Ar",
-                        "Ge", "As", "Se", "Br", "Kr", "Sb", "Te", "I", "Xe", "At", "Rn"})
-# Every element that is neither a nonmetal nor a metalloid above: the alkali and alkaline-earth
-# metals, the d block, the lanthanides and the post-transition metals.
-METALS: frozenset[str] = frozenset(ELEMENTS) - _NONMETALS
 # The largest molecule the published tiers computed: GMTKN55 Amino20x4 reaches 36 atoms.
 LARGEST_VALIDATED_ATOMS = 36
 
@@ -159,12 +154,15 @@ _REGISTRY: tuple[Capability, ...] = (
              "current engine, and one report then covers all four tiers"),
     Capability(
         key="spectrum:nmr", kind="spectrum", subject="NMR shifts", plural=True,
-        status="running", tier="A0 and C",
+        status="queued", tier="A0 and C",
         reference="GPU against CPU shieldings; DELTA50 measured shifts (Cohen et al. 2023); "
                   "Teale et al. 2013 once its full text is read",
         plan="Tier A0 passed: GPU and CPU shieldings agree within 1e-3 ppm "
-             "(docs/evidence/2026-12-23-nmr-tier-a0), which says nothing about agreement with "
-             "experiment. Tier C against DELTA50's measured shifts is running"),
+             "(docs/evidence/2026-12-23-nmr-tier-a0). Tier C compared shifts with DELTA50's "
+             "measured shifts (docs/evidence/2026-12-24-nmr-delta50): with the fitted line, "
+             "leave-one-out RMSD 0.12 to 0.14 ppm for 1H and 1.8 to 2.1 ppm for 13C, on the "
+             "molecules the line was fitted to. Left: DELTA50's independent probe set and a "
+             "chemist's review"),
     Capability(
         key="solvent:pcm", kind="solvent", subject="Solvent models", plural=True,
         status="running", tier="C",
