@@ -2,7 +2,7 @@
 
 This checklist applies to every release. Replace X.Y.Z with the new version. The website repository is quachem/quachem-website, and its `APP_REF` constant (in `scripts/app-ref.mjs`) names the app release its docs describe.
 
-1. Start from a clean `main` with the host tests green on all three operating systems, and run `python -m uv run --extra app pytest -q` locally.
+1. Start from a clean `main` with the host tests green on Windows and Linux in continuous integration and passing on a Mac for the same commit, and run `python -m uv run --extra app pytest -q` locally.
 2. Set the version to X.Y.Z in every place it is declared. The engine image has its own version, `ENGINE_VERSION`, so the default image `qcw-engine:<ENGINE_VERSION>` does not change with X.Y.Z (see "The engine version" below). README prose, help texts, the docs and the website name no current version, and the README badge reads the latest GitHub release, so none of them needs an edit. `tests/unit/test_package.py` fails if any place below differs from `__version__`.
    - `src/qchem_workbench/__init__.py`, the `__version__` string, which the API and the CLI read.
    - `web/app/package.json` (its `version` and its `@qcw/editor` dependency) and `web/editor/package.json`, and their entries in `web/package-lock.json` (run `npm install --package-lock-only` in `web`).
