@@ -35,6 +35,15 @@ def test_an_irc_ending_at_a_product_other_than_the_one_given_differs_and_says_wh
                       "products have H2.")
 
 
+def test_an_irc_end_that_is_an_isomer_of_the_product_says_that_the_bonds_differ():
+    members = hcn_set()
+    members[2] = (members[2][0], members[0][1], "HCN", "completed")  # HCN given as the product
+    c = barrier_table("s", members, Choices()).connection
+    assert c.verdict == "differs"
+    assert c.text == ("The ends of the IRC do not match the products: the end has the same atoms "
+                      "as the products, but its bonds differ.")
+
+
 def test_a_set_without_a_product_is_only_partly_checked():
     c = barrier_table("s", hcn_set(product=False), Choices()).connection
     assert c.verdict == "partly checked"

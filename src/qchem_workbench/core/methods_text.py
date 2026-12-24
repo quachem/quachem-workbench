@@ -518,6 +518,11 @@ def _group(match: re.Match) -> str:
     return "(" + "; ".join(CITATIONS[k].short for k in keys) + ")"
 
 
+def with_citations(text: str) -> str:
+    """The text with each run of citation tokens written out, as "(Eyring, 1935; Wigner, 1932)"."""
+    return _RUN.sub(_group, text)
+
+
 def methods_paragraph(result: Result, uv_vis_display: UvVisDisplay | None = None,
                       nmr_display: "NmrDisplay | None" = None) -> str:
     """The methods paragraph of ``result``, built from its provenance and from whether it has
@@ -525,8 +530,7 @@ def methods_paragraph(result: Result, uv_vis_display: UvVisDisplay | None = None
     result gets a notice instead, because no calculation was run."""
     if is_stub(result):
         return STAND_IN_PARAGRAPH
-    text = _template(result, uv_vis_display, nmr_display)
-    return _RUN.sub(_group, text)
+    return with_citations(_template(result, uv_vis_display, nmr_display))
 
 
 def citations_for(result: Result, uv_vis_display: UvVisDisplay | None = None,
