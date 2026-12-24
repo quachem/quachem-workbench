@@ -6,6 +6,13 @@ export const ROLES: readonly ReactionRole[] = ["reactant", "ts", "product", "rea
 export const ROLE_LABEL: Record<ReactionRole, string> = { reactant: "Reactant", ts: "Transition state", product: "Product",
   "reactant-complex": "Reactant complex", "product-complex": "Product complex" };
 
+/** Three significant figures, with a power of ten outside 0.001 to 100,000: 1.20 × 10⁻¹⁸. */
+export function scientific(v: number): string {
+  if (v === 0 || (Math.abs(v) >= 1e-3 && Math.abs(v) < 1e5)) return String(Number(v.toPrecision(3)));
+  const [mantissa, power] = v.toExponential(2).split("e") as [string, string];
+  return `${mantissa} × 10${[...String(Number(power))].map((c) => (c === "-" ? "⁻" : "⁰¹²³⁴⁵⁶⁷⁸⁹"[Number(c)])).join("")}`;
+}
+
 const cell = (v: number | null | undefined) => (v === null || v === undefined ? "" : v.toFixed(4));
 
 /** The service's barrier table in kJ/mol, with the choices and the notes the numbers depend on. */

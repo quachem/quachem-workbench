@@ -191,7 +191,7 @@ export interface WorkbenchApi {
   /** A transition-state job's saddle point, its IRC energies relative to it, and the reaction sets that hold the job. */
   tsDetails(jobId: string): Promise<TsOut>;
   /** The imaginary mode as an XYZ animation, and the IRC path as CSV or XYZ, the files qcw jobs mode and qcw jobs irc write. */
-  modeFile(jobId: string): Promise<Blob>;
+  modeFile(jobId: string, index?: number): Promise<Blob>;
   ircFile(jobId: string, format: "csv" | "xyz"): Promise<Blob>;
   /** A relaxed scan's points with their energies relative to the lowest converged point, and the same as a CSV file. */
   scanDetails(jobId: string): Promise<ScanOut>;

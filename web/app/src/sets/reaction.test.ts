@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { BarrierTable } from "../api/types";
 import { likelyRole, missing } from "./AssembleReactionDialog";
-import { barriersCsv } from "./reaction";
+import { barriersCsv, scientific } from "./reaction";
 
 const TABLE: BarrierTable = {
   set_id: "s", choices: { thermo: "rrho", standard_state: "1M", wigner: false }, members: [],
@@ -39,5 +39,11 @@ describe("choosing the jobs of a reaction set", () => {
     expect(missing([ts])).toBe("Choose at least one reactant.");
     expect(missing([ts, { role: "reactant", count: 1.5 }])).toBe("Each count is a whole number, 1 or more.");
     expect(missing([ts, { role: "reactant", count: 2 }])).toBeNull();
+  });
+});
+
+describe("a rate constant", () => {
+  it("shows three significant figures, with a power of ten when it is very small or very large", () => {
+    expect([1.2e-18, 5.79e17, 0.0123, 42.13, 0].map(scientific)).toEqual(["1.20 × 10⁻¹⁸", "5.79 × 10¹⁷", "0.0123", "42.1", "0"]);
   });
 });

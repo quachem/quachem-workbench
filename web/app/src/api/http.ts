@@ -266,8 +266,8 @@ export class HttpWorkbench implements WorkbenchApi {
   tsDetails(job_id: string): Promise<TsOut> {
     return this.call(() => this.client.GET("/api/v1/jobs/{job_id}/ts", { params: { path: { job_id } } }));
   }
-  modeFile(job_id: string): Promise<Blob> {
-    return this.call(() => this.client.GET("/api/v1/jobs/{job_id}/mode", { params: { path: { job_id } }, parseAs: "blob" }));
+  modeFile(job_id: string, index = 0): Promise<Blob> {
+    return this.call(() => this.client.GET("/api/v1/jobs/{job_id}/mode", { params: { path: { job_id }, query: { index } }, parseAs: "blob" }));
   }
   ircFile(job_id: string, format: "csv" | "xyz"): Promise<Blob> {
     return this.call(() => this.client.GET("/api/v1/jobs/{job_id}/irc", { params: { path: { job_id }, query: { format } }, parseAs: "blob" }));

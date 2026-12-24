@@ -1355,7 +1355,7 @@ export class MockWorkbench implements WorkbenchApi {
   private noteFile(type: string): Blob {
     return new Blob(["# This is a demonstration. The workbench service writes this file for a real job.\n"], { type });
   }
-  async modeFile(jobId: string): Promise<Blob> { await this.tsDetails(jobId); return this.noteFile("text/plain"); }
+  async modeFile(jobId: string, _index = 0): Promise<Blob> { await this.result(jobId); return this.noteFile("text/plain"); }
   async ircFile(jobId: string, format: "csv" | "xyz"): Promise<Blob> {
     await this.tsDetails(jobId);
     return this.noteFile(format === "csv" ? "text/csv" : "text/plain");

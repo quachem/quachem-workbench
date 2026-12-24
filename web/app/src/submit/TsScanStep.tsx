@@ -6,6 +6,8 @@ import { Hint } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SelectBox, SelectBoxItem } from "@/components/ui/select";
+import { Marking } from "../ui/Badges";
+import { scanAtomProblems, type DraftMolecule } from "./draft";
 import type { ScanChoice, ScanCoordinateChoice, TsChoice } from "./jobInput";
 
 const UNIT = { distance: "Å", angle: "°", dihedral: "°" } as const;
@@ -15,8 +17,12 @@ export function TsStep({ value, onChange }: { value: TsChoice; onChange: (v: TsC
   return (
     <div className="mt-3">
       <label className="flex items-center gap-2">
-        <input type="checkbox" checked={value.irc} onChange={(e) => onChange({ irc: e.target.checked })} />
+        <input type="checkbox" checked={value.irc} onChange={(e) => onChange({ ...value, irc: e.target.checked })} />
         Follow the reaction path (IRC) to both ends and optimise them
+      </label>
+      <label className="mt-1 flex items-center gap-2">
+        <input type="checkbox" checked={value.restart ?? false} onChange={(e) => onChange({ ...value, restart: e.target.checked })} />
+        Search once more with a new Hessian if the search does not converge
       </label>
       <Hint>The search starts from the analytic Hessian at your structure. Build the guess with the forming and breaking bonds at
         intermediate lengths, or run a relaxed scan and start from its highest point.</Hint>
@@ -64,7 +70,8 @@ function CoordinateRow({ value, index, onChange, onRemove }: { value: ScanCoordi
   );
 }
 
-export function ScanStep({ value, onChange }: { value: ScanChoice; onChange: (v: ScanChoice) => void }) {
+export function ScanStep({ value, molecules = [], onChange }: { value: ScanChoice; molecules?: readonly DraftMolecule[]; onChange: (v: ScanChoice) => void }) {
+  const total = value.coordinates.reduce((n, c) => n * c.points, 1);
   const set = (i: number, c: ScanCoordinateChoice) => onChange({ coordinates: value.coordinates.map((x, j) => (j === i ? c : x)) });
   return (
     <div className="mt-3">
@@ -76,6 +83,8 @@ export function ScanStep({ value, onChange }: { value: ScanChoice; onChange: (v:
         <Button type="button" variant="outline" className="mt-2" onClick={() => onChange({ coordinates: [...value.coordinates,
           { kind: "angle", atoms: [1, 2, 3], start: 90, stop: 150, points: 7 }] })}><Plus />Add a second coordinate</Button>
       )}
+      {scanAtomProblems(value, molecules).map((p) => <Marking key={p} as="p" tone="error" role="alert">{p}</Marking>)}
+      {Number.isInteger(total) && <p className="my-2">{total} points, each one an optimisation.</p>}
       <Hint>Each point is optimised with the coordinate held at its value, starting from the point before it. The scan's highest
         point is a guess for a transition-state search, which the Scan tab starts.</Hint>
     </div>

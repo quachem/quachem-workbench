@@ -10,6 +10,7 @@ import type { WorkbenchApi } from "../api/port";
 import { SpectrumView } from "../results/SpectrumView";
 import { mockUvVisJob, renderUvVis } from "../results/UvVisView.test";
 import { mockNmrJob, renderNmr } from "../results/NmrView.test";
+import { renderTs } from "../results/TsView.test";
 import { PROVISIONAL_COLUMNS, Ranking } from "../sets/Ranking";
 import { barriersCsv } from "../sets/reaction";
 import { LastChecked, StateBadge, StateConfirmation } from "../ui/Badges";
@@ -441,6 +442,18 @@ describe("invariants: script jobs", () => {
     expect(screen.queryByText("Which isomer is most stable?")).toBeNull();
     expect(screen.queryByText("Relative energies")).toBeNull();
     expect(comparison).not.toHaveBeenCalled();
+  });
+});
+
+describe("invariants: transition states", () => {
+  it("a structure is never called a transition state or a first-order saddle point unless it is a first-order saddle point", async () => {
+    for (const stationary_point of ["higher-order saddle", "minimum", "not stationary", null] as const) {
+      await renderTs({ stationary_point, message: null });
+      const heading = (await screen.findAllByRole("heading", { level: 2 }))[0]!;
+      expect(heading.textContent, String(stationary_point)).not.toMatch(/transition state|first-order/i);
+      expect(screen.getByRole("alert"), String(stationary_point)).toBeTruthy();
+      cleanup();
+    }
   });
 });
 

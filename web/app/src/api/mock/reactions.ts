@@ -21,7 +21,9 @@ export function tsOut(result: Result, sets: { set_id: string; name: string }[]):
   const search = result.ts_search;
   const point = result.vibrations?.stationary_point ?? null;
   return { stationary_point: point, imaginary_cm1: imaginary.length ? Math.min(...imaginary) : null,
-    message: point === null || point === "first-order saddle" ? null : `The structure is a ${point}, not a first-order saddle point.`,
+    message: point !== "higher-order saddle" ? null : `This structure has ${imaginary.length} imaginary frequencies (${
+      imaginary.map((f) => `${Math.abs(f).toFixed(1)}i`).join(", ")} cm⁻¹), so it is a higher-order saddle point and not a transition state. `
+      + "Displace it along the second imaginary mode and search again.",
     guess_imaginary_count: search?.guess_imaginary_count ?? null, trajectory: structuredClone(search?.trajectory ?? []) as TsOut["trajectory"],
     converged: search?.converged ?? null,
     irc: irc ? {

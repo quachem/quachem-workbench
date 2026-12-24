@@ -88,7 +88,8 @@ export function summaryLines(d: Draft, methods: MethodsOut | undefined, targets:
   const nmr = nmrLine(d, methods);
   return [
     moleculesLine(d),
-    `${TASK_LABEL[d.task]}, ${method}`,
+    d.mode === "reaction" ? `Reaction barrier: a transition-state search, and an optimisation then frequencies for each other molecule, ${method}`
+      : `${TASK_LABEL[d.task]}, ${method}`,
     ...(uv ? [uv] : []),
     ...(nmr ? [nmr] : []),
     `Runs on ${target ? targetLabel(target) : d.target}, ${DEVICE_WORDS[d.device]}`,

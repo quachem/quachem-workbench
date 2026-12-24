@@ -16,15 +16,18 @@ function rmsThreshold(result: Optimised): number | null {
   return typeof value?.convergence_grms === "number" ? value.convergence_grms : null;
 }
 
-export function OptimisationSteps({ result }: { result: Optimised }) {
+export function OptimisationSteps({ result, title = "Optimisation steps", verdict }: {
+  result: Optimised; title?: string;
+  /** The first line, when the steps are not a plain optimisation's. */
+  verdict?: string;
+}) {
   const steps = result.optimisation_trajectory;
   if (!steps || steps.length === 0) return null;
   const last = steps[steps.length - 1]!;
-  const title = "Optimisation steps";
   return (
-    <section aria-label="Optimisation" className="my-3">
+    <section aria-label={title.replace(/ steps$/, "")} className="my-3">
       <p className="m-0 font-medium" data-testid="optimisation-verdict">
-        {optimisationVerdict(result.optimisation_converged, result.optimisation_steps ?? steps.length)}</p>
+        {verdict ?? optimisationVerdict(result.optimisation_converged, result.optimisation_steps ?? steps.length)}</p>
       <p className="m-0 mt-0.5 text-xs text-muted-foreground" data-testid="optimisation-gradient">
         {RMS_FORCE}: {gradientAgainst(last.rms_gradient_hartree_per_bohr, rmsThreshold(result))}.</p>
       <OptimisationChart energiesHartree={steps.map((s) => s.energy_hartree)} firstStep={steps[0]!.step} />

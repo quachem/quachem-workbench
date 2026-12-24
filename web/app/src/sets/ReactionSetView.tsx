@@ -17,7 +17,7 @@ import { niceTicks, tickLabel, useMeasuredWidth } from "../ui/chart";
 import { downloadText } from "../ui/download";
 import { TableScroll } from "../ui/TableScroll";
 import { UnvalidatedNotes } from "../ui/UnvalidatedNotes";
-import { barriersCsv, ROLE_LABEL } from "./reaction";
+import { barriersCsv, ROLE_LABEL, scientific } from "./reaction";
 
 const KCAL = 4.184;
 const VERDICT_TONE = { connects: "ok", differs: "error", "partly checked": "warning", "not checked": "warning" } as const;
@@ -29,7 +29,7 @@ const inUnit = (kj: number, unit: Unit) => (unit === "kcal" ? kj / KCAL : kj);
 
 function num(kj: number | null | undefined, unit: Unit): string {
   if (kj === null || kj === undefined) return "—";
-  return inUnit(kj, unit).toFixed(unit === "kcal" ? 2 : 1).replace(/^-(0\.0+)$/, "$1");
+  return inUnit(kj, unit).toFixed(unit === "kcal" ? 2 : 1).replace(/^-(0\.0+)$/, "$1").replace("-", "−");
 }
 
 const H = 280;
@@ -94,7 +94,7 @@ function Members({ table, jobs }: { table: BarrierTable; jobs: readonly JobOut[]
                 <td><Link to="/jobs/$jobId" params={{ jobId: m.job_id }}>{m.name}</Link></td>
                 <td>{ROLE_LABEL[m.role]}</td>
                 <td className="num">{m.count}</td>
-                <td>{job ? <StateBadge job={job} /> : m.state}</td>
+                <td className="min-w-40">{job ? <StateBadge job={job} /> : m.state}</td>
                 <td>{m.stationary_point ?? "—"}</td>
                 <td className="num">{m.energy_hartree?.toFixed(6) ?? "—"}</td>
               </tr>
@@ -171,8 +171,8 @@ export function ReactionSetView({ setId, name = setId, jobs = [], standIn = fals
       {t && t.rates.length > 0 && (
         <ul className="my-2">
           {t.rates.map((r) => (
-            <li key={r.direction}>{r.direction === "forward" ? "Forward" : "Reverse"} rate constant: {r.k.toPrecision(3)} {r.unit.replaceAll("^-1", "⁻¹")}
-              {r.half_life_s !== null && r.half_life_s !== undefined ? `, half-life ${r.half_life_s.toPrecision(3)} s` : ""}</li>
+            <li key={r.direction}>{r.direction === "forward" ? "Forward" : "Reverse"} rate constant: {scientific(r.k)} {r.unit.replaceAll("^-1", "⁻¹")}
+              {r.half_life_s !== null && r.half_life_s !== undefined ? `, half-life ${scientific(r.half_life_s)} s` : ""}</li>
           ))}
         </ul>
       )}

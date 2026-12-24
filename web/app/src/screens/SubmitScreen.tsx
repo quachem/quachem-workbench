@@ -15,7 +15,7 @@ import { SelectBox, SelectBoxItem, SelectSeparator } from "@/components/ui/selec
 import { useApi } from "../app/api-context";
 import { TASK_LABEL } from "../format/labels";
 import { fromLocalInput } from "../format/time";
-import { draftProblems, emptyMolecule, emptyScript, moleculeProblem, toNmrSetSubmission, toSubmission, type Draft,
+import { draftProblems, emptyMolecule, emptyScript, moleculeProblem, toNmrSetSubmission, toReactionSubmission, toSubmission, type Draft,
   type DraftMolecule } from "../submit/draft";
 import { NO_NMR, NO_UV_VIS, type Task } from "../submit/jobInput";
 import { NmrStep } from "../submit/NmrStep";
@@ -26,7 +26,8 @@ import { AfterPicker } from "../submit/AfterPicker";
 import { MethodPicker } from "../submit/MethodPicker";
 import { UvVisStep } from "../submit/UvVisStep";
 import { ScanStep, TsStep } from "../submit/TsScanStep";
-import { DEFAULT_SCAN, DEFAULT_TS } from "../submit/jobInput";
+import { DEFAULT_SCAN, DEFAULT_TS, scanOfMark } from "../submit/jobInput";
+import { ReactionStep } from "../submit/ReactionStep";
 import { ScriptStep } from "../submit/ScriptStep";
 import { ProteinJobForm } from "../submit/ProteinJobForm";
 import { clearHandedSystem, handedSystem } from "../submit/proteinHandoff";
@@ -34,7 +35,7 @@ import { clearHandedScript, handedScript } from "../submit/scriptHandoff";
 import { MoleculeList } from "../submit/MoleculeList";
 import { LookupNotice } from "../submit/MoleculeSources";
 import { MoleculeRow } from "../submit/MoleculeRow";
-import { clearHandedStructure, handedStructure } from "../submit/handoff";
+import { clearHandedStructure, handedPurpose, handedStructure } from "../submit/handoff";
 import { provisionalTotal, summaryLines, targetLabel } from "../submit/summary";
 import { useUnvalidatedNotes } from "../submit/unvalidated";
 import { UnvalidatedNotes } from "../ui/UnvalidatedNotes";
@@ -73,6 +74,10 @@ function showProvisionalDefaults() {
   panel.querySelector<HTMLElement>("summary")?.focus({ preventScroll: true });
 }
 
+/** The task a handed structure is for: a transition-state search, or a scan of the coordinate marked in the 3D editor. */
+const purposeFields = (p: ReturnType<typeof handedPurpose>): Partial<Draft> =>
+  (p === null ? {} : p.task === "ts" ? { task: "ts" } : { task: "scan", scan: scanOfMark(p.coordinate) });
+
 /** The Project list's last item, which opens the New project dialog instead of choosing a project. */
 const NEW_PROJECT = "__new-project__";
 
@@ -87,7 +92,7 @@ export function SubmitScreen({ project }: { project?: string }) {
   const [handed] = useState(() => handedScript());
   const [d, setD] = useState<Draft>(() => ({ project: project ?? "", molecules: [handedStructure() ?? emptyMolecule()], task: "opt-freq",
     method: null, basis: null, uvVis: NO_UV_VIS, mode: handed ? "script" : "preset", script: handed ?? emptyScript(), target: "", device: "auto", startAt: null,
-    priority: "0", after: [], setName: "" }));
+    priority: "0", after: [], setName: "", ...purposeFields(handedPurpose()) }));
   useEffect(() => { clearHandedStructure(); clearHandedScript(); clearHandedSystem(); }, []);
   // A prepared protein handed over by a preparation's job page opens the protein form with it.
   const [system] = useState(() => handedSystem());
@@ -125,6 +130,8 @@ export function SubmitScreen({ project }: { project?: string }) {
   const target = d.target || (targets.data?.find((t) => t.config.kind === "stub") ?? targets.data?.[0])?.name || "local";
   const draft = { ...d, project: chosen, target, startAt: startText ? fromLocalInput(startText) : null };
   const submit = useMutation({ mutationFn: () => {
+    const reaction = toReactionSubmission(draft);
+    if (reaction) return api.submitReactionSet(reaction);
     const nmrSet = toNmrSetSubmission(draft);
     return nmrSet ? api.submitNmrSet(nmrSet) : api.submit(toSubmission(draft));
   },
@@ -223,11 +230,12 @@ export function SubmitScreen({ project }: { project?: string }) {
 
           <Section n={2} title="Calculation" id="submit-calculation">
             <SegmentedControl label="What the job runs" name="calculation-mode" className="mb-3" value={d.mode ?? "preset"}
-              options={[{ value: "preset", label: "Preset" }, { value: "script", label: "Your script" }]}
-              onChange={(mode) => { if (submit.error) submit.reset(); setD({ ...d, mode }); }} />
+              options={[{ value: "preset", label: "Preset" }, { value: "reaction", label: "Reaction barrier" }, { value: "script", label: "Your script" }]}
+              onChange={(mode) => { if (submit.error) submit.reset(); setD({ ...d, mode, ...(mode === "reaction" ? { task: "ts" as const } : {}) }); }} />
             {script ? (
               <ScriptStep value={d.script ?? emptyScript()} onChange={(s) => { if (submit.error) submit.reset(); setD((cur) => ({ ...cur, script: s })); }} />
             ) : (<>
+              {d.mode === "reaction" ? <ReactionStep molecules={d.molecules} onChange={(molecules) => setD({ ...d, molecules })} /> :
               <fieldset className="m-0 min-w-0 border-0 p-0">
                 <legend className="mb-1.5 font-medium">Task</legend>
                 <div className="grid gap-2 @min-[640px]:grid-cols-2">
@@ -236,11 +244,11 @@ export function SubmitScreen({ project }: { project?: string }) {
                       checked={d.task === t} onChange={() => setD({ ...d, task: t })} />
                   ))}
                 </div>
-              </fieldset>
+              </fieldset>}
               <MethodPicker method={d.method} basis={d.basis} task={d.task} device={d.device} molecules={d.molecules}
                 onChange={(v) => setD({ ...d, ...v })} onBasisProblem={setBasisProblem} />
               {d.task === "ts" && <TsStep value={d.ts ?? DEFAULT_TS} onChange={(ts) => setD({ ...d, ts })} />}
-              {d.task === "scan" && <ScanStep value={d.scan ?? DEFAULT_SCAN} onChange={(scan) => setD({ ...d, scan })} />}
+              {d.task === "scan" && <ScanStep value={d.scan ?? DEFAULT_SCAN} molecules={d.molecules} onChange={(scan) => setD({ ...d, scan })} />}
             </>)}
           </Section>
 
