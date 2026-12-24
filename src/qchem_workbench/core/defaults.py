@@ -20,12 +20,12 @@ SETTING_LABEL: dict[str, str] = {
     "opt_convergence": "optimisation thresholds", "temperature_k": "temperature",
     "pressure_pa": "pressure", "symmetry_tolerance_bohr": "symmetry tolerance",
     "density_fitting": "density fitting",
-    "kpoint_density_angstrom": "k-point density", "kmesh": "k-mesh",
-    "smearing_width_ev": "smearing width", "relax_max_steps": "most relaxation steps",
-    "force_threshold_ev_per_angstrom": "force threshold",
-    "stress_threshold_gpa": "stress threshold", "keep_symmetry": "keep the symmetry",
-    "dos_broadening_ev": "density of states broadening",
-    "band_points_per_inverse_angstrom": "band path density",
+    "kpoint_density_angstrom": "k-point density (Å)", "kmesh": "k-mesh",
+    "smearing_width_ev": "smearing width (eV)", "relax_max_steps": "most relaxation steps",
+    "force_threshold_ev_per_angstrom": "force threshold (eV/Å)",
+    "stress_threshold_gpa": "stress threshold (GPa)", "keep_symmetry": "keep the symmetry",
+    "dos_broadening_ev": "density of states broadening (eV)",
+    "band_points_per_inverse_angstrom": "band path density (points per Å⁻¹)",
     "overlap_threshold": "overlap eigenvalue threshold",
 }
 

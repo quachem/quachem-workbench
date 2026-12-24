@@ -66,8 +66,8 @@ describe("the readable name of a setting", () => {
 
   it("names a crystal setting by the label the service sends", () => {
     const all = settingLabels(methods as unknown as MethodsOut);
-    expect(plainSetting("dos_broadening_ev", all)).toBe("density of states broadening");
-    expect(plainSetting("stress_threshold_gpa", all)).toBe("stress threshold");
+    expect(plainSetting("dos_broadening_ev", all)).toBe("density of states broadening (eV)");
+    expect(plainSetting("stress_threshold_gpa", all)).toBe("stress threshold (GPa)");
   });
 
   it("writes the job page's line with readable names", () => {

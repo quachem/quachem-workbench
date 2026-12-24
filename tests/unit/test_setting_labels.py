@@ -42,4 +42,4 @@ def test_the_mock_service_names_each_crystal_setting_as_the_service_does():
     mock = root / "web" / "app" / "src" / "api" / "mock" / "methods.json"
     labels = methods_out().setting_labels
     assert json.loads(mock.read_text("utf-8"))["setting_labels"] == labels
-    assert labels["dos_broadening_ev"] == "density of states broadening"
+    assert labels["dos_broadening_ev"] == "density of states broadening (eV)"
