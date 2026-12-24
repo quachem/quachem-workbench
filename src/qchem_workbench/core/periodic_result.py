@@ -3,8 +3,8 @@ section 6).
 
 A PeriodicResult has kind "periodic". Its phase is a solid or a slab, never a gas-phase value,
 and core/periodic_labels.py gives the sentences the interface, the command line and the exports
-show with it. Energies are per cell. With smearing, energy_hartree is the free energy E - TS, which the forces
-and the stress belong to.
+show with it. Energies are per cell. With smearing, energy_hartree is the free energy E - TS,
+which the forces and the stress belong to.
 """
 
 from datetime import datetime
