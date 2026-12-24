@@ -3,7 +3,8 @@
     "qcw": {
       "options": [
         "--actor",
-        "--no-input"
+        "--no-input",
+        "--version"
       ]
     },
     "qcw approvals": {
