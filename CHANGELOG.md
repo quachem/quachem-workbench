@@ -2,63 +2,86 @@
 
 Each release has one entry, newest first, written from its GitHub release notes. The steps for a release are in [RELEASING.md](RELEASING.md).
 
-## Unreleased
+## 0.9.0 (early preview)
+
+Quachem Workbench 0.9.0 fixes UV-Vis spectra computed on a GPU, and adds NMR shifts, transition states and barriers, QM/MM on proteins, a 3D editor for proteins and crystals, and saving a job as a PySCF script. It needs a new engine image: run `qcw engine build`. [Release notes on GitHub](https://github.com/quachem/quachem-workbench/releases/tag/v0.9.0).
+
+### Please check your GPU UV-Vis results
+
+**In versions 0.3.0 to 0.8.0, a UV-Vis spectrum computed on a GPU could leave out excited states, with no warning. If you ran UV-Vis jobs on a GPU with those versions, run them again for molecules with symmetry, and for any other result you rely on.**
+
+- Benzene's brightest band was missing when a job reported five states. Dark states were missing from benzene and naphthalene at several numbers of states, so asking for more states does not make a spectrum safe.
+- At the default of ten reported states, nothing was missing in the structures we tested: benzene, two slightly distorted benzenes, naphthalene and 1-phenylethanol. These few tests do not prove that other molecules are safe.
+- We found the fault in full TDDFT, the default. The Tamm-Dancoff approximation lost nothing in two benzene jobs, and no state was missing in 569 jobs computed on a CPU.
+- The app now shows a note on each stored spectrum that could be affected, on the job page, in `qcw jobs result` and in the download for a paper.
+- The cause is a GPU4PySCF setting, reported as [pyscf/gpu4pyscf#1105](https://github.com/pyscf/gpu4pyscf/issues/1105). Evidence: `docs/evidence/2026-12-09-uv-vis-davidson-space`. Tests: `tests/engine/test_engine_excited_gpu.py`.
 
 ### What changed
 
-- Protein files without helix and strand records, and QM/MM protein systems, get their helices and strands from the backbone hydrogen bonds (Kabsch and Sander's definition), and the editor says so. Tests: `tests/unit/structio/test_secondary.py`.
-- The 3D editor adds a ligand from SMILES (the toolbar's Add a ligand, or `ligand`) or from a sketch (Sketch a ligand in the editor dialog) near the selection, with the fewest close contacts, and `clashes` reports contacts after a move. `pivot` turns a ligand or any selection as a rigid body, with Alt and the arrow keys or an Alt-drag. A ligand keeps its atoms, bonds and charge when the protein is protonated afterwards. Tests: `tests/unit/editor/test_ligand.py`, `test_ligand_workflow.py`.
-- NMR chemical shifts. A `[calculation.nmr]` step computes GIAO shielding tensors of every atom at the job's final structure, with B3LYP in pcSseg-2 by default (provisional); PBE0, CAM-B3LYP and Hartree-Fock are offered, and r2SCAN-3c, ωB97X-3c and ωB97X-V are refused with their reasons. B3LYP and PBE0 shieldings run on the GPU, where they agree with the CPU to 2.4e-4 ppm (`docs/evidence/2026-11-28-nmr-gpu-agreement`); CAM-B3LYP and Hartree-Fock run on the CPU. The step converges its own SCF to 1e-10 hartree and 1e-6 in the orbital gradient, because looser tolerances move shieldings by 1e-2 ppm (`docs/evidence/2026-11-28-nmr-probe`). Tests: `tests/unit/test_nmr_resolve.py`, `tests/unit/test_result_nmr.py`, `tests/engine/test_engine_nmr.py`.
-- 1H and 13C shifts are taken against TMS optimised and computed at the same levels. The service submits a TMS reference job in a project named "NMR references" the first time a level is used and reuses it after. Equivalent atoms are averaged, methyl hydrogens always and diastereotopic atoms kept apart, and you can merge or split groups. Tests: `tests/unit/test_nmr_shifts.py`, `tests/unit/test_nmr_references.py`, `tests/unit/test_nmr_equivalence.py`, `tests/unit/test_api_nmr.py`.
-- NMR sets: several candidate structures, each with conformers from an RDKit conformer search, Boltzmann-averaged and ranked against your measured shifts. Tests: `tests/unit/test_conformers.py`, `tests/unit/test_nmr_sets.py`, `tests/unit/test_api_nmr_sets.py`.
-- Measured shifts, group changes and the conversion are saved with each job and set, and shifts export as CSV and JCAMP-DX peak tables.
-- The interface: the New job form's NMR option, with a conformer search that submits an NMR set; the job page's NMR shifts tab, with a stick spectrum, the groups beside the structure with atom numbers, merges and splits, measured shifts typed or loaded from JCAMP-DX, TopSpin or CSV peak lists, the pairing and the exports; and the set page's NMR section with each conformer's weight and the candidates' ranking. Tests: `web/app/src/results/NmrView.test.tsx`, `web/app/src/sets/NmrSetView.test.tsx`, `web/app/src/submit/NmrStep.test.tsx`.
-- Commands: `qcw jobs nmr-shifts`, `nmr-measured`, `nmr-export` and `nmr-reference`, and `qcw sets nmr-submit` (with `--dry-run`), `nmr-shifts` and `nmr-measured`. Examples: `examples/nmr-2-butanol.toml` and `examples/nmr-candidates.toml`. Tests: `tests/unit/test_cli_nmr.py`.
-- Transition-state searches. A `ts` job searches for a saddle point from your structure with geomeTRIC, starting from the analytic Hessian, checks that it has one imaginary frequency, follows the reaction path (IRC) to both ends and optimises them. HF/def2-SVP on HCN to HNC finds the saddle point at −92.72140066 hartree with 1199.7i cm⁻¹, and its IRC ends at HCN and HNC. Tests: `tests/engine/test_engine_ts.py`, `tests/engine/test_engine_irc.py`.
-- Save as script. The workbench saves a finished calculation as the plain PySCF script that runs it again, with every setting the job used on its own line. The script prints each number beside the job's own, and its header says how to install the versions the job used. The Export tab downloads it or opens it as a script job, `qcw jobs script JOB --out run.py` writes it, and the download for a paper includes it. The workbench gives the reason for a job it cannot save, such as a QM/MM job. Tests: `tests/unit/test_saved_script.py`, `tests/unit/test_saved_script_offers.py`; `tests/engine/test_engine_saved_script.py` runs each kind of script and compares its numbers with the job's.
-- Relaxed scans of one or two bond lengths, angles or dihedrals (`scan` jobs), whose highest point starts a transition-state search. Tests: `tests/engine/test_engine_scan.py`, `tests/unit/test_api_ts.py`.
-- Reaction sets: a reactant, a transition-state guess and a product from one job file, with forward and reverse barriers (E, E+ZPE, H, G in RRHO or quasi-RRHO), the 1 atm or 1 mol/L standard state, Eyring rates with an optional Wigner correction, an energy diagram, and a check that the IRC connects the transition state to the reactant and product. Tests: `tests/unit/test_reaction_sets.py`, `tests/unit/test_api_reaction_sets.py`.
-- The job page has Transition state and Scan tabs, with the imaginary mode animated and the IRC path with a slider; a reaction set's page has its barrier table and diagram; the New job form offers both tasks.
-- Commands: `qcw jobs ts`, `irc`, `mode`, `scan` and `scan-guess`, and `qcw sets reaction-submit`, `barrier` and `reaction-choices`. Examples: `examples/ts-hcn.toml`, `examples/scan-water.toml` and `examples/ts-hcn-isomerisation.toml`.
-- The 3D editor opens proteins and crystals. It reads PDB, mmCIF, crystallographic CIF, POSCAR and extended XYZ with gemmi and its own code, fetches PDB entries by ID from the New job form or with `qcw edit fetch`, and saves as XYZ, the structure record, SDF, PDB, mmCIF, CIF in P 1, POSCAR or extended XYZ. Tests: `tests/unit/structio/`.
-- Structure record version 2 keeps atom names, residues, B-factors, named groups and a lattice; a record without them keeps its version-1 hash. Tests: `tests/unit/test_record_v2.py`, `tests/invariants/test_editor_record_invariants.py`.
-- Proteins in the editor: residue and class selections, named groups, cartoons, hydrogens and protonation states with PDB2PQR and PROPKA (`protonate`), a quantum region checked by the QM/MM job's own rules and saved as a QM/MM setup (`qmregion`), and an active-site model with capped bonds (`cluster`). Tests: `tests/unit/editor/test_residue_selection.py`, `test_protonate.py`, `test_qmregion.py`.
-- Crystals in the editor: the unit cell and its images, bonds across cell faces, `cell`, `wrap`, `spacegroup` (spglib), `primitive`, `conventional`, `supercell`, `slab` and `kpoints`. Tests: `tests/unit/editor/test_crystal_commands.py`, `tests/unit/structio/test_crystal_files.py`.
-- `conformers` adds RDKit conformers to the scene, and Use all structures submits a scene as a job set. Proteins and crystals chosen in the New job form open in the 3D editor.
-- The viewer draws atoms and bonds as instanced meshes and sends only changed structures, for structures up to the editor's 20,000 atoms. The editor's scale on large structures has not been measured yet.
-- The app fits a phone-width screen. Below 768 px a Sections button opens the section list, the header shows the worst connection state with a count of the others, and the result and set tables scroll sideways inside their own box, so the page keeps the window's width. Tests: `web/app/src/app/Layout.test.tsx`, `web/app/e2e/narrow.spec.ts`.
-- An arm64 gpu engine image for NVIDIA GH200 nodes. The image builds GPU4PySCF 1.9.2 and the patched Libxc from source for compute capability 9.0, with the same pinned sources and patches as amd64, and the workbench chooses it for an arm64 target with NVIDIA GPUs. CI builds it on GitHub's arm64 runner and checks it without a GPU, including that Libxc never calls `cudaMallocManaged`. Tests: `tests/engine/test_engine_image.py`, `tests/unit/test_elf_calls.py`, `tests/unit/test_gpuprobe.py`.
-- The validation suite has UV-Vis tiers against Sarkar et al. 2021, QUESTDB and the measured band maxima of Jacquemin et al. 2009, and a tier that compares the GPU with the CPU. `docs/evidence/2026-11-28-uv-vis-validation` gives each tier's result and what still has to run. Tests: `tests/validation/test_uvvis_tiers.py`, `tests/validation/test_quest.py`.
-- When a UV-Vis state does not converge, the step runs that spin again with three times the iterations and, if needed, five more states. The result records each retry, and its warnings say how it ended. Tests: `tests/unit/test_runner_excited.py`, `tests/unit/test_methods_text.py`.
-- Several GPU jobs can share one GPU: `qcw targets set local --jobs-per-gpu 3`, or "GPU jobs per GPU" on the targets page. The default share of the GPU's memory is divided among them. Tests: `tests/unit/test_scheduler.py`, `tests/unit/test_manager_tick.py`, `tests/unit/test_gpu_memory.py`.
-- Every UV-Vis setting has a plain name in the interface, the command line and the paper summary, and the Provenance tab lists the step's settings. Tests: `tests/unit/test_setting_labels.py`, `web/app/src/screens/JobScreen.test.tsx`.
-- `python -m qchem_workbench.validation run` takes `--parallel N`, `--target NAME` and `--devices LIST`, and `--uv-vis-tiers` picks UV-Vis tiers in `run`, `plan` and `gather`. Tests: `tests/validation/test_parallel.py`, `tests/validation/test_batch.py`.
-- When an image build on a cluster fails, the workbench copies the end of its output to your computer and names the copy. Tests: `tests/unit/test_remote_images.py`.
+**NMR shifts**
+
+- A job can compute 1H and 13C shifts at its final structure, with B3LYP, PBE0, CAM-B3LYP or Hartree-Fock. The workbench runs the TMS reference for you and averages equivalent atoms. Tests: `tests/engine/test_engine_nmr.py`, `tests/unit/test_nmr_shifts.py`.
+- An NMR set averages the conformers of each candidate structure and ranks the candidates against your measured shifts. Tests: `tests/unit/test_nmr_sets.py`.
+- For six small molecules, B3LYP and PBE0 shieldings on the GPU and the CPU agree within 1.5e-4 ppm (`docs/evidence/2026-12-23-nmr-tier-a0`).
+- Each result records the commit of pyscf-properties, the code that computes the shieldings, and shifts are only taken against a reference from the same commit.
+
+**Transition states and barriers**
+
+- A transition-state job finds a saddle point from your structure, checks that it has one imaginary frequency, and follows the reaction path to both ends. Tests: `tests/engine/test_engine_ts.py`, `tests/engine/test_engine_irc.py`.
+- A relaxed scan steps up to two bonds, angles or dihedrals, and its highest point can start a transition-state search. Tests: `tests/engine/test_engine_scan.py`.
+- A reaction set gives forward and reverse barriers, rates and an energy diagram. Tests: `tests/unit/test_reaction_sets.py`.
+
+**QM/MM on proteins**
+
+- A QM/MM job computes a region of a protein with DFT and the rest with the Amber force fields, as a single point or an optimisation. Tests: `tests/engine/test_engine_qmmm_total.py`, `tests/engine/test_engine_qmmm_run_bundle.py`.
+- A preparation job adds missing atoms, protonation states, hydrogens and water to a PDB or mmCIF file. Guide: `docs/guides/qmmm.md`. Tests: `tests/engine/test_engine_prepare_protein.py`.
+- PBE0-D3(0) is offered for comparison with published QM/MM work.
+
+**3D editor**
+
+- The editor opens proteins and crystals from PDB, mmCIF, CIF, POSCAR and extended XYZ files, and the New job form fetches a PDB entry by its ID. Tests: `tests/unit/structio/`.
+- For proteins, you can add hydrogens, choose a quantum region, and add a ligand from SMILES or a sketch, then move and turn it and check its contacts. Tests: `tests/unit/editor/test_ligand.py`, `tests/unit/editor/test_qmregion.py`.
+- For crystals, you can find the space group, build supercells and surface slabs, and show the neighbouring cells. Tests: `tests/unit/editor/test_crystal_commands.py`.
+
+**Save a job as a PySCF script**
+
+- You can save a finished calculation as a plain PySCF script, change it, and run it anywhere or as your own script job. The script shows every setting the job used and prints its numbers beside the job's. Tests: `tests/engine/test_engine_saved_script.py`.
+
+**Clusters and computers**
+
+- A cluster whose own PySCF is too old for r2SCAN-3c, ωB97X-3c or UV-Vis can now be set up with uv, which installs the engine's PySCF in your home folder (`qcw targets setup-env --with uv`). It runs on the CPU only. An r2SCAN-3c water energy from this setup matched the engine image's within 3e-14 Eh (`docs/evidence/2026-12-21-uv-setup-cluster`).
+- Several GPU jobs can share one GPU (`qcw targets set local --jobs-per-gpu 3`).
+- The engine images include one for NVIDIA GH200 nodes.
+- The app fits a phone-width screen.
+
+**UV-Vis**
+
+- Excited states that do not converge are run again with more iterations, and the result records each retry. Tests: `tests/unit/test_runner_excited.py`.
+- The validation results so far, and what still has to run, are in `docs/evidence/2026-11-28-uv-vis-validation`.
 
 ### Behaviour changes
 
-- Results are written at schema version 3 and job-set records at version 2; the readers accept the earlier versions.
+- Results are written at schema version 3 and job sets at version 2. The app still reads the earlier versions.
+- Each job in the output of `qcw run --json` has a `task` field.
+- Copying the workbench's files to a cluster a second time no longer fails on systems whose login shell runs a logout script, such as Ubuntu.
 
 ### Fixes
 
-- **UV-Vis spectra computed on a GPU could miss absorption bands, with no warning. If you ran UV-Vis jobs on a GPU with versions 0.3.0 to 0.8.0, please run them again for molecules with symmetry, and for any other molecule whose result you rely on.** The cause is a GPU4PySCF setting, present from its version 1.7.0, that makes its solver follow only the states it was asked for. The workbench and the scripts it saves now set it themselves.
-  - A bright band was lost only in benzene with five states reported. With B3LYP/def2-SVP the GPU spectrum left out the pair of states at 7.33 eV (f = 0.593 each) and listed dark states in their place. PBE0 and CAM-B3LYP lost the pair too.
-  - Dark states were lost in benzene and naphthalene at several numbers of states, including benzene with 15 reported, so asking for more states does not make a spectrum safe.
-  - At the default of ten reported states, nothing was lost in the structures we tested: benzene, benzene with its atoms moved by up to 0.005 and 0.05 Å, naphthalene and 1-phenylethanol. Every loss we found was in a symmetric molecule. These few tests do not prove that other molecules are safe.
-  - The fault was found in full TDDFT, the default. In the Tamm-Dancoff approximation, benzene lost nothing in the two jobs we tested.
-  - CPU results showed no missing states in 569 saved jobs on 65 molecules.
-  - The app now shows a note on a stored full-TDDFT GPU spectrum made before this version, on the job page, in `qcw jobs result` and in the download for a paper.
-  - Evidence: `docs/evidence/2026-12-09-uv-vis-davidson-space`. Tests: `tests/engine/test_engine_excited_gpu.py`, `tests/unit/test_runner_excited.py`, `tests/unit/test_methods_text.py`, `tests/unit/test_paper.py`.
-- Some UV-Vis jobs no longer stop with "the ground state is unstable" when the ground state is stable. It happened with diazirine (B3LYP and Hartree-Fock) and tetrazine (Hartree-Fock) in def2-TZVP on the CPU. Evidence: `docs/evidence/2026-12-08-cluster-uv-vis`. Tests: `tests/unit/test_runner_excited.py`.
-- Several `qcw run --out` commands that start at once for a new project folder no longer fail when another one creates the project first. Tests: `tests/unit/test_cli.py`.
-- The `docker run` line in a script job's download for a paper runs the container as you, so on Linux the script can write into your folder. It also gives a GPU script the GPU and the launch mode the job used, and applies the engine's PySCF fix. Tests: `tests/unit/test_paper_downloads.py`.
+- Some UV-Vis jobs no longer stop with "the ground state is unstable" when it is stable, as happened with diazirine and tetrazine. Evidence: `docs/evidence/2026-12-08-cluster-uv-vis`.
+- The `docker run` line in a script job's download for a paper can now write its files on Linux, and gives a GPU script the GPU. Tests: `tests/unit/test_paper_downloads.py`.
+- Several `qcw run --out` commands started at once for a new project folder no longer fail when another one creates it first.
+
+### Upgrading
+
+- Run `qcw engine build`, which downloads engine image 0.9.0. Release 0.8.0 used engine image 0.7.0.
 
 ### What is not in this release
 
-- The arm64 gpu image has not run a GPU job on a GH200 yet, so GH200 results are unvalidated. Please check your work. On arm64, a GPU below compute capability 9.0 runs jobs on the CPU.
-- NMR shifts are unvalidated. The NMR validation tiers beyond the GPU-against-CPU check are planned.
-- Protonation, quantum-region cuts, cluster models, space groups and slabs in the editor are unvalidated. Please check your work. Building a sketched ligand into an open protein scene is planned.
-- Transition-state searches, relaxed scans and barriers are unvalidated; the barrier validation tiers are planned. Interpolation between a reactant and a product is not offered, because geomeTRIC's nudged elastic band did not converge in our test (`docs/evidence/2026-11-28-ts-probe`). Open-shell transition states are not supported.
+- NMR shifts, transition-state searches, relaxed scans, QM/MM and UV-Vis spectra are unvalidated, and so are the editor's protonation, quantum regions, active-site models, space groups and slabs. Please check your work. `docs/validation-status.md` lists what is planned for each capability.
+- The GH200 image has not run on a GH200 yet.
+- A quantum region with a high-spin transition metal may not converge: an iron(II) test failed on both the CPU and the GPU. The app warns you before you submit one.
+- Calculations on crystals (periodic DFT) are planned. The editor builds and saves crystals today.
+- Chemistry defaults stay provisional until a chemist has reviewed them.
 
 ## 0.8.0 (early preview)
 
