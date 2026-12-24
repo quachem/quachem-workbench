@@ -321,6 +321,14 @@ def test_the_script_says_how_to_install_and_run_what_the_job_used(water):
             + " -m qchem_workbench.runner.scriptboot water-single-point.py") in lines
 
 
+def test_a_gpu_scripts_docker_line_gives_the_container_the_gpu(water):
+    lines = saved(water, method="hf", device="gpu", provenance={
+        "workbench_version": "0.9.0"}).splitlines()
+    assert ("#   docker run --rm --network none --gpus all --user \"$(id -u):$(id -g)\" "
+            "-e HOME=/tmp -v \"$PWD:/work\" -w /work --entrypoint python sha256:" + "a" * 64
+            + " -m qchem_workbench.runner.scriptboot water-single-point.py") in lines
+
+
 def test_every_script_carries_the_licence_and_names_what_it_adapts(water):
     plain, ported = saved(water, method="hf"), saved(water, Task.TS, method="hf")
     assert "under the Apache License, Version 2.0" in words(plain)

@@ -31,6 +31,10 @@ Each release has one entry, newest first, written from its GitHub release notes.
 
 - Results are written at schema version 3 and job-set records at version 2; the readers accept the earlier versions.
 
+### Fixes
+
+- The `docker run` line in a script job's download for a paper runs the container as you, so on Linux the script can write into your folder. It also gives a GPU script the GPU and the launch mode the job used, and applies the engine's PySCF fix. Tests: `tests/unit/test_paper_downloads.py`.
+
 ### What is not in this release
 
 - The arm64 gpu image has not run a GPU job on a GH200 yet, so GH200 results are unvalidated. Please check your work. On arm64, a GPU below compute capability 9.0 runs jobs on the CPU.

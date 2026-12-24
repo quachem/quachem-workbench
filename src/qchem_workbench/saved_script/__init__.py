@@ -15,6 +15,7 @@ from ..core.molecule import Molecule
 from ..core.patches import PYSCF_KRYLOV_PER_RHS_LINDEP
 from ..core.result import Result, is_stub
 from ..core.script import SCRIPT_MAX_BYTES
+from ..storage.docker_run import docker_run_line
 from . import ground, saddle, spectra, vibrations
 from .agreement import moves_atoms
 from .writer import Script, ScriptRefused, comment, file_stem, one_line
@@ -113,15 +114,11 @@ def _run_lines(script: Script, result: Result, file_name: str, *, gpu: bool) -> 
     image = result.provenance.image
     if image is None or not _PUBLIC_IMAGE.fullmatch(image.reference):
         return lines
-    # From 0.8.0 on, the engine image applies its PySCF fix through this module.
-    version = re.match(r"(\d+)\.(\d+)", result.provenance.workbench_version)
-    fixed = version is not None and (int(version[1]), int(version[2])) >= (0, 8)
-    run = f"-m qchem_workbench.runner.scriptboot {file_name}" if fixed else file_name
+    run = docker_run_line(image.digest, file_name, gpu=gpu,
+                          workbench_version=result.provenance.workbench_version)
     return [*lines, *comment(f"To run it as the job ran, in the engine image {image.reference}, on "
                              "a computer that has that image, from this file's folder:"),
-            f"#   docker run --rm --network none{' --gpus all' if gpu else ''} "
-            "--user \"$(id -u):$(id -g)\" -e HOME=/tmp -v \"$PWD:/work\" -w /work "
-            f"--entrypoint python {image.digest} {run}"]
+            f"#   {run}"]
 
 
 def _header(name: str, result: Result) -> list[str]:
