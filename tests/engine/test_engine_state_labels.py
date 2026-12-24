@@ -95,10 +95,13 @@ def test_labelling_the_states_leaves_their_energies_and_strengths_unchanged(form
     plain = excited_states(formaldehyde, _step(), "cpu", "cpu", None, None, None)
     labelled = excited_states(formaldehyde, _step(validation_symmetry=True), "cpu", "cpu", None,
                               None, None)
+    # The solver stops at a residual of 1e-5 hartree (2.7e-4 eV), and the symmetry sectors start it
+    # from other vectors, so the two runs agree within the limits of the other UV-Vis tests and not
+    # to the last digit: on arm64 two energies differed by 5e-6 eV.
     assert [s.energy_ev for s in labelled.states] == pytest.approx(
-        [s.energy_ev for s in plain.states], abs=1e-6)
+        [s.energy_ev for s in plain.states], abs=1e-4)
     assert [s.oscillator_strength for s in labelled.states] == pytest.approx(
-        [s.oscillator_strength for s in plain.states], abs=1e-6)
+        [s.oscillator_strength for s in plain.states], abs=1e-3)
 
 
 @pytest.mark.gpu
