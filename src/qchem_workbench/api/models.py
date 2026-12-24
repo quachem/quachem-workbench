@@ -340,7 +340,7 @@ class PeriodicSizeOut(BaseModel):
     memory_gb: float = Field(description=(
         "The least memory the job needs on the CPU, by the workbench's estimate."))
     scf_hours: float = Field(description=(
-        "A rough time for one SCF on 8 CPU threads, scaled from a measured silicon run."))
+        "A rough time for one SCF on 8 CPU threads, from a few measured crystals."))
     warning: str | None = Field(description=(
         "What to consider before the job runs on the CPU: too little memory on the target, or "
         "many hours. Null for a job that fits, and for one that can run on a GPU."))

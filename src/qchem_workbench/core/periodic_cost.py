@@ -24,8 +24,16 @@ SHELLS_FILE = Path(__file__).with_name("gth_shells.json")
 CELL_PRECISION = 1e-8
 # Provisional: the share of PySCF's cutoff that an element needs in a basis set, for the elements
 # whose energies, forces, stress and gap a probe has compared with those at PySCF's own cutoff
-# (docs/evidence/2026-12-23-periodic-meshes). Any other element keeps PySCF's cutoff.
-TESTED_SHARES: dict[tuple[str, str], float] = {}
+# (docs/evidence/2026-12-23-periodic-meshes). A share is at least 0.4 and one step above the lowest
+# share that kept every value within the README's limits. Any other element keeps PySCF's cutoff.
+_MOLOPT = "gth-dzvp-molopt-sr"
+TESTED_SHARES: dict[tuple[str, str], float] = {
+    (_MOLOPT, "H"): 0.4,  # LiH
+    (_MOLOPT, "Li"): 0.51,  # LiH, whose cutoff at hydrogen's 0.4 is 0.51 of lithium's
+    (_MOLOPT, "N"): 0.4,  # AlN
+    (_MOLOPT, "F"): 0.5,  # LiF
+    (_MOLOPT, "Si"): 0.4,  # Si
+}
 
 
 @cache
@@ -108,10 +116,13 @@ def periodic_size(structure: PeriodicStructure, basis: str,
                         plane_wave_mesh(structure.lattice_vectors_angstrom, cutoff))
 
 
-# One SCF of silicon on 27 k-points, 68921 plane-wave points and 26 basis functions took 39.6 s on
-# 8 CPU threads (docs/evidence/2026-12-23-periodic-differences). Provisional: the time of other
-# cells is scaled from it by the three numbers, and measured times have been up to twice as long.
-SILICON_SCF_SECONDS = 39.6 / (27 * 68921 * 26)
+# Provisional: the time of one SCF cycle for each point of the mesh, from the runs in
+# docs/evidence/2026-12-23-periodic-meshes on 8 threads of a shared cluster. Summing the basis
+# functions over the crystal costs the same for any k-mesh and more in a small cell; the rest grows
+# with the k-points and the basis functions. A run can take twice as long or half as long.
+CYCLES = 10
+LATTICE_SUM_SECONDS = 3.5e-3  # divided by the cell's volume in Å³
+MATRIX_SECONDS = 1.5e-7  # times the k-points in use and the basis functions
 ESTIMATE_THREADS = 8
 # Provisional: a silicon SCF, whose mesh is small, used 3.2 GB.
 BASE_MEMORY_GB = 3.0
@@ -120,8 +131,11 @@ WARN_MEMORY_GB = 8.0
 WARN_SCF_HOURS = 2.0
 
 
-def scf_seconds(size: PeriodicSize, kpoints: int) -> float:
-    return SILICON_SCF_SECONDS * kpoints * size.points * size.basis_functions
+def scf_seconds(size: PeriodicSize, volume_angstrom3: float, kpoints: int) -> float:
+    """A rough time for one SCF on the CPU, which computes about half of the k-points."""
+    used = kpoints // 2 + 1
+    return CYCLES * size.points * (LATTICE_SUM_SECONDS / volume_angstrom3
+                                   + MATRIX_SECONDS * used * size.basis_functions)
 
 
 def memory_gb(size: PeriodicSize, atoms: int) -> float:
@@ -168,4 +182,4 @@ def periodic_cost(structure: PeriodicStructure, basis: str, kmesh: Iterable[int]
                   cutoff_hartree: float | None = None) -> PeriodicCost:
     size = periodic_size(structure, basis, cutoff_hartree)
     return PeriodicCost(size, memory_gb(size, len(structure.elements)),
-                        scf_seconds(size, math.prod(kmesh)) / 3600)
+                        scf_seconds(size, structure.volume_angstrom3, math.prod(kmesh)) / 3600)

@@ -649,3 +649,10 @@ Paths are under `src/qchem_workbench/` unless they start with `web/`, `tests/` o
 The validation suite's first full run, made on 27 and 28 November 2026 on one RTX 3070, is reported with its open findings in `docs/evidence/2026-11-28-validation-workstation/README.md`, and items D3, E1, E3, E4, E6 and E7 quote its results. Polling intervals, PubChem throttling and archive limits are also provisional, but they have no chemical content and are not listed here.
 
 The four starter templates for script jobs (`script_templates/`) use B3LYP-D3(BJ)/def2-SVP, and CAM-B3LYP/def2-SVP for UV-Vis. These methods are examples for the researcher to change, and each template's header says so. They are not workbench defaults, so they are not listed here.
+
+### G6. The plane-wave cutoff
+- Now: PySCF's estimate from the tightest basis function of the cell, times 0.4 for hydrogen, nitrogen and silicon, 0.5 for fluorine and 0.51 for lithium; other elements get the whole estimate. A job warns when its forces add up to more than 0.0023 eV/Å
+- Check: Are the limits behind the shares sensible (1e-6 hartree per atom, 1e-3 eV in the gap, a tenth of the relaxation thresholds)? Is the error of about 0.0026 eV/Å in forces on magnesium acceptable?
+- Source: `docs/evidence/2026-12-23-periodic-meshes`, one crystal for each element
+- Set in: `core/periodic_cost.py` (`TESTED_SHARES`); `runner/periodic/run.py` (`MAX_NET_FORCE_EV_PER_ANGSTROM`)
+- Checked by: nobody yet

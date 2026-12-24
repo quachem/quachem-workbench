@@ -5750,7 +5750,7 @@ export interface components {
             ];
             /**
              * Scf Hours
-             * @description A rough time for one SCF on 8 CPU threads, scaled from a measured silicon run.
+             * @description A rough time for one SCF on 8 CPU threads, from a few measured crystals.
              */
             scf_hours: number;
             /**

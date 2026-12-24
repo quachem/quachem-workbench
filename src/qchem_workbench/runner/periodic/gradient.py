@@ -10,6 +10,7 @@ local potential. The terms that do not use the mesh are PySCF's own.
 
 import numpy as np
 
+from ...core.units import BOHR_IN_ANGSTROM
 from .time_reversal import HalfMesh, half_mesh_of
 
 # At most this share of the engine's memory goes to one block of basis functions.
@@ -17,26 +18,25 @@ BLOCK_SHARE = 0.4
 MIN_BLOCK_MB = 500
 
 
-def _blocks(mf, kpts, derivative: int):
+def _blocks(mf, cell, grids, kpts, derivative: int):
     """Blocks of the mesh: a slice and each k-point's basis functions with their derivatives, as
     arrays (component, point, function)."""
     from pyscf import lib
     from pyscf.pbc.dft.numint import KNumInt
 
-    cell = mf.cell
     free = mf.max_memory - lib.current_memory()[0]
     start = 0
     for orbitals, _, _, weight, _ in KNumInt(kpts).block_loop(
-            cell, mf.grids, cell.nao, derivative, kpts,
+            cell, grids, cell.nao, derivative, kpts,
             max_memory=max(MIN_BLOCK_MB, BLOCK_SHARE * free)):
         yield slice(start, start + len(weight)), orbitals
         start += len(weight)
 
 
-def _density(mf, kpts, occupied) -> np.ndarray:
+def _density(mf, cell, grids, kpts, occupied) -> np.ndarray:
     """The electron density and its gradient on the mesh, as (4, points)."""
-    rho = np.zeros((4, int(np.prod(mf.cell.mesh))))
-    for block, orbitals in _blocks(mf, kpts, 1):
+    rho = np.zeros((4, int(np.prod(cell.mesh))))
+    for block, orbitals in _blocks(mf, cell, grids, kpts, 1):
         for ao, c in zip(orbitals, occupied, strict=True):
             psi = np.asarray(ao) @ c
             rho[0, block] += (abs(psi[0]) ** 2).sum(axis=1)
@@ -53,18 +53,37 @@ def _matrices(mf, half: HalfMesh) -> tuple[np.ndarray, np.ndarray]:
                  for m in (mf.make_rdm1(), mf.Gradients().make_rdm1e()))
 
 
-def periodic_gradient(mf) -> np.ndarray:
+def _on_mesh(cell, mesh, shift_bohr):
+    """The cell with another plane-wave mesh, and with every atom moved by shift_bohr. A rigid
+    shift moves the basis functions with the atoms, so the orbital coefficients stay valid."""
+    from pyscf.pbc.dft.gen_grid import UniformGrids
+
+    mesh = list(cell.mesh if mesh is None else mesh)
+    if shift_bohr is not None:
+        # In ångström, the unit build_cell gives the cell's lattice too.
+        cell = cell.set_geom_((cell.atom_coords() + np.asarray(shift_bohr)) * BOHR_IN_ANGSTROM,
+                              inplace=False)
+    else:
+        cell = cell.copy()
+    cell.mesh = mesh
+    grids = UniformGrids(cell)
+    grids.build(with_non0tab=True)
+    return cell, grids
+
+
+def periodic_gradient(mf, mesh=None, shift_bohr=None) -> np.ndarray:
     """The energy's derivatives with respect to the atoms' positions, in hartree/bohr, for a
-    converged KRKS object with a GGA functional and uniform grids."""
+    converged KRKS object with a GGA functional and uniform grids. mesh: another plane-wave mesh
+    for the density, whose error the forces carry, or None for the SCF's. shift_bohr: compute
+    them with the crystal moved against the mesh, which changes them only by that error."""
     from pyscf.pbc import tools
     from pyscf.pbc.gto.pseudo import pp_int
     from pyscf.pbc.gto.pseudo.pp import get_alphas, get_vlocG
 
-    cell, mesh = mf.cell, mf.cell.mesh
+    cell, grids = _on_mesh(mf.cell, mesh, shift_bohr)
+    mesh = cell.mesh
     half = half_mesh_of(mf)
     kpts = np.asarray(mf.kpts)[list(half.kept)]
-    if mf.grids.coords is None:
-        mf.grids.build(with_non0tab=True)
     points, weight = int(np.prod(mesh)), cell.vol / int(np.prod(mesh))
     owner = np.empty(cell.nao, dtype=int)
     for atom, (_, _, first, last) in enumerate(cell.aoslice_by_atom()):
@@ -74,7 +93,7 @@ def periodic_gradient(mf) -> np.ndarray:
         c, o = np.asarray(mf.mo_coeff[i]), np.asarray(mf.mo_occ[i])
         occupied.append(c[:, o > 1e-12] * np.sqrt(w * o[o > 1e-12]))
 
-    rho = _density(mf, kpts, occupied)
+    rho = _density(mf, cell, grids, kpts, occupied)
     vxc = np.asarray(mf._numint.eval_xc_eff(mf.xc, rho, deriv=1, xctype="GGA", spin=0)[1])
     rho_g = tools.fft(rho[0], mesh)
     potential = weight * (vxc[0] + tools.ifft(rho_g * tools.get_coulG(cell, mesh=mesh),
@@ -96,7 +115,7 @@ def periodic_gradient(mf) -> np.ndarray:
     # d/dx of each first derivative among the second derivatives xx, xy, xz, yy, yz, zz.
     second = ((4, 5, 6), (5, 7, 8), (6, 8, 9))
     per_function = np.zeros((3, cell.nao))
-    for block, orbitals in _blocks(mf, kpts, 2):
+    for block, orbitals in _blocks(mf, cell, grids, kpts, 2):
         v, w = potential[block, None], slope[:, block, None]
         for ao, c in zip(orbitals, occupied, strict=True):
             ao = np.asarray(ao)

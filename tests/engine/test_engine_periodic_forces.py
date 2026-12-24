@@ -166,6 +166,14 @@ def test_the_gradient_in_blocks_equals_pyscfs_own(request_):
     assert np.allclose(periodic_gradient(mf), mf.Gradients().kernel(), atol=1e-7)
 
 
+def test_the_forces_do_not_change_when_the_whole_crystal_moves_against_the_mesh():
+    from qchem_workbench.runner.periodic.gradient import periodic_gradient
+
+    mf, _, _ = converged(DISTORTED_SILICON)
+    moved = periodic_gradient(mf, shift_bohr=(0.05, 0.03, 0.08))
+    assert np.allclose(moved, periodic_gradient(mf), atol=1e-6)
+
+
 def test_the_stress_on_half_of_the_k_points_equals_pyscfs_own():
     from qchem_workbench.runner.periodic.gradient import periodic_stress
 

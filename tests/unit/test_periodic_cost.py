@@ -9,7 +9,14 @@ from periodic_cases import HBN, MGO, SILICON, UREA
 
 import qchem_workbench.core.periodic_cost as periodic_cost_module
 from qchem_workbench.core.periodic import PeriodicRequest, resolve_periodic
-from qchem_workbench.core.periodic_cost import element_cutoff, periodic_cost, periodic_size
+from qchem_workbench.core.periodic_cost import (
+    TESTED_SHARES,
+    PeriodicSize,
+    element_cutoff,
+    periodic_cost,
+    periodic_size,
+    scf_seconds,
+)
 from qchem_workbench.jobs.targets import RemoteConfig, SlurmConfig, TargetConfig
 from qchem_workbench.runner.errors import CalculationFailed
 from qchem_workbench.runner.periodic.run import mesh_warning, refuse_without_memory
@@ -19,14 +26,15 @@ FIXTURES = Path(__file__).parents[1] / "fixtures" / "periodic"
 
 
 def test_silicon_gets_the_cutoff_and_the_mesh_of_the_engine_run():
-    size = periodic_size(SILICON, DZVP)
-    assert size.cutoff_hartree == 145.3  # PySCF printed 145.26285
+    assert element_cutoff(DZVP, "Si") == pytest.approx(145.26285, abs=1e-4)
+    size = periodic_size(SILICON, DZVP, 145.26285)
     assert (size.pw_mesh, size.basis_functions) == ((41, 41, 41), 26)
 
 
 def test_boron_nitride_gets_the_mesh_of_the_engine_run():
     recorded = json.loads((FIXTURES / "hbn.json").read_text(encoding="utf-8"))["pw_mesh"]
-    assert list(periodic_size(HBN, DZVP).pw_mesh) == recorded == [61, 61, 159]
+    size = periodic_size(HBN, DZVP, element_cutoff(DZVP, "N"))
+    assert list(size.pw_mesh) == recorded == [61, 61, 159]
 
 
 def test_magnesium_sets_the_mesh_of_magnesium_oxide():
@@ -99,3 +107,37 @@ def test_a_cutoff_in_the_job_input_sets_the_mesh():
 def test_forces_that_do_not_add_up_to_zero_give_a_warning():
     assert mesh_warning(0.002) is None
     assert "The forces add up to 0.0100 eV/Å" in mesh_warning(0.01)
+
+
+# What a lower cutoff may change: the energy per atom, the gap, and a tenth of a relaxation's
+# default force and stress thresholds.
+LIMITS = {"energy_per_atom_change": 1e-6, "gap_change_ev": 1e-3, "forces_change": 4.5e-5,
+          "net_force": 4.5e-5, "stress_change": 3.4e-7}
+
+
+def test_every_default_share_passed_the_probe_and_so_did_the_share_below_it():
+    probe = (Path(__file__).parents[2] / "docs" / "evidence" / "2026-12-23-periodic-meshes"
+             / "probe.jsonl")
+    rows = [json.loads(line) for line in probe.read_text(encoding="utf-8").splitlines()]
+    crystal_of = {"H": "lih", "Li": "lih", "N": "aln", "F": "lif", "Si": "silicon"}
+    assert {e for _, e in TESTED_SHARES} == set(crystal_of)
+    for (basis, element), share in TESTED_SHARES.items():
+        hartree = share * element_cutoff(basis, element)
+        measured = sorted((r for r in rows if r["part"] == "cutoff"
+                           and r["crystal"] == crystal_of[element]),
+                          key=lambda r: r["cutoff_hartree"])
+        at_or_below = [r for r in measured if r["cutoff_hartree"] <= hartree + 1][-2:]
+        assert at_or_below[1]["cutoff_hartree"] == pytest.approx(hartree, rel=0.01), element
+        for row in at_or_below:
+            for key, limit in LIMITS.items():
+                assert abs(row[key]) <= limit, (element, row["fraction"], key)
+
+
+@pytest.mark.parametrize(("crystal", "points", "functions", "volume", "measured"), [
+    ("silicon", 41**3, 26, 40.05, 29.9), ("AlN", 75**3, 26, 21.0, 463.8),
+    ("LiF", 91**3, 19, 16.24, 1805.4), ("MgO", 139**3, 22, 18.65, 3468.3)])
+def test_the_estimated_scf_time_is_within_a_factor_of_three_of_the_probes(
+        crystal, points, functions, volume, measured):
+    size = PeriodicSize(functions, "", 0.0, (points, 1, 1))
+    # The probe used all four k-points, so the estimate gets the mesh whose half has four.
+    assert measured / 3 < scf_seconds(size, volume, 7) < measured * 3

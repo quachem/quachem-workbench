@@ -39,20 +39,47 @@ This is from reading PySCF's source; nobody has measured it. Two parts of the gr
 
 The atom-centred grid caused the systematic error of the two silicon references. The runner now keeps the uniform mesh.
 
-**The cutoff** for silicon (first atom off its site, 2 × 2 × 1 k-points), as the largest change from PySCF's own cutoff. The shift is the change in energy when every atom moves by the same vector, and the net force is the sum of the forces. Both should be zero.
+**The cutoff** (first atom off its site, 2 × 2 × 1 k-points, PBE), as the size of the largest change from PySCF's own cutoff. The shift is the change in energy when every atom moves by the same vector, and the net force is the sum of the forces. Both should be zero.
 
-| Share | Cutoff (hartree) | Mesh | Energy (hartree/atom) | Shift (hartree/atom) | Forces (hartree/bohr) | Net force (hartree/bohr) | Stress (hartree/bohr³) | Gap (eV) |
-|---|---|---|---|---|---|---|---|---|
-| 1.0 | 145.3 | 41³ | | -6.5e-10 | | 2.2e-8 | | |
-| 0.8 | 116.2 | 37³ | 1.9e-9 | -3.1e-9 | 3.1e-8 | 4.1e-8 | 7.5e-11 | 1.4e-7 |
-| 0.6 | 87.2 | 33³ | 4.5e-10 | -1.5e-9 | 1.9e-8 | 3.1e-8 | 9.4e-11 | 1.1e-7 |
-| 0.5 | 72.6 | 29³ | 3.2e-8 | -2.2e-8 | 4.5e-7 | 4.9e-7 | 4.8e-10 | -2.3e-7 |
-| 0.4 | 58.1 | 27³ | 3.3e-9 | -5.5e-9 | 2.5e-7 | 2.2e-7 | 1.1e-9 | -2.6e-7 |
-| 0.3 | 43.6 | 23³ | -9.2e-9 | 1.7e-7 | 3.5e-6 | 3.9e-6 | 7.2e-9 | 1.0e-6 |
-| 0.2 | 29.1 | 19³ | -5.2e-7 | -4.4e-7 | 2.0e-5 | 2.1e-5 | 4.1e-8 | -1.1e-5 |
+| Crystal | Set by | Share | Mesh | Energy (hartree/atom) | Shift (hartree/atom) | Forces (hartree/bohr) | Net force (hartree/bohr) | Stress (hartree/bohr³) | Gap (eV) |
+|---|---|---|---|---|---|---|---|---|---|
+| silicon | Si | 1.0 | 41³ |  | 6.5e-10 |  | 2.2e-08 |  |  |
+| silicon | Si | 0.8 | 37³ | 1.9e-09 | 3.1e-09 | 3.1e-08 | 4.1e-08 | 7.5e-11 | 1.4e-07 |
+| silicon | Si | 0.6 | 33³ | 4.5e-10 | 1.5e-09 | 1.9e-08 | 3.1e-08 | 9.4e-11 | 1.1e-07 |
+| silicon | Si | 0.5 | 29³ | 3.2e-08 | 2.2e-08 | 4.5e-07 | 4.9e-07 | 4.8e-10 | 2.3e-07 |
+| silicon | Si | 0.4 | 27³ | 3.3e-09 | 5.5e-09 | 2.5e-07 | 2.2e-07 | 1.1e-09 | 2.6e-07 |
+| silicon | Si | 0.3 | 23³ | 9.2e-09 | 1.7e-07 | 3.5e-06 | 3.9e-06 | 7.2e-09 | 1.0e-06 |
+| silicon | Si | 0.2 | 19³ | 5.2e-07 | 4.4e-07 | 2.0e-05 | 2.1e-05 | 4.1e-08 | 1.1e-05 |
+| aln | N | 1.0 | 75³ |  | 6.8e-08 |  | 1.8e-06 |  |  |
+| aln | N | 0.8 | 67³ | 1.8e-08 | 9.0e-08 | 1.3e-06 | 3.0e-06 | 5.9e-10 | 7.5e-07 |
+| aln | N | 0.6 | 59³ | 5.6e-08 | 1.7e-08 | 4.8e-06 | 6.5e-06 | 1.7e-09 | 2.7e-06 |
+| aln | N | 0.5 | 53³ | 1.4e-07 | 5.5e-08 | 9.1e-06 | 7.3e-06 | 6.4e-09 | 8.0e-06 |
+| aln | N | 0.4 | 49³ | 2.7e-07 | 2.5e-07 | 5.0e-06 | 3.2e-06 | 1.0e-08 | 1.9e-05 |
+| aln | N | 0.3 | 41³ | 7.2e-08 | 7.1e-08 | 3.7e-05 | 3.5e-05 | 2.6e-08 | 7.0e-06 |
+| aln | N | 0.2 | 35³ | 1.5e-07 | 4.0e-06 | 2.0e-04 | 2.1e-04 | 1.0e-07 | 2.3e-05 |
+| lif | F | 1.0 | 91³ |  | 4.1e-08 |  | 5.6e-09 |  |  |
+| lif | F | 0.8 | 81³ | 1.3e-07 | 3.3e-07 | 1.0e-08 | 4.7e-09 | 1.8e-08 | 2.6e-05 |
+| lif | F | 0.6 | 71³ | 4.1e-07 | 4.3e-07 | 2.2e-08 | 9.3e-09 | 1.5e-08 | 3.0e-05 |
+| lif | F | 0.5 | 65³ | 2.7e-07 | 1.0e-07 | 3.2e-08 | 2.3e-08 | 2.8e-08 | 2.8e-05 |
+| lif | F | 0.4 | 59³ | 5.2e-07 | 4.3e-07 | 1.1e-07 | 9.4e-08 | 4.9e-08 | 2.3e-05 |
+| lif | F | 0.3 | 51³ | 4.2e-06 | 2.7e-06 | 7.6e-08 | 7.2e-08 | 6.5e-07 | 3.0e-05 |
+| lif | F | 0.2 | 41³ | 5.3e-05 | 4.6e-05 | 9.0e-07 | 8.6e-07 | 1.9e-06 | 2.4e-04 |
+| mgo | Mg | 1.0 | 139³ |  | 1.7e-07 |  | 5.0e-05 |  |  |
+| mgo | Mg | 0.8 | 125³ | 4.1e-07 | 5.8e-07 | 1.1e-04 | 1.1e-04 | 1.6e-08 | 3.9e-06 |
+| lih | H | 1.0 | 71³ |  | 1.4e-12 |  | 2.2e-10 |  |  |
+| lih | H | 0.8 | 63³ | 8.7e-13 | 2.5e-11 | 1.6e-09 | 1.4e-09 | 5.3e-12 | 4.8e-09 |
+| lih | H | 0.6 | 55³ | 4.5e-11 | 1.8e-10 | 1.6e-08 | 1.5e-08 | 3.4e-11 | 4.9e-09 |
+| lih | H | 0.5 | 51³ | 8.3e-11 | 9.9e-10 | 6.7e-08 | 6.6e-08 | 7.5e-11 | 4.4e-09 |
+| lih | H | 0.4 | 45³ | 3.7e-10 | 8.5e-10 | 3.7e-07 | 3.7e-07 | 7.2e-10 | 9.8e-10 |
+| lih | H | 0.3 | 39³ | 1.7e-09 | 2.8e-08 | 1.8e-06 | 1.8e-06 | 5.0e-09 | 2.1e-08 |
+| lih | H | 0.2 | 33³ | 6.6e-08 | 3.4e-08 | 1.2e-05 | 1.3e-05 | 2.6e-08 | 1.1e-07 |
 
-The net force follows the largest error of the forces at every share, so a job can report it as a check of its own mesh. It is zero by symmetry in some crystals, where it says nothing.
+Magnesium oxide is still running at the lower shares, and zinc oxide has started.
 
-**Not run yet:** the cutoff for harder elements and the multigrid part.
+**What the rows support.** A share passes when it changes the energy by at most 1e-6 hartree per atom, the gap by at most 1e-3 eV, and the forces and the stress by at most a tenth of a relaxation's default thresholds (4.5e-5 hartree/bohr and 3.4e-7 hartree/bohr³), with the net force inside the same limit. The error does not fall smoothly, and each element has one structure behind it, so the default is one step above the lowest share that passes and never below 0.4: 0.4 for hydrogen, nitrogen and silicon, and 0.5 for fluorine. Lithium's share is what lithium hydride gave it at hydrogen's 0.4. A unit test checks these shares against `probe.jsonl`.
+
+**Magnesium is different.** At PySCF's own cutoff its forces already add up to 5.0e-5 hartree/bohr (0.0026 eV/Å), and at 0.8 of it to 1.1e-4. The energy changes by only 1.7e-7 hartree per atom when the crystal moves against the mesh. The two numbers fit one picture: a ripple in the energy with an amplitude A and the period h of the mesh gives a force of 2πA/h, and with h = 0.040 bohr and the measured 3.4e-7 hartree per cell that is 5e-5 hartree/bohr. So the energies, and probably the stress and the gap, are good, and the error of a force on magnesium is not smaller than about 5e-5 hartree/bohr on this mesh. The ripple falls slowly with the cutoff, by about half from 0.8 to 1.0, which suggests the PBE term near the nucleus, where the density changes fast; that part is a guess. The `forces` part of the probe measures the error on finer meshes and averaged over positions against the mesh.
+
+**Multigrid** (silicon, 3 × 3 × 3 k-points). PySCF's multigrid SCF on the CPU agrees with plane-wave fitting to 1.6e-10 hartree per atom, but it took 88.2 s against 62.8 s, so the runner does not use it.
 
 **Symmetry** (silicon, 4 × 4 × 4 k-points). PySCF's space-group symmetry left 8 of 64 k-points and took 83.9 s against 105.3 s. PySCF's own time reversal left 36 of 64 k-points and saved 17% of the time, because its density build evaluates the basis functions at all 64 (`nr_rks` in `pyscf/pbc/dft/numint.py`). `runner/periodic/time_reversal.py` uses the reduced set for the density as well. It has not run yet.

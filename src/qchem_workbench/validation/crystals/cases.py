@@ -93,7 +93,7 @@ def read_case_result(case: Case, folder: Path) -> dict | None:
 
 
 def estimate(case: Case) -> dict:
-    """The size of a case and a rough time for one SCF on 8 CPU threads, scaled from silicon
+    """The size of a case and a rough time for one SCF on 8 CPU threads
     (core/periodic_cost.py). It needs no engine. A hybrid step has no estimated time."""
     resolved = case.resolved()
     size = periodic_size(case.structure, resolved.value("basis"),
@@ -106,4 +106,5 @@ def estimate(case: Case) -> dict:
             "pw_mesh": list(size.pw_mesh),
             "memory_gb": round(memory_gb(size, len(case.structure.elements)), 1),
             "scf_minutes_on_8_threads": (
-                None if hybrid else round(scf_seconds(size, kpoints) / 60, 1))}
+                None if hybrid else round(
+                    scf_seconds(size, case.structure.volume_angstrom3, kpoints) / 60, 1))}

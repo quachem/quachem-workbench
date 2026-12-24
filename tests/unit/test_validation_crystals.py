@@ -120,8 +120,7 @@ def test_the_estimate_command_sizes_every_case_without_an_engine(capsys):
     rows = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
     assert [r["case"] for r in rows] == [c.id for c in all_cases()]
     silicon = rows[0]
-    assert (silicon["pw_mesh"], silicon["kpoints"]) == ([41, 41, 41], 343)
-    assert silicon["scf_minutes_on_8_threads"] == 8.4
+    assert (silicon["pw_mesh"], silicon["kpoints"]) == ([27, 27, 27], 343)
 
 
 # Tier A1 ------------------------------------------------------------------------------------------

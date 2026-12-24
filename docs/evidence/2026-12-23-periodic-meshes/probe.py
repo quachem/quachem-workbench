@@ -14,7 +14,12 @@ Parts, each its own process; every line of output is a JSON object:
                      PySCF's atom-centred grids, against plane-wave fitting
                      (tests/fixtures/periodic/silicon-pbe0.json)
 
-Crystals: silicon aln mgo lif lih nacl zno.
+  forces CRYSTAL     the forces of one SCF, at 0.4 of PySCF's cutoff, on meshes from 0.4 to 1.5
+                     of it, and averaged over positions of the crystal against the mesh. The
+                     net force and the change between positions are errors of the mesh.
+
+Crystals: silicon aln mgo lif lih nacl zno cao sio2 (silicon dioxide in the fluorite structure, a
+small covalent oxide).
 """
 
 import json
@@ -44,6 +49,8 @@ CRYSTALS = {
     "lif": from_prototype("LiF", "rocksalt", ["Li", "F"], 4.02),
     "lih": from_prototype("LiH", "rocksalt", ["Li", "H"], 4.08),
     "nacl": from_prototype("NaCl", "rocksalt", ["Na", "Cl"], 5.64),
+    "cao": from_prototype("CaO", "rocksalt", ["Ca", "O"], 4.80),
+    "sio2": from_prototype("SiO2", "fluorite", ["Si", "O"], 4.58),
     "zno": from_cell("ZnO", (3.25, 3.25, 5.207, 90, 90, 120), [
         ("Zn", 1 / 3, 2 / 3, 0.0), ("Zn", 2 / 3, 1 / 3, 0.5),
         ("O", 1 / 3, 2 / 3, 0.382), ("O", 2 / 3, 1 / 3, 0.882)]),
@@ -107,6 +114,38 @@ def cutoff(name: str) -> None:
             stress_change=float(abs(values["stress"] - reference["stress"]).max()),
             gap_change_ev=values["gap"] - reference["gap"], scf_seconds=scf_seconds,
             cycles=int(getattr(mf, "cycles", 0)), derivatives_seconds=t.seconds)
+
+
+def forces(name: str) -> None:
+    from qchem_workbench.runner.periodic.gradient import periodic_gradient
+
+    structure = off_site(CRYSTALS[name])
+    resolved = settings(structure, (2, 2, 1))
+    estimate = element_cutoff(BASIS, hardest_element(BASIS, structure.elements))
+
+    def mesh_at(fraction):
+        return plane_wave_mesh(structure.lattice_vectors_angstrom, fraction * estimate)
+
+    mf, _, seconds = solve(structure, resolved, mesh_at(0.4))
+    say(part="forces", crystal=name, done="scf", seconds=seconds)
+    lattice = mf.cell.lattice_vectors()
+    halves = [np.array(n) / 2 for n in np.ndindex(2, 2, 2)]
+    for fraction, positions in ((0.4, halves), (0.6, halves[::7]), (0.8, halves[::7]),
+                                (1.0, halves[::7]), (1.25, halves[:1]), (1.5, halves[:1])):
+        mesh = mesh_at(fraction)
+        found = []
+        for half in positions:  # by half a mesh step along the lattice vectors
+            with Timer() as t:
+                found.append(-periodic_gradient(mf, mesh, (half / mesh) @ lattice))
+            say(part="forces", crystal=name, fraction=fraction, mesh=mesh, position=list(half),
+                forces=found[-1].round(9).tolist(),
+                net_force=float(abs(found[-1].sum(axis=0)).max()), seconds=t.seconds)
+        if len(found) > 1:
+            mean = np.mean(found, axis=0)
+            say(part="forces", crystal=name, fraction=fraction, mesh=mesh,
+                position=f"mean of {len(found)}", forces=mean.round(9).tolist(),
+                net_force=float(abs(mean.sum(axis=0)).max()),
+                spread=float(np.ptp(found, axis=0).max()))
 
 
 def multigrid(name: str) -> None:
@@ -186,5 +225,5 @@ def grids(name: str) -> None:
 
 
 if __name__ == "__main__":
-    {"cutoff": cutoff, "multigrid": multigrid, "symmetry": symmetry,
+    {"cutoff": cutoff, "forces": forces, "multigrid": multigrid, "symmetry": symmetry,
      "gradient": gradient, "grids": grids}[sys.argv[1]](sys.argv[2])
