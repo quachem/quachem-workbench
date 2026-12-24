@@ -217,13 +217,24 @@ export function RunsIn({ p }: { p: Pick<Provenance, "image" | "environment" | "e
   );
 }
 
+/** Each engine package with its version, and the commit of a package installed from a
+ * repository, whose version alone does not identify it (shortened to 12 characters). */
+export function engineText(versions: Record<string, string>,
+                           commits: Record<string, string> = {}): string {
+  return Object.entries(versions).map(([k, v]) => {
+    const commit = commits[k];
+    return commit ? `${k} ${v} (commit ${commit === "unknown" ? "unknown" : commit.slice(0, 12)})`
+      : `${k} ${v}`;
+  }).join(", ");
+}
+
 export function ProvenancePanel({ job, out, labels = {} }: { job: JobOut; out: ResultOut; labels?: SettingLabels }) {
   const p = out.result.provenance;
   return (
     <>
       <Facts>
         <dt>Workbench</dt><dd>{p.workbench_version}</dd>
-        <dt>Engine</dt><dd>{Object.entries(p.engine_versions).map(([k, v]) => `${k} ${v}`).join(", ")}</dd>
+        <dt>Engine</dt><dd>{engineText(p.engine_versions, p.engine_commits)}</dd>
         <RunsIn p={p} />
         <dt>Device</dt><dd>{p.device ?? "none"}{p.gpu ? `: ${p.gpu.name}, driver ${p.gpu.driver_version}` : ""}{p.gpu_mode === "synchronous" ? ", synchronous kernel launches" : ""}</dd>
         <dt>Target</dt><dd>{p.target}</dd>

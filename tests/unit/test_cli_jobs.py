@@ -541,7 +541,7 @@ def test_jobs_export_writes_the_jobs_zip_for_a_paper(cli_env, tmp_path):
     assert code == 0, body
     assert (body["schema"], body["job_id"], body["files"]) == ("qcw.paper.v1", job_id, 7)
     assert sorted(zipfile.ZipFile(out).namelist()) == [
-        "METHODS.md", "README.txt", "water-1-frequencies.csv", "water-1-pyscf.py",
+        "METHODS.md", "README.txt", "water-1-frequencies.csv", "water-1-opt-freq.py",
         "water-1-result.json", "water-1-summary.txt", "water-1.xyz"]
 
 

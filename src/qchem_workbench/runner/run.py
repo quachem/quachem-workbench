@@ -4,7 +4,7 @@ import sys
 import traceback
 from contextlib import contextmanager, redirect_stderr, redirect_stdout
 from datetime import UTC, datetime
-from importlib.metadata import PackageNotFoundError, distributions, version
+from importlib.metadata import PackageNotFoundError, distribution, distributions, version
 from pathlib import Path
 
 from .. import __version__
@@ -18,6 +18,7 @@ from ..core.bundle import (
     runs_in,
 )
 from ..core.calculation import Task
+from ..core.engine_commits import engine_commits
 from ..core.engine_features import refusal as engine_refusal
 from ..core.gpu import job_wants_gpu
 from ..core.ids import new_id
@@ -63,6 +64,19 @@ ENGINE_PACKAGES = (
     # The QM/MM layer of the full images.
     "openmm", "pdbfixer", "propka", "openff-forcefields",
 )
+
+
+def _engine_commits() -> dict[str, str]:
+    """The commit of each installed engine package that came from a repository, from its
+    direct_url.json (core/engine_commits.py)."""
+    texts = {}
+    for name in ENGINE_PACKAGES:
+        try:
+            dist = distribution(name)
+        except PackageNotFoundError:
+            continue
+        texts[name] = dist.read_text("direct_url.json")
+    return engine_commits(texts)
 
 
 def _engine_versions() -> dict[str, str]:
@@ -436,6 +450,7 @@ def _run(bundle: JobBundle, image: EngineImage | EngineEnvironment, out: Path) -
     try:
         provenance = Provenance(
             workbench_version=__version__, engine_versions=_engine_versions(),
+            engine_commits=_engine_commits(),
             **runs_in_fields(image),
             engine_variant=_image_variant() if isinstance(image, EngineImage) else None,
             task=bundle.calculation.task,

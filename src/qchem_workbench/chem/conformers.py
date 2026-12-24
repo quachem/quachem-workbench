@@ -104,7 +104,7 @@ def _resolve(settings: ConformerSettings, rotatable: int) -> dict[str, ResolvedS
 def _force_field_molecule(molecule: Molecule) -> Any:
     """An RDKit molecule with the structure's bonds, formal charges and stereochemistry from its
     coordinates, sanitised for the force fields."""
-    from rdkit import Chem
+    from rdkit import Chem, rdBase
     from rdkit.Chem import rdDetermineBonds
 
     from .nmr_equivalence import _rdkit_molecule
@@ -112,7 +112,11 @@ def _force_field_molecule(molecule: Molecule) -> Any:
     mol, _ = _rdkit_molecule(molecule)
     mol = Chem.RWMol(mol)
     try:
-        Chem.SanitizeMol(mol)
+        # The stored bonds carry no formal charges, so a group that needs them (a nitro group's
+        # N+ and O-) fails here and gets its charges from the coordinates below. RDKit would log
+        # that expected failure as an error, so its log is blocked for this attempt only.
+        with rdBase.BlockLogs():
+            Chem.SanitizeMol(mol)
     except Exception:  # RDKit raises for valences that need formal charges
         mol = Chem.RWMol(_rdkit_molecule(molecule.model_copy(update={"bonds": None}))[0])
         try:

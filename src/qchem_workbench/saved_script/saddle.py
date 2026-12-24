@@ -4,6 +4,7 @@ runner/ts.py, runner/irc.py and runner/scan.py run them."""
 import math
 
 from ..core.result import Irc, Result
+from .agreement import ground_tolerances
 from .ground import TO_NUMPY, write_final_structure, write_optimise
 from .writer import Script, ScriptRefused, literal, setting
 
@@ -83,6 +84,8 @@ def write_search(script: Script, result: Result) -> None:
                  ts["hessian_restarts"], "new searches with a new Hessian after a failed one", 0)]
     script.helper("search_constants", "\n".join(constants))
     script.helper("run_geometric", RUN_GEOMETRIC)
+    script.port("run_geometric is adapted from kernel in PySCF 2.15.1, "
+                "pyscf/geomopt/geometric_solver.py (Apache-2.0, the PySCF developers).")
     script.helper("find_saddle", FIND_SADDLE)
     script.section("Transition-state search", "atoms = find_saddle(atoms)")
 
@@ -154,13 +157,17 @@ for direction, coordinates in (("forward", points[0][1]), ("backward", points[-1
 ''')
     script.results += [
         "for direction, end_energy in irc_ends.items():",
-        '    print(f"IRC {direction} end energy: {end_energy:.10f} hartree")',
+        '    report(f"IRC {direction} end energy", end_energy, 10, "hartree")',
         'with open("irc-path.xyz", "w", encoding="utf-8") as xyz:',
         "    for point_energy, coordinates in points:",
         '        xyz.write(f"{len(elements)}\\nenergy {point_energy:.10f} hartree\\n")',
         "        for element, (x, y, z) in zip(elements, coordinates):",
         '            xyz.write(f"{element} {x:.10f} {y:.10f} {z:.10f}\\n")',
         'print("Reaction path: irc-path.xyz")']
+    limits = ground_tolerances(result.provenance.task, result.provenance.device)
+    for end in irc.ends:
+        script.record(f"IRC {end.direction} end energy", end.optimised_energy_hartree,
+                      limits.irc_end)
 
 
 def write_scan(script: Script, result: Result) -> None:
@@ -197,7 +204,10 @@ for targets in points:
 energy, atoms = energies[{chosen}], structures[{chosen}]
 ''')
     script.results += [
-        "for i, point_energy in enumerate(energies, 1):",
-        '    print(f"Point {i}: {point_energy:.10f} hartree")',
-        'print(f"Total energy: {energy:.10f} hartree")']
+        "for i, point_energy in enumerate(energies):",
+        '    report("Point", point_energy, 10, "hartree", i)',
+        'report("Total energy", energy, 10, "hartree")']
+    limits = ground_tolerances(result.provenance.task, result.provenance.device)
+    script.record("Point", [p.energy_hartree for p in scan.points], limits.energy)
+    script.record("Total energy", result.energy_hartree, limits.energy)
     write_final_structure(script)

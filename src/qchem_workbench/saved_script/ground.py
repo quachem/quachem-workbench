@@ -3,6 +3,7 @@
 Each function writes what the runner does: runner/engine.py (build_scf, scf_properties) and
 runner/optimise.py."""
 
+import math
 from collections.abc import Iterable
 
 from ..core.basis import _shipped, basis_elements, display_name, is_pople, pyscf_key
@@ -10,6 +11,7 @@ from ..core.methods import METHODS, method_display
 from ..core.molecule import Molecule
 from ..core.result import Result
 from ..core.setting import ResolvedSetting
+from .agreement import ground_tolerances
 from .writer import Script, ScriptRefused, comment, explained, literal, setting
 
 # Basis sets whose own file in PySCF 2.15.1 (pyscf/gto/basis/*.dat) holds the effective core
@@ -241,7 +243,7 @@ def write_optimisation(script: Script, settings: dict[str, ResolvedSetting]) -> 
     script.section("Optimisation", "atoms = optimise(atoms)")
 
 
-def write_energy(script: Script, *, moved: bool) -> None:
+def write_energy(script: Script, result: Result, *, moved: bool) -> None:
     """The SCF at the final structure with its dipole and frontier orbitals
     (runner/engine.py, scf_properties)."""
     script.imports.add("import numpy as np")
@@ -258,11 +260,18 @@ homo = orbital_energies[occupations > 0].max()
 virtual = orbital_energies[occupations == 0]
 ''')
     script.results += [
-        'print(f"Total energy: {energy:.10f} hartree")',
-        'print(f"Dipole moment: {np.linalg.norm(dipole):.5f} debye")',
-        'print(f"HOMO: {homo:.8f} hartree")',
+        'report("Total energy", energy, 10, "hartree")',
+        'report("Dipole moment", np.linalg.norm(dipole), 5, "debye")',
+        'report("HOMO", homo, 8, "hartree")',
         "if virtual.size:",
-        '    print(f"LUMO: {virtual.min():.8f} hartree")']
+        '    report("LUMO", virtual.min(), 8, "hartree")']
+    limits = ground_tolerances(result.provenance.task, result.provenance.device)
+    script.record("Total energy", result.energy_hartree, limits.energy)
+    if result.dipole_debye is not None:
+        script.record("Dipole moment", math.hypot(*result.dipole_debye), limits.dipole)
+    if result.orbitals is not None:
+        script.record("HOMO", result.orbitals.homo_hartree, limits.orbital)
+        script.record("LUMO", result.orbitals.lumo_hartree, limits.orbital)
     if moved:
         write_final_structure(script)
 

@@ -270,6 +270,10 @@ class Provenance(BaseModel):
 
     workbench_version: str
     engine_versions: dict[str, str]
+    # The commit of each engine package installed from a repository, which its version does not
+    # identify (core/engine_commits.py); "unknown" when none can be read. {}: the result predates
+    # the record.
+    engine_commits: dict[str, str] = Field(default_factory=dict)
     # Where the job ran: the engine image, or the host's own environment (runtime "cluster");
     # exactly one is set.
     image: EngineImage | None = None

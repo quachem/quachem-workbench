@@ -55,7 +55,11 @@ def run_and_save(parent, molecule, **request):
     script = save_as_script("job", molecule, job)
     code, folder, result = run_script(parent, script.text, device=script.device)
     assert code == 0, result.failure
-    return job, Printed(printed(folder)), folder
+    values = Printed(printed(folder))
+    # The script compares each value itself, within the limits of saved_script/agreement.py.
+    agreed, compared = re.search(r"^(\d+) of (\d+) values agree", values.results, re.M).groups()
+    assert int(compared) > 0 and agreed == compared, values.results
+    return job, values, folder
 
 
 def assert_same_ground_state(job, values, energy=HARTREE, property_=2e-5):
@@ -133,16 +137,14 @@ def test_a_saved_gpu_optimisation_ends_at_the_jobs_structure_and_energy(tmp_path
 
 # Frequencies ---------------------------------------------------------------------------------
 
-_MODE = re.compile(r"^Mode \d+: (-?[\d.]+) cm-1, IR intensity (-?[\d.]+) km/mol$", re.M)
-
-
 def assert_same_vibrations(job, values, *, frequency=0.05, intensity=0.02,
                            energy=1e-7):
-    modes = [(float(f), float(i)) for f, i in _MODE.findall(values.results)]
     vibrations = job.vibrations
-    assert [f for f, _ in modes] == pytest.approx(vibrations.frequencies_cm1, abs=frequency)
-    assert [i for _, i in modes] == pytest.approx(vibrations.ir_intensities_km_mol,
-                                                  abs=intensity)
+    modes = range(1, len(vibrations.frequencies_cm1) + 1)
+    assert [values[f"Frequency {i}"][0] for i in modes] == pytest.approx(
+        vibrations.frequencies_cm1, abs=frequency)
+    assert [values[f"IR intensity {i}"][0] for i in modes] == pytest.approx(
+        vibrations.ir_intensities_km_mol, abs=intensity)
     thermo = job.thermochemistry
     assert values["Zero-point energy"] == [pytest.approx(thermo.zpe_hartree, abs=energy)]
     assert values["Enthalpy"] == [pytest.approx(thermo.enthalpy_hartree, abs=energy)]
@@ -174,8 +176,6 @@ def test_a_saved_gpu_optimisation_with_frequencies_gives_the_jobs_frequencies(tm
 
 # UV-Vis and NMR ------------------------------------------------------------------------------
 
-_STATE = re.compile(r"^(Singlet|Triplet) \d+: ([\d.]+) eV, [\d.]+ nm, "
-                    r"oscillator strength (-?[\d.]+)$", re.M)
 FORMALDEHYDE = Molecule.from_xyz(
     "4\nformaldehyde\nC 0 0 -0.529\nO 0 0 0.676\nH 0 0.935 -1.109\nH 0 -0.935 -1.109\n")
 UV_VIS = {
@@ -198,13 +198,15 @@ def check_uv_vis(parent, device, case, tolerance):
     assert block.device == device
     assert values["UV-Vis ground-state energy"] == [
         pytest.approx(block.ground_state_energy_hartree, abs=HARTREE)]
-    found = [(spin.lower(), float(ev), float(f))
-             for spin, ev, f in _STATE.findall(values.results)]
-    assert [s for s, _, _ in found] == [s.spin for s in block.states]
-    assert [ev for _, ev, _ in found] == pytest.approx([s.energy_ev for s in block.states],
-                                                       abs=tolerance)
-    assert [f for _, _, f in found] == pytest.approx(
-        [s.oscillator_strength for s in block.states], abs=tolerance)
+    for spin in ("singlet", "triplet"):
+        states = [s for s in block.states if s.spin == spin]
+        for i, state in enumerate(states, 1):
+            assert values[f"{spin.capitalize()} {i}"] == [
+                pytest.approx(state.energy_ev, abs=tolerance)]
+            if spin == "singlet":
+                assert values[f"Oscillator strength {i}"] == [
+                    pytest.approx(state.oscillator_strength, abs=tolerance)]
+        assert f"{spin.capitalize()} {len(states) + 1}" not in values
 
 
 @pytest.mark.parametrize("case", UV_VIS)
@@ -276,3 +278,13 @@ def test_a_saved_relaxed_scan_gives_the_energy_of_each_point(tmp_path, water):
     assert values["Total energy"] == [pytest.approx(job.energy_hartree, abs=1e-7)]
     assert [values[f"Point {i}"][0] for i in (1, 2, 3)] == pytest.approx(
         [p.energy_hartree for p in job.scan.points], abs=1e-7)
+
+
+def test_a_saved_optimisation_with_uv_vis_and_nmr_steps_gives_the_jobs_numbers(tmp_path, water):
+    job, values, _ = run_and_save(
+        tmp_path, water, task="opt", method="hf", basis="def2-svp", device="cpu",
+        uv_vis={"method": "cam-b3lyp", "basis": "def2-svp", "states": 3},
+        nmr={"method": "b3lyp", "basis": "def2-svp"})
+    assert_same_ground_state(job, values, energy=1e-7, property_=1e-4)
+    assert values["Singlet 3"] == [pytest.approx(job.excited_states.states[2].energy_ev, abs=1e-4)]
+    assert values["Shielding O1"] == [pytest.approx(job.nmr.atoms[0].isotropic_ppm, abs=1e-2)]

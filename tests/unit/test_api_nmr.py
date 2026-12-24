@@ -184,3 +184,26 @@ def test_the_methods_route_lists_the_nmr_methods_with_b3lyp_and_pbe0_on_the_gpu(
         ("b3lyp", True), ("pbe0", True), ("cam-b3lyp", False), ("hf", False)]
     assert {r["name"] for r in data["nmr_refused"]} == {"r2scan-3c", "wb97x-3c", "wb97x-v"}
     assert data["nmr_defaults"]["basis"]["value"] == "pcsseg-2"
+
+
+def test_a_result_from_before_the_commit_record_gets_no_shifts_and_is_told_to_run_again(
+        api_env, tmp_path):
+    manager = api_env.ctx.manager
+    manager.reference_folder = lambda: tmp_path / "references"
+    [view] = manager.submit(SubmissionRequest(
+        project_id=api_env.project_id,
+        calculation=resolve(CalculationRequest(task=Task.OPT, nmr={})),
+        molecules=(NewJob(name="acetone", molecule=ACETONE),), route="cli", priority=1))
+    [(ref, _)] = api_env.ctx.storage.jobs(project_id=reference_project_id(api_env.ctx.storage))
+    old = nmr_result_for(ACETONE, nmr_block(ACETONE, ACETONE_ISOS))
+    old = old.model_copy(update={"provenance": old.provenance.model_copy(
+        update={"engine_commits": {}})})
+    api_env.tick()
+    api_env.executor.finish(view.spec.job_id, old)
+    api_env.tick()
+    _finish(api_env, ref.job_id, TMS, TMS_ISOS)
+    data = api_env.client.get(f"/api/v1/jobs/{view.spec.job_id}/nmr",
+                              headers=api_env.auth()).json()
+    assert all(a["shift_ppm"] is None for a in data["atoms"])
+    assert any("does not record which commit of pyscf-properties" in n
+               and "Run the job again" in n for n in data["notes"])

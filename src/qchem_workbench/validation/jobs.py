@@ -119,6 +119,10 @@ def job_problems(outcomes: dict[str, JobOutcome], *, check_device: bool = True) 
     for name, outcome in outcomes.items():
         result = outcome.result
         if outcome.status != "completed" or result is None:
+            if result is None and (outcome.failure or {}).get("reason") == "not_run":
+                # A job planned by validation/batch.py that has no outcome yet.
+                problems.append(f"the {name} job has not run yet")
+                continue
             failure = outcome.failure
             if failure is None and result is not None and result.failure is not None:
                 failure = {"reason": result.failure.reason, "message": result.failure.message}

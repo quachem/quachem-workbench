@@ -8,6 +8,12 @@ from ..core.result import Result
 from ..core.setting import ResolvedSetting
 from ..core.spectrum import HC_EV_NM
 from ..core.units import HARTREE_TO_EV
+from .agreement import (
+    excitation_tolerance,
+    ground_tolerances,
+    moves_atoms,
+    shielding_tolerance,
+)
 from .ground import (
     RUN_SCF,
     TO_NUMPY,
@@ -17,7 +23,7 @@ from .ground import (
     scf_lines,
     scf_settings,
 )
-from .writer import Script, comment, literal, setting
+from .writer import Script, ScriptRefused, comment, literal, setting
 
 
 def _level(method, basis: str) -> str:
@@ -45,11 +51,20 @@ def _step_scf(script: Script, function: str, what: str, method, step: dict[str, 
         lines += molecule_lines(script, molecule, basis,
                                 basis_ecp(basis.value, molecule.elements))
         lines += scf_lines(method.kind, method.pyscf_xc, device, script, meaning=method.display)
+    if step["density_fitting"].value:
+        raise ScriptRefused(f"the {what} ran with density fitting, which the script cannot write")
     lines += comment("No density fitting: exact Coulomb and exchange integrals, the workbench's "
                      "choice for this step.", 4)
     script.helper("to_numpy", TO_NUMPY)
     script.helper("run_scf", RUN_SCF)
     return lines + scf_settings(step, grid=method.kind != "hf")
+
+
+def _wider(result: Result, step_device: str) -> str:
+    """The device whose tolerances a step takes: the GPU's when the step ran there or when it
+    follows an optimisation that did."""
+    after_gpu = moves_atoms(result.provenance.task) and result.provenance.device == "gpu"
+    return "gpu" if after_gpu else step_device
 
 
 def write_uv_vis(script: Script, molecule: Molecule, result: Result) -> None:
@@ -80,13 +95,24 @@ def write_uv_vis(script: Script, molecule: Molecule, result: Result) -> None:
     spins = ("singlet", "triplet") if spin == "both" else (spin,)
     code = ["uv_vis_mf = make_uv_vis_scf(atoms)", "uv_vis_energy = run_scf(uv_vis_mf)"]
     script.results.append(
-        'print(f"UV-Vis ground-state energy: {uv_vis_energy:.10f} hartree")')
+        'report("UV-Vis ground-state energy", uv_vis_energy, 10, "hartree")')
+    task, moved = result.provenance.task, moves_atoms(result.provenance.task)
+    script.record("UV-Vis ground-state energy", block.ground_state_energy_hartree,
+                  ground_tolerances(task, _wider(result, block.device)).energy)
+    tolerance = excitation_tolerance(_wider(result, block.device), moved=moved)
     for s in spins:
         code.append(f"{s}s = excited_states(uv_vis_mf, singlet={s == 'singlet'})")
         script.results += [
-            f"for i, (ev, strength) in enumerate({s}s, 1):",
-            f'    print(f"{s.capitalize()} {{i}}: {{ev:.6f}} eV, {{EV_NM / ev:.3f}} nm, '
-            'oscillator strength {strength:.6f}")']
+            f"for i, (ev, strength) in enumerate({s}s):",
+            f'    report("{s.capitalize()}", ev, 6, "eV", i)',
+            f'    print(f"{s.capitalize()} {{i + 1}} wavelength: {{EV_NM / ev:.3f}} nm")']
+        states = [state for state in block.states if state.spin == s]
+        script.record(s.capitalize(), [state.energy_ev for state in states], tolerance)
+        if s == "singlet":
+            script.results.append(
+                '    report("Oscillator strength", strength, 6, "", i)')
+            script.record("Oscillator strength",
+                          [state.oscillator_strength for state in states], tolerance)
     script.section("UV-Vis: excited states at the final structure", "\n".join(code))
     script.note("The workbench also stops a UV-Vis step whose ground state is unstable, and "
                 "found no instability in this job. The script leaves that check out, with the "
@@ -173,7 +199,7 @@ def write_nmr(script: Script, molecule: Molecule, result: Result) -> None:
                  "tensors = to_numpy(diamagnetic) + to_numpy(paramagnetic)"]
     else:
         script.imports.add("from pyscf.prop import nmr")
-        script.need("pyscf-properties (github.com/pyscf/properties, commit 4eee5a43)")
+        script.need("pyscf-properties")
         code.append(f"shieldings = nmr.{'RHF' if method.kind == 'hf' else 'RKS'}(nmr_mf)")
         meaning = {"conv_tol": "convergence of the orbital response",
                    "max_cycle_cphf": "most cycles of the orbital response",
@@ -183,9 +209,14 @@ def write_nmr(script: Script, molecule: Molecule, result: Result) -> None:
         code.append("tensors = np.asarray(shieldings.kernel())")
     script.section("NMR shieldings at the final structure", "\n".join(code))
     script.results += [
-        'print(f"NMR ground-state energy: {nmr_energy:.10f} hartree")',
-        "for i, ((element, _), tensor) in enumerate(zip(atoms, tensors), 1):",
-        '    print(f"Shielding {element}{i}: {np.trace(tensor) / 3:.4f} ppm")']
+        'report("NMR ground-state energy", nmr_energy, 10, "hartree")',
+        "for i, ((element, _), tensor) in enumerate(zip(atoms, tensors)):",
+        '    report("Shielding", np.trace(tensor) / 3, 4, "ppm", i, f"Shielding {element}{i + 1}")']
+    task, device = result.provenance.task, _wider(result, block.device)
+    script.record("NMR ground-state energy", block.ground_state_energy_hartree,
+                  ground_tolerances(task, device).energy)
+    script.record("Shielding", [atom.isotropic_ppm for atom in block.atoms],
+                  shielding_tolerance(device, moved=moves_atoms(task)))
     script.note("The script gives shieldings. The workbench turns them into chemical shifts "
                 "with a reference or a regression, which the script leaves out.")
 

@@ -149,6 +149,14 @@ def test_engine_versions_cover_every_pinned_package_that_is_installed(make_bundl
     assert set(versions) <= set(ENGINE_PACKAGES)
 
 
+def test_a_result_records_the_pyscf_properties_commit_that_the_engine_lock_pins(make_bundle, water):
+    directory = make_bundle(water, task="single-point")
+    run_bundle(directory)
+    # container/engine/requirements.lock installs pyscf-properties from this commit's archive.
+    assert result_of(directory).provenance.engine_commits == {
+        "pyscf-properties": "4eee5a430fb47eca5962f36fdcaf75c2b87e7ede"}
+
+
 def test_failed_scf_writes_a_failed_result_and_returns_2(make_bundle, water):
     directory = make_bundle(water, task="single-point", scf_max_cycle=1)
     assert run_bundle(directory) == 2
