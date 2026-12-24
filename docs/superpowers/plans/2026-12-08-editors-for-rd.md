@@ -374,7 +374,7 @@ Design (2026-12-23, branch `editors-2`). The plan left this because the sketcher
 - A new scene structure placed 10 Å away was not chosen: moving it into a pocket would need moving between structures, and the clash check and quantum region need both in one structure.
 
 - [x] Build the design above, with tests.
-- [ ] Commit: "Add a sketched ligand to an open protein scene".
+- [x] Commit: "Add a sketched ligand to an open protein scene".
 
 ### Task 35: Documentation
 
