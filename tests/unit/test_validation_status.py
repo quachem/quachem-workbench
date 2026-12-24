@@ -234,3 +234,18 @@ def test_a_job_with_an_nmr_step_carries_the_unvalidated_nmr_note():
     calc = resolve(CalculationRequest(task=Task.OPT, nmr={}))
     notes = {c.key: c.note for c in unvalidated_capabilities(calc, ["C", "H"], (0,), (5,))}
     assert notes["spectrum:nmr"] == "NMR shifts are unvalidated. Please check your work."
+
+
+@pytest.mark.parametrize(("table", "key"), [
+    # The [calculation] input the New job form sends for each task and step (submit/jobInput.ts).
+    ('task = "scan"\n[calculation.scan]\ncoordinates = [{ kind = "distance", atoms = [1, 2], '
+     'start = 1, stop = 2, points = 11 }]', "job-type:relaxed-scan"),
+    ('task = "ts"\n[calculation.ts]\nirc = true', "job-type:transition-state"),
+    ('task = "opt"\n[calculation.nmr]', "spectrum:nmr"),
+])
+def test_the_check_answers_the_new_job_forms_input_with_the_steps_note(api_env, table, key):
+    r = api_env.client.post("/api/v1/validation-status/check", headers=api_env.auth(), json={
+        "input_toml": f'[calculation]\n{table}\n\n[[molecule]]\nname = "molecule-1"\n'
+                      'smiles = "C"\n', "files": {}})
+    assert r.status_code == 200, r.text
+    assert key in [u["key"] for u in r.json()["unvalidated"]]

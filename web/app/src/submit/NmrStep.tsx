@@ -7,21 +7,33 @@ import { useId } from "react";
 import { Field, Hint } from "@/components/app/layout";
 import { SelectBox, SelectBoxItem } from "@/components/ui/select";
 import { useApi } from "../app/api-context";
+import type { MethodsOut } from "../api/types";
 import { ErrorNote } from "../ui/Badges";
 import type { NmrChoice } from "./jobInput";
+import { ProvisionalDefaults } from "./ProvisionalDefaults";
 
 const provisionalMark = (d: { provisional: boolean } | undefined) => d?.provisional === false ? "" : " (provisional)";
 
+/** The step's basis set as basis-set-exchange spells it (pcSseg-2), since it is not in the curated list. */
+export function nmrBasisName(methods: MethodsOut): string {
+  return String(methods.nmr_defaults.basis?.value ?? "").replace(/^pcsseg/, "pcSseg");
+}
+
+/** The step's settings left at provisional defaults; the form offers a choice of the method only. */
+export function nmrDefaultsLeft(defaults: MethodsOut["nmr_defaults"], v: NmrChoice): { name: string; source: string }[] {
+  return Object.entries(defaults).flatMap(([key, d]) => d.provisional && !(key === "method" && v.method !== null)
+    ? [{ name: d.label, source: d.source }] : []);
+}
+
 export function NmrStep({ value: v, onChange }: { value: NmrChoice; onChange: (v: NmrChoice) => void }) {
   const api = useApi();
-  const ids = { title: useId(), description: useId(), method: useId(), search: useId(), searchDescription: useId() };
+  const ids = { title: useId(), description: useId(), method: useId(), search: useId(), searchDescription: useId(), provisional: useId() };
   const list = useQuery({ queryKey: ["methods"], queryFn: () => api.methods(), staleTime: Infinity });
   const set = (fields: Partial<NmrChoice>) => onChange({ ...v, ...fields });
   const data = list.data;
   const defaults = data?.nmr_defaults ?? {};
   const defaultMethod = String(defaults.method?.value ?? "");
-  // The basis set as basis-set-exchange spells it (pcSseg-2), since it is not in the curated list.
-  const defaultBasis = String(defaults.basis?.value ?? "").replace(/^pcsseg/, "pcSseg");
+  const defaultBasis = data ? nmrBasisName(data) : "";
   const chosen = data?.nmr_methods.find((m) => m.name === (v.method ?? defaultMethod));
   return (
     <div className="@container mt-3">
@@ -60,6 +72,9 @@ export function NmrStep({ value: v, onChange }: { value: NmrChoice; onChange: (v
               <input type="checkbox" className="mt-0.5" checked={v.conformerSearch} aria-labelledby={ids.search}
                 aria-describedby={ids.searchDescription} onChange={(e) => set({ conformerSearch: e.target.checked })} />
             </label>
+          </div>
+          <div className="@min-[640px]:col-span-2">
+            <ProvisionalDefaults id={ids.provisional} items={nmrDefaultsLeft(defaults, v)} caption="NMR settings at provisional defaults" />
           </div>
         </div>
       )}

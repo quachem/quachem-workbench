@@ -244,6 +244,12 @@ export function scanProblems(scan: ScanChoice): string[] {
   return problems;
 }
 
+/** The UV-Vis and NMR steps the job runs. A transition state and a scan take no property step, because it belongs at a
+ *  minimum; a step switched on before the task was changed is left out. */
+export function propertySteps(d: Draft): { uvVis?: UvVisChoice; nmr?: NmrChoice } {
+  return d.task === "ts" || d.task === "scan" ? {} : { uvVis: d.uvVis, nmr: d.nmr };
+}
+
 /** The NMR set a draft submits when its NMR step asks for a conformer search (POST /api/v1/sets/nmr); null otherwise. */
 export function toNmrSetSubmission(d: Draft): NmrSetIn | null {
   if (d.mode === "script" || !d.nmr?.enabled || !d.nmr.conformerSearch) return null;
@@ -265,11 +271,10 @@ export function toSubmission(d: Draft): SubmissionIn {
       device: null, not_before: d.startAt, after: d.after, priority: Number(d.priority),
       set_name: d.setName.trim() === "" ? null : d.setName.trim() };
   }
+  const { uvVis, nmr } = propertySteps(d);
   return {
     project: d.project,
-    // A transition state and a scan take no property step: it belongs at a minimum.
-    input_toml: buildJobInput({ task: d.task, method: d.method, basis: d.basis }, molecules,
-      d.task === "ts" || d.task === "scan" ? undefined : d.uvVis, d.task === "ts" || d.task === "scan" ? undefined : d.nmr,
+    input_toml: buildJobInput({ task: d.task, method: d.method, basis: d.basis }, molecules, uvVis, nmr,
       { ts: d.ts ?? DEFAULT_TS, scan: d.scan ?? DEFAULT_SCAN }),
     files: {},
     target: d.target,
