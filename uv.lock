@@ -1131,14 +1131,9 @@ wheels = [
 ]
 
 [[package]]
-name = "qchem-workbench"
+name = "quachem"
 source = { editable = "." }
 dependencies = [
-    { name = "pydantic" },
-]
-
-[package.optional-dependencies]
-app = [
     { name = "asyncssh", extra = ["bcrypt"] },
     { name = "desktop-notifier" },
     { name = "fastapi" },
@@ -1149,11 +1144,14 @@ app = [
     { name = "pdb2pqr" },
     { name = "platformdirs" },
     { name = "propka" },
+    { name = "pydantic" },
     { name = "rdkit" },
     { name = "spglib" },
     { name = "typer" },
     { name = "uvicorn" },
 ]
+
+[package.optional-dependencies]
 validation = [
     { name = "pypdf" },
 ]
@@ -1168,22 +1166,22 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "asyncssh", extras = ["bcrypt"], marker = "extra == 'app'", specifier = ">=2.24,<3" },
-    { name = "desktop-notifier", marker = "extra == 'app'", specifier = ">=6.2,<7" },
-    { name = "fastapi", marker = "extra == 'app'", specifier = ">=0.165,<1" },
-    { name = "gemmi", marker = "extra == 'app'", specifier = ">=0.7.5,<0.8" },
-    { name = "httpx", marker = "extra == 'app'", specifier = ">=0.28,<1" },
-    { name = "keyring", marker = "extra == 'app'", specifier = ">=25.7,<26" },
-    { name = "numpy", marker = "extra == 'app'", specifier = ">=2.5.5,<3" },
-    { name = "pdb2pqr", marker = "extra == 'app'", specifier = ">=3.8.0,<4" },
-    { name = "platformdirs", marker = "extra == 'app'", specifier = ">=4.14,<5" },
-    { name = "propka", marker = "extra == 'app'", specifier = ">=3.5.1,<4" },
+    { name = "asyncssh", extras = ["bcrypt"], specifier = ">=2.24,<3" },
+    { name = "desktop-notifier", specifier = ">=6.2,<7" },
+    { name = "fastapi", specifier = ">=0.165,<1" },
+    { name = "gemmi", specifier = ">=0.7.5,<0.8" },
+    { name = "httpx", specifier = ">=0.28,<1" },
+    { name = "keyring", specifier = ">=25.7,<26" },
+    { name = "numpy", specifier = ">=2.5.5,<3" },
+    { name = "pdb2pqr", specifier = ">=3.8.0,<4" },
+    { name = "platformdirs", specifier = ">=4.14,<5" },
+    { name = "propka", specifier = ">=3.5.1,<4" },
     { name = "pydantic", specifier = ">=2.14,<3" },
     { name = "pypdf", marker = "extra == 'validation'", specifier = ">=6.13,<7" },
-    { name = "rdkit", marker = "extra == 'app'", specifier = ">=2026.9" },
-    { name = "spglib", marker = "extra == 'app'", specifier = ">=2.8.0,<3" },
-    { name = "typer", marker = "extra == 'app'", specifier = ">=0.29,<1" },
-    { name = "uvicorn", marker = "extra == 'app'", specifier = ">=0.54,<1" },
+    { name = "rdkit", specifier = ">=2026.9" },
+    { name = "spglib", specifier = ">=2.8.0,<3" },
+    { name = "typer", specifier = ">=0.29,<1" },
+    { name = "uvicorn", specifier = ">=0.54,<1" },
 ]
 provides-extras = ["app", "validation"]
 

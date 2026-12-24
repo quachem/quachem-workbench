@@ -186,6 +186,20 @@ app = typer.Typer(cls=QcwGroup, no_args_is_help=True, add_completion=False,
                   + MODES_HELP + " " + EXIT_HELP)
 
 
+def _print_version(wanted: bool) -> None:
+    if wanted:
+        typer.echo(__version__)
+        raise typer.Exit()
+
+
+@app.callback()
+def _root(version: Annotated[bool, typer.Option(
+        "--version", callback=_print_version, is_eager=True,
+        help="Print the workbench's version and exit.")] = False) -> None:
+    pass
+
+
+
 engine_app = typer.Typer(no_args_is_help=True, help="Build and inspect the engine image.")
 app.add_typer(engine_app, name="engine")
 start_cmd.register(app)

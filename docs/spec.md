@@ -4,12 +4,12 @@ This specification was approved on 2026-11-23, and changes to it are made by pul
 
 ## 1. Name
 
-The application is Quachem Workbench, its repository is `quachem/quachem-workbench`, and its command is `qcw`. The Python package `qchem_workbench`, the distribution name `qchem-workbench` and other code identifiers keep the earlier working name until Plan 7 renames them.
+The application is Quachem Workbench, its repository is `quachem/quachem-workbench`, and its command is `qcw`. Its Python distribution is `quachem`. The module `qchem_workbench` and other code identifiers keep the earlier working name until Plan 7 renames them.
 
 A check on 2026-11-23 found these clashes with the working names:
 
 - `qchem-workbench` is free on PyPI, but a GitHub repository `angzeli/qchem_workbench` (MIT licence, created June 2026) describes a PySCF-based quantum-chemistry toolkit.
-- `qcw` is taken on PyPI by an unrelated quantum-circuits package.
+- `qcw` is taken on PyPI by an unrelated quantum-circuits package, so `uvx qcw` runs that package, and `uvx --from quachem qcw` runs the workbench.
 - "Q-Chem" is the name of a commercial quantum-chemistry package.
 
 The working names are therefore not published to PyPI.
