@@ -4,11 +4,11 @@
     PYTHONPATH=src:tests python scripts/periodic_reference.py <case> [<case> ...]
 
 It needs the CPU engine and no GPU. Each case is independent, so the cases can run as parallel
-jobs. The semilocal cases (silicon, silicon-pbesol, aln, hbn, urea, bn-layer, aluminium) hold the
-energy, forces and stress and the band energies at three k-points, with plane-wave fitting
-(FFTDF). The hybrid cases (silicon-hse06, silicon-pbe0, sic-hse06, sic-pbe0) hold the energy and
-the gap twice: with FFTDF, which is the reference, and with the Gaussian density fitting that jobs
-use.
+jobs. The semilocal cases (silicon, silicon-pbesol, aln, hbn, urea, bn-layer, aluminium, mgo, lif,
+zns) hold the energy, forces and stress and the band energies at three k-points, with plane-wave
+fitting (FFTDF). The hybrid cases (silicon-hse06, silicon-pbe0, sic-hse06, sic-pbe0) hold the
+energy and the gap twice: with FFTDF, which is the reference, and with the Gaussian density
+fitting that jobs use.
 """
 
 import json
@@ -31,7 +31,8 @@ def semilocal(name: str) -> dict:
     structure, settings = SEMILOCAL_CASES[name]
     r = resolve_periodic(PeriodicRequest(device="cpu", **{**CASE_SETTINGS, **settings}), structure)
     mf = build_kscf(build_cell(structure, r), r, "cpu")
-    found = energy_forces_stress(mf, run_kscf(mf, r), r.method)
+    found = energy_forces_stress(mf, run_kscf(mf, r), r.method,
+                                 force_cutoff_hartree=r.value("force_cutoff_hartree"))
     bands = band_energies(mf, BAND_KPOINTS, r.value("overlap_threshold"))
     shown = mf.cell.nelectron // 2 + 4
     return {"structure_hash": structure.content_hash, "energy_hartree": found.energy_hartree,

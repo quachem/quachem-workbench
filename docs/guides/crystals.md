@@ -57,11 +57,12 @@ A Gaussian basis suits molecular crystals, insulators, semiconductors and slabs,
 - Hybrid functionals compute a band gap and never relax a structure.
 - `relax-cell` takes no slab and no fixed atoms. A slab with a large dipole across its vacuum is refused, because there is no dipole correction yet.
 - The element with the tightest basis function sets the plane-wave mesh of the whole cell. Magnesium, sodium, fluorine, beryllium, nickel and oxygen need far denser meshes than silicon, so an oxide with two atoms can cost more than a larger crystal of carbon or silicon. The New job form and `qcw periodic check` show the mesh, the element that sets it and the estimated memory, and they warn about a job that is too large. A job that starts with too little memory fails at once and says how much it needs.
-- Periodic jobs run on the CPU. The GPU path is built and stays off until its comparison with the CPU has passed.
+- With the device on automatic, a job uses the GPU when the target has one and the method and elements are enabled there. Crystals with helium, fluorine, neon or any metal except aluminium run on the CPU for now, and so do the basis sets GTH-cc-pVTZ and TZV2P-MOLOPT-GTH, and an HSE06 or PBE0 step with smearing. The provenance says which device ran and why.
+- The estimates of memory and time are for the CPU. The workbench has none for the GPU. A job that runs out of GPU memory fails and says how much it could use.
 - No phonons, elastic constants, spin polarisation, charged cells, spin-orbit coupling or DFT+U.
 
 ## What has been tested
 
-The engine tests ran on the CPU with small cells and basis sets: silicon's energy and gap against a direct PySCF call and an earlier probe, forces and stress against finite differences, a metal with and without smearing, silicon relaxed in its cell and with one atom fixed, a band path with an HSE06 gap, and a boron nitride layer (`tests/engine/test_engine_periodic_*.py`). None of this compares results with experiment.
+The GPU gives the energies, forces, stresses and band energies of the CPU for silicon, aluminium nitride, boron nitride, urea and aluminium, and the HSE06 and PBE0 gaps of silicon and silicon carbide (`docs/evidence/2026-12-23-periodic-gpu`). The engine tests on the CPU used small cells and basis sets: silicon's energy and gap against a direct PySCF call and an earlier probe, forces and stress against finite differences, a metal with and without smearing, silicon relaxed in its cell and with one atom fixed, a band path with an HSE06 gap, and a boron nitride layer (`tests/engine/test_engine_periodic_*.py`). None of this compares results with experiment.
 
 Time: silicon on a 3 × 3 × 3 k-mesh took 208 s for the energy, forces and stress on 8 CPU threads, before the workbench lowered silicon's cutoff and halved the k-points. Nobody has timed the default settings since. `qcw periodic check` gives a rough time for each SCF. Lower `kpoint_density` for a first look.

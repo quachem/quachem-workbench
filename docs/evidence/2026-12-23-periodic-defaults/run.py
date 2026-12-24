@@ -1,11 +1,11 @@
 """Do ordinary crystals finish at the default settings on a CPU?
 
-    PYTHONPATH=src python docs/evidence/2026-12-23-periodic-defaults/run.py <crystal> <folder>
+    PYTHONPATH=src python docs/evidence/2026-12-23-periodic-defaults/run.py <crystal> <folder> [cpu|gpu]
 
 It writes the bundle of a single point whose job input sets nothing but the device, runs it as a
 target would, and prints one JSON line with the time, the peak memory and the energy. The folder
 keeps the result, which names the paths of the environment, so only the printed line is evidence.
-Crystals: silicon mgo quartz alumina.
+Crystals: silicon mgo quartz alumina. The device is the CPU unless the last argument says gpu.
 """
 
 import json
@@ -38,8 +38,8 @@ CRYSTALS = {
 }
 
 
-def main(name: str, folder: str) -> int:
-    job = prepare_periodic_job(CRYSTALS[name](), PeriodicRequest(device="cpu"))
+def main(name: str, folder: str, device: str = "cpu") -> int:
+    job = prepare_periodic_job(CRYSTALS[name](), PeriodicRequest(device=device))
     bundle = JobBundle(job_id=new_id(), created_at=datetime.now(UTC), molecule=None,
                        calculation=None, periodic=job, environment=runs_in_from_environment())
     directory = Path(folder) / f"{name}-{bundle.job_id}"
@@ -48,7 +48,11 @@ def main(name: str, folder: str) -> int:
     code = run_bundle(directory)
     result = read_job_result(directory / OUTPUT_DIR / RESULT_FILE)
     print(json.dumps({
-        "crystal": name, "exit": code, "status": result.status,
+        "crystal": name, "device": result.provenance.device,
+        "gpu": result.provenance.gpu.name if result.provenance.gpu else None,
+        "gpu_memory": (result.provenance.gpu_memory.model_dump(mode="json")
+                       if result.provenance.gpu_memory else None),
+        "exit": code, "status": result.status,
         "failure": result.failure.message if result.failure else None,
         "atoms": len(job.structure.elements), "kmesh": job.resolved.value("kmesh"),
         "pw_cutoff_hartree": job.resolved.value("pw_cutoff_hartree"),

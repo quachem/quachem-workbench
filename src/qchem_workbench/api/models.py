@@ -33,14 +33,14 @@ from ..core.bundle import OUTPUT_DIR, RESULT_FILE
 from ..core.calculation import Device, Task
 from ..core.citations import Citation
 from ..core.crystal import LatticeParameters
-from ..core.gpu import periodic_wants_gpu
 from ..core.gpu_memory import MAX_LIMIT_GB, MIN_LIMIT_GB
 from ..core.gth import BASIS_DISPLAY
 from ..core.ids import ID_PATTERN
 from ..core.isomers import IsomerGroup
 from ..core.methods import method_display
 from ..core.periodic import PeriodicJob, PeriodicTask
-from ..core.periodic_cost import periodic_cost
+from ..core.periodic_cost import PeriodicCost, periodic_cost
+from ..core.periodic_gpu import periodic_wants_gpu
 from ..core.periodic_result import PeriodicResult
 from ..core.periodic_sets import PeriodicComparison
 from ..core.prepare_result import PreparationResult
@@ -343,7 +343,8 @@ class PeriodicSizeOut(BaseModel):
         "A rough time for one SCF on 8 CPU threads, from a few measured crystals."))
     warning: str | None = Field(description=(
         "What to consider before the job runs on the CPU: too little memory on the target, or "
-        "many hours. Null for a job that fits, and for one that can run on a GPU."))
+        "many hours. For a job that may get a GPU it says so first, because the numbers are for "
+        "the CPU. Null for a job that fits, and for one that its target gives a GPU."))
 
 
 class PeriodicSummaryOut(BaseModel):
@@ -373,10 +374,24 @@ class PeriodicSummaryOut(BaseModel):
     settings_band_gap: dict[str, ResolvedSetting] | None
 
 
-def periodic_summary(job: PeriodicJob,
-                     target_memory_gb: float | None = None) -> PeriodicSummaryOut:
-    """target_memory_gb: what the job's target gives a job, for the size's warning; None when
-    the caller does not know it."""
+def _size_warning(job: PeriodicJob, cost: PeriodicCost, target: TargetConfig | None) -> str | None:
+    """The warning about the size of a job that runs on the CPU. The workbench has no estimate
+    for the GPU. It knows whether only a Slurm target gives a job a GPU, so for any other target
+    the warning of a job that may use one starts with when it applies."""
+    text = cost.warning(target.job_memory_gb() if target is not None else None)
+    if text is None or not periodic_wants_gpu(job):
+        return text
+    slurm = target.remote.slurm if target is not None and target.remote is not None else None
+    if job.resolved.value("device") == "gpu" or (slurm is not None and slurm.gpus_per_job > 0):
+        return None
+    if slurm is not None:
+        return text
+    return f"If the target has no usable GPU, this job runs on the CPU. {text}"
+
+
+def periodic_summary(job: PeriodicJob, target: TargetConfig | None = None) -> PeriodicSummaryOut:
+    """target: the job's target, for the size's warning; None when the caller does not know
+    it."""
     s, r = job.structure, job.resolved
     step = r.band_gap_method
     cost = periodic_cost(s, r.value("basis"), r.value("kmesh"), r.value("pw_cutoff_hartree"),
@@ -392,7 +407,7 @@ def periodic_summary(job: PeriodicJob,
         size=PeriodicSizeOut(
             pw_mesh=cost.size.pw_mesh, set_by=cost.size.hardest_element,
             memory_gb=round(cost.memory_gb, 1), scf_hours=round(cost.scf_hours, 2),
-            warning=None if periodic_wants_gpu(job) else cost.warning(target_memory_gb)),
+            warning=_size_warning(job, cost, target)),
         settings=r.settings, settings_band_gap=r.band_gap)
 
 

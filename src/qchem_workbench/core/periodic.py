@@ -23,6 +23,12 @@ _USER = "Set in the job input"
 # The evidence text of a method whose GPU-against-CPU engine test has not passed yet.
 _NOT_COMPARED = ("its GPU-against-CPU engine test (tests/engine/test_engine_periodic_gpu.py) has "
                  "not passed yet")
+_GPU_CASES = ("GPU-against-CPU engine tests of 2026-12-23 and 2026-12-24 "
+              "(tests/engine/test_engine_periodic_gpu.py, docs/evidence/2026-12-23-periodic-gpu): ")
+_GPU_PBE_D3 = _GPU_CASES + "silicon, aln, hbn, urea, bn-layer and aluminium"
+_GPU_PBESOL_D3 = _GPU_CASES + "silicon-pbesol"
+# simple-dftd3 adds D3(BJ) to a finished SCF on the CPU, so a case with it tests the functional.
+_WITHOUT_D3 = ", which hold the same functional with D3(BJ) added after the SCF"
 _GTH = ("Goedecker, Teter and Hutter, Phys. Rev. B 1996, 54, 1703; Hartwigsen, Goedecker and "
         "Hutter, Phys. Rev. B 1998, 58, 3641; Krack, Theor. Chem. Acc. 2005, 114, 145")
 
@@ -65,22 +71,28 @@ _PSEUDO_HYBRID = f"The GTH pseudopotentials made for PBE, as is usual for hybrid
 
 PERIODIC_METHODS: dict[str, PeriodicMethod] = {m.name: m for m in (
     PeriodicMethod("pbe-d3bj", "PBE-D3(BJ)", "pbe", "d3bj", "gth-pbe", _PSEUDO_PBE, False,
-                   f"{_PBE}; {_D3}"),
-    PeriodicMethod("pbe", "PBE", "pbe", None, "gth-pbe", _PSEUDO_PBE, False, _PBE),
+                   f"{_PBE}; {_D3}",
+                   gpu_enabled=True, gpu_evidence=_GPU_PBE_D3),
+    PeriodicMethod("pbe", "PBE", "pbe", None, "gth-pbe", _PSEUDO_PBE, False, _PBE,
+                   gpu_enabled=True,
+                   gpu_evidence=_GPU_PBE_D3 + _WITHOUT_D3 + "; a cell relaxation with PBE"),
     PeriodicMethod("pbesol", "PBEsol", "pbesol", None, "gth-pbe", _PSEUDO_PBESOL, False,
-                   _PBESOL),
+                   _PBESOL,
+                   gpu_enabled=True, gpu_evidence=_GPU_PBESOL_D3 + _WITHOUT_D3),
     PeriodicMethod("pbesol-d3bj", "PBEsol-D3(BJ)", "pbesol", "d3bj", "gth-pbe", _PSEUDO_PBESOL,
-                   False, f"{_PBESOL}; {_D3}"),
+                   False, f"{_PBESOL}; {_D3}",
+                   gpu_enabled=True, gpu_evidence=_GPU_PBESOL_D3),
     PeriodicMethod("hse06", "HSE06", "hse06", None, "gth-pbe", _PSEUDO_HYBRID, True,
                    "Heyd, Scuseria and Ernzerhof, J. Chem. Phys. 2003, 118, 8207, erratum 2006, "
-                   "124, 219906; Krukau et al., J. Chem. Phys. 2006, 125, 224106"),
+                   "124, 219906; Krukau et al., J. Chem. Phys. 2006, 125, 224106",
+                   gpu_enabled=True, gpu_evidence=_GPU_CASES + "silicon-hse06 and sic-hse06"),
     PeriodicMethod("pbe0", "PBE0", "pbe0", None, "gth-pbe", _PSEUDO_HYBRID, True,
-                   "Adamo and Barone, J. Chem. Phys. 1999, 110, 6158"),
+                   "Adamo and Barone, J. Chem. Phys. 1999, 110, 6158",
+                   gpu_enabled=True, gpu_evidence=_GPU_CASES + "silicon-pbe0 and sic-pbe0"),
 )}
 
 GeometryMethod = Literal["pbe-d3bj", "pbe", "pbesol", "pbesol-d3bj", "hse06", "pbe0"]
 KMesh = tuple[int, int, int]
-
 
 
 def _one_mesh(kmesh, density) -> None:

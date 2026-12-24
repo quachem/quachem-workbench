@@ -128,6 +128,18 @@ BN_LAYER = PeriodicStructure(
     elements=("B", "N"),
     coordinates_angstrom=((0.0, _A / 3**0.5, 6.0), (_A / 2, _A / (2 * 3**0.5), 6.0)))
 
+# Zinc sulfide in the zinc-blende structure, whose zinc has 3d electrons and f functions.
+ZNS = PeriodicStructure(
+    name="ZnS",
+    lattice_vectors_angstrom=((0.0, 2.705, 2.705), (2.705, 0.0, 2.705), (2.705, 2.705, 0.0)),
+    elements=("Zn", "S"), coordinates_angstrom=((0.0, 0.0, 0.0), (1.3525, 1.3525, 1.3525)))
+
+# Lithium fluoride with fluorine first, the atom that off_site moves.
+LIF = PeriodicStructure(
+    name="LiF",
+    lattice_vectors_angstrom=((0.0, 2.01, 2.01), (2.01, 0.0, 2.01), (2.01, 2.01, 0.0)),
+    elements=("F", "Li"), coordinates_angstrom=((0.0, 0.0, 0.0), (2.01, 2.01, 2.01)))
+
 # The GPU-against-CPU cases: name -> (structure, [periodic] settings). The CPU values are in
 # tests/fixtures/periodic/<name>.json, which scripts/periodic_reference.py writes on a computer
 # with the CPU engine. Γ, a zone-boundary point and a general point test the bands.
@@ -139,6 +151,9 @@ SEMILOCAL_CASES = {
     "urea": (off_site(UREA), {"kmesh": (2, 2, 2)}),
     "bn-layer": (off_site(BN_LAYER), {"kmesh": (3, 3, 1)}),
     "aluminium": (off_site(ALUMINIUM), {"kmesh": (3, 3, 3), "smearing": True}),
+    "mgo": (off_site(MGO), {"kmesh": (2, 2, 2)}),
+    "lif": (off_site(LIF), {"kmesh": (2, 2, 2)}),
+    "zns": (off_site(ZNS), {"kmesh": (2, 2, 2)}),
 }
 HYBRID_CASES = {f"{name}-{method}": (structure, method, {"kmesh": (2, 2, 2)})
                 for name, structure in (("silicon", SILICON), ("sic", SIC))

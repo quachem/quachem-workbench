@@ -5855,7 +5855,7 @@ export interface components {
             set_by: string;
             /**
              * Warning
-             * @description What to consider before the job runs on the CPU: too little memory on the target, or many hours. Null for a job that fits, and for one that can run on a GPU.
+             * @description What to consider before the job runs on the CPU: too little memory on the target, or many hours. For a job that may get a GPU it says so first, because the numbers are for the CPU. Null for a job that fits, and for one that its target gives a GPU.
              */
             warning: string | null;
         };

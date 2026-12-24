@@ -41,7 +41,7 @@ def test_gpu_energy_forces_stress_and_bands_match_the_cpu(name):
     structure, settings = SEMILOCAL_CASES[name]
     cpu = reference(name, structure)
     r = resolve_periodic(PeriodicRequest(**{**CASE_SETTINGS, **settings}), structure)
-    mf = build_kscf(build_cell(structure, r), r, "gpu")
+    mf = build_kscf(build_cell(structure, r, "gpu"), r, "gpu")
     found = energy_forces_stress(mf, run_kscf(mf, r), r.method)
     bands = band_energies(mf, BAND_KPOINTS, r.value("overlap_threshold"))
     largest = {

@@ -18,9 +18,9 @@ CPU engine tests ran on a cluster on 2026-12-23:
 
 - **Silicon single point, at 1ac4276:** 16 passed and 3 failed. A probe explained the failures (`docs/evidence/2026-12-23-periodic-differences`): simple-dftd3's hard pair cutoff, and the plane-wave mesh with the SCF threshold. The three tests now check what the probe supports, and they have not run again.
 - **Relaxations and band structures, at 2ff02b7:** 6 passed. The four Gaussian density fitting cases (`-k gaussian_fitting`) were left out and have not run.
-- **GPU:** no test has run. The app runs periodic jobs on the CPU and refuses a request for the GPU.
+- **GPU:** the eleven cases and a cell relaxation passed on 2026-12-23 and 2026-12-24, and every method is enabled. The cases mgo, lif and zns have not run (`docs/evidence/2026-12-23-periodic-gpu`).
 
-The unit and interface tests of the changed files pass on the developer's computer. The whole host and web suites have not run, so the steps that ask for them are open. The steps that expect a new test to fail first are open where nobody recorded that run. Still to do: the reference files and the GPU tests (Task 11), the validation tiers (Tasks 19 to 22), the benchmarks and the website pages (Task 23).
+The unit and interface tests of the changed files pass on the developer's computer. The whole host and web suites have not run, so the steps that ask for them are open. The steps that expect a new test to fail first are open where nobody recorded that run. Still to do: the GPU cases mgo, lif and zns, the validation tiers (Tasks 19 to 22), the benchmarks and the website pages (Task 23).
 
 Where the code differs from the tasks below:
 

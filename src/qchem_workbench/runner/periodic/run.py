@@ -23,10 +23,10 @@ from ...core.bundle import (
     JobBundle,
 )
 from ...core.crystal import PeriodicStructure
-from ...core.gpu import periodic_wants_gpu
 from ...core.ids import new_id
-from ...core.periodic import PeriodicMethod, PeriodicTask, ResolvedPeriodic
+from ...core.periodic import PeriodicJob, PeriodicMethod, PeriodicTask, ResolvedPeriodic
 from ...core.periodic_cost import periodic_cost
+from ...core.periodic_gpu import GPU4PYSCF_FLOOR, gpu_untested, periodic_wants_gpu
 from ...core.periodic_result import (
     BandGapStep,
     PeriodicProvenance,
@@ -86,16 +86,25 @@ class PeriodicDevices:
                     None)
 
 
-def device_rule(method: PeriodicMethod) -> StepDeviceRule:
-    return StepDeviceRule(f"Periodic {method.display} calculations", method.gpu_enabled,
-                          method.gpu_evidence)
+def device_rule(job: PeriodicJob, method: PeriodicMethod,
+                versions: dict[str, str]) -> StepDeviceRule:
+    untested = gpu_untested(job, method)
+    found = versions.get("gpu4pyscf")
+    if untested is None and found and version_tuple(found) < version_tuple(GPU4PYSCF_FLOOR):
+        untested = (f"the GPU-against-CPU tests ran with GPU4PySCF {GPU4PYSCF_FLOOR}, and this "
+                    f"environment has {found}")
+    return StepDeviceRule(f"Periodic {method.display} calculations", untested is None,
+                          untested or method.gpu_evidence)
 
 
-def choose_periodic_devices(resolved: ResolvedPeriodic, probe, patches) -> PeriodicDevices:
+def choose_periodic_devices(job: PeriodicJob, probe, patches,
+                            versions: dict[str, str]) -> PeriodicDevices:
     """The device of the job and of its band-gap step, chosen before either runs, with one
     launch mode for both."""
+    resolved = job.resolved
+
     def choose(method: PeriodicMethod) -> DeviceChoice:
-        return choose_rule_device(resolved.value("device"), device_rule(method),
+        return choose_rule_device(resolved.value("device"), device_rule(job, method, versions),
                                   probe.gpu if probe else None,
                                   probe_reason=probe.reason if probe else None, patches=patches)
 
@@ -359,7 +368,7 @@ def _run(bundle: JobBundle, image: EngineImage | EngineEnvironment, out: Path) -
                                     suggestions=["Run the job on a target with the full engine "
                                                  "image."])
         probe = probe_gpu_detailed() if periodic_wants_gpu(bundle.periodic) else None
-        devices = choose_periodic_devices(resolved, probe, patches)
+        devices = choose_periodic_devices(bundle.periodic, probe, patches, versions)
         for part, choice in (("device", devices.main), ("band-gap step device", devices.step)):
             if choice is not None:
                 print(f"[qcw] {part}: {choice.device} ({choice.reason})")
@@ -387,10 +396,17 @@ def _run(bundle: JobBundle, image: EngineImage | EngineEnvironment, out: Path) -
     except Exception as exc:
         traceback.print_exc()
         if type(exc).__name__ == "OutOfMemoryError":
-            failure = Failure(reason="gpu_out_of_memory", message="The GPU ran out of memory.",
-                              suggestions=("Re-run with device = \"cpu\".",
-                                           "Use a smaller k-mesh or a smaller cell.",
-                                           "Run on a target with a larger GPU."))
+            share = gpu_memory.use() if gpu_memory is not None else None
+            failure = Failure(
+                reason="gpu_out_of_memory",
+                message="The GPU ran out of memory." + (
+                    f" The job could use {share.budget_bytes / 1024**3:.3g} GB of the GPU's "
+                    f"{share.card_bytes / 1024**3:.3g} GB." if share is not None else ""),
+                suggestions=(f"If the GPU has room, give each job more GPU memory with qcw "
+                             f"targets set {bundle.target} --gpu-memory <GB>.",
+                             "Use a smaller k-mesh or a smaller cell.",
+                             "Re-run with device = \"cpu\".",
+                             "Run on a target with a larger GPU."))
         else:
             failure = Failure(reason="engine_error", message=f"{type(exc).__name__}: {exc}",
                               suggestions=("See output/engine.log for the traceback.",))

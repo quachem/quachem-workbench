@@ -11,6 +11,7 @@ Each release has one entry, newest first, written from its GitHub release notes.
 - You can compute a crystal or a slab from a CIF, POSCAR or extended XYZ file, from the 3D editor or from a job file: its energy, band gap and density of states, its relaxed atoms or cell, its band structure, and an optional HSE06 or PBE0 band gap. The default is PBE-D3(BJ) with GTH pseudopotentials (provisional). Guide: `docs/guides/crystals.md`. Example: `examples/silicon.toml`. Tests, on the CPU: `tests/engine/test_engine_periodic_scf.py`, `test_engine_periodic_forces.py`, `test_engine_periodic_relax.py`, `test_engine_periodic_bands.py`, `test_engine_periodic_run.py`.
 - Job sets compare polymorphs, and one slab with an adsorbate gives an adsorption energy. Tests: `tests/unit/test_periodic_sets.py`, `tests/unit/test_api_periodic.py`.
 - The app shows the size of a job before you submit it, and warns when it is too large for a CPU. A job that has too little memory stops at once and says how much it needs. Tests: `tests/unit/test_periodic_cost.py`.
+- Crystals of nonmetals (without helium, fluorine and neon) and aluminium run on the GPU when the target has one. It gives the CPU's results in eleven test cases. Tests: `tests/engine/test_engine_periodic_gpu.py`, `tests/unit/test_periodic_gpu.py`.
 - Commands: `qcw periodic check`, `qcw jobs crystal`, and `qcw jobs spectrum --kind bands` or `dos`.
 
 **Fixes**
@@ -21,7 +22,8 @@ Each release has one entry, newest first, written from its GitHub release notes.
 ### What does not work yet
 
 - Periodic DFT is unvalidated. Please check your work.
-- Periodic jobs run on the CPU only. Small crystals of light, soft elements such as silicon take minutes to hours. By the workbench's estimate, an oxide of up to about ten atoms takes a night or longer, and larger oxides and most molecular crystals are not practical yet.
+- Crystals with helium, fluorine, neon or any metal except aluminium run on the CPU only. The app cannot estimate the memory or the time of a GPU job.
+- On the CPU, small crystals of light, soft elements such as silicon take minutes to hours. By the workbench's estimate, an oxide of up to about ten atoms takes a night or longer, and larger oxides and most molecular crystals are not practical yet.
 
 ## 0.9.2 (early preview)
 

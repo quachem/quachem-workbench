@@ -35,8 +35,7 @@ def periodic_check(body: PeriodicCheckIn, ctx: Ctx, who: Who) -> PeriodicCheckOu
     except InputError as exc:
         return PeriodicCheckOut(problem=str(exc).removeprefix("the job input: "), jobs=[])
     config = ctx.manager.targets.get(body.target) if body.target else None
-    memory = config.job_memory_gb() if config is not None else None
-    return PeriodicCheckOut(problem=None, jobs=[periodic_summary(j, memory) for j in jobs])
+    return PeriodicCheckOut(problem=None, jobs=[periodic_summary(j, config) for j in jobs])
 
 
 @router.get("/jobs/{job_id}/crystal", response_class=Response,

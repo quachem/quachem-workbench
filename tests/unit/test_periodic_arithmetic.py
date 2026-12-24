@@ -6,18 +6,17 @@ import pytest
 from periodic_cases import SILICON, slab
 
 from qchem_workbench.core.bundle import JobBundle
-from qchem_workbench.core.gpu import job_wants_gpu
 from qchem_workbench.core.periodic import PeriodicRequest, prepare_periodic_job
 from qchem_workbench.core.periodic_result import SpaceGroup
 from qchem_workbench.core.progress import ProgressWriter, read_progress_file, summary
 from qchem_workbench.executors.arch import job_kind, required_layers
-from qchem_workbench.runner.errors import CalculationFailed, DeviceUnavailable
+from qchem_workbench.runner.errors import CalculationFailed
 from qchem_workbench.runner.periodic.bands import (
     density_of_states,
     edges_from_levels,
     fermi_level,
 )
-from qchem_workbench.runner.periodic.run import choose_periodic_devices, symmetry_warning
+from qchem_workbench.runner.periodic.run import symmetry_warning
 from qchem_workbench.runner.periodic.scf import Levels, mesh_gap_ev
 from qchem_workbench.runner.periodic.slab import check_dipole, dipole_per_area
 
@@ -96,17 +95,6 @@ def test_a_relaxation_step_is_reported_with_its_force_and_stress(tmp_path):
     records, _ = read_progress_file(tmp_path / "progress.jsonl", 0)
     assert summary(records[1]) == ("relaxation step 2: energy -7.9000 hartree, down 1.0e-1; "
                                    "max gradient 3.0e-4; max stress 0.04 GPa")
-
-
-def test_periodic_jobs_run_on_the_cpu_until_a_gpu_test_has_passed():
-    auto = prepare_periodic_job(SILICON, PeriodicRequest())
-    assert job_wants_gpu(None, None, periodic=auto) is False
-    chosen = choose_periodic_devices(auto.resolved, None, ()).main
-    assert chosen.device == "cpu" and "has not passed yet" in chosen.reason
-    gpu = prepare_periodic_job(SILICON, PeriodicRequest(device="gpu"))
-    assert job_wants_gpu(None, None, periodic=gpu) is True
-    with pytest.raises(DeviceUnavailable):
-        choose_periodic_devices(gpu.resolved, None, ())
 
 
 def test_a_periodic_bundle_round_trips_and_needs_the_materials_layer(tmp_path):

@@ -154,7 +154,7 @@ export function CrystalJobForm({ project, projectField, handed }: { project: str
               <Field label="Target" hint="The target needs the full engine image (cpu-full or gpu-full).">
                 <SelectBox value={chosenTarget} onValueChange={setTarget}>
                   {usable.map((t) => <SelectBoxItem key={t.name} value={t.name}>{targetLabel(t)}</SelectBoxItem>)}</SelectBox></Field>
-              <Field label="Device" hint="Automatic uses the GPU when the method is enabled on it, otherwise the CPU.">
+              <Field label="Device" hint="Automatic uses the GPU when the target has one and the crystal is enabled on it, otherwise the CPU.">
                 <SelectBox value={d.device} onValueChange={(v) => change({ device: v as PeriodicDraft["device"] })}>
                   <SelectBoxItem value="auto">Automatic</SelectBoxItem><SelectBoxItem value="cpu">CPU</SelectBoxItem><SelectBoxItem value="gpu">GPU</SelectBoxItem></SelectBox></Field>
               {several && <Field label="Job set name"><Input value={setName} onChange={(e) => setSetName(e.target.value)} maxLength={200} placeholder="for example, SiO2 polymorphs" /></Field>}
