@@ -40,7 +40,7 @@ Every calculation is a self-contained job bundle, made up of the declarative inp
 
 - **Local:** the researcher's own machine, using an NVIDIA GPU when one is available and the CPU otherwise.
 - **SSH:** a remote workstation reached over SSH.
-- **Slurm over SSH:** a cluster where the workbench writes a batch script, submits it with `sbatch`, polls the job and copies the results back. By default the job runs with the cluster's own Python and PySCF modules and no container: the workbench sets up `~/quachem/env` with the researcher's consent and copies its runner as plain files to `~/quachem/runner/<version>/` (docs/decisions.md, "Cluster software on Slurm"). Where the researcher chooses the engine image, clusters run it with Apptainer, or with Pyxis and enroot (`srun --container-image`) where the site offers no Apptainer.
+- **Slurm over SSH:** a cluster where the workbench writes a batch script, submits it with `sbatch`, polls the job and copies the results back. By default the job runs with the cluster's own Python and PySCF modules and no container: the workbench sets up `~/quachem/env` with the researcher's consent and copies its runner as plain files to `~/quachem/runner/<version>/` (docs/decisions.md, "Cluster software on Slurm"). A cluster's operators can install the engine's packages once as the module `quachem-engine`, which the workbench finds and proposes first (cluster-module/README.md). Where the researcher chooses the engine image, clusters run it with Apptainer, or with Pyxis and enroot (`srun --container-image`) where the site offers no Apptainer.
 
 The app contains no code specific to one site. A later version can be packaged as an Open OnDemand app for clusters that host it.
 

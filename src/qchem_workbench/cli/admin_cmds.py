@@ -205,14 +205,21 @@ def set_target(
     environment_kind: Annotated[str | None, typer.Option(
         "--environment-kind", help="venv or conda, the kind of --environment")] = None,
     setup: Annotated[str | None, typer.Option(
-        "--setup", help="With runtime cluster: how qcw targets setup-env makes ~/quachem/env. "
+        "--setup", help="With runtime cluster: where Python and PySCF come from. module loads "
+                        "the module that the cluster's operators installed for every user. "
+                        "The others say how qcw targets setup-env makes ~/quachem/env: "
                         "cluster uses the cluster's python module and packages; uv installs "
                         "uv, its own Python and the engine image's locked packages from the "
                         "internet")] = None,
+    engine_module: Annotated[str | None, typer.Option(
+        "--engine-module", help="With --setup module: the module's name; default: the newest "
+                                "quachem-engine module that the last check found")] = None,
     actor: ActorOption = None, as_json: JsonOption = False,
 ) -> None:
-    if setup not in (None, "cluster", "uv"):
-        fail("--setup is cluster or uv", EXIT_INPUT, as_json)
+    if setup not in (None, "cluster", "uv", "module"):
+        fail("--setup is cluster, uv or module", EXIT_INPUT, as_json)
+    if engine_module is not None and setup != "module":
+        fail("--engine-module goes with --setup module", EXIT_INPUT, as_json)
     if module and no_modules:
         fail("give --module or --no-modules, not both", EXIT_INPUT, as_json)
     if environment is not None and managed_environment:
@@ -230,6 +237,8 @@ def set_target(
         remote_changes["environment_kind"] = environment_kind
     if setup is not None:
         remote_changes["setup"] = setup
+    if engine_module is not None:
+        remote_changes["engine_module"] = engine_module
     if cpus_per_job is not None and all_cpus:
         fail("give --cpus-per-job or --all-cpus, not both", EXIT_INPUT, as_json)
     if gpu_devices is not None and all_gpus:
@@ -284,12 +293,25 @@ def set_target(
         body["remote"] = _remote_with_mem(client, name, None if no_mem else mem, as_json)
     if remote_changes:
         remote = body.get("remote") or _remote_of(client, name, as_json)
+        if setup == "module" and engine_module is None:
+            remote_changes["engine_module"] = _newest_engine_module(client, name, as_json)
         body["remote"] = {**remote, **remote_changes}
     if body == {"clear": []}:
         fail("give at least one setting to change; qcw targets set --help lists them",
              EXIT_INPUT, as_json)
     target = api(as_json, lambda: client.patch(f"/targets/{quote(name, safe='')}", body))
     emit(document("qcw.target.v1", target=target), as_json, lambda: _print_target(target))
+
+
+def _newest_engine_module(client, name: str, as_json: bool) -> str:
+    """The newest quachem-engine module the target's last check found."""
+    environment = _find(client, name, as_json).get("environment") or {}
+    found = environment.get("engine_modules")
+    if not found:
+        fail(f"the last check of {name} found no quachem-engine module; check again with qcw "
+             f"targets check-env {name}, or name the module with --engine-module", EXIT_INPUT,
+             as_json)
+    return found[-1]
 
 
 def _remote_of(client, name: str, as_json: bool) -> dict:
@@ -1091,6 +1113,10 @@ def setup_env(name: Annotated[str, typer.Argument(help="Target name")],
             f"/targets/{quote(name, safe='')}",
             {"clear": [], "remote": {**remote, "setup": with_}}))
     environment = _environment(target, as_json)
+    remote = target["config"]["remote"]
+    if remote["setup"] == "module" and remote["environment"] is None:
+        fail(f"target {name} loads the cluster's module {remote['engine_module']}, so there is "
+             "nothing to set up. Check it with qcw targets check-env", EXIT_INPUT, as_json)
     if environment["setup_problem"]:
         fail(environment["setup_problem"], EXIT_SETUP, as_json)
     commands = environment["setup_commands"]

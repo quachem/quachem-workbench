@@ -32,7 +32,8 @@
           "default": "venv",
           "enum": [
             "venv",
-            "conda"
+            "conda",
+            "module"
           ],
           "title": "Kind",
           "type": "string"
@@ -53,7 +54,7 @@
           "type": "object"
         },
         "path": {
-          "description": "The venv or conda environment, an absolute path on the host.",
+          "description": "The venv or conda environment, or the folder of the shared module's Python, an absolute path on the host.",
           "minLength": 1,
           "title": "Path",
           "type": "string"
@@ -89,6 +90,7 @@
               "enum": [
                 "cluster",
                 "uv",
+                "module",
                 "own"
               ],
               "type": "string"
@@ -98,7 +100,7 @@
             }
           ],
           "default": null,
-          "description": "How the environment was made: cluster (the workbench's setup from the cluster's python module and packages), uv (the workbench's setup with uv, its own Python and the engine image's locked packages) or own (an environment the researcher named). None for results from before the workbench recorded it.",
+          "description": "How the environment was made: cluster (the workbench's setup from the cluster's python module and packages), uv (the workbench's setup with uv, its own Python and the engine image's locked packages), module (a module the cluster's operators installed for every user) or own (an environment the researcher named). None for results from before the workbench recorded it.",
           "title": "Setup"
         }
       },

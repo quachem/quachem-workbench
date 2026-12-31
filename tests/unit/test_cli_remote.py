@@ -115,7 +115,19 @@ def test_targets_set_records_the_uv_setup_and_refuses_another_word(cli_remote):
     code, body = _invoke("targets", "set", "hpc", "--setup", "uv")
     assert (code, body["target"]["config"]["remote"]["setup"]) == (0, "uv")
     code, body = _invoke("targets", "set", "hpc", "--setup", "conda")
-    assert (code, body["error"]) == (EXIT_INPUT, "--setup is cluster or uv")
+    assert (code, body["error"]) == (EXIT_INPUT, "--setup is cluster, uv or module")
+
+
+def test_targets_set_uses_a_named_module_and_asks_for_the_name_when_none_was_found(cli_remote):
+    _, cluster = cli_remote
+    _add(cluster)
+    code, body = _invoke("targets", "set", "hpc", "--setup", "module")
+    assert code == EXIT_INPUT and "found no quachem-engine module" in body["error"]
+    code, body = _invoke("targets", "set", "hpc", "--setup", "module", "--engine-module",
+                         "quachem-engine/0.11.0")
+    remote = body["target"]["config"]["remote"]
+    assert (code, remote["setup"], remote["engine_module"]) == (
+        0, "module", "quachem-engine/0.11.0")
 
 
 def test_targets_set_refuses_memory_per_job_for_a_target_that_is_not_slurm(cli_remote):

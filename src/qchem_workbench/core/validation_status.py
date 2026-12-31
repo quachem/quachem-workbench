@@ -403,6 +403,9 @@ def environment_note(provenance) -> str | None:
     if key in VALIDATED_ENVIRONMENTS:
         return None
     version = packages.get("pyscf") or "of unknown version"
+    if env.setup == "module":
+        return (f"Results from PySCF {version} in the cluster's module "
+                f"{' '.join(env.modules)} are unvalidated. {NOTE_END}")
     if env.setup == "uv":
         return (f"Results from PySCF {version} installed with uv on the cluster are "
                 f"unvalidated. {NOTE_END}")

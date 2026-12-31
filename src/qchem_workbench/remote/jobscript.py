@@ -267,7 +267,7 @@ def _cluster(spec: RunSpec, directory: str) -> list[str]:
             f"  . {env.path}/bin/activate || {{ qcw_env_error {ENVIRONMENT_EXIT} \"The "
             f"environment {env.path} could not be activated.\"; return; }}",
         ]
-    else:
+    elif env.kind == "conda":
         lines += [
             "  if ! command -v conda >/dev/null 2>&1; then qcw_env_error "
             f"{ENVIRONMENT_EXIT} \"conda is not available to activate {env.path}. Add the "

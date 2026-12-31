@@ -1156,6 +1156,7 @@
         "--cpus-per-job",
         "--default-gpu-memory",
         "--engine",
+        "--engine-module",
         "--environment",
         "--environment-kind",
         "--gpu-devices",

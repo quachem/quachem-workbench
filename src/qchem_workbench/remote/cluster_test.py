@@ -203,7 +203,7 @@ def describe(findings: NodeFindings, config: TargetConfig) -> tuple[list[str], l
         missing.append(f"On the compute node, {env.problem}.")
     elif env.environment_exists and env.packages.get("pyscf"):
         said.append(f"The node has Python {env.python_version} and PySCF "
-                    f"{env.packages['pyscf']} in ~/quachem/env.")
+                    f"{env.packages['pyscf']} in {env.loaded_module or '~/quachem/env'}.")
     elif config.remote.setup == "uv":
         said.append("PySCF is not set up yet. The uv setup brings its own Python.")
     elif config.remote.modules:

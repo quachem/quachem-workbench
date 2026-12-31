@@ -2,6 +2,22 @@
 
 Each release has one entry, newest first, written from its GitHub release notes. The steps for a release are in [RELEASING.md](RELEASING.md).
 
+## 0.11.0 (early preview)
+
+Quachem Workbench 0.11.0 lets a cluster's operators install PySCF once for every Quachem user. It needs a new engine image if you run jobs in the image: run `qcw engine build`. Update with `uv tool upgrade quachem`. [Release notes on GitHub](https://github.com/quachem/quachem-workbench/releases/tag/v0.11.0).
+
+### One PySCF for a whole cluster
+
+- Operators can install PySCF 2.15 and the engine's other packages as a module named `quachem-engine`. They get a [list of the packages](cluster-module/packages.md), files that pin each one by its checksum, a module file and an optional script. A dry run of the script prints every package and command. They can also use their own tools. The [instructions](cluster-module/README.md) are short.
+- The workbench finds the module when you connect. It proposes it first when you set up a cluster from its address, and you can choose it for an existing cluster on the Targets page or with `qcw targets set hpc --setup module`. You then install nothing yourself.
+- A cluster without the module works as before, with its own Python and PySCF.
+- We installed the module on a university cluster and ran a water molecule with r2SCAN-3c through it. The energy matched the engine image's to 4e-14 Eh. Evidence: `docs/evidence/2026-12-31-shared-module`.
+- The module's GPU packages are untested. QM/MM jobs and crystals need the engine image or an environment of your own.
+
+### Also fixed
+
+- When a cluster's accounting records arrive late, a job that has just ended is shown as unknown and checked again for five minutes. Before, the workbench reported straight away that it could not tell how the job ended.
+
 ## 0.10.1 (early preview)
 
 Quachem Workbench 0.10.1 fixes UV-Vis spectra that could leave out the lowest state. It needs a new engine image: run `qcw engine build`. Update with `uv tool upgrade quachem`. [Release notes on GitHub](https://github.com/quachem/quachem-workbench/releases/tag/v0.10.1).

@@ -1254,6 +1254,10 @@ class EnvironmentOut(BaseModel):
     home: str | None
     environment: str | None = Field(description="The environment jobs activate, an absolute "
                                                 "path; null before the first check.")
+    engine_modules: list[str] = Field(description=(
+        "The quachem-engine modules the cluster lists, oldest first, which its operators "
+        "installed for every user. A target uses one with remote.setup module and "
+        "remote.engine_module."))
     module_system: Literal["lmod", "environment-modules"] | None
     python_modules: list[str]
     wheelhouse: bool = Field(description="Whether pip on the cluster is set up for a site wheel "
