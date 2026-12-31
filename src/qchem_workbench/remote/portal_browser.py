@@ -63,11 +63,17 @@ class PortalBrowser:
     async def _launch(self, playwright, *, headless: bool):
         from playwright.async_api import Error
 
+        failed = None
         for channel in BROWSERS:
             try:
                 return await playwright.chromium.launch(channel=channel, headless=headless)
             except Error as exc:
-                log.debug("the browser %s could not start: %s", channel, exc)
+                log.info("the browser %s could not start: %s", channel, exc)
+                if "doesn't exist" not in str(exc) and "is not found" not in str(exc):
+                    failed = failed or channel
+        if failed is not None:
+            raise PortalError(f"The browser {failed} is installed but did not start. The service "
+                              "log has its error.")
         raise PortalError("The workbench found no Chrome or Edge on this computer. Install one "
                           "of them, then connect again.")
 

@@ -41,6 +41,22 @@ describe("setting up a cluster from its address", () => {
     expect(start).toHaveBeenCalledWith(expect.objectContaining({ host: "new.example.org", username: "alex", port: 22 }));
   });
 
+  it("sends an address that starts with https as the cluster's website, without SSH settings to fill in", async () => {
+    const api = new MockWorkbench();
+    const start = vi.spyOn(api, "startClusterSetup");
+    const user = userEvent.setup();
+    render(<ApiProvider api={api}><QueryClientProvider client={new QueryClient()}>
+      <StartClusterSetup framed /></QueryClientProvider></ApiProvider>);
+    await user.type(screen.getByLabelText("Name"), "new");
+    await user.type(screen.getByLabelText("Address"), "https://ondemand.example.org");
+    await user.type(screen.getByLabelText("Your user name there"), "alex");
+    expect(screen.queryByLabelText("Port")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Connect and look" }));
+    await waitFor(() => expect(start).toHaveBeenCalled());
+    expect(start.mock.calls[0]![0]).toMatchObject({ portal_url: "https://ondemand.example.org", username: "alex" });
+    expect(start.mock.calls[0]![0]).not.toHaveProperty("host");
+  });
+
   it("does not save or test the cluster until the account to charge is chosen", async () => {
     const { api, onSaved, user } = await openPanel();
     expect((screen.getByRole("button", { name: "Save this cluster" }) as HTMLButtonElement).disabled).toBe(true);

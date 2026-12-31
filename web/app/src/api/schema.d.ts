@@ -3242,11 +3242,15 @@ export interface components {
         };
         /**
          * ClusterSetupIn
-         * @description The address and the login of a Slurm cluster to set up.
+         * @description The address and the login of a Slurm cluster to set up: its SSH address (host), or the
+         *     address of its Open OnDemand website (portal_url).
          */
         ClusterSetupIn: {
-            /** Host */
-            host: string;
+            /**
+             * Host
+             * @description The SSH address. None with portal_url.
+             */
+            host?: string | null;
             /** Identity File */
             identity_file?: string | null;
             /**
@@ -3259,6 +3263,16 @@ export interface components {
              * @default 22
              */
             port: number;
+            /**
+             * Portal Description
+             * @description A file on this computer that describes the portal's version, for one the workbench does not know yet.
+             */
+            portal_description?: string | null;
+            /**
+             * Portal Url
+             * @description The address of the cluster's Open OnDemand website, to sign in there in your browser. The SSH settings are then not used.
+             */
+            portal_url?: string | null;
             /**
              * Use Agent
              * @default true
@@ -3309,6 +3323,11 @@ export interface components {
             name: string;
             /** Port */
             port: number;
+            /**
+             * Portal Url
+             * @description None for a cluster reached over SSH.
+             */
+            portal_url: string | null;
             /** @description Null until the checks have ended. */
             proposal: components["schemas"]["SetupProposalOut"] | null;
             /**
@@ -7574,6 +7593,13 @@ export interface components {
              */
             command_timeout_seconds: number;
             /**
+             * Connection
+             * @description How the workbench reaches the target: ssh, portal for the cluster's Open OnDemand website, or local when the workbench itself runs on the cluster and calls Slurm directly.
+             * @default ssh
+             * @enum {string}
+             */
+            connection: "ssh" | "local" | "portal";
+            /**
              * Engine Module
              * @description With setup module: the module that holds PySCF for every user of the cluster, for example quachem-engine/0.11.0.
              */
@@ -7629,6 +7655,16 @@ export interface components {
              * @default 22
              */
             port: number;
+            /**
+             * Portal Description
+             * @description With connection portal: a file on this computer that describes the portal's version, for a version the workbench does not know yet (qcw portal check). None: the workbench's own descriptions.
+             */
+            portal_description?: string | null;
+            /**
+             * Portal Url
+             * @description With connection portal: the address of the cluster's Open OnDemand website, for example https://ondemand.example.edu.
+             */
+            portal_url?: string | null;
             /** Remote Root */
             remote_root: string;
             /**

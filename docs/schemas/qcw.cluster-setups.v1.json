@@ -96,6 +96,18 @@
           "title": "Port",
           "type": "integer"
         },
+        "portal_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "None for a cluster reached over SSH.",
+          "title": "Portal Url"
+        },
         "proposal": {
           "anyOf": [
             {
@@ -130,6 +142,7 @@
       "required": [
         "name",
         "host",
+        "portal_url",
         "port",
         "username",
         "connection",

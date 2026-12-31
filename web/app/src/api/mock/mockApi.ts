@@ -220,7 +220,7 @@ export function slurmSettings(): SlurmConfig {
 }
 
 export function remoteSettings(host: string, username: string, slurm: SlurmConfig | null): RemoteConfig {
-  return { host, port: 22, username, identity_file: null, use_agent: true, use_ssh_config: true,
+  return { connection: "ssh", host, port: 22, username, identity_file: null, use_agent: true, use_ssh_config: true,
     remote_root: `/home/${username}/scratch/qcw`, runtime: slurm ? "cluster" : "docker",
     image: null, image_variant: "auto", modules: [], environment: null, environment_kind: "venv", setup: "cluster", engine_module: null, isolate_network: true, auto_reconnect: false, poll_seconds: 120,
     max_poll_seconds: 600, command_timeout_seconds: 60, max_output_mb: 512, slurm, automation: null };
@@ -1769,12 +1769,13 @@ export class MockWorkbench implements WorkbenchApi {
 
   async startClusterSetup(body: ClusterSetupIn): Promise<ClusterSetupOut> {
     this.ready();
-    const { name, host, port = 22, username, identity_file = null } = body;
+    const { name, portal_url = null, port = 22, username, identity_file = null } = body;
+    const host = portal_url ? new URL(portal_url).hostname : body.host!;
     if (this.targetConfigs.has(name)) throw new ApiError(409, `a target named '${name}' already exists`);
     if (this.setups.has(name)) throw new ApiError(409, `a cluster named '${name}' is already being set up`);
     const config = structuredClone(this.targetConfigs.get("hpc")!);
     Object.assign(config, { name, engine: "real" });
-    Object.assign(config.remote!, { host, port, username, identity_file, runtime: "cluster", modules: [], automation: null });
+    Object.assign(config.remote!, { connection: portal_url ? "portal" : "ssh", portal_url, host, port, username, identity_file, runtime: "cluster", modules: [], automation: null });
     this.setups.set(name, { config, checkedAt: null, test: NO_TEST });
     this.remotes.set(name, this.newRemote(config));
     this.startLogin(name);
@@ -1858,8 +1859,8 @@ export class MockWorkbench implements WorkbenchApi {
 
   private setupOut(name: string): ClusterSetupOut {
     const { config, checkedAt, test } = this.setups.get(name)!;
-    const { host, port, username } = config.remote!;
-    return structuredClone({ name, host, port, username, connection: this.connectionOut(name)!, checking: false,
+    const { host, port, username, portal_url = null } = config.remote!;
+    return structuredClone({ name, host, portal_url, port, username, connection: this.connectionOut(name)!, checking: false,
       checked_at: checkedAt, checks: demoChecks(checkedAt !== null),
       proposal: checkedAt === null ? null : demoProposal(username, {}), test,
       report: test.state === "refused" || test.missing.length ? `Hello,\n\nWhat is missing:\n- ${test.missing[0] ?? test.slurm_message}\n` : null });

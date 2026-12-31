@@ -796,6 +796,17 @@
           "title": "Command Timeout Seconds",
           "type": "number"
         },
+        "connection": {
+          "default": "ssh",
+          "description": "How the workbench reaches the target: ssh, portal for the cluster's Open OnDemand website, or local when the workbench itself runs on the cluster and calls Slurm directly.",
+          "enum": [
+            "ssh",
+            "local",
+            "portal"
+          ],
+          "title": "Connection",
+          "type": "string"
+        },
         "engine_module": {
           "anyOf": [
             {
@@ -920,6 +931,35 @@
           "minimum": 1,
           "title": "Port",
           "type": "integer"
+        },
+        "portal_description": {
+          "anyOf": [
+            {
+              "maxLength": 4096,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "With connection portal: a file on this computer that describes the portal's version, for a version the workbench does not know yet (qcw portal check). None: the workbench's own descriptions.",
+          "title": "Portal Description"
+        },
+        "portal_url": {
+          "anyOf": [
+            {
+              "maxLength": 1024,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "With connection portal: the address of the cluster's Open OnDemand website, for example https://ondemand.example.edu.",
+          "title": "Portal Url"
         },
         "remote_root": {
           "maxLength": 1024,

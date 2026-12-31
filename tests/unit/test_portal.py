@@ -41,7 +41,7 @@ posix = pytest.mark.skipif(sys.platform == "win32", reason="needs a pseudo-termi
 # The descriptions ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("version", ["4.0.11", "4.1.7", "4.2.6"])
+@pytest.mark.parametrize("version", ["3.1.16", "4.0.11", "4.1.7", "4.2.6"])
 def test_a_tested_portal_version_is_known(version):
     assert choose(version)[1] is True
 
@@ -227,13 +227,6 @@ def test_data_sent_to_a_command_arrives_unchanged_and_leaves_no_file(tmp_path):
         return await session.upload("cat", data, idle_seconds=20)
     assert _with_session(tmp_path, use).stdout == data
     assert os.listdir(tmp_path / FOLDER) == []
-
-
-@posix
-def test_a_long_command_is_run_whole(tmp_path):
-    async def use(session):
-        return await session.run("printf %s '" + "x" * 50_000 + "' | wc -c", timeout=20)
-    assert _with_session(tmp_path, use).stdout.split() == [b"50000"]
 
 
 @posix

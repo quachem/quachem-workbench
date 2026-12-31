@@ -118,7 +118,7 @@ export function ClusterEnvironment({ t }: { t: TargetOut }) {
           </div>
           <details className="mt-2">
             <summary className="cursor-pointer font-medium">Show the commands</summary>
-            <p className="mt-1">To run them yourself, open a terminal on the cluster with <code>ssh {remote.username}@{remote.host}</code>, paste these commands, then click Check again.</p>
+            <p className="mt-1">To run them yourself, open a terminal on the cluster {remote.portal_url ? <>from {remote.portal_url}</> : <>with <code>ssh {remote.username}@{remote.host}</code></>}, paste these commands, then click Check again.</p>
             <CopyBlock as="pre" label="setup commands" text={env.setup_commands.join("\n")}
               className="overflow-x-auto rounded-md bg-head p-2 text-xs whitespace-pre-wrap break-all">{env.setup_commands.join("\n")}</CopyBlock>
           </details>

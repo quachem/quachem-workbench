@@ -88,7 +88,7 @@ def _print_proposal(name: str, proposal: dict) -> None:
 
 def _print_setup(s: dict) -> None:
     connection, test = s["connection"], s["test"]
-    typer.echo(f"{s['name']}: {s['username']} on {s['host']}, being set up")
+    typer.echo(f"{s['name']}: {s['username']} on {s['portal_url'] or s['host']}, being set up")
     typer.echo(f"  {connection['summary'].replace('_', ' ')}: {connection['message']}")
     if connection["waiting_prompts"]:
         typer.echo("  a login prompt waits for your answer in the workbench window (qcw open)")

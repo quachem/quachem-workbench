@@ -480,6 +480,28 @@
         "--target"
       ]
     },
+    "qcw portal": {
+      "options": [
+        "--actor",
+        "--no-input"
+      ]
+    },
+    "qcw portal check": {
+      "options": [
+        "--actor",
+        "--description",
+        "--json",
+        "--no-input",
+        "--save"
+      ]
+    },
+    "qcw portal share": {
+      "options": [
+        "--actor",
+        "--no-input",
+        "--yes"
+      ]
+    },
     "qcw project": {
       "options": [
         "--actor",
@@ -1087,6 +1109,8 @@
         "--no-input",
         "--no-ssh-config",
         "--port",
+        "--portal",
+        "--portal-description",
         "--user",
         "--wait"
       ]

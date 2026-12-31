@@ -1,7 +1,7 @@
 # A real Open OnDemand portal on the login node of the Slurm test cluster (test infrastructure
 # only). It adds the portal's packages, with Dex as the sign-in page, to the image of
-# container/slurm-test. OOD_RELEASE names the portal's apt package (4.2.0, 4.1.0, 4.0.0 or 3.1.2), so one
-# file tests several series.
+# container/slurm-test. OOD_RELEASE names the portal's apt package (4.2.0, 4.1.0, 4.0.0 or 3.1.2),
+# so one file tests several series.
 FROM qcw-slurmtest-node:23.11.4
 ARG OOD_RELEASE=4.2.0
 ENV DEBIAN_FRONTEND=noninteractive

@@ -96,7 +96,7 @@ export function toConfig(f: RemoteForm): TargetConfig {
   return { name: f.name, kind: f.kind, engine: f.stub ? "stub" : "real", max_concurrent: f.max_concurrent,
     cpus_per_job: f.kind === "slurm" ? f.cpus_per_job : null, gpu_devices: null, jobs_per_gpu: 1, run_windows: [],
     min_free_disk_mb: 1024,
-    remote: { host: f.host, port: f.port, username: f.username, identity_file: blank(f.identity_file),
+    remote: { connection: "ssh", host: f.host, port: f.port, username: f.username, identity_file: blank(f.identity_file),
       use_agent: true, use_ssh_config: true, remote_root: f.remote_root,
       runtime: f.runtime, image: blank(f.image), image_variant: f.image_variant,
       modules: f.modules.split(/\s+/).filter(Boolean), environment: null, environment_kind: "venv", setup: "cluster", engine_module: null, isolate_network: true,
@@ -265,12 +265,14 @@ export function RemotePanel({ t }: { t: TargetOut }) {
         </Marking>
       )}
       <Facts>
-        <dt>Host</dt><dd>{remote.username}@{remote.host}, port {remote.port}</dd>
+        {remote.portal_url
+          ? <><dt>Website</dt><dd>{remote.username} at {remote.portal_url}</dd></>
+          : <><dt>Host</dt><dd>{remote.username}@{remote.host}, port {remote.port}</dd></>}
         <dt>Jobs last checked</dt><dd>{c.last_checked_at ? formatLocal(c.last_checked_at) : "not yet"}</dd>
         <dt>Next check</dt><dd>{c.next_check_at ? formatLocal(c.next_check_at) : "after you connect"}</dd>
-        <dt>Trusted host key</dt><dd>{c.host_key_fingerprints.length
+        {remote.connection === "ssh" && <><dt>Trusted host key</dt><dd>{c.host_key_fingerprints.length
           ? c.host_key_fingerprints.map((fp) => <code key={fp} className="block break-all">{fp}</code>)
-          : "none yet; the first login asks you to check it"}</dd>
+          : "none yet; the first login asks you to check it"}</dd></>}
         {slurm && <><dt>Memory per job</dt><dd>{slurm.mem_per_job ?? "not set"}</dd></>}
         {slurm && <><dt>Later start times</dt><dd>{slurm.delayed_handover === "early"
           ? <>Handed to Slurm at once. <span className="text-muted-foreground">{DELAYED_HANDOVER_CAVEATS.early}</span></>
@@ -296,7 +298,7 @@ export function RemotePanel({ t }: { t: TargetOut }) {
         <Button type="button" variant="destructive" onClick={() => act.mutate(() => api.deleteTarget(t.name))}>Remove target</Button>
       </div>
       {t.environment && <ClusterEnvironment t={t} />}
-      {t.config.kind === "slurm" && <AutomationSection t={t} />}
+      {t.config.kind === "slurm" && remote.connection === "ssh" && <AutomationSection t={t} />}
       <ErrorNote error={act.error} />
     </section>
   );
