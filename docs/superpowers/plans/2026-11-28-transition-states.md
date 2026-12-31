@@ -2610,7 +2610,7 @@ The plan was written before the NMR plan, which has not merged; this branch adap
 - Done: Tasks 2 to 13, 15 (the "fails" branch: interpolation is refused), 16 to 22, and the parts of 24 to 27 listed here. Task 2's probe ran on the GPU machine (`docs/evidence/2026-11-28-ts-probe`). The geomeTRIC IRC report is posted as leeping/geomeTRIC#256.
 - Reaction sets (Task 18): submitted from one job file with roles (`POST /sets/reaction`, `qcw sets reaction-submit`); the barrier table (`GET /sets/{id}/reaction`, `qcw sets barrier`) with choices saved with the set (`reaction-annotations`, `qcw sets reaction-choices`). Left: assembling a set from jobs that already exist (`from-jobs`), because the storage creates a set only with its jobs.
 - The interface: the Transition state tab (classification, animated imaginary mode, IRC chart with a slider, the ends), the Scan tab (points, chart, a search from a chosen point), the reaction set's barrier table, diagram and choices, and the New job form's ts and scan sections. Left: Task 23's editor command `reaction_coordinate` and the editor page's two buttons; the edited structure reaches the New job form through "Edit as a new structure" meanwhile. The demo seeds a reaction set, a ts job and a scan.
-- Exports: the paper download adds the IRC path, the imaginary mode and the scan. Left: `barriers.csv` in a reaction set's download.
+- Exports: the paper download adds the IRC path, the imaginary mode and the scan. A reaction set's download adds `barriers.csv`.
 - Left to run elsewhere (no engine work on the developer's machine): `tests/engine/test_engine_ts_gpu.py` on a GPU (Task 14), and the CPU engine files `test_engine_ts.py`, `test_engine_irc.py`, `test_engine_scan.py`, `test_engine_frequencies.py` and `test_engine_symmetry.py` in a freshly built image. The first four of the TS files passed on 2026-12-21 against an earlier image with the branch's sources; frequencies and symmetry have not run since their monkeypatch change.
 - Not done: Task 1 (the programs behind the barrier subsets need the primary references' full texts), Tasks 28 and 29 (they need Task 1's data and GPU runs), Task 30 (timing runs), Task 31's chemist-review entries are added (D14 to D18) but the spec section is not rewritten, and the website page of Task 32.
 
@@ -2621,7 +2621,7 @@ The plan was written before the NMR plan, which has not merged; this branch adap
 - **Task 24.** The ts and scan steps are together in `submit/TsScanStep.tsx`. The mode is called "Reaction barrier", and the roles are in a table in the Calculation section. A guess handed over from the editor takes the guess's role when that mode is open. `scanOfMark` in `submit/jobInput.ts` keeps angles between 1° and 179°.
 - **Task 25.** `results/ModeAnimation.tsx` animates a mode, and `StructureSlot` gained only a `fit` prop that keeps the scale steady. The Transition state and Scan tabs show kJ/mol only; the reaction set offers kcal/mol. The selected point's value is shown under the chart in place of a hover tooltip.
 - **Task 27.** The choices, the diagram and the table are as planned. The diagram has no product-complex level, because `BarrierTable.diagram` does not give one.
-- **Still left.** `barriers.csv` in a reaction set's paper download; the set page offers the same table as a CSV.
+- **`barriers.csv`.** A reaction set's paper download holds the table that the set page offers as a CSV.
 
 ## Self-review notes
 

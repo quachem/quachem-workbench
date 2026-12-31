@@ -28,6 +28,7 @@ from qchem_workbench.core.reaction_sets import Choices, barrier_table
 SOURCE = Path(__file__).parents[2] / "src" / "qchem_workbench"
 # The modules that write tokens. A new one belongs in a test below that reads its text.
 WRITERS = {"core/methods.py", "core/methods_text.py", "core/reaction_sets.py",
+           "api/nmr.py",  # test_api_nmr_sets.py reads an NMR set's METHODS.md
            # test_qmmm_methods_text.py and test_methods_text_periodic.py read these two's text.
            "core/qmmm_methods.py", "core/periodic_methods.py"}
 

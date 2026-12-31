@@ -369,6 +369,8 @@ The starting factor is the one saved with the job, else the workbench's fitted f
 
 `spectra.csv` (`storage/paper.py`) uses one factor and line width per level of theory, so it never mixes scaled and unscaled curves at one level.
 
+A reaction set's download adds `barriers.csv`, the barrier table with the choices saved with the set, in the format of the CSV on the set's page. `METHODS.md` then also says how the barriers were computed and cites the sources. A set that has no barriers yet has no `barriers.csv`. An NMR set's `METHODS.md` says how its conformers were found.
+
 A calculation's download includes the script that `saved_script/` writes, when it can write one. A script job's download holds its script, input files, structure, log, result and the output files its result lists, with a `README.txt` that carries the label "Computed by your script", the job's notes, the methods sentence and a `docker run` line for the engine image's ID. The download and the project archive read an output file only while its size and SHA-256 match the result's record, and never through a link (`storage/output_files.py`). A job set of script jobs has no download for a paper.
 
 ### UV-Vis display defaults

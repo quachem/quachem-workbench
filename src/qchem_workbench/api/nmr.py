@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ..chem.conformers import ConformerSettings
 from ..core.errors import InputError
+from ..core.methods_text import with_citations
 from ..core.molecule import Molecule
 from ..core.nmr_level import engine_mismatch, level_of_result, same_level
 from ..core.nmr_regressions import published_regressions
@@ -498,7 +499,7 @@ def set_nmr(set_id: str, ctx: Ctx, who: Who,
     notes = [RANKING_NOTE] if ranked_by else []
     return NmrSetAverage(set_id=set_id, candidates=tuple(candidates), ranking=ranking,
                          ranked_by=ranked_by, notes=tuple(notes),
-                         methods_sentences=nmr_set_sentences(record))
+                         methods_sentences=with_citations(nmr_set_sentences(record)))
 
 
 def _set_store(ctx, record):
@@ -567,13 +568,13 @@ def save_set_nmr_annotations(set_id: str, body: NmrSetAnnotationsIn, ctx: Ctx,
 
 
 def nmr_set_sentences(record) -> str:
-    """The conformer sentences of an NMR set's methods text."""
+    """The conformer sentences of an NMR set's methods text, with their citation tokens."""
     info = record.nmr
     if info.conformer_settings is not None:
         s = {k: v.value for k, v in info.conformer_settings.items()}
-        return (f"Conformers were generated with RDKit {info.rdkit_version} (RDKit) using the "
-                "ETKDG method (Riniker and Landrum, 2015; Wang et al., 2020) and optimised with "
-                f"the MMFF94 force field (Halgren, 1996); at most {s['max_conformers']} "
+        return (f"Conformers were generated with RDKit {info.rdkit_version} {{cite:rdkit}} using "
+                "the ETKDG method {cite:etkdg} {cite:etkdgv3} and optimised with "
+                f"the MMFF94 force field {{cite:mmff94}}; at most {s['max_conformers']} "
                 f"conformers within {s['energy_window_kj_mol']:g} kJ/mol of the lowest were "
                 "optimised as described above. Shifts were Boltzmann-averaged over the distinct "
                 "conformers.")

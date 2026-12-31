@@ -1,3 +1,6 @@
+import io
+import zipfile
+
 import pytest
 from helpers import minimum_result, ts_result
 
@@ -252,3 +255,42 @@ def test_the_reaction_set_example_submits_as_a_reaction_set(api_env):
     text = (Path(__file__).parents[2] / "examples" / "ts-hcn-isomerisation.toml").read_text(
         encoding="utf-8")
     assert _post(api_env, text).status_code == 201
+
+
+def _paper(env, set_id) -> zipfile.ZipFile:
+    r = env.client.get(f"/api/v1/sets/{set_id}/paper", headers=env.auth())
+    assert r.status_code == 200, r.text
+    return zipfile.ZipFile(io.BytesIO(r.content))
+
+
+def test_a_reaction_sets_paper_download_holds_its_barriers(finished_set):
+    env, set_id = finished_set
+    z = _paper(env, set_id)
+    lines = z.read("barriers.csv").decode().splitlines()
+    assert ("quantity,forward_kj_mol,forward_from_reactant_complex_kj_mol,reverse_kj_mol,"
+            "reaction_kj_mol") in lines
+    assert "E,210.0091,,169.1255,40.8836" in lines
+    assert ("# The IRC connects this transition state to the reactants and to the products."
+            in lines)
+    assert "barriers.csv: " in z.read("README.txt").decode()
+
+
+def test_a_reaction_sets_methods_document_cites_the_sources_of_its_barriers_once(finished_set):
+    env, set_id = finished_set
+    text = _paper(env, set_id).read("METHODS.md").decode()
+    assert "Barriers were computed from the" in text
+    references = text.split("## References")[1]
+    assert references.count("Gonzalez") == 1
+    assert "The transition state was located with geomeTRIC" in text
+
+
+def test_a_reaction_set_without_a_finished_transition_state_downloads_without_barriers(api_env):
+    out = _post(api_env).json()
+    api_env.tick()
+    record = api_env.ctx.storage.job_set(out["set_id"])
+    [reactant] = [m.job_id for m in record.reaction.members if m.role == "reactant"]
+    api_env.executor.finish(reactant, minimum_result("HCN", -92.8013889099))
+    api_env.tick()
+    z = _paper(api_env, out["set_id"])
+    assert "barriers.csv" not in z.namelist()
+    assert "Barriers were computed" not in z.read("METHODS.md").decode()

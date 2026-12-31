@@ -361,12 +361,14 @@ def barrier_table(set_id: str, members: Sequence[Member], choices: Choices) -> B
         diagram=tuple(diagram), diagram_quantity=diagram_quantity, connection=connection,
         warnings=tuple(warnings), notes=tuple(dict.fromkeys(notes)), temperature_k=temperature,
         pressure_pa=pressure,
-        methods_sentences=_methods(choices, temperature, connection, bool(rates)))
+        methods_sentences=with_citations(
+            _methods(choices, temperature, connection, bool(rates))))
 
 
 def _methods(choices: Choices, temperature: float | None, connection: Connection,
              rates: bool) -> str:
-    """The sentences a reaction set's export appends to the transition state's paragraph."""
+    """The sentences a reaction set's export appends to the set's methods text, with their
+    citation tokens."""
     if temperature is None:
         energies = "electronic energies"
     else:
@@ -387,4 +389,10 @@ def _methods(choices: Choices, temperature: float | None, connection: Connection
                      + (" with the Wigner tunnelling correction {cite:wigner}"
                         if choices.wigner else "") + ".")
     parts.append("All values refer to the gas phase.")
-    return with_citations(" ".join(parts))
+    return " ".join(parts)
+
+
+def barrier_sentences(table: BarrierTable) -> str:
+    """The table's methods sentences with their citation tokens, for a text that numbers its
+    references."""
+    return _methods(table.choices, table.temperature_k, table.connection, bool(table.rates))
