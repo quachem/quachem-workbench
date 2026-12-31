@@ -188,6 +188,15 @@ def _add_b_only(parser: argparse.ArgumentParser) -> None:
                              "tiers B and C; the results are named <profile>-a-only")
 
 
+def _add_uv_vis_device(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--uv-vis-device", choices=DEVICES, default=None,
+                        help="run UV-Vis tiers A1, B and C on this device instead of their "
+                        "default (the GPU for A1 and B, the target's default for C), for "
+                        "example cpu on a cluster without a supported GPU. Tier A0 still "
+                        "runs every job on both devices and is the evidence that they agree; "
+                        "each section and the report record the device its jobs ran on")
+
+
 def _exit_for(results: dict) -> int:
     """3 when any section failed with an error, after listing each on standard error."""
     errors, _ = report_problems(results)
@@ -204,7 +213,8 @@ def _batch(args) -> int:
     from . import batch
 
     if args.command == "plan":
-        document = batch.plan(_selected_profile(args), Fetcher(args.cache), args.tiers, args.runs)
+        document = batch.plan(_selected_profile(args), Fetcher(args.cache), args.tiers, args.runs,
+                              uv_vis_device=args.uv_vis_device)
         devices = [j["device"] for j in document["to_do"]]
         print(f"{document['done']} jobs have outcomes; {devices.count('cpu')} CPU jobs are "
               f"listed in {args.runs / batch.TODO_FILES['cpu']} and {devices.count('gpu')} GPU "
@@ -239,7 +249,7 @@ def _batch(args) -> int:
             print(f"error: {exc}", file=sys.stderr)
             return 2
     results = batch.gather(_selected_profile(args), Fetcher(args.cache), args.tiers, args.runs,
-                           supplied)
+                           supplied, uv_vis_device=args.uv_vis_device)
     print(f"wrote {write_results(results, args.runs)}; {results['batch']['jobs_not_run']} "
           "jobs have no outcome yet")
     if "rdkit_warning" in results["batch"]:
@@ -282,12 +292,7 @@ def main(argv: list[str] | None = None) -> int:
                           "With --target, submit N jobs at once to that target (at most "
                           f"{MAX_TARGET_PARALLEL}); the target's own limit on jobs at once "
                           "decides how many of them run, and the rest wait in its queue")
-    run.add_argument("--uv-vis-device", choices=DEVICES, default=None,
-                     help="run UV-Vis tiers A1, B and C on this device instead of their "
-                          "default (the GPU for A1 and B, the target's default for C), for "
-                          "example cpu on a cluster without a supported GPU. Tier A0 still "
-                          "runs every job on both devices and is the evidence that they agree; "
-                          "each section and the report record the device its jobs ran on")
+    _add_uv_vis_device(run)
     run.add_argument("--target", default="local", metavar="NAME",
                      help="send the jobs to this target, already configured in the service's "
                           "data folder (--service-home), for example a Slurm cluster. Its own "
@@ -310,6 +315,7 @@ def main(argv: list[str] | None = None) -> int:
     plan.add_argument("--cache", type=Path, default=DEFAULT_CACHE)
     plan.add_argument("--runs", type=Path, required=True)
     _add_b_only(plan)
+    _add_uv_vis_device(plan)
     run_jobs = sub.add_parser("run-jobs", help="run planned jobs from a to-do list or by key")
     run_jobs.add_argument("--runs", type=Path, required=True)
     run_jobs.add_argument("keys", nargs="*", help="job keys (default: every line of --list)")
@@ -330,6 +336,7 @@ def main(argv: list[str] | None = None) -> int:
     gather.add_argument("--cache", type=Path, default=DEFAULT_CACHE)
     gather.add_argument("--runs", type=Path, required=True)
     _add_b_only(gather)
+    _add_uv_vis_device(gather)
     gather.add_argument("--supplied-commit", metavar="PACKAGE=COMMIT", default=None,
                         help="a package commit for results that record none, read by hand from "
                              "the environment that ran them (with --supplied-environment and "
