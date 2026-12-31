@@ -10,7 +10,8 @@ bands saved with the job (JSON, when there are any), METHODS.md with the methods
 its numbered references, and README.txt, which says what each file holds. For a job set it
 holds one folder per molecule with those files, and beside them every structure in one XYZ file,
 the comparison of the set's energies (CSV), the broadened IR spectra of every molecule on one grid
-(CSV) and one METHODS.md whose paragraph names every molecule.
+(CSV) and one METHODS.md whose paragraph names every molecule. A reaction set's ZIP adds its
+barriers and reaction energies (CSV), and METHODS.md says how they were computed.
 
 The ZIP is written one file at a time into a spooled temporary file, which is held in memory up
 to SPOOL_BYTES and written to the system's temporary folder beyond that; the operating system
@@ -50,6 +51,7 @@ from ..core.methods_text import (
 )
 from ..core.minimum import not_minimum_cause, not_minimum_label
 from ..core.molecule import Molecule
+from ..core.reaction_sets import BarrierTable, barrier_citations
 from ..core.result import Result, is_stub, step_failed_line
 from ..core.scale_factors import JobScaleFactors, StartingFactor, common_factor, starting_factor
 from ..core.script_result import TRUST_LABEL, ScriptResult
@@ -80,7 +82,8 @@ _UNSAFE = re.compile(r'[\x00-\x1f\x7f<>:"/\\|?*]')
 _RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)),
              *(f"LPT{i}" for i in range(1, 10))}
 # The set ZIP's own top-level files; a molecule folder never takes one of these names.
-SET_FILES = ("METHODS.md", "README.txt", "structures.xyz", "comparison.csv", "spectra.csv")
+SET_FILES = ("METHODS.md", "README.txt", "structures.xyz", "comparison.csv", "spectra.csv",
+             "barriers.csv")
 TOO_LARGE = ("the download for a paper would be larger than 200 MB, the workbench's limit; "
              "export the project instead")
 
@@ -346,7 +349,8 @@ def _references(citations) -> str:
     return "\n".join(f"{i}. {c.full}" for i, c in enumerate(citations, 1))
 
 
-def _methods_document(done: Sequence[PaperEntry], set_name: str | None) -> str:
+def _methods_document(done: Sequence[PaperEntry], set_name: str | None,
+                      barriers: BarrierTable | None = None) -> str:
     title = f"# Methods: {set_name}" if set_name else f"# Methods: {done[0].name}"
     if set_name is None:
         r, display = done[0].result, done[0].uv_vis_display
@@ -354,6 +358,9 @@ def _methods_document(done: Sequence[PaperEntry], set_name: str | None) -> str:
     else:
         pairs = [(e.name, e.result, e.uv_vis_display) for e in done]
         paragraph, citations = set_methods_paragraph(pairs), set_citations(pairs)
+    if barriers is not None:
+        paragraph += f"\n\n{barriers.methods_sentences}"
+        citations = list(dict.fromkeys([*citations, *barrier_citations(barriers)]))
     refs = _references(citations)
     stepped = [e for e in done if e.step_failed]
     step = ""
@@ -362,6 +369,26 @@ def _methods_document(done: Sequence[PaperEntry], set_name: str | None) -> str:
                  "are included.") if set_name else step_failed_line(stepped[0].result)) + "\n\n"
     return (f"{title}\n\n{GAS_PHASE}\n\n{step}{paragraph}\n"
             + (f"\n## References\n\n{refs}\n" if refs else ""))
+
+
+def barriers_csv(table: BarrierTable, stub: bool = False) -> str:
+    """A reaction set's barriers in kJ/mol, in the format of the set page's CSV
+    (web/app/src/sets/reaction.ts, barriersCsv)."""
+    def cell(value: float | None) -> str:
+        return "" if value is None else f"{value:.4f}"
+
+    state = "1 mol/L" if table.choices.standard_state == "1M" else "1 atm"
+    temperature = (f"; temperature: {table.temperature_k:.10g} K"
+                   if table.temperature_k is not None else "")
+    lines = [*([f"# {STAND_IN_LINE}"] if stub else []),
+             "# Barriers and reaction energies in kJ/mol; gas-phase values",
+             f"# Standard state for Gibbs energies: {state}{temperature}",
+             *(f"# {text}" for text in (*table.warnings, table.connection.text) if text),
+             "quantity,forward_kj_mol,forward_from_reactant_complex_kj_mol,reverse_kj_mol,"
+             "reaction_kj_mol"]
+    lines += [",".join((r.quantity, cell(r.forward_kj), cell(r.forward_from_complex_kj),
+                        cell(r.reverse_kj), cell(r.reaction_kj))) for r in table.rows]
+    return "\n".join(lines) + "\n"
 
 
 def comparison_csv(groups: Sequence[IsomerGroup]) -> str:
@@ -515,6 +542,9 @@ def _readme(entries: Sequence[PaperEntry], done: Sequence[PaperEntry],
         "spectra.csv": "the predicted IR spectrum of each molecule, one column per molecule, on "
                        "a 2 cm-1 grid, with one scale factor and one line width for each level "
                        "of theory; the file's header names each factor and its source",
+        "barriers.csv": "the reaction set's forward, reverse and reaction energies in kJ/mol, "
+                        "with the choices saved with the set; the file's header states the "
+                        "standard state, the temperature and what the reaction path (IRC) showed",
     }
     suffixes = (("-summary.txt", "the summary: energies, markings and the methods paragraph"),
                 ("-result.json", "the full result with its provenance"),
@@ -610,9 +640,11 @@ def _write(files: Files) -> PaperArchive:
 
 
 def paper_zip(entries: Sequence[PaperEntry], *, set_name: str | None,
-              comparison: Sequence[IsomerGroup] | None = None) -> PaperArchive:
+              comparison: Sequence[IsomerGroup] | None = None,
+              barriers: BarrierTable | None = None) -> PaperArchive:
     """The ZIP for a paper of one job (`set_name` None) or of a job set. `comparison` is the
     set's comparison when the caller has it; otherwise it is computed from the entries.
+    `barriers` is a reaction set's barrier table; a table without rows adds nothing.
     NothingToDownload when no job has a completed result."""
     done = [e for e in entries if e.completed]
     if not done:
@@ -632,7 +664,12 @@ def paper_zip(entries: Sequence[PaperEntry], *, set_name: str | None,
         files["comparison.csv"] = lambda: comparison_csv(groups)
         if any(e.result.vibrations is not None for e in done):
             files["spectra.csv"] = lambda: spectra_csv(done) or ""
-    files["METHODS.md"] = lambda: _methods_document(done, set_name)
+    if barriers is not None and not barriers.rows:
+        barriers = None
+    if barriers is not None:
+        files["barriers.csv"] = lambda: barriers_csv(
+            barriers, stub=any(is_stub(e.result) for e in done))
+    files["METHODS.md"] = lambda: _methods_document(done, set_name, barriers)
     names = [*files, "README.txt"]
     files["README.txt"] = lambda: _readme(entries, done, set_name, names)
     return _write(files)

@@ -55,6 +55,7 @@ from .models import (
     StateCounts,
     job_outs,
 )
+from .reactions import reaction_table
 from .results import PAPER_ZIP_RESPONSE, paper_download, paper_entry, paper_link
 
 router = APIRouter(prefix="/api/v1")
@@ -281,14 +282,17 @@ def set_spectrum_match(set_id: str, body: SpectrumMatchIn, ctx: Ctx,
 
 
 def set_paper_download(ctx, set_id: str):
-    name = _set(ctx, set_id).name
+    record = _set(ctx, set_id)
+    name = record.name
     pairs = set_results(ctx, set_id, "download for a paper")
     entries = [paper_entry(ctx, j.job_id, r) for j, r in pairs]
     if not any(e.completed for e in entries):
         raise InvalidOperation(f"no job of the job set {name} has a completed result, so there "
                                "is nothing to download for a paper")
     comparison = compare([isomer_input(j, r) for j, r in pairs])
-    return paper_download(name, paper_zip(entries, set_name=name, comparison=comparison))
+    barriers = reaction_table(ctx, set_id) if record.set_kind == "reaction" else None
+    return paper_download(name, paper_zip(entries, set_name=name, comparison=comparison,
+                                          barriers=barriers))
 
 
 @router.get("/sets/{set_id}/paper", response_class=Response,
@@ -297,9 +301,10 @@ def set_paper(set_id: str, ctx: Ctx, who: Who) -> Response:
     """A job set as one ZIP for a paper: one folder per molecule with the files of
     GET /jobs/{job_id}/paper, every structure in structures.xyz, the comparison of the set's
     energies (comparison.csv), each molecule's predicted IR spectrum on one 2 cm⁻¹ grid
-    (spectra.csv), METHODS.md with one methods paragraph per level of theory naming its
-    molecules and one numbered reference list, and README.txt. 409 when no job has a completed
-    result or the ZIP is above 200 MB."""
+    (spectra.csv), a reaction set's barriers with its saved choices (barriers.csv), METHODS.md
+    with one methods paragraph per level of theory naming its molecules and one numbered
+    reference list, and README.txt. 409 when no job has a completed result or the ZIP is above
+    200 MB."""
     return zip_response(set_paper_download(ctx, set_id))
 
 

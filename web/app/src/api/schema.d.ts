@@ -1999,9 +1999,10 @@ export interface paths {
          * @description A job set as one ZIP for a paper: one folder per molecule with the files of
          *     GET /jobs/{job_id}/paper, every structure in structures.xyz, the comparison of the set's
          *     energies (comparison.csv), each molecule's predicted IR spectrum on one 2 cm⁻¹ grid
-         *     (spectra.csv), METHODS.md with one methods paragraph per level of theory naming its
-         *     molecules and one numbered reference list, and README.txt. 409 when no job has a completed
-         *     result or the ZIP is above 200 MB.
+         *     (spectra.csv), a reaction set's barriers with its saved choices (barriers.csv), METHODS.md
+         *     with one methods paragraph per level of theory naming its molecules and one numbered
+         *     reference list, and README.txt. 409 when no job has a completed result or the ZIP is above
+         *     200 MB.
          */
         get: operations["set_paper"];
         put?: never;

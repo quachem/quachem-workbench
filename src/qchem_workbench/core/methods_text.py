@@ -525,6 +525,11 @@ def with_citations(text: str) -> str:
     return _RUN.sub(_group, text)
 
 
+def citations_in(text: str) -> list[Citation]:
+    """The references whose tokens the text holds, in the order it first cites them."""
+    return [CITATIONS[k] for k in dict.fromkeys(_TOKEN.findall(text))]
+
+
 def methods_paragraph(result: Result, uv_vis_display: UvVisDisplay | None = None,
                       nmr_display: "NmrDisplay | None" = None) -> str:
     """The methods paragraph of ``result``, built from its provenance and from whether it has
@@ -539,11 +544,7 @@ def citations_for(result: Result, uv_vis_display: UvVisDisplay | None = None,
                   nmr_display: "NmrDisplay | None" = None) -> list[Citation]:
     if is_stub(result):
         return []
-    seen: list[str] = []
-    for key in _TOKEN.findall(_template(result, uv_vis_display, nmr_display)):
-        if key not in seen:
-            seen.append(key)
-    return [CITATIONS[k] for k in seen]
+    return citations_in(_template(result, uv_vis_display, nmr_display))
 
 
 # A script job's methods sentence. The workbench knows the script, the engine image and the
