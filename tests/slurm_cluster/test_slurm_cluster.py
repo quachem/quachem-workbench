@@ -320,7 +320,8 @@ def test_a_job_that_neither_slurm_nor_a_folder_knows_is_gone(world):
     job_id = str(uuid.uuid4())
     make_bundle(world.bundles / job_id, job_id=job_id, target=TARGET)
     unknown = Submission(job_id=job_id, handle="slurm:999999998")
-    assert world.poll_until(unknown, FINAL, timeout=10) == ExecutionState.GONE
+    # The workbench checks for MISSING_GRACE (5 minutes of the shifted clock) before it gives up.
+    assert world.poll_until(unknown, FINAL, timeout=60) == ExecutionState.GONE
     assert world.executor.failure(unknown).reason == "remote_record_missing"
 
 

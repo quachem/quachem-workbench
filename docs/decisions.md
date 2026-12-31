@@ -557,7 +557,7 @@ Remote commands are words from `A-Za-z0-9_@%+=:,./-` joined by single spaces (`r
 
 ### Polling Slurm and reconciling after a drop
 
-A poll is one `squeue -u` and one `sacct -j`, at most every 120 s and backing off to 600 s (provisional), because the Alliance asks programs not to run squeue often. Builds and job polls take turns at one gate per target. Priority becomes `Nice=min(10000, max(0, -p))`, because users cannot set negative Nice values. An adopted job's begin time comes from `qcw-state/begin_at`, because squeue's `%S` uses the cluster's time zone.
+A poll is one `squeue -u` and one `sacct -j`, at most every 120 s and backing off to 600 s (provisional), because the Alliance asks programs not to run squeue often. Builds and job polls take turns at one gate per target. Priority becomes `Nice=min(10000, max(0, -p))`, because users cannot set negative Nice values. An adopted job's begin time comes from `qcw-state/begin_at`, because squeue's `%S` uses the cluster's time zone. A job that has left the queue with no accounting record and no exit code in its folder is checked again until 5 minutes have passed (`MISSING_GRACE`, provisional), because accounting can record the end of a job late. Until then its state is unknown, and only after that does the workbench report that it cannot tell how the job ended.
 
 ### Delayed starts on Slurm
 
