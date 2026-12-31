@@ -2,6 +2,22 @@
 
 Each release has one entry, newest first, written from its GitHub release notes. The steps for a release are in [RELEASING.md](RELEASING.md).
 
+## 0.10.1 (early preview)
+
+Quachem Workbench 0.10.1 fixes UV-Vis spectra that could leave out the lowest state. It needs a new engine image: run `qcw engine build`. Update with `uv tool upgrade quachem`. [Release notes on GitHub](https://github.com/quachem/quachem-workbench/releases/tag/v0.10.1).
+
+### Please check your UV-Vis results
+
+**In versions 0.9.0 to 0.10.0, a UV-Vis job could leave out the lowest excited state, with no warning, when the ground state was just barely unstable for the chosen method. If you ran UV-Vis jobs with those versions, run again any result you rely on.**
+
+- We found it in one job: the triplet states of nitrosomethane with PBE0. It can affect full TDDFT, the default, and TDHF, on a CPU or a GPU. The Tamm-Dancoff approximation is not affected.
+- Such a job now stops and says that the ground state is unstable. For triplet states it suggests the Tamm-Dancoff approximation.
+- Ten other validation jobs that ran with the old check gave the same energies with the new one. Evidence: `docs/evidence/2026-12-31-uv-vis-near-instability`.
+
+### Also fixed
+
+- Validation jobs that label each state's symmetry could list the same state several times. Other jobs are not affected.
+
 ## 0.10.0 (early preview)
 
 Quachem Workbench 0.10.0 sets up a Slurm cluster from its address, computes reaction barriers in the browser, and adds crystals and slabs (periodic DFT). It needs a new engine image: run `qcw engine build`. Update with `uv tool upgrade quachem`. [Release notes on GitHub](https://github.com/quachem/quachem-workbench/releases/tag/v0.10.0).
