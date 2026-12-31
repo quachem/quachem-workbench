@@ -42,6 +42,7 @@ from ..jobs.targets import TargetConfig
 from ..runner.envcheck import FLOORS, GPU_FLOORS, PYTHON_FLOOR, problems, version_tuple
 from ..storage.files import replace_text
 from ..storage.folders import utc_now
+from .jobscript import NO_MODULE_COMMAND
 
 log = logging.getLogger("qchem_workbench.remote.environment")
 
@@ -224,6 +225,9 @@ def check_lines(config: TargetConfig, *, wheels: bool = True) -> list[str]:
         f"printf 'environment=%s\\n' {env_expr}",
         "(",
     ]
+    if modules:
+        lines.append(f"  type module >/dev/null 2>&1 || {{ echo 'problem={NO_MODULE_COMMAND}'; "
+                     "exit 0; }")
     for module in modules:
         lines.append(f"  module load {module} >/dev/null 2>&1 || "
                      f"{{ echo 'problem=module {module} could not be loaded'; exit 0; }}")

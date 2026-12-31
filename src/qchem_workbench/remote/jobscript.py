@@ -47,7 +47,8 @@ ENV_EXIT_CODES = {
     PACKAGES_EXIT: "environment_packages_missing",
     VERSION_EXIT: "environment_too_old",
 }
-# A batch shell may start without the module command; the usual init scripts add it.
+# A batch shell may start without the module command. The usual init scripts add it, or on some
+# clusters only the whole login profile does (docs/decisions.md).
 MODULE_INIT = (
     "if ! type module >/dev/null 2>&1; then",
     "  for f in /etc/profile.d/lmod.sh /etc/profile.d/modules.sh "
@@ -55,7 +56,9 @@ MODULE_INIT = (
     '    if [ -f "$f" ]; then . "$f"; fi',
     "  done",
     "fi",
+    "if ! type module >/dev/null 2>&1 && [ -f /etc/profile ]; then . /etc/profile; fi",
 )
+NO_MODULE_COMMAND = "the module command is not available in a batch job"
 # The file in qcw-state/ that holds the sentence about a failed environment step.
 ENV_ERROR_FILE = "env_error"
 
@@ -249,6 +252,9 @@ def _cluster(spec: RunSpec, directory: str) -> list[str]:
     ]
     if env.modules:
         lines += [f"  {line}" for line in MODULE_INIT]
+        lines.append(
+            f"  type module >/dev/null 2>&1 || {{ qcw_env_error {MODULE_EXIT} \"The cluster's "
+            f"PySCF could not be loaded: {NO_MODULE_COMMAND}.\"; return; }}")
         for module in env.modules:
             lines.append(
                 f"  module load {module} || {{ qcw_env_error {MODULE_EXIT} \"The cluster's "
@@ -331,8 +337,8 @@ def _body(spec: RunSpec, *, slurm: bool) -> list[str]:
         lines.append('echo "${SLURM_JOB_ID:-}" > "$STATE/slurm_job_id"')
     lines.append(f'{STAMP} > "$STATE/started_at"')
     if real:
-        if spec.runtime != "cluster":
-            lines += [f"module load {m}" for m in spec.modules]
+        if spec.runtime != "cluster" and spec.modules:
+            lines += [*MODULE_INIT, *(f"module load {m}" for m in spec.modules)]
         if spec.runtime == "cluster":
             lines += _cluster(spec, directory)
         elif spec.runtime == "apptainer":

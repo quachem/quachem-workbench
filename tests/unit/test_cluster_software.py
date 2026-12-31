@@ -76,6 +76,19 @@ def test_a_cluster_software_job_script_loads_the_modules_and_activates_the_envir
            "/home/u/quachem/env could not be activated.\"; return; }" in lines
 
 
+def test_a_job_reads_the_login_profile_before_its_first_module_when_module_is_missing():
+    script = slurm_script(_spec(), SlurmConfig(), begin_seconds=None, gpus=0, version="0.8.0")
+    profile = ("if ! type module >/dev/null 2>&1 && [ -f /etc/profile ]; "
+               "then . /etc/profile; fi")
+    assert script.index(profile) < script.index("module load python/3.12.4")
+
+
+def test_a_job_without_a_module_command_says_so_and_does_not_blame_a_module():
+    script = slurm_script(_spec(), SlurmConfig(), begin_seconds=None, gpus=0, version="0.8.0")
+    assert ("type module >/dev/null 2>&1 || { qcw_env_error 91 \"The cluster's PySCF could not be "
+            "loaded: the module command is not available in a batch job.\"; return; }") in script
+
+
 def test_a_cluster_software_job_script_runs_the_shipped_runner_with_threads_and_cache():
     script = slurm_script(_spec(), SlurmConfig(), begin_seconds=None, gpus=0, version="0.8.0")
     lines = [line.strip() for line in script.splitlines()]
