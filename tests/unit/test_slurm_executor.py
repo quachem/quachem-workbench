@@ -208,15 +208,35 @@ def test_a_job_that_slurm_no_longer_knows_is_read_from_its_folder(slurm, cluster
     assert executor.status(submission) == ExecutionState.COMPLETED
 
 
-def test_a_job_with_no_record_and_no_exit_code_is_gone_with_a_reason(
+def test_a_job_with_no_record_and_no_exit_code_is_gone_only_after_five_minutes_of_checks(
         slurm, cluster, remote_clock):
     executor, bundles = slurm
     submission = _submit(executor, bundles)
     cluster.start_job("4242")
     cluster.purge("4242")
     _later(remote_clock)
+    assert executor.status(submission) == ExecutionState.UNKNOWN
+    assert executor.last_error_scope == "job"
+    assert "no record yet of how job 4242 ended" in executor.last_error
+    _later(remote_clock, 120)
+    assert executor.status(submission) == ExecutionState.UNKNOWN
+    _later(remote_clock, 240)
     assert executor.status(submission) == ExecutionState.GONE
     assert executor.failure(submission).reason == "remote_record_missing"
+
+
+def test_a_cancelled_job_whose_accounting_record_comes_late_is_reported_as_cancelled(
+        slurm, cluster, remote_clock):
+    executor, bundles = slurm
+    submission = _submit(executor, bundles)
+    cluster.start_job("4242")
+    cluster.finish("4242", "CANCELLED", runner_rc=None)
+    cluster.purge("4242")
+    _later(remote_clock)
+    assert executor.status(submission) == ExecutionState.UNKNOWN
+    cluster.jobs["4242"].in_accounting = True
+    _later(remote_clock)
+    assert executor.status(submission) == ExecutionState.CANCELLED
 
 
 def test_after_a_drop_the_target_is_unknown_and_after_reconnecting_the_job_is_reconciled(

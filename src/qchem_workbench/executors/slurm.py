@@ -5,10 +5,11 @@ sbatch. When the target's delayed_handover is "early", a delayed start goes to S
 so the cluster starts the job while the researcher's computer is off; with "at_start" the
 scheduler keeps the job and submits it at its start time. status() answers from the target's
 last poll. A poll is one squeue -u for every tracked job, then one sacct -j for the jobs that
-left the queue; when accounting is disabled, scontrol -o show job; when Slurm no longer knows a
-job, its folder's qcw-state/. Polls run no more often than PollGate allows, and a job whose
-state is final is not polled again. A dropped connection gives UNKNOWN, never FAILED, and the
-next poll after reconnecting reconciles every job.
+left the queue; when accounting is disabled, scontrol -o show job; when Slurm does not know a
+job, its folder's qcw-state/. Accounting can lag behind the queue, so a job that neither knows is
+checked again until MISSING_GRACE has passed. Polls run no more often than PollGate allows, and a
+job whose state is final is not polled again. A dropped connection gives UNKNOWN, never FAILED,
+and the next poll after reconnecting reconciles every job.
 
 reschedule() and set_priority() change a pending job that was handed over early with
 scontrol update: StartTime=now+<seconds> (relative, as --begin is) and Nice=<n>.
@@ -69,6 +70,9 @@ from .remote_common import NO_EXIT_STATUS, RemoteJobFolders, script_stage_in
 log = logging.getLogger("qchem_workbench.executors.slurm")
 
 MISSING = "MISSING"  # neither Slurm nor the job folder says how the job ended
+# How long polls go on for a job that is MISSING before it is final. slurmdbd can record the end of
+# a job after the job has left the queue. A workbench choice, provisional.
+MISSING_GRACE = timedelta(minutes=5)
 BEGIN_FILE = "begin_at"  # qcw-state/begin_at: the begin time given to Slurm, in UTC
 _FINAL = {ExecutionState.COMPLETED, ExecutionState.FAILED, ExecutionState.CANCELLED}
 # scancel's answers for a job that has already ended or that Slurm no longer knows.
@@ -115,8 +119,12 @@ def nice_for(priority: int) -> int:
 
 class SlurmExecutor(RemoteJobFolders, ExecutorDefaults):
     def __init__(self, name: str, hub: ConnectionHub, bundle_dir_of: Callable[[str], Path], *,
-                 clock: Callable[[], datetime] = utc_now):
+                 clock: Callable[[], datetime] = utc_now,
+                 missing_grace: timedelta = MISSING_GRACE):
         self.name = name
+        self._missing_grace = missing_grace
+        # job ID -> the first poll that found no record and no exit code
+        self._missing_since: dict[str, datetime] = {}
         self.hub = hub
         self._bundle_dir_of = bundle_dir_of
         self._clock = clock
@@ -295,9 +303,14 @@ class SlurmExecutor(RemoteJobFolders, ExecutorDefaults):
             self._tracked[submission.job_id] = tracked
         return tracked
 
-    def _final(self, record: SlurmRecord | None) -> bool:
-        return record is not None and (record.state == MISSING
-                                       or execution_state(record) in _FINAL)
+    def _final(self, job_id: str) -> bool:
+        record = self._records.get(job_id)
+        if record is None:
+            return False
+        if record.state == MISSING:
+            return (self._confirmed[job_id] - self._missing_since[job_id]
+                    >= self._missing_grace)
+        return execution_state(record) in _FINAL
 
     def status(self, submission: Submission) -> ExecutionState:
         tracked = self._track(submission)
@@ -305,7 +318,8 @@ class SlurmExecutor(RemoteJobFolders, ExecutorDefaults):
         job_id = submission.job_id
         with self._lock:
             record = self._records.get(job_id)
-            covered = job_id in self._polled or self._final(record)
+            final = self._final(job_id)
+            covered = job_id in self._polled or final
             error = self._poll_error
         host = self.config.remote.host
         if tracked.agent and not self.hub.interactive_open(self.name):
@@ -315,11 +329,17 @@ class SlurmExecutor(RemoteJobFolders, ExecutorDefaults):
                                "Connect to update it.")
             self.last_error_scope = "job"
             return ExecutionState.UNKNOWN
-        if error is not None and not self._final(record):
+        if error is not None and not final:
             self.last_error, self.last_error_scope = error, "target"
             return ExecutionState.UNKNOWN
         if record is None or (not covered and record.source != "sbatch"):
             self.last_error = f"The workbench has not checked this job on {host} yet."
+            self.last_error_scope = "job"
+            return ExecutionState.UNKNOWN
+        if record.state == MISSING and not final:
+            self.last_error = (f"Slurm has no record yet of how job {record.slurm_id} ended, and "
+                               "the job wrote no exit code. Slurm's accounting can be late, so "
+                               "the workbench checks again.")
             self.last_error_scope = "job"
             return ExecutionState.UNKNOWN
         self.last_error, self.last_error_scope = None, "target"
@@ -339,7 +359,7 @@ class SlurmExecutor(RemoteJobFolders, ExecutorDefaults):
         with self._lock:
             # A job whose state is final never changes again, so it is not polled again.
             tracked = {j: t for j, t in self._tracked.items()
-                       if not self._final(self._records.get(j))}
+                       if not self._final(j)}
         if not tracked:
             return
         interactive = self.hub.interactive_open(self.name)
@@ -382,6 +402,10 @@ class SlurmExecutor(RemoteJobFolders, ExecutorDefaults):
                 if job_id in found:
                     self._records[job_id] = found[job_id]
                     self._confirmed[job_id] = now
+                    if found[job_id].state == MISSING:
+                        self._missing_since.setdefault(job_id, now)
+                    else:
+                        self._missing_since.pop(job_id, None)
             self._polled = set(covered)
             self._poll_error = None
         self.gate.finished(changed)
@@ -600,7 +624,7 @@ class SlurmExecutor(RemoteJobFolders, ExecutorDefaults):
         if record.state == MISSING:
             return TargetFailure(
                 "remote_record_missing",
-                f"Slurm no longer has a record of job {record.slurm_id}, and its folder on "
+                f"Slurm has no record of how job {record.slurm_id} ended, and its folder on "
                 f"{host} holds no exit code, so the workbench cannot tell how it ended. "
                 "Re-run the job.")
         code = (record.exit_code or "").split(":")[0]
