@@ -132,3 +132,43 @@ def test_a_setup_that_waits_for_its_login_is_published_and_alerted_like_a_target
     kinds = {payload["name"] for kind, payload in env.published if kind == "cluster-setup"}
     assert kinds == {"hpc"}
     assert "Login needed for hpc" in alerts
+
+
+class _PortalStub:
+    """Stands in for the session, which would open a browser window."""
+
+    role, state, last_error, connected_since = "interactive", "closed", None, None
+    login_pod, met_prompt, dropped, retryable = None, False, False, False
+    opened = []
+
+    def __init__(self, name, endpoint, url, *, own_description, on_change, clock):
+        self.endpoint, self.url = endpoint, url
+
+    async def open(self, requested_by):
+        self.opened.append((self.url, self.endpoint.username, requested_by))
+
+    async def close(self):
+        pass
+
+
+def test_a_setup_from_a_website_address_signs_in_there(api_setup, monkeypatch):
+    env, _ = api_setup
+    monkeypatch.setattr("qchem_workbench.remote.hub.PortalSession", _PortalStub)
+    monkeypatch.setattr(_PortalStub, "opened", [])
+    r = env.browser().post(BASE, json={"name": "web", "username": "ada",
+                                       "portal_url": "https://ondemand.example.edu/pun/x"})
+    assert r.status_code == 201, r.text
+    assert (r.json()["host"], r.json()["portal_url"]) == (
+        "ondemand.example.edu", "https://ondemand.example.edu")
+    env.ctx.remote.hub.wait_until_settled("web", 10)
+    assert _PortalStub.opened == [("https://ondemand.example.edu", "ada", "interface")]
+
+
+def test_a_setup_needs_one_address_and_a_website_address_with_https(api_setup):
+    env, _ = api_setup
+    browser = env.browser()
+    for address in ({}, {"host": "hpc.example.edu", "portal_url": "https://od.example.edu"},
+                    {"portal_url": "http://od.example.edu"}):
+        r = browser.post(BASE, json={"name": "web", "username": "ada", **address})
+        assert r.status_code == 422, address
+    assert "web" not in env.ctx.remote.setups
