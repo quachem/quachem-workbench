@@ -1574,12 +1574,20 @@
       },
       "ClusterSetupIn": {
         "additionalProperties": false,
-        "description": "The address and the login of a Slurm cluster to set up.",
+        "description": "The address and the login of a Slurm cluster to set up: its SSH address (host), or the\naddress of its Open OnDemand website (portal_url).",
         "properties": {
           "host": {
-            "pattern": "^(?:[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?|[0-9A-Fa-f:]{2,39})$",
-            "title": "Host",
-            "type": "string"
+            "anyOf": [
+              {
+                "pattern": "^(?:[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?|[0-9A-Fa-f:]{2,39})$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The SSH address. None with portal_url.",
+            "title": "Host"
           },
           "identity_file": {
             "anyOf": [
@@ -1609,6 +1617,33 @@
             "title": "Port",
             "type": "integer"
           },
+          "portal_description": {
+            "anyOf": [
+              {
+                "maxLength": 4096,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A file on this computer that describes the portal's version, for one the workbench does not know yet.",
+            "title": "Portal Description"
+          },
+          "portal_url": {
+            "anyOf": [
+              {
+                "maxLength": 1024,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The address of the cluster's Open OnDemand website, to sign in there in your browser. The SSH settings are then not used.",
+            "title": "Portal Url"
+          },
           "use_agent": {
             "default": true,
             "title": "Use Agent",
@@ -1627,7 +1662,6 @@
         },
         "required": [
           "name",
-          "host",
           "username"
         ],
         "title": "ClusterSetupIn",
@@ -1699,6 +1733,18 @@
             "title": "Port",
             "type": "integer"
           },
+          "portal_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None for a cluster reached over SSH.",
+            "title": "Portal Url"
+          },
           "proposal": {
             "anyOf": [
               {
@@ -1733,6 +1779,7 @@
         "required": [
           "name",
           "host",
+          "portal_url",
           "port",
           "username",
           "connection",
@@ -12693,6 +12740,17 @@
             "title": "Command Timeout Seconds",
             "type": "number"
           },
+          "connection": {
+            "default": "ssh",
+            "description": "How the workbench reaches the target: ssh, portal for the cluster's Open OnDemand website, or local when the workbench itself runs on the cluster and calls Slurm directly.",
+            "enum": [
+              "ssh",
+              "local",
+              "portal"
+            ],
+            "title": "Connection",
+            "type": "string"
+          },
           "engine_module": {
             "anyOf": [
               {
@@ -12813,6 +12871,33 @@
             "minimum": 1.0,
             "title": "Port",
             "type": "integer"
+          },
+          "portal_description": {
+            "anyOf": [
+              {
+                "maxLength": 4096,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With connection portal: a file on this computer that describes the portal's version, for a version the workbench does not know yet (qcw portal check). None: the workbench's own descriptions.",
+            "title": "Portal Description"
+          },
+          "portal_url": {
+            "anyOf": [
+              {
+                "maxLength": 1024,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With connection portal: the address of the cluster's Open OnDemand website, for example https://ondemand.example.edu.",
+            "title": "Portal Url"
           },
           "remote_root": {
             "maxLength": 1024,

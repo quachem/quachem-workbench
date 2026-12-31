@@ -27,6 +27,7 @@ from pydantic import (
     SecretStr,
     WithJsonSchema,
     field_validator,
+    model_validator,
 )
 
 from ..core.bundle import OUTPUT_DIR, RESULT_FILE
@@ -77,6 +78,7 @@ from ..jobs.targets import (
     RemoteConfig,
     TargetConfig,
 )
+from ..remote.portals import origin_of
 from ..remote.proposal import ClusterSettings
 from ..service.policy import AgentApprovalState, ScriptJobsState
 from ..service.settings import NotificationSettings
@@ -1381,18 +1383,35 @@ SettingValue = str | int | None
 
 
 class ClusterSetupIn(BaseModel):
-    """The address and the login of a Slurm cluster to set up."""
+    """The address and the login of a Slurm cluster to set up: its SSH address (host), or the
+    address of its Open OnDemand website (portal_url)."""
 
     model_config = ConfigDict(extra="forbid")
 
     name: str = Field(min_length=1, max_length=64, pattern=TARGET_NAME_PATTERN,
                       description="The name of the target that the setup becomes.")
-    host: str = Field(pattern=HOST_PATTERN)
+    host: str | None = Field(default=None, pattern=HOST_PATTERN,
+                             description="The SSH address. None with portal_url.")
+    portal_url: str | None = Field(default=None, max_length=1024, description=(
+        "The address of the cluster's Open OnDemand website, to sign in there in your browser. "
+        "The SSH settings are then not used."))
+    portal_description: str | None = Field(default=None, min_length=1, max_length=4096,
+                                           description=(
+        "A file on this computer that describes the portal's version, for one the workbench does "
+        "not know yet."))
     port: int = Field(default=22, ge=1, le=65535)
     username: str = Field(pattern=USERNAME_PATTERN)
     identity_file: str | None = Field(default=None, min_length=1, max_length=4096)
     use_agent: bool = True
     use_ssh_config: bool = True
+
+    @model_validator(mode="after")
+    def _one_address(self) -> "ClusterSetupIn":
+        if (self.host is None) == (self.portal_url is None):
+            raise ValueError("give the SSH address (host) or the portal's address (portal_url)")
+        if self.portal_url is not None:
+            origin_of(self.portal_url)
+        return self
 
 
 class SetupCheckOut(BaseModel):
@@ -1460,6 +1479,7 @@ class ClusterSetupOut(BaseModel):
 
     name: str
     host: str
+    portal_url: str | None = Field(description="None for a cluster reached over SSH.")
     port: int
     username: str
     connection: ConnectionOut

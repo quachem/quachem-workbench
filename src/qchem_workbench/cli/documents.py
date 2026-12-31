@@ -132,6 +132,14 @@ class ApprovalWait(BaseModel):
     check: list[str]  # commands that show or follow the jobs
 
 
+class PortalStep(BaseModel):
+    """One step of qcw portal check. note is the error text of a failed step."""
+
+    name: str
+    passed: bool
+    note: str
+
+
 class EditLine(BaseModel):
     """One command line of `qcw edit run` and how it went."""
 
@@ -210,6 +218,9 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
     # POST /periodic/check: the jobs a [periodic] job file gives, or why it is refused.
     _document("qcw.periodic-check.v1", problem=(str | None, ...),
               jobs=(list[PeriodicSummaryOut], ...)),
+    # qcw portal check: the steps tried on a cluster's Open OnDemand website.
+    _document("qcw.portal-check.v1", version=(str | None, ...), known_version=(bool, ...),
+              passed=(bool, ...), steps=(list[PortalStep], ...)),
     # The final structure of a periodic job, written to path or in text.
     _document("qcw.crystal.v1", job_id=(str, ...),
               format=(Literal["cif", "poscar", "extxyz"], ...), path=(str | None, ...),

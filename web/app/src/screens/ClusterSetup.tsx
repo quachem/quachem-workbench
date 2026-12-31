@@ -25,13 +25,17 @@ const CHECK_WORDS = { waiting: "waiting", running: "looking", known: "found", un
 
 const EMPTY = { name: "", host: "", username: "", port: "22", identity_file: "" };
 
+/** True for the address of a cluster's Open OnDemand website, where the researcher signs in with a browser. */
+const isWebsite = (address: string) => /^https?:\/\//i.test(address.trim());
+
 /** The address and login of a new cluster. */
 export function StartClusterSetup({ onStarted, framed }: { onStarted?: (name: string) => void; framed?: boolean }) {
   const api = useApi();
   const client = useQueryClient();
   const [f, setF] = useState(EMPTY);
+  const website = isWebsite(f.host);
   const start = useMutation({
-    mutationFn: () => api.startClusterSetup({ name: f.name.trim(), host: f.host.trim(), username: f.username.trim(), port: Number(f.port),
+    mutationFn: () => api.startClusterSetup({ name: f.name.trim(), ...(website ? { portal_url: f.host.trim() } : { host: f.host.trim() }), username: f.username.trim(), port: Number(f.port),
       identity_file: f.identity_file.trim() || null, use_agent: true, use_ssh_config: true }),
     onSuccess: (s) => {
       client.setQueryData<ClusterSetupOut[]>(["cluster-setups"], (old) => [...(old ?? []).filter((x) => x.name !== s.name), s]);
@@ -50,13 +54,14 @@ export function StartClusterSetup({ onStarted, framed }: { onStarted?: (name: st
     <>
       <Hint>The workbench signs in as you, looks at the cluster with commands that only read, and proposes the settings.</Hint>
       {text("name", "Name", "A short name for the cluster in the workbench: lower-case letters, digits, - and _.")}
-      {text("host", "Address", "The address you use with ssh, for example hpc.example.org.")}
+      {text("host", "Address", "The address you use with ssh, for example hpc.example.org, or the address of the cluster's Open OnDemand website, which starts with https://.")}
+      {website && <Hint role="status">A browser window will open at this website for you to sign in as usual. The workbench never sees your password.</Hint>}
       {text("username", "Your user name there")}
-      <details className="my-2">
+      {!website && <details className="my-2">
         <summary className="cursor-pointer text-sm">Port and key file</summary>
         {text("port", "Port", "SSH uses 22 unless your site says otherwise.")}
         {text("identity_file", "Key file (optional)", "A private key on this computer. Without one, the workbench uses your SSH agent and your usual keys.", false)}
-      </details>
+      </details>}
       <div className="mt-3"><Button disabled={start.isPending}>Connect and look</Button></div>
       <ErrorNote error={start.error} />
     </>
@@ -91,7 +96,7 @@ function SetupBody({ s, onSaved, onStopped }: { s: ClusterSetupOut; onSaved?: (t
   const busy = c.interactive === "connecting" || c.interactive === "waiting_for_answer";
   return (
     <>
-      <Facts><dt>Cluster</dt><dd>{s.username}@{s.host}, port {s.port}</dd></Facts>
+      <Facts><dt>Cluster</dt><dd>{s.portal_url ? `${s.username} at ${s.portal_url}` : `${s.username}@${s.host}, port ${s.port}`}</dd></Facts>
       {!open && <Marking as="p" tone={busy ? "busy" : "warning"} role="status">{c.message}</Marking>}
       {c.last_error && <Marking as="p" tone="error" role="note">Last error: {c.last_error}</Marking>}
       <Prompts name={s.name} waiting={c.waiting_prompts > 0} />

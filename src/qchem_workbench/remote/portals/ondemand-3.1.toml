@@ -1,0 +1,25 @@
+# How the workbench uses an Open OnDemand portal of the versions listed below. This file holds
+# addresses and names only, never code. Every path is on the portal's own address.
+schema_version = 1
+portal = "Open OnDemand"
+# The release series that `qcw portal check` or the project's tests have passed on.
+versions = ["3.1", "4.0", "4.1", "4.2"]
+
+[pages]
+dashboard = "/pun/sys/dashboard"
+upload = "/pun/sys/dashboard/files/upload/fs"
+terminal = "/pun/sys/shell/ssh/default"
+
+[find]
+# Regular expressions with one group, searched in the page's HTML.
+version = 'OnDemand version:?\s*v?(\d+\.\d+(?:\.\d+)?)'
+page_token = '<meta name="csrf-token" content="([^"]+)"'
+terminal_token = 'csrf=([^"&]+)"'
+
+# The fields of the upload form, beside the file itself. {folder} and {name} are filled in.
+[upload_fields]
+relativePath = "null"
+parent = "{folder}"
+name = "{name}"
+type = "application/octet-stream"
+fs = "fs"

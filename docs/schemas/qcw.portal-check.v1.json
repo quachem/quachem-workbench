@@ -1,0 +1,71 @@
+{
+  "$defs": {
+    "PortalStep": {
+      "description": "One step of qcw portal check. note is the error text of a failed step.",
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "note": {
+          "title": "Note",
+          "type": "string"
+        },
+        "passed": {
+          "title": "Passed",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "passed",
+        "note"
+      ],
+      "title": "PortalStep",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "known_version": {
+      "title": "Known Version",
+      "type": "boolean"
+    },
+    "passed": {
+      "title": "Passed",
+      "type": "boolean"
+    },
+    "schema": {
+      "const": "qcw.portal-check.v1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "steps": {
+      "items": {
+        "$ref": "#/$defs/PortalStep"
+      },
+      "title": "Steps",
+      "type": "array"
+    },
+    "version": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Version"
+    }
+  },
+  "required": [
+    "schema",
+    "version",
+    "known_version",
+    "passed",
+    "steps"
+  ],
+  "title": "PortalCheckDocument",
+  "type": "object"
+}

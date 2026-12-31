@@ -88,6 +88,7 @@ In `web/editor`, `npm run typecheck`, `npm test` and `npm run e2e` run the type 
 - The guide to an Alliance automation node, with the support request to copy, is docs/guides/alliance-automation-node.md.
 - The checks of remote targets by hand are listed in docs/evidence/plan-3-manual-checks.md.
 - Start the containerised Slurm test cluster with `bash scripts/slurm-test-cluster.sh up` (it needs Docker and builds its image from Ubuntu 24.04's Slurm 23.11 packages the first time), run the Slurm and SSH workstation executors' tests against it with `uv run pytest tests/slurm_cluster -m slurm_cluster -v`, and stop it with `bash scripts/slurm-test-cluster.sh down`; without the cluster those tests are skipped, and with `QCW_SLURM_CLUSTER_REQUIRED=1` they fail instead.
+- `bash scripts/portal-test.sh up 4.2` puts a real Open OnDemand website in front of that cluster (4.1, 4.0 and 3.1 also work), and `tests/slurm_cluster/test_portal.py` runs a job through it. Stop it with `bash scripts/portal-test.sh down` before the cluster.
 - To test against the cluster on another machine, start it there with `QCW_SLURMTEST_SSH_BIND=0.0.0.0 QCW_SLURMTEST_SSH_PORT=22722 QCW_SLURMTEST_HOST=<address> bash scripts/slurm-test-cluster.sh up`, copy its `container/slurm-test/.state/` folder to this machine, and set `QCW_SLURM_CLUSTER` to the copied `cluster.json`.
 
 ## Website and recorded runs

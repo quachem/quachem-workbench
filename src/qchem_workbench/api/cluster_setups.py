@@ -5,6 +5,8 @@ the short test job, and accept the settings as a new target.
 A request with an actor label can read a setup, its proposal and its test script. Every route
 that uses the researcher's login or ends the setup refuses it."""
 
+from urllib.parse import urlsplit
+
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import Response
 from pydantic import ValidationError
@@ -105,7 +107,8 @@ def setup_out(ctx: ApiContext, name: str) -> ClusterSetupOut:
     ready = shot.checked_at is not None and not shot.running
     remote = shot.config.remote
     return ClusterSetupOut(
-        name=name, host=remote.host, port=remote.port, username=remote.username,
+        name=name, host=remote.host, portal_url=remote.portal_url, port=remote.port,
+        username=remote.username,
         connection=_connection_out(ctx, shot.config), checking=shot.running,
         checked_at=shot.checked_at, checks=checks,
         proposal=_proposal_out(service.proposal(name)) if ready else None,
@@ -135,10 +138,13 @@ def start_cluster_setup(body: ClusterSetupIn, ctx: Ctx, who: Who) -> ClusterSetu
     service = _service(ctx)
     # The folder and the CPUs are replaced by what the researcher accepts; nothing uses them
     # before.
+    login = body.model_dump(exclude={"name"})
+    if body.portal_url is not None:
+        login |= {"connection": "portal", "host": urlsplit(body.portal_url).hostname}
     try:
         config = TargetConfig.model_validate({
             "name": body.name, "kind": "slurm", "cpus_per_job": DEFAULT_CPUS,
-            "remote": {**body.model_dump(exclude={"name"}), "runtime": "cluster",
+            "remote": {**login, "runtime": "cluster",
                        "remote_root": f"/home/{body.username}/qcw", "slurm": {}}})
     except ValidationError as exc:
         raise _invalid(exc) from exc
