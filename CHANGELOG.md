@@ -40,7 +40,7 @@ Each release has one entry, newest first, written from its GitHub release notes.
 
 - Periodic DFT is unvalidated. Please check your work.
 - Crystals with helium, neon or any other metal run on the CPU only. The app cannot estimate the memory or the time of a GPU job.
-- On the CPU, small crystals of light, soft elements such as silicon take minutes to hours. A single point of an oxide of up to about ten atoms takes several hours on 8 threads by the app's estimate, and larger oxides and most molecular crystals are not practical yet.
+- On the CPU, small crystals of light, soft elements such as silicon take minutes to hours. A single point took 8 hours for magnesium oxide (2 atoms) and 10 hours for quartz (9 atoms) on 8 threads, and larger oxides and most molecular crystals are not practical yet.
 
 ## 0.9.2 (early preview)
 

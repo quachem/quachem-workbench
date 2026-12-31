@@ -99,12 +99,12 @@ def estimate(case: Case) -> dict:
     size = periodic_size(case.structure, resolved.value("basis"),
                          resolved.value("pw_cutoff_hartree"))
     hybrid = resolved.band_gap is not None
-    kpoints = math.prod((resolved.band_gap if hybrid else resolved.settings)["kmesh"].value)
+    kmesh = (resolved.band_gap if hybrid else resolved.settings)["kmesh"].value
     return {"case": case.id, "kind": case.kind, "atoms": len(case.structure.elements),
-            "kpoints": kpoints, "basis_functions": size.basis_functions,
+            "kpoints": math.prod(kmesh), "basis_functions": size.basis_functions,
             "mesh_set_by": size.hardest_element, "cutoff_hartree": round(size.cutoff_hartree),
             "pw_mesh": list(size.pw_mesh),
-            "memory_gb": round(memory_gb(size, len(case.structure.elements)), 1),
+            "memory_gb": round(memory_gb(size, len(case.structure.elements), kmesh), 1),
             "scf_minutes_on_8_threads": (
                 None if hybrid else round(
-                    scf_seconds(size, case.structure.volume_angstrom3, kpoints) / 60, 1))}
+                    scf_seconds(size, case.structure.volume_angstrom3, kmesh) / 60, 1))}

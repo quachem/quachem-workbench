@@ -350,10 +350,11 @@ class PeriodicSizeOut(BaseModel):
     set_by: str = Field(description=(
         "The element whose basis functions need the densest mesh, so it sets the cell's."))
     memory_gb: float = Field(description=(
-        "The least memory the job needs on the CPU, by the workbench's estimate."))
+        "The memory the job needs on the CPU, by the workbench's estimate."))
     single_point_hours: float = Field(description=(
         "A rough time for one SCF with its forces and stress on 8 CPU threads, from a few measured "
-        "crystals. A relaxation takes about this long for each step."))
+        "crystals, which took from half to 1.6 times their estimates. A relaxation takes about "
+        "this long for each step."))
     warning: str | None = Field(description=(
         "What to consider before the job runs on the CPU: too little memory on the target, or "
         "many hours. For a job that may get a GPU it says so first, because the numbers are for "

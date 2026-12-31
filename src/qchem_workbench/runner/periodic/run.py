@@ -153,7 +153,7 @@ def refuse_without_memory(structure: PeriodicStructure, resolved: ResolvedPeriod
     raise CalculationFailed(
         "not_enough_memory",
         f"{cost.size.hardest_element} needs a plane-wave mesh of {mesh} points in this cell, for "
-        f"which the job needs at least {cost.memory_gb:.0f} GB by the workbench's estimate. This "
+        f"which the job needs about {cost.memory_gb:.0f} GB by the workbench's estimate. This "
         f"job can use {available_gb:.1f} GB.",
         suggestions=[f"Give the target's jobs at least {math.ceil(cost.memory_gb)} GB of memory.",
                      "Use a smaller cell."])

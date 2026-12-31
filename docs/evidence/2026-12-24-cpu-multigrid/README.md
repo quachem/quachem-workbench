@@ -1,6 +1,6 @@
 # PySCF's multigrid as the CPU path for crystals
 
-PySCF 2.15.1 has a multigrid integrator that is much faster than plane-wave density fitting (FFTDF) on large meshes, but it gave a different energy for magnesium oxide. The cause is a box of mesh points that is too small in skewed cells. With the box turned off the energy agrees with FFTDF to 1.9e-9 hartree per atom, far inside the limit of 1e-6 for adopting it. The runner therefore uses multigrid with that correction for the SCF of crystals with a large mesh.
+PySCF 2.15.1 has a multigrid integrator that is much faster than plane-wave density fitting (FFTDF) on large meshes for the SCF, but it gave a different energy for magnesium oxide. The cause is a box of mesh points that is too small in skewed cells. With the box turned off the energy agrees with FFTDF to 1.9e-9 hartree per atom, far inside the limit of 1e-6 for adopting it. The runner therefore uses multigrid with that correction for the SCF of crystals with a large mesh.
 
 ## The measurements with PySCF's own settings
 
@@ -94,12 +94,12 @@ The four short tests of the file pass as well: magnesium oxide keeps its electro
 - **Size rule, provisional.** Multigrid from 250,000 points of the SCF's mesh, FFTDF below. It is about the geometric mean of the meshes of silicon (68,921), whose SCF was faster with FFTDF, and magnesium oxide (970,299), whose SCF was faster with multigrid. The engine tests fit it roughly: at 8 or 9 k-points FFTDF was faster in hbn, 25% faster in bn-layer and equal in lif, and multigrid was faster in the three larger ones. A job at the default k-point density has many more k-points, which cost FFTDF much more than multigrid, so the crossing should then come at a smaller mesh. That has not been timed near the limit.
 - **The box.** `runner/periodic/scf.py` sets `R_RATIO_SUBLOOP` to 0. A PySCF without that constant gets FFTDF.
 - **All k-points.** Half of them save 3 s of 204 s in diamond, so the multigrid SCF keeps them all.
-- **Forces and stress** use FFTDF with the orbitals of the multigrid SCF, because PySCF has no multigrid gradient for k-points on the CPU. They are now most of a large job: about 3.6 of the 4.3 hours that the workbench estimates for quartz at the defaults, where the SCF took 46 minutes. No whole job has run this way yet.
-- **The time estimate** has its own term for the multigrid SCF: 15 s for each cycle, a part that grows with the mesh and one that grows with the mesh, the k-points and the basis functions. For the five measured SCFs it is within a factor of 2.1. The estimate of a whole single point is 0.9 to 1.2 of the measured time for the mgo and bn-layer tests, and too short for zns (0.53), urea (0.44) and lif (0.42). The constants stay until whole jobs at the defaults show whether they are too short there too.
+- **Forces and stress** use FFTDF with the orbitals of the multigrid SCF, because PySCF has no multigrid gradient for k-points on the CPU. They are more than 90% of a large job, so the faster SCF saves only 19% of a whole default job for magnesium oxide and 1% for quartz (`docs/evidence/2026-12-30-periodic-time`).
+- **The time estimate** has its own term for the multigrid SCF. Whole jobs showed that the first version was too short, and `docs/evidence/2026-12-30-periodic-time` has the corrected one.
 
 ## What is not known
 
 - **Elements.** The comparisons cover H, Li, B, C, N, O, F, Mg, Al, Si, S and Zn in the default basis set. Other elements and basis sets use the same code without a comparison.
-- **Memory.** The quartz SCF peaked at 10.1 GB, and the workbench's estimate for the job is 8.4 GB. PySCF fits part of its work to the memory it is given, so runs of quartz with 12 GB and 32 GB have to show what it needs.
+- **Memory.** The quartz SCF peaked at 10.1 GB, and the whole job at 10.2 GB. A quartz job with FFTDF finished with 12 GB. Nobody has tried less.
 - **The cutoff shares** in `core/periodic_cost.py` were measured with FFTDF.
 - PySCF's developers have not been told about the box.

@@ -16,10 +16,10 @@ const value = (text: string, key: string) => new RegExp(`^${key} = (.*)$`, "m").
 /** core/crystal.py, kmesh_for: the density divided by each cell length, rounded up, at most 12. */
 const mesh = (lengths: number[], density: number) => lengths.map((x) => Math.min(12, Math.max(1, Math.ceil(density / x - 1e-9)))) as [number, number, number];
 
-const SMALL: PeriodicSummaryOut["size"] = { pw_mesh: [41, 41, 41], set_by: "Si", gpu_pw_mesh: null, memory_gb: 3.1, single_point_hours: 0.14, warning: null };
+const SMALL: PeriodicSummaryOut["size"] = { pw_mesh: [41, 41, 41], set_by: "Si", gpu_pw_mesh: null, memory_gb: 5.9, single_point_hours: 0.11, warning: null };
 /** The size of magnesium oxide, which the stand-in gives any crystal named after it. */
-const LARGE: PeriodicSummaryOut["size"] = { pw_mesh: [99, 99, 99], set_by: "Mg", gpu_pw_mesh: [169, 169, 169], memory_gb: 4.9, single_point_hours: 5.8,
-  warning: "If the target has no usable GPU, this job runs on the CPU. Mg needs a dense plane-wave mesh, 99 × 99 × 99 points in this cell. On the CPU the job needs at least 5 GB of memory by the workbench's estimate, and a single point takes roughly 6 hours on 8 threads. A relaxation takes about that long for each step." };
+const LARGE: PeriodicSummaryOut["size"] = { pw_mesh: [99, 99, 99], set_by: "Mg", gpu_pw_mesh: [169, 169, 169], memory_gb: 6.2, single_point_hours: 7.77,
+  warning: "If the target has no usable GPU, this job runs on the CPU. Mg needs a dense plane-wave mesh, 99 × 99 × 99 points in this cell. On the CPU the job needs about 6 GB of memory by the workbench's estimate, and a single point takes roughly 8 hours on 8 threads. The jobs measured so far took from half to 1.6 times their estimates. A relaxation takes about that long for each step." };
 
 /** What a CPU job with a large plane-wave mesh records (runner/periodic/scf.py, WHOLE_MESH_CORRECTION). */
 const LARGE_FITTING = { density_fitting: "multigrid", density_fitting_correction: "The functions of every atom use the whole mesh (R_RATIO_SUBLOOP = 0), because PySCF's smaller boxes around atoms cut off part of the density in cells whose lattice vectors are not at right angles." };
