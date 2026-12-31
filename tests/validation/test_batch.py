@@ -154,12 +154,27 @@ def test_a_planned_uv_vis_job_keeps_its_settings_and_its_device(tmp_path):
 
 def test_plan_takes_the_uv_vis_tier_options_of_run(tmp_path, monkeypatch):
     seen = {}
-    monkeypatch.setattr(batch, "plan", lambda profile, *_: seen.update(profile=profile) or {
+    monkeypatch.setattr(batch, "plan", lambda profile, *_, **__: seen.update(profile=profile) or {
         "done": 0, "to_do": []})
     assert main(["plan", "--profile", "workstation", "--tiers", "uv-vis", "--uv-vis-a-only",
                  "--runs", str(tmp_path)]) == 0
     assert (seen["profile"].name, seen["profile"].uv_vis_b, seen["profile"].uv_vis_c) == (
         "workstation-a-only", (), ())
+
+
+@pytest.mark.parametrize("command", ["plan", "gather"])
+def test_plan_and_gather_hand_the_uv_vis_device_to_the_suite(tmp_path, monkeypatch, command):
+    seen = {}
+
+    def stop(*_, uv_vis_device=None, **__):
+        seen.update(device=uv_vis_device)
+        raise SystemExit(0)
+
+    monkeypatch.setattr(batch, command, stop)
+    with pytest.raises(SystemExit):
+        main([command, "--profile", "workstation", "--tiers", "uv-vis", "--uv-vis-tiers", "b",
+              "--uv-vis-device", "cpu", "--runs", str(tmp_path)])
+    assert seen == {"device": "cpu"}
 
 
 def test_the_command_line_plans_and_gathers_with_exit_code_3_for_jobs_not_run(tmp_path, capsys,

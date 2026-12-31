@@ -8730,7 +8730,7 @@ export interface components {
             approval: components["schemas"]["ApprovalLimits"];
             /**
              * Engine Image
-             * @default qcw-engine:0.10.0
+             * @default qcw-engine:0.10.1
              */
             engine_image: string;
             /**

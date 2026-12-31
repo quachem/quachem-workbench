@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 
@@ -325,6 +327,16 @@ def test_a_dropped_root_with_a_plus_b_just_below_the_tolerance_is_an_instability
     assert record.dropped == 1
 
 
+def test_a_slightly_negative_a_plus_b_is_an_instability_and_not_a_zero_mode():
+    # Nitrosomethane, PBE0/def2-TZVP triplets: the projected A + B has the eigenvalue
+    # -7e-6 hartree in an orthonormal trial space, and dropping its root as a zero mode left the
+    # lowest triplet state out of the spectrum.
+    module = _FakeLrEig(omega2=(-1e-6, 0.04, 0.09, 0.16))
+    with watch_subspace_solver(module) as record, pytest.raises(UnstableReference):
+        solve_watched(module, np.diag([-1.000007, 0.0, 0.0, 0.0]))
+    assert (record.dropped, record.zero_modes) == (1, 0)
+
+
 def test_a_cholesky_failure_with_a_negative_a_minus_b_is_recorded_as_a_complex_instability():
     # PySCF 2.15.1: scipy.linalg.cholesky raises numpy's LinAlgError.
     module = _FakeLrEig(error=np.linalg.LinAlgError(
@@ -474,8 +486,32 @@ def _run_with(monkeypatch, td, module=None, approximation="tddft", spin="singlet
 
     monkeypatch.setattr(excited, "_td", lambda mf, step, spin: td)
     monkeypatch.setattr(excited, "lr_eig_module", lambda device: module)
-    return excited.run_excitations(None, _step(approximation=approximation), spin=spin,
+    mf = SimpleNamespace(mol=SimpleNamespace(symmetry=False))
+    return excited.run_excitations(mf, _step(approximation=approximation), spin=spin,
                                    nstates=2, device="cpu")
+
+
+@pytest.mark.parametrize("approximation", ["tddft", "tda"])
+def test_a_labelled_job_solves_all_symmetries_in_one_trial_space(monkeypatch, approximation):
+    # PySCF solves each irreducible representation apart when the molecule has symmetry. On
+    # diazirine's slightly asymmetric coordinates every sector then found the same states, and
+    # the spectrum listed them three times.
+    seen = []
+
+    class Td(_FakeTd):
+        def kernel(self):
+            seen.append(mol_of_run.symmetry)
+            super().kernel()
+
+    from qchem_workbench.runner import excited
+
+    module = _FakeLrEig()
+    mol_of_run = SimpleNamespace(symmetry=True)
+    monkeypatch.setattr(excited, "_td", lambda mf, step, spin: Td(module))
+    monkeypatch.setattr(excited, "lr_eig_module", lambda device: module)
+    excited.run_excitations(SimpleNamespace(mol=mol_of_run), _step(approximation=approximation),
+                            spin="singlet", nstates=2, device="cpu")
+    assert seen == [False] and mol_of_run.symmetry is True
 
 
 class _SectorTd(_FakeTd):

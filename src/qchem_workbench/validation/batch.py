@@ -240,13 +240,14 @@ def read_spec(folder: Path) -> JobSpec:
                         **calculation)
 
 
-def plan(profile, fetcher, tiers: tuple[str, ...], runs_dir: Path) -> dict:
+def plan(profile, fetcher, tiers: tuple[str, ...], runs_dir: Path,
+         uv_vis_device: str | None = None) -> dict:
     """Write every job the tiers need that has no outcome yet, and the to-do lists. Returns the
     plan document."""
     from .suite import run_profile
 
     runner = BatchRunner(runs_dir)
-    run_profile(profile, fetcher, runner, tiers)
+    run_profile(profile, fetcher, runner, tiers, uv_vis_device=uv_vis_device)
     runs = runner.runs_dir
     todo: dict[str, list[str]] = {"cpu": [], "gpu": []}
     jobs = []
@@ -267,14 +268,14 @@ def plan(profile, fetcher, tiers: tuple[str, ...], runs_dir: Path) -> dict:
 
 
 def gather(profile, fetcher, tiers: tuple[str, ...], runs_dir: Path,
-           supplied: SuppliedCommit | None = None) -> dict:
+           supplied: SuppliedCommit | None = None, uv_vis_device: str | None = None) -> dict:
     """The results document of the profile from the saved outcomes. A job without an outcome
     counts as failed with reason not_run, so the report lists it. ``supplied`` fills in a
     package commit that results from one environment lack, and the results record it."""
     from .suite import run_profile
 
     runner = BatchRunner(runs_dir, supplied)
-    results = run_profile(profile, fetcher, runner, tiers)
+    results = run_profile(profile, fetcher, runner, tiers, uv_vis_device=uv_vis_device)
     results["image_digest"] = runner.digest()
     results["batch"] = {"jobs_done": runner.jobs_reused, "jobs_not_run": len(runner.missing)}
     if supplied is not None:
