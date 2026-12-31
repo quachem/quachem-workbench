@@ -1,0 +1,9 @@
+# The portal is used at http://localhost:8080 only. With no auth setting, the portal signs people
+# in through Dex, whose one test account is ood@localhost with the password "password".
+servername: localhost
+port: 8080
+listen_addr_port: 8080
+user_map_cmd: /usr/local/bin/qcw-user-map
+# Protects only the sessions of this test portal.
+oidc_crypto_passphrase: qcw-portaltest-only
+dex: {}

@@ -1,0 +1,3 @@
+#!/bin/sh
+# Every account of the portal is the test user.
+echo qcwtest

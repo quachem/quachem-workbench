@@ -1,0 +1,9 @@
+v2:
+  metadata:
+    title: "Test cluster"
+  login:
+    host: "ctl"
+    default: true
+  job:
+    adapter: "slurm"
+    bin: "/usr/bin"
