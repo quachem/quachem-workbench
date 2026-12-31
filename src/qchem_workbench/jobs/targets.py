@@ -176,11 +176,21 @@ class RemoteConfig(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     # "local": the workbench runs on the cluster itself, for example started from Open OnDemand,
-    # and calls Slurm without SSH (remote/local_session.py). host then only names the cluster in
-    # messages, and the login settings below are not used.
-    connection: Literal["ssh", "local"] = Field(default="ssh", description=(
-        "How the workbench reaches the target: ssh, or local when the workbench itself runs on "
-        "the cluster and calls Slurm directly."))
+    # and calls Slurm without SSH (remote/local_session.py). "portal": through the cluster's Open
+    # OnDemand portal in the researcher's own browser (remote/portal_session.py). For both, host
+    # only names the cluster in messages, and the SSH settings below are not used.
+    connection: Literal["ssh", "local", "portal"] = Field(default="ssh", description=(
+        "How the workbench reaches the target: ssh, portal for the cluster's Open OnDemand "
+        "website, or local when the workbench itself runs on the cluster and calls Slurm "
+        "directly."))
+    portal_url: str | None = Field(default=None, max_length=1024, description=(
+        "With connection portal: the address of the cluster's Open OnDemand website, for example "
+        "https://ondemand.example.edu."))
+    portal_description: str | None = Field(default=None, min_length=1, max_length=4096,
+                                           description=(
+        "With connection portal: a file on this computer that describes the portal's version, "
+        "for a version the workbench does not know yet (qcw portal check). None: the "
+        "workbench's own descriptions."))
     host: str = Field(pattern=HOST_PATTERN)
     port: int = Field(default=22, ge=1, le=65535)
     username: str = Field(pattern=USERNAME_PATTERN)
@@ -266,6 +276,22 @@ class RemoteConfig(BaseModel):
             raise ValueError("environment must not contain '.' or '..' parts")
         return value
 
+    @field_validator("portal_url")
+    @classmethod
+    def _portal_address(cls, value: str | None) -> str | None:
+        from ..remote.portals import origin_of
+
+        return None if value is None else origin_of(value)
+
+    @model_validator(mode="after")
+    def _portal(self) -> "RemoteConfig":
+        if (self.connection == "portal") != (self.portal_url is not None):
+            raise ValueError("connection portal and portal_url, the portal's address, go "
+                             "together")
+        if self.portal_description is not None and self.connection != "portal":
+            raise ValueError("portal_description is only for connection portal")
+        return self
+
     @model_validator(mode="after")
     def _shared_module(self) -> "RemoteConfig":
         if self.setup == "module" and self.engine_module is None:
@@ -339,6 +365,12 @@ class TargetConfig(BaseModel):
             if self.remote.automation is not None:
                 raise ValueError("a target with a local connection needs no automation host, "
                                  "because it never logs in")
+        if self.remote.connection == "portal":
+            if self.kind != "slurm":
+                raise ValueError("only a slurm target can be reached through a portal")
+            if self.remote.automation is not None:
+                raise ValueError("a target reached through a portal has no automation host, "
+                                 "because every sign-in to a portal needs you")
         if self.kind == "ssh":
             if self.remote.slurm is not None:
                 raise ValueError("an ssh target has no Slurm settings; use kind slurm")

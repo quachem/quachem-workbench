@@ -50,6 +50,7 @@ from .local_session import LocalSession
 from .loginflow import login_pod_state
 from .loop import LoopThread
 from .polling import PollGate
+from .portal_session import PortalSession
 from .session import CommandResult, Endpoint, SessionClosed, SshSession
 
 log = logging.getLogger("qchem_workbench.remote")
@@ -71,8 +72,8 @@ def _login(config: TargetConfig) -> tuple:
     """The settings the interactive session depends on; other changes (polling, image, Slurm
     options, the automation host) keep it open."""
     r = config.remote
-    return (r.connection, r.host, r.port, r.username, r.identity_file, r.use_agent,
-            r.use_ssh_config)
+    return (r.connection, r.portal_url, r.portal_description, r.host, r.port,
+            r.username, r.identity_file, r.use_agent, r.use_ssh_config)
 
 
 def _duration(seconds: float) -> str:
@@ -296,9 +297,17 @@ class ConnectionHub:
                         load_default_keys=self._load_default_keys)
 
     def _new_session(self, name: str, role: str,
-                     endpoint: Endpoint) -> SshSession | LocalSession:
-        made: list[SshSession | LocalSession] = []
-        if self.config(name).remote.connection == "local":
+                     endpoint: Endpoint) -> SshSession | LocalSession | PortalSession:
+        made: list[SshSession | LocalSession | PortalSession] = []
+        remote = self.config(name).remote
+        if remote.connection == "portal":
+            session = PortalSession(name, endpoint, remote.portal_url,
+                                    own_description=remote.portal_description,
+                                    on_change=lambda: self._session_changed(name, made[0]),
+                                    clock=self._clock)
+            made.append(session)
+            return session
+        if remote.connection == "local":
             session = LocalSession(name, endpoint,
                                    on_change=lambda: self._session_changed(name, made[0]),
                                    clock=self._clock)
@@ -852,6 +861,8 @@ class ConnectionHub:
                 else "now"
             how = (f"The workbench runs on {host} and uses its Slurm directly."
                    if remote.connection == "local"
+                   else f"Connected through the portal {host} as {remote.username} since {since}."
+                   if remote.connection == "portal"
                    else f"Connected to {host} as {remote.username} since {since}.")
             message = (f"{how} The workbench checks this target's jobs no more often than every "
                        f"{_duration(remote.poll_seconds)}.")
@@ -861,6 +872,10 @@ class ConnectionHub:
                        "Jobs keep running on the host meanwhile.")
         elif interactive == "connecting" and pod is not None and pod.state == "waiting":
             summary, message = "waiting_for_capacity", pod.message(host)
+        elif interactive == "connecting" and remote.connection == "portal":
+            summary = "connecting"
+            message = (f"Sign in to {host} in the browser window that opened. The window closes "
+                       "by itself once you are signed in.")
         elif interactive == "connecting":
             summary, message = "connecting", f"Connecting to {host}."
         elif automation in ("idle", "open"):

@@ -2,6 +2,7 @@
 a cluster from its address")."""
 
 import time
+from pathlib import Path
 from typing import Annotated
 from urllib.parse import quote
 
@@ -151,8 +152,15 @@ def _mine(actor: str | None, as_json: bool):
                       "actor label. Example: qcw targets discover start hpc --host "
                       "hpc.example.org --user you --wait 300")
 def start(name: Name,
-          host: Annotated[str, typer.Option("--host", help="Host name or address")],
           user: Annotated[str, typer.Option("--user", help="Your user name on the cluster")],
+          host: Annotated[str | None, typer.Option("--host", help="Host name or address")] = None,
+          portal: Annotated[str | None, typer.Option("--portal", help="The address of the "
+                            "cluster's Open OnDemand website, in place of --host. You sign in "
+                            "there in a browser window that opens")] = None,
+          portal_description: Annotated[Path | None, typer.Option(
+              "--portal-description", exists=True, dir_okay=False, resolve_path=True,
+              help="With --portal: your own description of its version (qcw portal check "
+                   "--save)")] = None,
           port: Annotated[int, typer.Option(help="SSH port")] = 22,
           key: Annotated[str | None, typer.Option("--key", help="Private key file for the "
                                                                 "login")] = None,
@@ -161,9 +169,13 @@ def start(name: Name,
           no_ssh_config: Annotated[bool, typer.Option("--no-ssh-config", help="Do not read "
                                                       "~/.ssh/config")] = False,
           wait: Wait = 0, actor: ActorOption = None, as_json: JsonOption = False) -> None:
+    if (host is None) == (portal is None):
+        fail("give --host or --portal", EXIT_INPUT, as_json)
     client = _mine(actor, as_json)
     setup = api(as_json, lambda: client.post("/cluster-setups", {
-        "name": name, "host": host, "port": port, "username": user, "identity_file": key,
+        "name": name, "host": host, "portal_url": portal,
+        "portal_description": str(portal_description) if portal_description else None,
+        "port": port, "username": user, "identity_file": key,
         "use_agent": not no_agent, "use_ssh_config": not no_ssh_config}))
     _emit_setup(_follow(client, setup, wait, as_json), as_json)
 
