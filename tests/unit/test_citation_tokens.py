@@ -28,7 +28,8 @@ from qchem_workbench.core.reaction_sets import Choices, barrier_table
 SOURCE = Path(__file__).parents[2] / "src" / "qchem_workbench"
 # The modules that write tokens. A new one belongs in a test below that reads its text.
 WRITERS = {"core/methods.py", "core/methods_text.py", "core/reaction_sets.py",
-           "core/qmmm_methods.py"}  # test_qmmm_methods_text.py reads the last one's text
+           # test_qmmm_methods_text.py and test_methods_text_periodic.py read these two's text.
+           "core/qmmm_methods.py", "core/periodic_methods.py"}
 
 
 def test_every_citation_token_in_the_source_names_a_citation_and_a_known_module_writes_it():

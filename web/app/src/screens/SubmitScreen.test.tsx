@@ -9,6 +9,7 @@ import { ApiProvider } from "../app/api-context";
 import { LinkStore, LiveProvider } from "../live/LiveProvider";
 import { LOOKUP_NOTICE } from "../submit/MoleculeSources";
 import type { TargetOut } from "../api/types";
+import { handToNewJob } from "../submit/handoff";
 import { handScriptToNewJob } from "../submit/scriptHandoff";
 import { SubmitScreen, targetLabel } from "./SubmitScreen";
 import { choose, optionNames } from "../test/select";
@@ -317,5 +318,50 @@ describe("a script handed over by a finished job", () => {
     cleanup();
     show();
     expect((await screen.findByRole("radio", { name: "Preset" }) as HTMLInputElement).checked).toBe(true);
+  });
+});
+
+describe("a reaction barrier on the New job form", () => {
+  const H = (x: number) => `1\n\nH ${x} 0 0`;
+  it("submits the molecules as one reaction set with their roles and counts, and opens the set", async () => {
+    const { api } = show();
+    const reaction = vi.spyOn(api, "submitReactionSet");
+    const plain = vi.spyOn(api, "submit");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Add another molecule" }));
+    const names = screen.getAllByLabelText(/^Name$/);
+    await user.type(names[0]!, "HCN");
+    await user.type(names[1]!, "guess");
+    await user.type(screen.getAllByRole("textbox", { name: "SMILES" })[0]!, "C#N");
+    await user.type(screen.getAllByRole("textbox", { name: "SMILES" })[1]!, "C=N");
+    await user.click(screen.getByRole("radio", { name: "Reaction barrier" }));
+    expect(screen.queryByRole("group", { name: "Task" })).toBeNull();
+    expect(screen.getByText(/The transition-state guess is a SMILES string/)).toBeTruthy();
+    const count = await screen.findByRole("spinbutton", { name: "Count of HCN" });
+    await user.clear(count);
+    await user.type(count, "2");
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+    await waitFor(() => expect(reaction).toHaveBeenCalledTimes(1));
+    const body = reaction.mock.calls[0]![0];
+    expect(body.name).toBe("HCN, barrier");
+    expect(body.input_toml).toContain('role = "reactant"\ncount = 2');
+    expect(body.input_toml).toContain('role = "ts"\ncount = 1');
+    expect(body.input_toml).not.toContain("task =");
+    expect(plain).not.toHaveBeenCalled();
+  });
+
+  it("opens on a transition-state search with a scan point's structure", async () => {
+    handToNewJob({ name: "scan, point 5", kind: "xyz", text: H(0), charge: "0" }, { task: "ts" });
+    show();
+    expect((await screen.findByRole("radio", { name: /^Transition state/ }) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByLabelText(/^Name$/) as HTMLInputElement).value).toBe("scan, point 5");
+  });
+
+  it("opens on a scan of the marked coordinate and counts its points", async () => {
+    handToNewJob({ name: "m", kind: "xyz", text: "2\n\nH 0 0 0\nH 0 0 0.74", charge: "0" }, { task: "scan", coordinate: { kind: "distance", atoms: [1, 3], value: 0.74 } });
+    show();
+    expect((await screen.findByLabelText("End of scan coordinate 1") as HTMLInputElement).value).toBe("1.74");
+    expect(screen.getByText("11 points, each one an optimisation.")).toBeTruthy();
+    expect(screen.getByText("Atom 3 is not in this molecule, which has 2 atoms.")).toBeTruthy();
   });
 });

@@ -74,6 +74,7 @@ from . import (
     interaction,
     job_cmds,
     molecule_cmds,
+    periodic_cmds,
     project_cmds,
     qmmm_cmds,
     script_cmds,
@@ -214,6 +215,7 @@ admin_cmds.register(app)
 edit_cmds.register(app)
 script_cmds.register(app)
 qmmm_cmds.register(app)
+periodic_cmds.register(app)
 
 
 def make_executor(image: str):
@@ -294,7 +296,7 @@ def _cancel_waiting(client, sub: dict, as_json: bool) -> tuple[str, int] | None:
     "unfinished job waits for approval, saying how to check the jobs, which stay queued; "
     "--wait-for-approval keeps waiting instead. With --no-approval-wait the jobs that wait are "
     "cancelled, the others run, and the command exits 2. "
-    "A job input with a [script] table runs your own PySCF script, and the end of the run "
+    "A job input with a \\[script] table runs your own PySCF script, and the end of the run "
     "prints the energies and values it reported, labelled \"Computed by your script\". "
     "With --target stub, on a service started with qcw service start --demo, the jobs get "
     "labelled stand-in results and no calculation is run. "
@@ -337,6 +339,8 @@ def run(
     if not as_json:
         typer.echo(f"qcw: submitted {len(ids)} job(s) to target {target}; waiting for them to "
                    "finish", err=True)
+        for line in job_cmds.size_warnings(sub["jobs"]):
+            typer.echo(f"qcw: {line}", err=True)
     error: tuple[str, int] | None = None
     if sub["waiting_job_ids"] and no_approval_wait:
         error = _cancel_waiting(client, sub, as_json)
@@ -453,6 +457,10 @@ def _print_script_entry(entry: dict) -> None:
 def _print_job(entry: dict) -> None:
     if entry.get("script") is not None:
         _print_script_entry(entry)
+        return
+    if entry.get("summary_lines"):
+        for line in entry["summary_lines"]:
+            typer.echo(f"  {line}")
         return
     if entry["status"] == "completed":
         _print_ground_state(entry, "completed")

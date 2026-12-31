@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
-import { useId, useRef, useState, type FormEvent } from "react";
+import { lazy, Suspense, useId, useRef, useState, type FormEvent } from "react";
 import { Hint, Panel, PanelActions, PanelHead } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,6 +19,8 @@ import { downloadUrl } from "../ui/download";
 import { Pager } from "../ui/Pager";
 import { RowTable } from "../ui/RowTable";
 import { JobList } from "./JobList";
+
+const AssembleReactionDialog = lazy(() => import("../sets/AssembleReactionDialog").then((m) => ({ default: m.AssembleReactionDialog })));
 
 function RenameDialog({ project, onClose }: { project: ProjectOut; onClose: () => void }) {
   const api = useApi();
@@ -56,6 +58,7 @@ export function ProjectScreen({ projectId }: { projectId: string }) {
   const navigate = useNavigate();
   const project = useQuery({ queryKey: ["project", projectId], queryFn: () => api.project(projectId) });
   const [renaming, setRenaming] = useState(false);
+  const [assembling, setAssembling] = useState(false);
   const [jobOffset, setJobOffset] = useState(0);
   const [setOffset, setSetOffset] = useState(0);
   const jobs = useQuery({ queryKey: ["jobs", "entries", { project: projectId, offset: jobOffset }], placeholderData: keepPreviousData,
@@ -110,7 +113,11 @@ export function ProjectScreen({ projectId }: { projectId: string }) {
       </Panel>
       {renaming && p && <RenameDialog project={p} onClose={() => setRenaming(false)} />}
       <Panel aria-labelledby="sets-title">
-        <h2 id="sets-title">Job sets</h2>
+        <PanelHead className="mb-0">
+          <h2 id="sets-title">Job sets</h2>
+          <PanelActions><Button type="button" variant="outline" size="sm" onClick={() => setAssembling(true)}>Compute a barrier from finished jobs</Button></PanelActions>
+        </PanelHead>
+        {assembling && <Suspense fallback={null}><AssembleReactionDialog project={projectId} onClose={() => setAssembling(false)} /></Suspense>}
         <Hint className="mb-3">A job set groups related jobs, such as isomers to rank by energy.</Hint>
         <ErrorNote error={sets.error} />
         <RowTable rows={sets.data?.items ?? []} rowKey={(s) => s.set_id} label="Job sets" empty="No job sets in this project."

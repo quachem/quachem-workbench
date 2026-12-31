@@ -16,11 +16,15 @@ from pydantic import BaseModel, ConfigDict, Field, create_model
 from ..api.editor_models import CommandInfo, StructureOut
 from ..api.models import (
     AutomationSetupOut,
+    ClusterSetupOut,
     ComparisonOut,
     JobEntry,
+    JobKind,
     JobOut,
     JobScriptOut,
     OutputFileOut,
+    PeriodicResultOut,
+    PeriodicSummaryOut,
     ProjectOut,
     ScaleFactorOut,
     ScriptOut,
@@ -34,6 +38,7 @@ from ..api.molecules import FragmentOut
 from ..api.ts import ScanOut, TsOut
 from ..core.bundle import JobBundle
 from ..core.molecule import Molecule, StructureRecord
+from ..core.periodic_result import PeriodicResult
 from ..core.prepare_result import PreparationResult
 from ..core.protein import ProteinSystem
 from ..core.qmmm_result import QmmmResult
@@ -79,12 +84,14 @@ class RunEntry(BaseModel):
     """One job of `qcw run`. "waiting" marks a job still queued or running when the command
     stopped (a timeout), and "awaiting_approval" one that waits for the researcher's approval
     in the workbench window when the command stopped. A script job has kind "script", no phase
-    and no calculation values; its reported values are in script."""
+    and no calculation values; its reported values are in script. A periodic, QM/MM or protein
+    preparation job has its own kind, no phase and its result in summary_lines, the lines that
+    `qcw jobs result` prints; `qcw jobs result JOB_ID --json` gives the result in full."""
 
     model_config = ConfigDict(extra="forbid")
 
     job_id: str
-    kind: Literal["calculation", "script"] = "calculation"
+    kind: JobKind = "calculation"
     molecule: str | None
     # The calculation's task, such as "ts"; None for a script job.
     task: str | None = None
@@ -106,6 +113,7 @@ class RunEntry(BaseModel):
     ground_state_kept: bool = False  # a property step failed after the ground-state task finished
     failed_step: Literal["UV-Vis", "NMR"] | None = None  # that step, when ground_state_kept
     script: RunScript | None = None  # a script job's reported values; null for a calculation
+    summary_lines: list[str] = Field(default_factory=list)
 
 
 class ApprovalWait(BaseModel):
@@ -196,6 +204,16 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
     _document("qcw.preparation-result.v1", kind=(Literal["prepare-protein"], ...),
               job_id=(str, ...), unvalidated_notes=(list[str], ...),
               result=(PreparationResult, ...)),
+    # A periodic job's result (GET /jobs/{job_id}/result with kind "periodic").
+    _document("qcw.periodic-result.v1", **{
+        name: (field.annotation, ...) for name, field in PeriodicResultOut.model_fields.items()}),
+    # POST /periodic/check: the jobs a [periodic] job file gives, or why it is refused.
+    _document("qcw.periodic-check.v1", problem=(str | None, ...),
+              jobs=(list[PeriodicSummaryOut], ...)),
+    # The final structure of a periodic job, written to path or in text.
+    _document("qcw.crystal.v1", job_id=(str, ...),
+              format=(Literal["cif", "poscar", "extxyz"], ...), path=(str | None, ...),
+              bytes=(int, ...), text=(str | None, ...)),
     _document("qcw.system.v1", system=(ProteinSystem, ...)),
     # POST /qmmm/check: every problem of a QM/MM setup on its system.
     _document("qcw.qmmm-check.v1", problems=(list[str], ...), metal_note=(str | None, ...),
@@ -217,7 +235,8 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
     _document("qcw.uv-vis-annotations.v1", job_id=(str, ...),
               annotations=(UvVisAnnotations, ...)),
     # A job's spectrum file: written to path, or printed and given in text when path is null.
-    _document("qcw.spectrum.v1", job_id=(str, ...), kind=(Literal["uv-vis", "ir"], ...),
+    _document("qcw.spectrum.v1", job_id=(str, ...), 
+              kind=(Literal["uv-vis", "ir", "bands", "dos"], ...),
               format_=(Literal["csv", "jcamp"], Field(alias="format")),
               path=(str | None, ...), bytes=(int, ...), text=(str | None, ...)),
     # A ts job's saddle point (GET /jobs/{job_id}/ts) and a scan job's points
@@ -259,6 +278,11 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
     _document("qcw.targets.v1", targets=(list[TargetOut], ...)),
     _document("qcw.target.v1", target=(TargetOut, ...)),
     _document("qcw.target-removed.v1", name=(str, ...)),
+    # A cluster that is being set up from its address (cli/discover_cmds.py), and the script of
+    # its short test job.
+    _document("qcw.cluster-setup.v1", setup=(ClusterSetupOut, ...)),
+    _document("qcw.cluster-setups.v1", setups=(list[ClusterSetupOut], ...)),
+    _document("qcw.test-script.v1", script=(str, ...), sha256=(str, ...), folder=(str, ...)),
     _document("qcw.automation.v1", automation=(AutomationSetupOut, ...)),
     _document("qcw.settings.v1", settings=(Settings, ...)),
     _document("qcw.approvals.v1", jobs=(list[JobOut], ...), approve_in=(str, ...)),
@@ -303,6 +327,7 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
 
 RECORDS: dict[str, type[BaseModel]] = {
     "result": Result, "script-result": ScriptResult, "qmmm-result": QmmmResult,
+    "periodic-result": PeriodicResult,
     "job-bundle": JobBundle,
     "job-spec": JobSpec, "job-event": JobEvent,
     "project": ProjectRecord, "job-set": JobSetRecord, "molecule": Molecule,

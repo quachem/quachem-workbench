@@ -145,6 +145,14 @@ class EditorSessionIn(BaseModel):
         return self
 
 
+class ReactionCoordinateOut(BaseModel):
+    """The reaction coordinate marked in the active structure, with its value now."""
+
+    kind: Literal["distance", "angle", "dihedral"]
+    atoms: list[int]  # 1-based, in order, as a relaxed scan's settings take them
+    value: float  # Å for a distance, degrees otherwise
+
+
 class EditorStateOut(BaseModel):
     session_id: Id
     # Counts every change of state, so a client can tell whether its copy is current.
@@ -157,6 +165,9 @@ class EditorStateOut(BaseModel):
     entry_ids: list[str] = Field(default_factory=list)
     active: int  # 0-based index into structures
     selection: list[int]  # 0-based atoms of the active structure
+    # Null without a mark, and while the marked value is undefined (three atoms of a dihedral in
+    # a straight line).
+    reaction_coordinate: ReactionCoordinateOut | None = None
     can_undo: bool
     can_redo: bool
     log_lines: int

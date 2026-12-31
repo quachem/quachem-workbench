@@ -116,3 +116,19 @@ describe("a target's GPU memory per job", () => {
     expect((within(form).getByRole("button", { name: "Save target local" }) as HTMLButtonElement).disabled).toBe(true);
   });
 });
+
+describe("adding a cluster on the Targets page", () => {
+  it("puts the cluster's setup where the form was, above the targets", async () => {
+    setup();
+    await screen.findByRole("heading", { name: /^Target local/ });
+    fireEvent.click(screen.getByRole("button", { name: "Add a target" }));
+    for (const [label, value] of [["Name", "new"], ["Address", "new.example.org"], ["Your user name there", "alex"]] as const) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Connect and look" }));
+    const started = await screen.findByRole("heading", { name: "new: being set up" });
+    expect(screen.queryByRole("heading", { name: "Add a target" })).toBeNull();
+    const local = screen.getByRole("heading", { name: /^Target local/ });
+    expect(started.compareDocumentPosition(local) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});

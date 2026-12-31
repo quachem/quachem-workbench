@@ -52,17 +52,21 @@ def _scene(state, values):
         entries = state.entries + (SceneEntry(_next_id(state), added),)
         message = (f"structure {count + 1} added and active" if action == "new" else
                    f"structure {state.active + 1} copied as structure {count + 1}")
-        return RunResult(replace(state, entries=entries, active=count, selection=()), message)
+        return RunResult(replace(state, entries=entries, active=count, selection=(),
+                                 reaction_coordinate=None),
+                         message)
     if action == "switch":
         index = _entry_number(state, which)
-        return RunResult(replace(state, active=index, selection=()),
+        return RunResult(replace(state, active=index, selection=(),
+                                 reaction_coordinate=None),
                          f"structure {index + 1} is active")
     index = _entry_number(state, str(state.active + 1) if which is None else which)
     if count == 1:
         raise CommandError("the scene must keep one structure")
     entries = tuple(e for i, e in enumerate(state.entries) if i != index)
     active = min(state.active - 1 if state.active > index else state.active, len(entries) - 1)
-    return RunResult(replace(state, entries=entries, active=active, selection=()),
+    return RunResult(replace(state, entries=entries, active=active, selection=(),
+                             reaction_coordinate=None),
                      f"structure {index + 1} removed")
 
 

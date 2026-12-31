@@ -3,7 +3,7 @@ import methods from "../api/mock/methods.json";
 import type { MethodsOut, TargetOut } from "../api/types";
 import type { Draft } from "./draft";
 import { NO_NMR, NO_UV_VIS } from "./jobInput";
-import { provisionalTotal, summaryLines } from "./summary";
+import { defaultRealTarget, provisionalTotal, summaryLines } from "./summary";
 
 const LIST = methods as unknown as MethodsOut;
 const TARGETS = [{ name: "stub", config: { kind: "stub" } }, { name: "local", config: { kind: "local-docker" } }] as TargetOut[];
@@ -78,5 +78,16 @@ describe("the count of provisional defaults in the summary", () => {
     const every = provisionalTotal({ ...BASE, nmr: { ...NO_NMR, enabled: true } }, LIST);
     expect(every - provisionalTotal(BASE, LIST)).toBe(Object.values(LIST.nmr_defaults).filter((d) => d.provisional).length);
     expect(provisionalTotal({ ...BASE, nmr: { ...NO_NMR, enabled: true, method: "pbe0" } }, LIST)).toBe(every - 1);
+  });
+});
+
+describe("the default target of a job the stub engine cannot run", () => {
+  const cluster = { name: "a-cluster", config: { kind: "slurm", engine: "stub" } } as unknown as TargetOut;
+  const lab = { name: "lab", config: { kind: "ssh", engine: "real" } } as unknown as TargetOut;
+  it("passes over every target that runs the stub engine", () => {
+    expect(defaultRealTarget([TARGETS[0]!, cluster, lab])).toBe("lab");
+  });
+  it("prefers this computer to a target listed before it", () => {
+    expect(defaultRealTarget([lab, ...TARGETS])).toBe("local");
   });
 });

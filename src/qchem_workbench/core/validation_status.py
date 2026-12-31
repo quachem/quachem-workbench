@@ -25,7 +25,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 from .calculation import ResolvedCalculation, Task
-from .elements import ELEMENTS
+from .elements import ELEMENTS, METALS
 from .methods import METHODS, method_display
 
 # validated: a published validation report compares the capability with reference data.
@@ -47,11 +47,6 @@ _HESSIAN_TASKS = frozenset({Task.FREQ, Task.OPT_FREQ, Task.TS})
 # The elements of the molecules the published tiers computed: GMTKN55 ISO34, TAUT15, ACONF, SCONF,
 # BUT14DIOL and Amino20x4 (H, C, N, O and S), and the Shimanouchi set (adds F and Cl).
 VALIDATED_ELEMENTS: frozenset[str] = frozenset({"H", "C", "N", "O", "F", "S", "Cl"})
-_NONMETALS = frozenset({"H", "He", "B", "C", "N", "O", "F", "Ne", "Si", "P", "S", "Cl", "Ar",
-                        "Ge", "As", "Se", "Br", "Kr", "Sb", "Te", "I", "Xe", "At", "Rn"})
-# Every element that is neither a nonmetal nor a metalloid above: the alkali and alkaline-earth
-# metals, the d block, the lanthanides and the post-transition metals.
-METALS: frozenset[str] = frozenset(ELEMENTS) - _NONMETALS
 # The largest molecule the published tiers computed: GMTKN55 Amino20x4 reaches 36 atoms.
 LARGEST_VALIDATED_ATOMS = 36
 
@@ -159,12 +154,15 @@ _REGISTRY: tuple[Capability, ...] = (
              "current engine, and one report then covers all four tiers"),
     Capability(
         key="spectrum:nmr", kind="spectrum", subject="NMR shifts", plural=True,
-        status="running", tier="A0 and C",
+        status="queued", tier="A0 and C",
         reference="GPU against CPU shieldings; DELTA50 measured shifts (Cohen et al. 2023); "
                   "Teale et al. 2013 once its full text is read",
         plan="Tier A0 passed: GPU and CPU shieldings agree within 1e-3 ppm "
-             "(docs/evidence/2026-12-23-nmr-tier-a0), which says nothing about agreement with "
-             "experiment. Tier C against DELTA50's measured shifts is running"),
+             "(docs/evidence/2026-12-23-nmr-tier-a0). Tier C compared shifts with DELTA50's "
+             "measured shifts (docs/evidence/2026-12-24-nmr-delta50): with the fitted line, "
+             "leave-one-out RMSD 0.12 to 0.14 ppm for 1H and 1.8 to 2.1 ppm for 13C, on the "
+             "molecules the line was fitted to. Left: DELTA50's independent probe set and a "
+             "chemist's review"),
     Capability(
         key="solvent:pcm", kind="solvent", subject="Solvent models", plural=True,
         status="running", tier="C",
@@ -180,6 +178,16 @@ _REGISTRY: tuple[Capability, ...] = (
                   "the SARS-CoV-2 main protease)",
         plan="Run the QM/MM tiers of the QM/MM plan (docs/superpowers/plans/2026-12-08-qmmm.md, "
              "Tasks 29 to 31)"),
+    Capability(
+        key="job-type:periodic", kind="job type", subject="Periodic DFT", plural=False,
+        status="queued", tier="A0, A1, B and C for crystals",
+        reference="The all-electron PBE equations of state of Bosoni et al., Nat. Rev. Phys. "
+                  "2024, 6, 45; measured band gaps (Borlido et al., J. Chem. Theory Comput. "
+                  "2019, 15, 5069); measured lattice constants (Hao et al., Phys. Rev. B 2012, "
+                  "85, 014111); the revised X23 molecular crystals (Dolgonos, Hoja and Boese, "
+                  "Phys. Chem. Chem. Phys. 2019, 21, 24333)",
+        plan="Run the crystal tiers of docs/superpowers/plans/2026-12-08-periodic-dft.md, Tasks "
+             "19 to 22"),
     Capability(
         key="job-type:transition-state", kind="job type", subject="Transition-state searches",
         plural=True, status="queued", tier="A1, B and the search tier",
@@ -280,6 +288,20 @@ def qmmm_capabilities(calculation: ResolvedCalculation, qmmm) -> tuple[Unvalidat
     found.append(_flag("job-type:qmmm"))
     if qmmm.metal_note is not None:
         found.append(_flag("elements:metals"))
+    return tuple(f for f in found if not REGISTRY[f.key].validated)
+
+
+def periodic_capabilities(periodic) -> tuple[UnvalidatedCapability, ...]:
+    """The notes a periodic job carries: periodic DFT's own, the metal note when it holds a
+    metal or runs with smearing, and the note for other elements outside the validated set
+    (periodic is a PeriodicJob)."""
+    present = set(periodic.structure.elements)
+    found = [_flag("job-type:periodic")]
+    if present & METALS or periodic.resolved.value("smearing") is not None:
+        found.append(_flag("elements:metals"))
+    others = sorted(present - VALIDATED_ELEMENTS - METALS, key=ELEMENTS.index)
+    if others:
+        found.append(_flag("elements:other", f"Crystals with {', '.join(others)}"))
     return tuple(f for f in found if not REGISTRY[f.key].validated)
 
 

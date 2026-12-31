@@ -1,7 +1,7 @@
 // Build the declarative job input (TOML) that the service parses (Plan 1, core/inputfile.py).
 // The interface sends the same input a researcher could write by hand, so a job from the
 // interface and one from `qcw submit` go through the same parsing and checks.
-import type { StructureRecord } from "../api/types";
+import type { ReactionRole, StructureRecord } from "../api/types";
 import { textToBase64 } from "./base64";
 
 export type Task = "single-point" | "opt" | "freq" | "opt-freq" | "ts" | "scan";
@@ -17,6 +17,9 @@ export interface MoleculeEntry {
   charge: number | null;
   /** The structure's history in the 3D editor, which the result's provenance keeps. */
   edit?: EditRecord;
+  /** The part the molecule plays in a reaction set, and its count in the balanced reaction. */
+  role?: ReactionRole;
+  count?: number;
 }
 
 /** A structure's history in the 3D editor: the command log, the structure the log starts from as
@@ -30,10 +33,13 @@ export interface EditRecord {
 }
 
 export interface CalculationChoice {
-  task: Task;
+  /** null for a reaction set, whose tasks follow from the roles. */
+  task: Task | null;
   /** Left out when null, so the service applies its (provisional) default and records it. */
   method: string | null;
   basis: string | null;
+  /** Written only for a reaction set; any other submission names its device beside the input. */
+  device?: "cpu" | "gpu";
 }
 
 /** The UV-Vis step of the form. A null setting is left out of the job input, so the service applies its
@@ -61,8 +67,9 @@ export const NO_NMR: NmrChoice = { enabled: false, method: null, conformerSearch
 export const NO_UV_VIS: UvVisChoice = { enabled: false, method: null, basis: null, approximation: null, states: null,
   minWavelengthNm: null, spin: null, solvent: null };
 
-/** The transition-state step: whether to follow the IRC from the saddle point. */
-export interface TsChoice { irc: boolean }
+/** The transition-state step: whether to follow the IRC from the saddle point, and whether a search that does not converge
+ *  starts once more with a new Hessian. */
+export interface TsChoice { irc: boolean; restart?: boolean }
 
 /** One scanned coordinate: 1-based atoms (2 for a distance, 3 for an angle, 4 for a dihedral) and its range. */
 export interface ScanCoordinateChoice {
@@ -71,6 +78,19 @@ export interface ScanCoordinateChoice {
   start: number;
   stop: number;
   points: number;
+}
+
+/** A coordinate the researcher marked in the 3D editor, with its value in the structure (Å or degrees); atoms count from 1. */
+export interface CoordinateMark { kind: ScanCoordinateChoice["kind"]; atoms: number[]; value: number }
+
+/** The scan a marked coordinate starts with (display defaults, provisional): a distance over the next 1.0 Å in 11 points, an
+ *  angle from 30° below to 30° above in 13, kept between 1° and 179°, and a dihedral through a full turn in 12 points of 30°. */
+export function scanOfMark(mark: CoordinateMark): ScanChoice {
+  const round = (v: number) => Number(v.toFixed(3));
+  const { kind, atoms, value } = mark;
+  const [start, stop, points] = kind === "distance" ? [value, value + 1, 11]
+    : kind === "angle" ? [Math.max(1, value - 30), Math.min(179, value + 30), 13] : [value, value + 330, 12];
+  return { coordinates: [{ kind, atoms: [...atoms], start: round(start), stop: round(stop), points }] };
 }
 
 /** The relaxed scan of the form: one or two coordinates. */
@@ -125,9 +145,10 @@ export function buildJobInput(calc: CalculationChoice, molecules: readonly Molec
   if (molecules.length === 0) {
     throw new Error("a job input needs at least one molecule");
   }
-  const lines = ["[calculation]", `task = ${tomlString(calc.task)}`];
+  const lines = ["[calculation]", ...(calc.task === null ? [] : [`task = ${tomlString(calc.task)}`])];
   if (calc.method !== null) lines.push(`method = ${tomlString(calc.method)}`);
   if (calc.basis !== null) lines.push(`basis = ${tomlString(calc.basis)}`);
+  if (calc.device) lines.push(`device = ${tomlString(calc.device)}`);
   // The step's table follows every [calculation] key and precedes the first molecule, because TOML gives a key to the last table header.
   if (uvVis?.enabled) {
     lines.push("", "[calculation.uv_vis]");
@@ -143,7 +164,9 @@ export function buildJobInput(calc: CalculationChoice, molecules: readonly Molec
     lines.push("", "[calculation.nmr]");
     if (nmr.method !== null) lines.push(`method = ${tomlString(nmr.method)}`);
   }
-  if (calc.task === "ts" && steps.ts) lines.push("", "[calculation.ts]", `irc = ${steps.ts.irc}`);
+  if ((calc.task === "ts" || calc.task === null) && steps.ts) {
+    lines.push("", "[calculation.ts]", `irc = ${steps.ts.irc}`, ...(steps.ts.restart ? ["hessian_restarts = 1"] : []));
+  }
   if (calc.task === "scan" && steps.scan) {
     const rows = steps.scan.coordinates.map((c) => `{ kind = ${tomlString(c.kind)}, atoms = ${tomlArray(c.atoms)}, `
       + `start = ${tomlNumber(c.start)}, stop = ${tomlNumber(c.stop)}, points = ${tomlNumber(c.points)} }`);
@@ -162,6 +185,7 @@ function moleculeLines(m: MoleculeEntry): string[] {
     lines.push(`xyz = ${tomlString(m.source.xyz.trim())}`);
   }
   if (m.charge !== null) lines.push(`charge = ${m.charge}`);
+  if (m.role !== undefined) lines.push(`role = ${tomlString(m.role)}`, `count = ${tomlNumber(m.count ?? 1)}`);
   if (m.edit !== undefined) {
     lines.push(`edit_log = ${tomlString(m.edit.log)}`, `edit_start = ${tomlRecord(m.edit.start)}`,
       `edit_start_charge = ${m.edit.startCharge}`, `edit_end_charge = ${m.edit.endCharge}`);

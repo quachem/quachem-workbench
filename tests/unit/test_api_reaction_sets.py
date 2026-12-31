@@ -123,6 +123,116 @@ def test_sets_barrier_prints_the_hcn_to_hnc_barrier_in_kj_and_kcal_per_mol(finis
     assert re.search(r"E\s+50\.19\s+40\.42\s+9\.77", kcal)
 
 
+def _finished_jobs(env, results):
+    """Stand-alone jobs, one per result, each finished with it, in the order given."""
+    ids = [env.submit(1)["jobs"][0]["job_id"] for _ in results]
+    for job_id, result in zip(ids, results, strict=True):
+        env.tick()
+        env.executor.finish(job_id, result)
+        env.tick()
+    return ids
+
+
+def _hcn_jobs(env, **changes):
+    results = {"reactant": minimum_result("HCN", -92.8013889099),
+               "ts": ts_result(energy=-92.72140066, irc=True),
+               "product": minimum_result("HNC", -92.7858171779)} | changes
+    return dict(zip(results, _finished_jobs(env, results.values()), strict=True))
+
+
+def _assemble(env, jobs, **changes):
+    members = [{"job_id": job_id, "role": role} for role, job_id in jobs.items()]
+    return env.client.post("/api/v1/sets/reaction/from-jobs", headers=env.auth(), json={
+        "project": env.project_id, "name": "From my jobs", "members": members} | changes)
+
+
+def test_a_set_assembled_from_finished_jobs_gives_the_hcn_to_hnc_barrier(api_env):
+    jobs = _hcn_jobs(api_env)
+    made = _assemble(api_env, jobs)
+    assert made.status_code == 201, made.text
+    assert [j["job_id"] for j in made.json()["jobs"]] == list(jobs.values())
+    table = api_env.client.get(f"/api/v1/sets/{made.json()['set_id']}/reaction",
+                               headers=api_env.auth()).json()
+    [e] = [r for r in table["rows"] if r["quantity"] == "E"]
+    assert (round(e["forward_kj"], 3), round(e["reverse_kj"], 3)) == (210.009, 169.126)
+
+
+def test_an_assembled_set_is_listed_and_its_jobs_keep_their_own_entries(api_env):
+    jobs = _hcn_jobs(api_env)
+    set_id = _assemble(api_env, jobs).json()["set_id"]
+
+    def entries(query=""):
+        page = api_env.client.get(f"/api/v1/job-entries{query}", headers=api_env.auth()).json()
+        assert page["total"] == len(page["items"])
+        return page["items"]
+
+    [entry] = [i["set"] for i in entries() if i["kind"] == "set"]
+    assert (entry["set_id"], entry["job_count"], entry["state_counts"]["finished"]) == (
+        set_id, 3, 3)
+    assert {i["job"]["job_id"] for i in entries() if i["kind"] == "job"} == set(jobs.values())
+    [matched] = [i["set"] for i in entries(f"?q={jobs['ts']}") if i["kind"] == "set"]
+    assert [m["job_id"] for m in matched["members"]] == [jobs["ts"]]
+
+
+def test_an_assembled_set_survives_an_index_rebuild(api_env):
+    jobs = _hcn_jobs(api_env)
+    set_id = _assemble(api_env, jobs).json()["set_id"]
+    api_env.ctx.storage.rebuild_index()
+    out = api_env.client.get(f"/api/v1/sets/{set_id}", headers=api_env.auth()).json()
+    assert [j["job_id"] for j in out["jobs"]] == list(jobs.values())
+
+
+def test_a_transition_state_names_the_set_it_was_assembled_into(api_env):
+    jobs = _hcn_jobs(api_env)
+    before = api_env.client.get(f"/api/v1/jobs/{jobs['ts']}/ts", headers=api_env.auth()).json()
+    set_id = _assemble(api_env, jobs).json()["set_id"]
+    after = api_env.client.get(f"/api/v1/jobs/{jobs['ts']}/ts", headers=api_env.auth()).json()
+    assert before["reaction_sets"] == [] and before["standalone_note"] is not None
+    assert after["reaction_sets"] == [{"set_id": set_id, "name": "From my jobs"}]
+    assert after["standalone_note"] is None
+
+
+def test_jobs_at_different_basis_sets_are_refused_and_no_set_is_made(api_env):
+    jobs = _hcn_jobs(api_env, reactant=minimum_result("HCN", -92.8, basis="def2-tzvp"))
+    r = _assemble(api_env, jobs)
+    assert r.status_code == 409 and "would mix two levels of theory" in r.json()["detail"]
+    assert api_env.ctx.storage.sets(api_env.project_id) == []
+
+
+def test_a_job_that_has_not_finished_is_refused_by_name(api_env):
+    jobs = _hcn_jobs(api_env)
+    jobs["product"] = api_env.submit(1)["jobs"][0]["job_id"]
+    r = _assemble(api_env, jobs)
+    assert r.status_code == 409 and "has not finished" in r.json()["detail"]
+
+
+@pytest.mark.parametrize(("roles", "reason"), [
+    (("reactant", "ts", "ts"), "exactly one transition state"),
+    (("product", "ts", "product"), "at least one reactant"),
+])
+def test_jobs_whose_roles_do_not_make_a_reaction_are_refused(api_env, roles, reason):
+    members = [{"job_id": j, "role": r} for r, j in
+               zip(roles, _hcn_jobs(api_env).values(), strict=True)]
+    r = _assemble(api_env, {}, members=members)
+    assert r.status_code == 422 and reason in r.json()["detail"]
+
+
+def test_reaction_create_counts_a_repeated_reactant_twice(api_env, monkeypatch):
+    from conftest import point_cli_at
+    from typer.testing import CliRunner
+
+    from qchem_workbench.cli import main as cli
+
+    jobs = _hcn_jobs(api_env)
+    point_cli_at(api_env, monkeypatch)
+    out = CliRunner().invoke(cli.app, [
+        "sets", "reaction-create", "--project", api_env.project_id, "--name", "Twice",
+        "--reactant", jobs["reactant"], "--reactant", jobs["reactant"], "--ts", jobs["ts"]])
+    assert out.exit_code == 0, out.output
+    [record] = api_env.ctx.storage.sets(api_env.project_id)
+    assert [(m.role, m.count) for m in record.reaction.members] == [("reactant", 2), ("ts", 1)]
+
+
 def test_reaction_submit_dry_run_lists_roles_and_tasks(tmp_path):
     from helpers import plain_text
     from typer.testing import CliRunner

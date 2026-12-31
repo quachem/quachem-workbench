@@ -8,7 +8,7 @@ import { CSS2DObject, CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer
 import type { VocabularyOut } from "../api/types";
 import { cartoonGeometry, type CartoonResidue } from "./cartoon";
 import { bondHalves, cellEdges, imageShifts, translation } from "./cell";
-import { cylinderMesh, sphereDetail, sphereMesh, targetOf, type CylinderInstance, type SphereInstance } from "./instanced";
+import { cylinderMesh, dashes, sphereDetail, sphereMesh, targetOf, type CylinderInstance, type SphereInstance } from "./instanced";
 
 export type { Vec3 } from "./instanced";
 import type { Vec3 } from "./instanced";
@@ -48,6 +48,8 @@ export interface ViewState {
 export interface ViewHighlights {
   /** The atom the keyboard cursor is on, drawn with a ring. */
   readonly focus: number | null;
+  /** The atoms of the marked reaction coordinate, in order, which a dashed line joins. */
+  readonly coordinate?: readonly number[] | null;
   /** Coordinates of the active structure while a value or atoms are being dragged. */
   readonly preview?: readonly Vec3[] | null;
 }
@@ -166,6 +168,10 @@ const ATOM_SCALE: Record<DisplayStyle, (radius: number) => number> = {
   sphere: (r) => r * 1.6,
 };
 const BOND_RADIUS = 0.09;
+/** The marked reaction coordinate's dashes and gaps in Å, and their width as a share of a bond's. */
+const MARK_DASH = 0.12;
+const MARK_GAP = 0.08;
+const MARK_WIDTH = 0.4;
 const LINE_WIDTH = 0.25; // a line is a thin cylinder, a quarter of a stick's radius
 const MULTIPLE_BOND_OFFSET = 0.14;
 const DIMMED_OPACITY = 0.3;
@@ -203,6 +209,7 @@ export class MoleculeViewer {
   private readonly haloMaterial: THREE.MeshBasicMaterial;
   private readonly ringMaterial: THREE.MeshBasicMaterial;
   private readonly cellMaterial: THREE.LineBasicMaterial;
+  private readonly markMaterial: THREE.MeshBasicMaterial;
   private readonly materials = new Map<string, THREE.Material>();
   // Geometries and instance buffers made for one draw (instanced meshes, the cartoon, the cell),
   // freed when the next draw replaces them.
@@ -221,7 +228,9 @@ export class MoleculeViewer {
     this.haloMaterial = new THREE.MeshBasicMaterial({ color: drawing.palette.selection, transparent: true, opacity: 0.45, depthWrite: false });
     this.ringMaterial = new THREE.MeshBasicMaterial({ color: drawing.palette.focus });
     this.cellMaterial = new THREE.LineBasicMaterial({ color: drawing.palette.label });
-    for (const [key, material] of [["solid", this.solid], ["dimmed", this.dimmed], ["ribbon", this.ribbon], ["halo", this.haloMaterial], ["ring", this.ringMaterial], ["cell", this.cellMaterial]] as const) {
+    // Drawn over the atoms and bonds, so a mark along a bond stays visible.
+    this.markMaterial = new THREE.MeshBasicMaterial({ color: "#ffffff", depthTest: false, transparent: true });
+    for (const [key, material] of [["solid", this.solid], ["dimmed", this.dimmed], ["ribbon", this.ribbon], ["halo", this.haloMaterial], ["ring", this.ringMaterial], ["cell", this.cellMaterial], ["mark", this.markMaterial]] as const) {
       this.materials.set(key, material);
     }
     this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -329,6 +338,7 @@ export class MoleculeViewer {
     }
     const own = { representations: this.display.representations, colours: this.display.colours };
     this.drawStructure(active, coordinates, { opacity: 1, pickable: true, selection: new Set(state.selection), focus: highlights.focus, ...own });
+    if (highlights.coordinate) this.drawCoordinate(highlights.coordinate, coordinates);
     if (active.lattice) {
       const pbc = active.pbc ?? [true, true, true];
       for (const image of imageShifts(this.display.images, pbc)) {
@@ -455,6 +465,17 @@ export class MoleculeViewer {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.raycast = () => undefined;
     this.add(mesh, geometry);
+  }
+
+  private drawCoordinate(atoms: readonly number[], coordinates: readonly Vec3[]): void {
+    const points = atoms.flatMap((i) => (coordinates[i] ? [coordinates[i]!] : []));
+    if (points.length !== atoms.length) return;
+    const mesh = cylinderMesh(this.cylinder, this.markMaterial,
+      dashes(points, MARK_DASH, MARK_GAP).map(([from, to]) => ({ from, to, width: MARK_WIDTH, colour: this.drawing.palette.focus })));
+    if (!mesh) return;
+    mesh.renderOrder = 1;
+    mesh.raycast = () => undefined;
+    this.add(mesh, mesh);
   }
 
   private drawCell(lattice: readonly [Vec3, Vec3, Vec3]): void {

@@ -1,0 +1,722 @@
+{
+  "$defs": {
+    "AutomationCheckOut": {
+      "description": "One check of the automation host. A new check replaces the last one's outcome.",
+      "properties": {
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the host did not answer; null otherwise.",
+          "title": "Error"
+        },
+        "finished_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null while the check runs, which includes the wait for an answer to a host key prompt.",
+          "title": "Finished At"
+        },
+        "ok": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "True when the host answered the login and one squeue; null while the check runs.",
+          "title": "Ok"
+        },
+        "started_at": {
+          "format": "date-time",
+          "title": "Started At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "started_at",
+        "finished_at",
+        "ok",
+        "error"
+      ],
+      "title": "AutomationCheckOut",
+      "type": "object"
+    },
+    "ClusterSetupOut": {
+      "description": "A Slurm cluster that is being set up from its address. It is not a target and takes no\njobs until its settings are accepted.",
+      "properties": {
+        "checked_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Checked At"
+        },
+        "checking": {
+          "title": "Checking",
+          "type": "boolean"
+        },
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/SetupCheckOut"
+          },
+          "title": "Checks",
+          "type": "array"
+        },
+        "connection": {
+          "$ref": "#/$defs/ConnectionOut"
+        },
+        "host": {
+          "title": "Host",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "port": {
+          "title": "Port",
+          "type": "integer"
+        },
+        "proposal": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SetupProposalOut"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null until the checks have ended."
+        },
+        "report": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A text for the cluster's support when something is missing or Slurm refused the test job. It names no user, host, home folder or address.",
+          "title": "Report"
+        },
+        "test": {
+          "$ref": "#/$defs/ClusterTestOut"
+        },
+        "username": {
+          "title": "Username",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "host",
+        "port",
+        "username",
+        "connection",
+        "checking",
+        "checked_at",
+        "checks",
+        "proposal",
+        "test",
+        "report"
+      ],
+      "title": "ClusterSetupOut",
+      "type": "object"
+    },
+    "ClusterTestOut": {
+      "description": "The short test job of a cluster setup.",
+      "properties": {
+        "alternative": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SettingAlternativeOut"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The settings to try next after a refusal; null when nothing else was found."
+        },
+        "findings": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Findings",
+          "type": "array"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "missing": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Missing",
+          "type": "array"
+        },
+        "next_check_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "When the workbench next asks about the job, at most every two minutes.",
+          "title": "Next Check At"
+        },
+        "slurm_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Slurm Id"
+        },
+        "slurm_message": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Slurm's own words after a refusal or a failure.",
+          "title": "Slurm Message"
+        },
+        "state": {
+          "enum": [
+            "none",
+            "waiting",
+            "running",
+            "passed",
+            "failed",
+            "refused"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "submitted_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Submitted At"
+        }
+      },
+      "required": [
+        "state",
+        "message",
+        "slurm_id",
+        "slurm_message",
+        "alternative",
+        "findings",
+        "missing",
+        "submitted_at",
+        "next_check_at"
+      ],
+      "title": "ClusterTestOut",
+      "type": "object"
+    },
+    "ConnectionOut": {
+      "description": "The connection state of a remote target (spec section 3, interface requirements). The\ninterface shows summary with a colour, an icon and a label, and message as the tooltip\nthat says what happens next.",
+      "properties": {
+        "automation": {
+          "enum": [
+            "not_configured",
+            "idle",
+            "open",
+            "failed"
+          ],
+          "title": "Automation",
+          "type": "string"
+        },
+        "automation_check": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AutomationCheckOut"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The last check of the automation host, or the one under way; null before any check since the service started."
+        },
+        "automation_error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Automation Error"
+        },
+        "connected_since": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Connected Since"
+        },
+        "facts": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RemoteFactsOut"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "host_key_fingerprints": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Host Key Fingerprints",
+          "type": "array"
+        },
+        "interactive": {
+          "enum": [
+            "closed",
+            "connecting",
+            "waiting_for_answer",
+            "open"
+          ],
+          "title": "Interactive",
+          "type": "string"
+        },
+        "last_checked_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "When the workbench last polled the target's jobs",
+          "title": "Last Checked At"
+        },
+        "last_error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Last Error"
+        },
+        "login_pod": {
+          "anyOf": [
+            {
+              "enum": [
+                "waiting",
+                "unavailable"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A login pod that the cluster's Slurm starts after the sign-in: waiting while it waits for room (summary waiting_for_capacity), or unavailable when the last login ended because there was none. That is a busy cluster, not a refused password or code, so connecting again later can succeed.",
+          "title": "Login Pod"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "next_check_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Next Check At"
+        },
+        "summary": {
+          "enum": [
+            "connected",
+            "automation_only",
+            "connecting",
+            "waiting_for_you",
+            "waiting_for_capacity",
+            "disconnected"
+          ],
+          "title": "Summary",
+          "type": "string"
+        },
+        "waiting_prompts": {
+          "description": "Login prompts waiting in the browser; their text is read with GET /api/v1/auth/prompts",
+          "title": "Waiting Prompts",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "interactive",
+        "automation",
+        "summary",
+        "message",
+        "connected_since",
+        "last_error",
+        "automation_error",
+        "last_checked_at",
+        "next_check_at",
+        "waiting_prompts",
+        "facts",
+        "host_key_fingerprints"
+      ],
+      "title": "ConnectionOut",
+      "type": "object"
+    },
+    "RemoteFactsOut": {
+      "properties": {
+        "arch": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The login host's architecture as uname -m reports it (x86_64, aarch64); null before the probe reports it.",
+          "title": "Arch"
+        },
+        "cpus": {
+          "title": "Cpus",
+          "type": "integer"
+        },
+        "gpus": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Gpus",
+          "type": "array"
+        },
+        "registry_reachable": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Whether GHCR (ghcr.io) answered from the login host; null when the host has no curl. The login host's answer says nothing about the compute nodes.",
+          "title": "Registry Reachable"
+        },
+        "tools": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Tools",
+          "type": "array"
+        },
+        "user": {
+          "title": "User",
+          "type": "string"
+        }
+      },
+      "required": [
+        "user",
+        "cpus",
+        "tools",
+        "gpus"
+      ],
+      "title": "RemoteFactsOut",
+      "type": "object"
+    },
+    "SettingAlternativeOut": {
+      "properties": {
+        "changes": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": "Changes",
+          "type": "object"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text",
+        "changes"
+      ],
+      "title": "SettingAlternativeOut",
+      "type": "object"
+    },
+    "SettingOptionOut": {
+      "properties": {
+        "also": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": "Other settings that go with this option, such as the partition that has the GPUs.",
+          "title": "Also",
+          "type": "object"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "value",
+        "label",
+        "also"
+      ],
+      "title": "SettingOptionOut",
+      "type": "object"
+    },
+    "SettingOut": {
+      "description": "A proposed setting.",
+      "properties": {
+        "key": {
+          "description": "The field of ClusterSettings that changes it.",
+          "title": "Key",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "needs_choice": {
+          "description": "True when what the workbench found does not decide the setting, so the researcher chooses.",
+          "title": "Needs Choice",
+          "type": "boolean"
+        },
+        "options": {
+          "items": {
+            "$ref": "#/$defs/SettingOptionOut"
+          },
+          "title": "Options",
+          "type": "array"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "key",
+        "label",
+        "value",
+        "reason",
+        "needs_choice",
+        "options"
+      ],
+      "title": "SettingOut",
+      "type": "object"
+    },
+    "SetupCheckOut": {
+      "description": "One of the things the workbench looks for on the login node.",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "optional": {
+          "description": "True when the proposal does not need the answer.",
+          "title": "Optional",
+          "type": "boolean"
+        },
+        "reason": {
+          "description": "Why commands gave no answer; empty when the first one did.",
+          "title": "Reason",
+          "type": "string"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The command that answered.",
+          "title": "Source"
+        },
+        "state": {
+          "enum": [
+            "waiting",
+            "running",
+            "known",
+            "unknown"
+          ],
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "optional",
+        "state",
+        "source",
+        "reason"
+      ],
+      "title": "SetupCheckOut",
+      "type": "object"
+    },
+    "SetupProposalOut": {
+      "properties": {
+        "missing": {
+          "description": "What the cluster lacks for jobs to run.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Missing",
+          "type": "array"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Notes",
+          "type": "array"
+        },
+        "settings": {
+          "items": {
+            "$ref": "#/$defs/SettingOut"
+          },
+          "title": "Settings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "settings",
+        "missing",
+        "notes"
+      ],
+      "title": "SetupProposalOut",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "qcw.cluster-setups.v1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "setups": {
+      "items": {
+        "$ref": "#/$defs/ClusterSetupOut"
+      },
+      "title": "Setups",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema",
+    "setups"
+  ],
+  "title": "ClusterSetupsDocument",
+  "type": "object"
+}

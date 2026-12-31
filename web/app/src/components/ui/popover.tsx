@@ -18,10 +18,13 @@ function PopoverAnchor(props: React.ComponentProps<typeof PopoverPrimitive.Ancho
   return <PopoverPrimitive.Anchor data-slot="popover-anchor" {...props} />;
 }
 
+/** The element popovers render into, when it is not the page: a modal <dialog> makes everything outside it inert. */
+const PopoverContainer = React.createContext<HTMLElement | null>(null);
+
 function PopoverContent({ className, align = "center", sideOffset = 6, collisionPadding = 8, ...props }:
   React.ComponentProps<typeof PopoverPrimitive.Content>) {
   return (
-    <PopoverPrimitive.Portal>
+    <PopoverPrimitive.Portal container={React.useContext(PopoverContainer)}>
       <PopoverPrimitive.Content data-slot="popover-content" align={align} sideOffset={sideOffset} collisionPadding={collisionPadding}
         className={cn("z-50 rounded-xl border border-border bg-surface p-3 text-sm text-foreground shadow-raised outline-none", className)}
         {...props} />
@@ -29,4 +32,4 @@ function PopoverContent({ className, align = "center", sideOffset = 6, collision
   );
 }
 
-export { Popover, PopoverAnchor, PopoverContent, PopoverTrigger };
+export { Popover, PopoverAnchor, PopoverContainer, PopoverContent, PopoverTrigger };

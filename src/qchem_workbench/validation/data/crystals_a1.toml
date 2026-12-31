@@ -1,0 +1,259 @@
+# Equations of state for validation tier A1 for crystals: the average of the all-electron codes FLEUR
+# and WIEN2k with PBE. Transcribed from the files acwf_unaries and acwf_oxides of crystals_sources.toml.
+# Volumes are per cell in Å³, bulk moduli in eV/Å³. cp2k holds the same three values from CP2K with GTH
+# pseudopotentials and TZV2P basis sets, for comparison, where the source has them.
+# The crystals are the ones whose formal charges leave closed shells; the tier then leaves out each one
+# whose PBE gap in the workbench's own calculation is below 0.1 eV.
+
+[[crystal]]
+id = "C-diamond"
+source_key = "C-X/Diamond"
+prototype = "diamond"
+elements = ["C"]
+atoms = 2
+volume = 11.391523
+bulk_modulus = 2.705192
+bulk_derivative = 3.711074
+cp2k = [11.386976, 2.674061, 3.712476]
+
+[[crystal]]
+id = "Si-diamond"
+source_key = "Si-X/Diamond"
+prototype = "diamond"
+elements = ["Si"]
+atoms = 2
+volume = 40.914947
+bulk_modulus = 0.552444
+bulk_derivative = 4.311785
+cp2k = [40.672383, 0.550577, 4.298573]
+
+[[crystal]]
+id = "Ge-diamond"
+source_key = "Ge-X/Diamond"
+prototype = "diamond"
+elements = ["Ge"]
+atoms = 2
+volume = 47.826590
+bulk_modulus = 0.367738
+bulk_derivative = 4.861980
+cp2k = [47.986972, 0.371940, 4.709031]
+
+[[crystal]]
+id = "Ne-fcc"
+source_key = "Ne-X/FCC"
+prototype = "fcc"
+elements = ["Ne"]
+atoms = 1
+volume = 24.302822
+bulk_modulus = 0.007788
+bulk_derivative = 7.394145
+cp2k = [23.000822, 0.010622, 8.384033]
+
+[[crystal]]
+id = "Ar-fcc"
+source_key = "Ar-X/FCC"
+prototype = "fcc"
+elements = ["Ar"]
+atoms = 1
+volume = 52.276383
+bulk_modulus = 0.004704
+bulk_derivative = 7.165370
+cp2k = [49.960110, 0.005432, 7.711294]
+
+[[crystal]]
+id = "Kr-fcc"
+source_key = "Kr-X/FCC"
+prototype = "fcc"
+elements = ["Kr"]
+atoms = 1
+volume = 66.041765
+bulk_modulus = 0.004013
+bulk_derivative = 7.386722
+cp2k = [62.130129, 0.004048, 6.315836]
+
+[[crystal]]
+id = "Li2O"
+source_key = "Li-X2O"
+prototype = "fluorite"
+elements = ["O", "Li"]
+atoms = 3
+volume = 24.721961
+bulk_modulus = 0.494929
+bulk_derivative = 3.888531
+cp2k = [24.761209, 0.495540, 3.962915]
+
+[[crystal]]
+id = "Na2O"
+source_key = "Na-X2O"
+prototype = "fluorite"
+elements = ["O", "Na"]
+atoms = 3
+volume = 43.711210
+bulk_modulus = 0.282594
+bulk_derivative = 4.306249
+cp2k = [41.942447, 0.365026, 3.971086]
+
+[[crystal]]
+id = "K2O"
+source_key = "K-X2O"
+prototype = "fluorite"
+elements = ["O", "K"]
+atoms = 3
+volume = 68.002320
+bulk_modulus = 0.168401
+bulk_derivative = 4.449973
+cp2k = [67.395128, 0.160446, 4.186929]
+
+[[crystal]]
+id = "BeO"
+source_key = "Be-XO"
+prototype = "rocksalt"
+elements = ["Be", "O"]
+atoms = 2
+volume = 12.124124
+bulk_modulus = 1.507279
+bulk_derivative = 3.791108
+cp2k = [12.170345, 1.497043, 3.767770]
+
+[[crystal]]
+id = "MgO"
+source_key = "Mg-XO"
+prototype = "rocksalt"
+elements = ["Mg", "O"]
+atoms = 2
+volume = 19.249039
+bulk_modulus = 0.929866
+bulk_derivative = 4.090926
+cp2k = [19.333440, 0.928524, 4.044700]
+
+[[crystal]]
+id = "CaO"
+source_key = "Ca-XO"
+prototype = "rocksalt"
+elements = ["Ca", "O"]
+atoms = 2
+volume = 28.190281
+bulk_modulus = 0.656548
+bulk_derivative = 4.335504
+cp2k = [28.146266, 0.654336, 4.298219]
+
+[[crystal]]
+id = "B2O3"
+source_key = "B-X2O3"
+prototype = "x2o3"
+elements = ["B", "O"]
+atoms = 10
+volume = 71.970175
+bulk_modulus = 1.459474
+bulk_derivative = 4.168999
+cp2k = [72.431571, 1.448746, 4.255897]
+
+[[crystal]]
+id = "Al2O3"
+source_key = "Al-X2O3"
+prototype = "x2o3"
+elements = ["Al", "O"]
+atoms = 10
+volume = 98.479208
+bulk_modulus = 1.162032
+bulk_derivative = 4.095702
+cp2k = [98.091453, 1.154979, 4.054274]
+
+[[crystal]]
+id = "Ga2O3"
+source_key = "Ga-X2O3"
+prototype = "x2o3"
+elements = ["Ga", "O"]
+atoms = 10
+volume = 110.991091
+bulk_modulus = 0.992834
+bulk_derivative = 4.577466
+cp2k = [112.086782, 0.981872, 4.633055]
+
+[[crystal]]
+id = "CO2"
+source_key = "C-XO2"
+prototype = "fluorite"
+elements = ["C", "O"]
+atoms = 3
+volume = 22.756394
+bulk_modulus = 1.046241
+bulk_derivative = 4.663711
+cp2k = [22.901376, 1.036896, 4.669740]
+
+[[crystal]]
+id = "SiO2"
+source_key = "Si-XO2"
+prototype = "fluorite"
+elements = ["Si", "O"]
+atoms = 3
+volume = 24.054540
+bulk_modulus = 1.659528
+bulk_derivative = 4.388150
+cp2k = [23.997309, 1.662038, 4.335107]
+
+[[crystal]]
+id = "GeO2"
+source_key = "Ge-XO2"
+prototype = "fluorite"
+elements = ["Ge", "O"]
+atoms = 3
+volume = 28.190777
+bulk_modulus = 1.238571
+bulk_derivative = 4.820868
+cp2k = [28.623345, 1.187956, 4.691733]
+
+[[crystal]]
+id = "N2O5"
+source_key = "N-X2O5"
+prototype = "x2o5"
+elements = ["N", "O"]
+atoms = 14
+volume = 114.467745
+bulk_modulus = 0.969077
+bulk_derivative = 4.496177
+cp2k = [114.592855, 0.965774, 4.493884]
+
+[[crystal]]
+id = "P2O5"
+source_key = "P-X2O5"
+prototype = "x2o5"
+elements = ["P", "O"]
+atoms = 14
+volume = 130.542335
+bulk_modulus = 0.891125
+bulk_derivative = 3.963619
+cp2k = [130.097624, 0.892599, 3.987830]
+
+[[crystal]]
+id = "As2O5"
+source_key = "As-X2O5"
+prototype = "x2o5"
+elements = ["As", "O"]
+atoms = 14
+volume = 144.030878
+bulk_modulus = 0.861724
+bulk_derivative = 4.044058
+cp2k = [144.551596, 0.861339, 4.085177]
+
+[[crystal]]
+id = "SO3"
+source_key = "S-XO3"
+prototype = "reo3"
+elements = ["S", "O"]
+atoms = 4
+volume = 39.144876
+bulk_modulus = 0.753535
+bulk_derivative = 5.242271
+cp2k = [38.913544, 0.767544, 5.183045]
+
+[[crystal]]
+id = "SeO3"
+source_key = "Se-XO3"
+prototype = "reo3"
+elements = ["Se", "O"]
+atoms = 4
+volume = 49.835371
+bulk_modulus = 0.620452
+bulk_derivative = 4.835615
+cp2k = [50.813704, 0.612446, 4.818543]

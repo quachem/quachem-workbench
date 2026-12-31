@@ -20,6 +20,12 @@ def test_a_stand_in_ts_job_is_a_first_order_saddle_with_a_search_and_both_irc_en
     assert r.thermochemistry.excluded_imaginary_cm1 == r.vibrations.frequencies_cm1[0] < 0
 
 
+def test_the_last_step_of_a_stand_in_search_is_below_the_default_convergence_limits(water):
+    last = stub_result(bundle(water, task=Task.TS), datetime.now(UTC)).ts_search.trajectory[-1]
+    assert last.max_gradient_hartree_per_bohr < 4.5e-4
+    assert last.rms_gradient_hartree_per_bohr < 3e-4
+
+
 def test_a_stand_in_one_coordinate_scan_has_its_guess_at_the_highest_point(water):
     scan = {"coordinates": [{"kind": "distance", "atoms": [1, 2], "start": 0.9, "stop": 1.1,
                              "points": 5}]}

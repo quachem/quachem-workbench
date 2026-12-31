@@ -11,6 +11,17 @@ export function targetLabel(t: TargetOut): string {
   return t.config.engine === "stub" || t.config.kind === "stub" ? `${t.name} (stand-in values, no calculation)` : t.name;
 }
 
+/** The targets that compute, for jobs the stub engine writes no result for. */
+export function realTargets(targets: TargetOut[] | undefined): TargetOut[] {
+  return (targets ?? []).filter((t) => t.config.kind !== "stub" && t.config.engine !== "stub");
+}
+
+/** The target such a job runs on until the user picks one: this computer, or the first that computes. */
+export function defaultRealTarget(targets: TargetOut[] | undefined): string {
+  const real = realTargets(targets);
+  return (real.find((t) => t.name === "local") ?? real[0])?.name ?? "local";
+}
+
 const SPIN_WORDS = { singlet: "singlet states", triplet: "triplet states", both: "singlet and triplet states" } as const;
 const DEVICE_WORDS = { auto: "on the GPU when it can run the method, otherwise the CPU", cpu: "on the CPU", gpu: "on the GPU" } as const;
 
@@ -88,7 +99,8 @@ export function summaryLines(d: Draft, methods: MethodsOut | undefined, targets:
   const nmr = nmrLine(d, methods);
   return [
     moleculesLine(d),
-    `${TASK_LABEL[d.task]}, ${method}`,
+    d.mode === "reaction" ? `Reaction barrier: a transition-state search, and an optimisation then frequencies for each other molecule, ${method}`
+      : `${TASK_LABEL[d.task]}, ${method}`,
     ...(uv ? [uv] : []),
     ...(nmr ? [nmr] : []),
     `Runs on ${target ? targetLabel(target) : d.target}, ${DEVICE_WORDS[d.device]}`,

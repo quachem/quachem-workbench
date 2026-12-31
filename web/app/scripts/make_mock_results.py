@@ -68,6 +68,33 @@ def _at_energy(result: Result, energy: float) -> Result:
     return result.model_copy(update={"energy_hartree": energy, "thermochemistry": thermo})
 
 
+IRC_STEPS = 10
+
+
+def _demo_path(ts: Result) -> tuple:
+    """The demo's reaction path: the hydrogen moves in a straight line from the guess to each end
+    (HNC written with C at the origin, as the guess is), while the energy falls smoothly from the
+    transition state's to the end's. The stub engine leaves the atoms still and its energies
+    belong to another total energy."""
+    from qchem_workbench.core.result import IrcPoint
+
+    start = ts.final_molecule.coordinates_angstrom
+    ends = (("forward", ((0, 0, 0), (1.17, 0, 0), (2.165, 0, 0)), DEMO_ENERGIES["job-hnc"] + 1e-4),
+            ("backward", HCN.coordinates_angstrom, DEMO_ENERGIES["job-hcn"] + 1e-4))
+    points = []
+    for direction, end, last in ends:
+        for k in range(IRC_STEPS + 1):
+            t = k / IRC_STEPS
+            points.append(IrcPoint(
+                direction=direction, path_bohr_amu=0.3 * k,
+                energy_hartree=ts.energy_hartree
+                + (last - ts.energy_hartree) * t * t * (3 - 2 * t),
+                coordinates_angstrom=tuple(
+                    tuple(round(a + (b - a) * t, 6) for a, b in zip(p, q, strict=True))
+                    for p, q in zip(start, end, strict=True))))
+    return tuple(points)
+
+
 def reaction_demo() -> dict[str, Result]:
     """The demo's HCN to HNC reaction set (a reactant, a transition state with its IRC and a
     product) and a relaxed scan of the C-H distance, from the stub engine."""
@@ -84,15 +111,24 @@ def reaction_demo() -> dict[str, Result]:
             "optimised": molecule, "optimised_energy_hartree": DEMO_ENERGIES[job],
             "last_energy_hartree": DEMO_ENERGIES[job] + 1e-4,
             "bonds": tuple(sorted(bond_set(molecule.elements, molecule.coordinates_angstrom)))}))
-    out["job-hcn-ts"] = ts.model_copy(update={"irc": ts.irc.model_copy(update={
-        "ends": tuple(ends)})})
+    first = ts.ts_search.trajectory[0].energy_hartree
+    search = ts.ts_search.model_copy(update={"trajectory": tuple(
+        s.model_copy(update={"energy_hartree": s.energy_hartree - first
+                             + DEMO_ENERGIES["job-hcn-ts"] - 0.002})
+        for s in ts.ts_search.trajectory)})
+    out["job-hcn-ts"] = ts.model_copy(update={"ts_search": search, "irc": ts.irc.model_copy(
+        update={"points": _demo_path(ts), "ends": tuple(ends)})})
     bundle = JobBundle(job_id="job-hcn-scan", created_at=STARTED, molecule=HCN,
                        calculation=resolve(CalculationRequest(task=Task.SCAN, scan=SCAN_REQUEST)),
                        image=EngineImage(reference=STUB_IMAGE, digest=_DIGEST), target="stub",
                        route="interface")
     scan = stub_result(bundle, STARTED)
+    # Each point holds the hydrogen at the point's distance, so the demo's structure moves.
+    moved = scan.scan.model_copy(update={"points": tuple(p.model_copy(update={
+        "coordinates_angstrom": (*HCN.coordinates_angstrom[:2], (-round(p.targets[0], 6), 0, 0))})
+        for p in scan.scan.points)})
     out["job-hcn-scan"] = scan.model_copy(update={
-        "result_id": "r-job-hcn-scan",
+        "result_id": "r-job-hcn-scan", "scan": moved,
         "provenance": scan.provenance.model_copy(update={"finished_at": FINISHED})})
     return out
 
@@ -162,7 +198,7 @@ def nmr_views(results: dict[str, Result]) -> dict:
     grouping = equivalence_groups(job.final_molecule)
     jobs = {}
     for policy in ("auto", "tms", "regression"):
-        conversions, notes = choose_conversions(job, policy=policy, tms=tms, engine="stub")
+        conversions, notes = choose_conversions(job, policy=policy, tms=tms)
         shifts = shifts_for(job, conversions, grouping.groups, job_id="job-butanone-nmr",
                             rdkit_version=grouping.rdkit_version,
                             grouping_source=GROUPING_SOURCE, warnings=grouping.warnings,
@@ -183,7 +219,7 @@ def nmr_views(results: dict[str, Result]) -> dict:
     lowest = min((r for _, r, _ in rows if r.status == "completed"),
                  key=lambda r: r.energy_hartree)
     set_tms = tms_conversion(results["job-tms-nmr"], "job-tms-nmr", level_of_result(lowest))
-    conversions, _ = choose_conversions(lowest, policy="auto", tms=set_tms, engine="stub")
+    conversions, _ = choose_conversions(lowest, policy="auto", tms=set_tms)
     average = average_candidate("menthol", rows, conversions, job_id="set-menthol-nmr")
     record = JobSetRecord(set_id="set-menthol-nmr", project_id="prj-thesis",
                           name="menthol, conformers", created_at=STARTED, route="interface",

@@ -13,6 +13,8 @@ from pydantic import ValidationError
 from .calculation import ResolvedCalculation, Task
 from .methods import METHODS, UV_VIS_METHODS, UvVisMethod, gpu_enabled_with
 from .patches import has_libxc_host_memory_patch
+from .periodic import PeriodicJob
+from .periodic_gpu import periodic_wants_gpu
 from .result import EnginePatch, GpuInfo
 from .script import ScriptJob
 
@@ -146,9 +148,11 @@ def calculation_wants_gpu(calc: ResolvedCalculation, patch_names=None) -> bool:
 
 
 def job_wants_gpu(calculation: ResolvedCalculation | None, script: ScriptJob | None,
-                  patch_names=None) -> bool:
-    """True when the job uses the GPU: a script job that asked for the GPU, or a calculation by
-    calculation_wants_gpu."""
+                  patch_names=None, periodic: PeriodicJob | None = None) -> bool:
+    """True when the job uses the GPU: a script job that asked for the GPU, a periodic job by
+    periodic_wants_gpu, or a calculation by calculation_wants_gpu."""
+    if periodic is not None:
+        return periodic_wants_gpu(periodic)
     if script is not None:
         return script.device == "gpu"
     return calculation is not None and calculation_wants_gpu(calculation, patch_names)

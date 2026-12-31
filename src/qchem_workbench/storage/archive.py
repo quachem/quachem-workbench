@@ -45,7 +45,11 @@ from ..core.methods_text import (
     script_citations,
     script_methods_paragraph,
 )
-from ..core.result import step_failed_line
+from ..core.periodic_methods import periodic_citations, periodic_methods_paragraph
+from ..core.periodic_result import PHASE_LABEL, PeriodicResult
+from ..core.qmmm_methods import qmmm_citations, qmmm_methods_paragraph
+from ..core.qmmm_result import QmmmResult
+from ..core.result import Result, step_failed_line
 from ..core.script_result import (
     TRUST_LABEL,
     AnyResult,
@@ -313,13 +317,28 @@ def _script_section(heading: str, result: ScriptResult, notes: list[str]) -> str
     return body + (f"\nReferences:\n\n{refs}\n" if refs else "")
 
 
+def _other_kind(result) -> tuple[str, list] | None:
+    """The methods paragraph and citations of a periodic or QM/MM result, ("", []) for one that
+    has none to print (a failed job or a protein preparation), or None for a molecular
+    calculation."""
+    if isinstance(result, Result):
+        return None
+    if result.status == "completed":
+        if isinstance(result, PeriodicResult):
+            return (f"{PHASE_LABEL[result.phase]}. {periodic_methods_paragraph(result)}",
+                    periodic_citations(result))
+        if isinstance(result, QmmmResult):
+            return qmmm_methods_paragraph(result), qmmm_citations(result)
+    return "", []
+
+
 def methods_document(project_path: Path, renamed: Iterable[tuple[str, str]] = (),
                      skipped: Iterable[str] = ()) -> tuple[str, int]:
     """METHODS.md and the number of completed results in it. `renamed` lists the files stored
     under a cleaned name, as (original, stored); `skipped` lists the files left out."""
     project_path = Path(project_path)
     sections = ["# Methods\n\nAll results are gas-phase values.\n"]
-    scripts = False
+    scripts = kinds = False
     count = 0
     jobs = project_path / JOBS_DIR
     for job_dir in sorted(jobs.glob("*")) if _plain_dir(jobs) else []:
@@ -345,6 +364,15 @@ def methods_document(project_path: Path, renamed: Iterable[tuple[str, str]] = ()
                 sections.append(_script_section(heading, result,
                                                 _script_notes(project_path, job_dir)))
             continue
+        other = _other_kind(result)
+        if other is not None:
+            text, citations = other
+            if text:
+                count += 1
+                kinds = True
+                refs = "\n".join(f"{i}. {c.full}" for i, c in enumerate(citations, 1))
+                sections.append(f"{heading}{text}\n\nReferences:\n\n{refs}\n")
+            continue
         if result.status != "completed" and not result.keeps_ground_state:
             continue
         count += 1
@@ -367,6 +395,9 @@ def methods_document(project_path: Path, renamed: Iterable[tuple[str, str]] = ()
         sections[0] = ("# Methods\n\nAll results of preset calculations are gas-phase values. "
                        f"Script results are labelled \"{TRUST_LABEL}\": the workbench checks "
                        "no method, basis set or number in a script.\n")
+    if kinds:
+        sections[0] += ("\nPeriodic solids and slabs and QM/MM systems are not gas-phase values; "
+                        "their own sections say what they are.\n")
     return "\n".join(sections), count
 
 

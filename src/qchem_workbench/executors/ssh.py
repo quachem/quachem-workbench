@@ -144,7 +144,8 @@ class SshWorkstationExecutor(RemoteJobFolders, ExecutorDefaults):
         cpus = allocation.cpus if allocation is not None else self.capacity().cpus
         gpu = None
         cluster = config.engine == "real" and remote.runtime == "cluster"
-        if job_wants_gpu(bundle.calculation, bundle.script, frozenset() if cluster else None):
+        if job_wants_gpu(bundle.calculation, bundle.script, frozenset() if cluster else None,
+                         periodic=bundle.periodic):
             gpu = (allocation.gpu_device if allocation is not None
                    and allocation.gpu_device is not None else "all")
         image, environment, runner = None, None, None

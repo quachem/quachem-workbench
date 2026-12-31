@@ -42,6 +42,7 @@ from ..jobs.targets import TargetConfig
 from ..runner.envcheck import FLOORS, GPU_FLOORS, PYTHON_FLOOR, problems, version_tuple
 from ..storage.files import replace_text
 from ..storage.folders import utc_now
+from .jobscript import NO_MODULE_COMMAND
 
 log = logging.getLogger("qchem_workbench.remote.environment")
 
@@ -177,8 +178,15 @@ def _reached(value: str | None) -> bool | None:
 
 
 def check_command(config: TargetConfig, home_hint: str | None = None) -> str:
-    """The bash login command of the environment check. The environment is the target's
-    setting, or ~/quachem/env under the home folder the command finds."""
+    """The bash login command of the environment check."""
+    return "bash -lc " + shlex.quote("\n".join(check_lines(config)))
+
+
+def check_lines(config: TargetConfig, *, wheels: bool = True) -> list[str]:
+    """The bash lines of the environment check. The environment is the target's setting, or
+    ~/quachem/env under the home folder the lines find. A cluster's test job runs the same
+    lines on a compute node (remote/cluster_test.py), without the site's wheel list
+    (wheels=False), which the login node has already given."""
     remote = config.remote
     modules = [_plain(m, "module") for m in remote.modules]
     env = _plain(remote.environment, "environment") if remote.environment else None
@@ -206,9 +214,9 @@ def check_command(config: TargetConfig, home_hint: str | None = None) -> str:
         "fi",
         "if command -v python3 >/dev/null 2>&1; then printf 'system_python=%s\\n' "
         "\"$(python3 -c 'import platform; print(platform.python_version())' 2>/dev/null)\"; fi",
-        "if command -v avail_wheels >/dev/null 2>&1; then echo wheelhouse=avail_wheels; "
-        f"avail_wheels {' '.join(WHEEL_PACKAGES)} 2>/dev/null | "
-        f"awk '{WHEELS_AWK}'; fi",
+        *(["if command -v avail_wheels >/dev/null 2>&1; then echo wheelhouse=avail_wheels; "
+           f"avail_wheels {' '.join(WHEEL_PACKAGES)} 2>/dev/null | "
+           f"awk '{WHEELS_AWK}'; fi"] if wheels else []),
         "if [ -n \"${PIP_CONFIG_FILE:-}\" ] && grep -qs find-links \"$PIP_CONFIG_FILE\"; then "
         "echo wheelhouse=pip_config; fi",
         "printf 'machine=%s\\n' \"$(uname -m)\"",
@@ -217,6 +225,9 @@ def check_command(config: TargetConfig, home_hint: str | None = None) -> str:
         f"printf 'environment=%s\\n' {env_expr}",
         "(",
     ]
+    if modules:
+        lines.append(f"  type module >/dev/null 2>&1 || {{ echo 'problem={NO_MODULE_COMMAND}'; "
+                     "exit 0; }")
     for module in modules:
         lines.append(f"  module load {module} >/dev/null 2>&1 || "
                      f"{{ echo 'problem=module {module} could not be loaded'; exit 0; }}")
@@ -229,7 +240,7 @@ def check_command(config: TargetConfig, home_hint: str | None = None) -> str:
         "QCW_PROBE",
         ")",
     ]
-    return "bash -lc " + shlex.quote("\n".join(lines))
+    return lines
 
 
 def parse_check(stdout: str, checked_at: datetime) -> EnvironmentFacts:

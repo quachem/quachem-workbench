@@ -92,6 +92,8 @@ ROUTES = {
     "POST /api/v1/submissions": WITH_BODY | {404, 409, 507},
     "POST /api/v1/qmmm/check": WITH_BODY,
     "GET /api/v1/jobs/{job_id}/system": NO_INPUT | {404, 409},
+    "POST /api/v1/periodic/check": WITH_BODY,
+    "GET /api/v1/jobs/{job_id}/crystal": BASE | {404, 409},
     "POST /api/v1/submissions/{submission_id}/cancel-waiting": NO_INPUT_CHANGE | {404, 507},
     "GET /api/v1/jobs": BASE | {404},
     "GET /api/v1/job-entries": BASE | {404},
@@ -123,6 +125,7 @@ ROUTES = {
     "GET /api/v1/jobs/{job_id}/scan-csv": BASE | {404, 409},
     "POST /api/v1/jobs/{job_id}/ts-from-scan": WITH_BODY | {404, 409, 507},
     "POST /api/v1/sets/reaction": WITH_BODY | {404, 409, 507},
+    "POST /api/v1/sets/reaction/from-jobs": WITH_BODY | {404, 409, 507},
     "GET /api/v1/sets/{set_id}/reaction": BASE | {404},
     "GET /api/v1/sets/{set_id}/reaction-annotations": NO_INPUT | {404},
     "PUT /api/v1/sets/{set_id}/reaction-annotations": WITH_BODY | {404, 409, 507},
@@ -168,6 +171,16 @@ ROUTES = {
     "POST /api/v1/targets/{name}/image/cancel": NO_INPUT_CHANGE | {404, 409, 507},
     "POST /api/v1/targets/{name}/environment/check": NO_INPUT_CHANGE | {403, 404, 409},
     "POST /api/v1/targets/{name}/environment/setup": NO_INPUT_CHANGE | {403, 404, 409},
+    "GET /api/v1/cluster-setups": NO_INPUT,
+    "POST /api/v1/cluster-setups": WITH_BODY | {409},
+    "GET /api/v1/cluster-setups/{name}": NO_INPUT | {404},
+    "DELETE /api/v1/cluster-setups/{name}": NO_INPUT_CHANGE | {404, 507},
+    "POST /api/v1/cluster-setups/{name}/connect": NO_INPUT_CHANGE | {404},
+    "POST /api/v1/cluster-setups/{name}/check": NO_INPUT_CHANGE | {404, 409},
+    "POST /api/v1/cluster-setups/{name}/proposal": WITH_BODY | {404, 409},
+    "POST /api/v1/cluster-setups/{name}/test-script": WITH_BODY | {404, 409},
+    "POST /api/v1/cluster-setups/{name}/test": WITH_BODY | {404, 409},
+    "POST /api/v1/cluster-setups/{name}/accept": WITH_BODY | {404, 409, 507},
     "GET /api/v1/jobs/{job_id}/job-script": NO_INPUT | {404},
     "GET /api/v1/methods": NO_INPUT,
     "POST /api/v1/molecules/prepare": WITH_BODY,
@@ -205,6 +218,7 @@ SUCCESS = {"POST /api/v1/service/stop": "202", "POST /api/v1/projects": "201",
            "POST /api/v1/sets/nmr": "201",
            "POST /api/v1/submissions": "201", "POST /api/v1/jobs/{job_id}/rerun": "201",
            "POST /api/v1/jobs/{job_id}/ts-from-scan": "201", "POST /api/v1/sets/reaction": "201",
+           "POST /api/v1/sets/reaction/from-jobs": "201",
            "PUT /api/v1/settings/email-password": "204", "POST /api/v1/targets": "201",
            "DELETE /api/v1/targets/{name}": "204", "POST /api/v1/targets/{name}/connect": "202",
            "POST /api/v1/auth/prompts/{prompt_id}/answer": "204",
@@ -213,6 +227,12 @@ SUCCESS = {"POST /api/v1/service/stop": "202", "POST /api/v1/projects": "201",
            "POST /api/v1/targets/{name}/image": "202",
            "POST /api/v1/targets/{name}/image/cancel": "202",
            "POST /api/v1/targets/{name}/environment/setup": "202",
+           "POST /api/v1/cluster-setups": "201",
+           "DELETE /api/v1/cluster-setups/{name}": "204",
+           "POST /api/v1/cluster-setups/{name}/connect": "202",
+           "POST /api/v1/cluster-setups/{name}/check": "202",
+           "POST /api/v1/cluster-setups/{name}/test": "202",
+           "POST /api/v1/cluster-setups/{name}/accept": "201",
            "POST /api/v1/editor/sessions": "201",
            "DELETE /api/v1/editor/sessions/{session_id}": "204"}
 
@@ -292,8 +312,8 @@ def test_the_event_stream_is_declared_as_server_sent_event_messages(document):
         "schema": {"$ref": "#/components/schemas/EventMessage"}}}
     message = document["components"]["schemas"]["EventMessage"]
     assert message["discriminator"]["propertyName"] == "event"
-    assert sorted(message["discriminator"]["mapping"]) == ["job", "progress", "project",
-                                                           "resync", "target"]
+    assert sorted(message["discriminator"]["mapping"]) == [
+        "cluster-setup", "job", "progress", "project", "resync", "target"]
 
 
 def test_the_command_line_settings_patch_has_no_approval_limits(document):
@@ -441,7 +461,8 @@ JOB = {
     "job_id": "33333333-3333-4333-8333-333333333333",
     "project_id": "44444444-4444-4444-8444-444444444444", "project_name": "Tautomers",
     "set_id": "55555555-5555-4555-8555-555555555555", "set_name": "C2H4O isomers",
-    "name": "water-1", "kind": "calculation", "script": None, "target": "local",
+    "name": "water-1", "kind": "calculation", "script": None,
+    "periodic": None, "target": "local",
     "task": "single-point", "method": "hf",
     "basis": "def2-svp", "method_display": "HF/def2-SVP", "uv_vis_display": None,
     "route": "cli", "actor": "agent-1",

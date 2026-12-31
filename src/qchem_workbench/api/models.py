@@ -32,10 +32,17 @@ from pydantic import (
 from ..core.bundle import OUTPUT_DIR, RESULT_FILE
 from ..core.calculation import Device, Task
 from ..core.citations import Citation
+from ..core.crystal import LatticeParameters
 from ..core.gpu_memory import MAX_LIMIT_GB, MIN_LIMIT_GB
+from ..core.gth import BASIS_DISPLAY
 from ..core.ids import ID_PATTERN
 from ..core.isomers import IsomerGroup
 from ..core.methods import method_display
+from ..core.periodic import PeriodicJob, PeriodicTask
+from ..core.periodic_cost import PeriodicCost, periodic_cost
+from ..core.periodic_gpu import gpu_mesh, periodic_wants_gpu
+from ..core.periodic_result import PeriodicResult
+from ..core.periodic_sets import PeriodicComparison
 from ..core.prepare_result import PreparationResult
 from ..core.progress import (
     TRAIL_ENERGIES,
@@ -43,6 +50,7 @@ from ..core.progress import (
     ProgressRecord,
     ProgressTrail,
     Stage,
+    periodic_stages,
     planned_stages,
     summary,
 )
@@ -53,6 +61,7 @@ from ..core.qmmm_result import QmmmResult
 from ..core.result import Failure, FailureReason, Result, Thermochemistry
 from ..core.script import FILE_NAME, INPUTS_MAX_BYTES, INPUTS_MAX_FILES, ScriptInput, ScriptJob
 from ..core.script_result import TRUST_LABEL, ScriptFailureReason, ScriptResult, read_job_result
+from ..core.setting import ResolvedSetting
 from ..core.spectrum import DEFAULT_FWHM_EV
 from ..core.spectrum_files import uv_vis_description
 from ..core.validation_status import UnvalidatedCapability
@@ -60,7 +69,15 @@ from ..jobs.approval import ApprovalLimits as ApprovalLimits  # re-exported for 
 from ..jobs.manager import Confirmation, JobView
 from ..jobs.model import Approval, JobFailure, JobState, LateStart, Outcome, Route, StateEntry
 from ..jobs.scheduler import HoldCode
-from ..jobs.targets import LOCAL_IMAGE_PATTERN, RemoteConfig, TargetConfig
+from ..jobs.targets import (
+    HOST_PATTERN,
+    LOCAL_IMAGE_PATTERN,
+    TARGET_NAME_PATTERN,
+    USERNAME_PATTERN,
+    RemoteConfig,
+    TargetConfig,
+)
+from ..remote.proposal import ClusterSettings
 from ..service.policy import AgentApprovalState, ScriptJobsState
 from ..service.settings import NotificationSettings
 from ..service.settings import Settings as Settings  # re-exported for the contract tests
@@ -235,7 +252,8 @@ class ProgressOut(BaseModel):
         "the Hessian at a transition-state guess. ts_search: the transition-state search, with "
         "steps like an optimisation. irc: the reaction path from the saddle point in both "
         "directions. irc_ends: the optimisations of the path's two ends. scan: a relaxed "
-        "scan."))
+        "scan. relaxation: the relaxation of a crystal or slab, with steps like an "
+        "optimisation. bands: its band structure. band_gap_step: its hybrid single point."))
     step: int | None = Field(description=(
         "The optimisation step reached, counting each energy and gradient evaluation from 1 for "
         "the starting structure; null outside the optimisation."))
@@ -285,10 +303,14 @@ class ProgressOut(BaseModel):
 
 def progress_out(record: ProgressRecord, trail: ProgressTrail, task: str,
                  history: Sequence[StateEntry], measured_at: datetime,
-                 uv_vis: bool = False, nmr: bool = False) -> ProgressOut:
+                 uv_vis: bool = False, nmr: bool = False,
+                 periodic: PeriodicJob | None = None) -> ProgressOut:
     """The latest progress of a running job, with its place among the job's stages, from the
-    trail the job manager keeps; uv_vis and nmr: the job has a UV-Vis or an NMR step."""
-    stages = planned_stages(task, uv_vis, nmr)
+    trail the job manager keeps; uv_vis and nmr: the job has a UV-Vis or an NMR step; periodic:
+    a periodic job, whose stages follow from its own settings."""
+    stages = (planned_stages(task, uv_vis, nmr) if periodic is None else periodic_stages(
+        periodic.resolved.task, periodic.resolved.bands,
+        periodic.resolved.band_gap is not None))
     started = [h.at for h in history if h.state == JobState.RUNNING]
     return ProgressOut(**record.model_dump(exclude={"schema_version"}), summary=summary(record),
                        stage_index=(stages.index(record.stage) + 1 if record.stage in stages
@@ -303,6 +325,9 @@ def view_progress(view: JobView) -> ProgressOut | None:
     if view.progress is None or view.trail is None or view.viewed_at is None:
         return None
     calc = view.spec.calculation
+    if view.spec.periodic is not None:
+        return progress_out(view.progress, view.trail, "", view.status.history, view.viewed_at,
+                            periodic=view.spec.periodic)
     if calc is None:  # a script job
         return progress_out(view.progress, view.trail, "script", view.status.history,
                             view.viewed_at)
@@ -311,7 +336,96 @@ def view_progress(view: JobView) -> ProgressOut | None:
                         nmr=calc.nmr is not None)
 
 
-JobKind = Literal["calculation", "script", "qmmm", "prepare-protein"]
+JobKind = Literal["calculation", "script", "qmmm", "prepare-protein", "periodic"]
+
+
+class PeriodicSizeOut(BaseModel):
+    """The size of a periodic job, which the workbench knows before the job runs."""
+
+    pw_mesh: tuple[int, int, int] = Field(description=(
+        "The plane-wave mesh of the starting cell on the CPU."))
+    gpu_pw_mesh: tuple[int, int, int] | None = Field(description=(
+        "The mesh when the job runs on the GPU, which uses the mesh of the forces for everything. "
+        "Null when it is the CPU's, or when the job cannot run on the GPU."))
+    set_by: str = Field(description=(
+        "The element whose basis functions need the densest mesh, so it sets the cell's."))
+    memory_gb: float = Field(description=(
+        "The memory the job needs on the CPU, by the workbench's estimate."))
+    single_point_hours: float = Field(description=(
+        "A rough time for one SCF with its forces and stress on 8 CPU threads, from a few measured "
+        "crystals, which took from half to 1.6 times their estimates. A relaxation takes about "
+        "this long for each step."))
+    warning: str | None = Field(description=(
+        "What to consider before the job runs on the CPU: too little memory on the target, or "
+        "many hours. For a job that may get a GPU it says so first, because the numbers are for "
+        "the CPU. Null for a job that fits, and for one that its target gives a GPU."))
+
+
+class PeriodicSummaryOut(BaseModel):
+    """What a periodic job computes: its crystal or slab and its resolved settings."""
+
+    task: PeriodicTask
+    name: str | None
+    formula: str = Field(description="The formula of the whole cell, in Hill order.")
+    reduced_formula: str
+    atoms: int
+    slab: bool
+    fixed_atoms: int
+    role: Literal["combined", "slab", "adsorbate"] | None = Field(description=(
+        "The job's part in an adsorption energy; null outside one."))
+    lattice: LatticeParameters
+    method_display: str
+    kmesh: tuple[int, int, int]
+    kmesh_capped: bool = Field(description=(
+        "True when the k-point density asked for more than 12 points along a direction and the "
+        "mesh was limited to 12."))
+    bands: bool
+    band_gap_display: str | None = Field(description=(
+        "The band-gap step's method and mesh, such as \"HSE06, 4 × 4 × 4 k-mesh\"; null without "
+        "the step."))
+    size: PeriodicSizeOut
+    settings: dict[str, ResolvedSetting]
+    settings_band_gap: dict[str, ResolvedSetting] | None
+
+
+def _size_warning(job: PeriodicJob, cost: PeriodicCost, target: TargetConfig | None) -> str | None:
+    """The warning about the size of a job that runs on the CPU. The workbench has no estimate
+    for the GPU. It knows whether only a Slurm target gives a job a GPU, so for any other target
+    the warning of a job that may use one starts with when it applies."""
+    text = cost.warning(target.job_memory_gb() if target is not None else None)
+    if text is None or not periodic_wants_gpu(job):
+        return text
+    slurm = target.remote.slurm if target is not None and target.remote is not None else None
+    if job.resolved.value("device") == "gpu" or (slurm is not None and slurm.gpus_per_job > 0):
+        return None
+    if slurm is not None:
+        return text
+    return f"If the target has no usable GPU, this job runs on the CPU. {text}"
+
+
+def periodic_summary(job: PeriodicJob, target: TargetConfig | None = None) -> PeriodicSummaryOut:
+    """target: the job's target, for the size's warning; None when the caller does not know
+    it."""
+    s, r = job.structure, job.resolved
+    step = r.band_gap_method
+    cost = periodic_cost(s, r.value("basis"), r.value("kmesh"), r.value("pw_cutoff_hartree"),
+                         r.value("force_cutoff_hartree"))
+    on_gpu = gpu_mesh(job)
+    return PeriodicSummaryOut(
+        task=r.task, name=s.name, formula=s.formula, reduced_formula=s.reduced_formula,
+        atoms=len(s.elements), slab=s.is_slab, fixed_atoms=len(s.fixed_atoms), role=job.role,
+        lattice=s.lattice_parameters(),
+        method_display=f"{r.method.display}/{BASIS_DISPLAY[r.value('basis')]}",
+        kmesh=r.value("kmesh"), kmesh_capped=r.kmesh_capped, bands=r.bands,
+        band_gap_display=None if step is None else (
+            f"{step.display}, {' × '.join(str(n) for n in r.band_gap['kmesh'].value)} k-mesh"),
+        size=PeriodicSizeOut(
+            pw_mesh=cost.size.pw_mesh, set_by=cost.size.hardest_element,
+            memory_gb=round(cost.memory_gb, 1),
+            gpu_pw_mesh=None if on_gpu == cost.size.pw_mesh else on_gpu,
+            single_point_hours=round(cost.single_point_hours, 2),
+            warning=_size_warning(job, cost, target)),
+        settings=r.settings, settings_band_gap=r.band_gap)
 
 
 class ScriptSummaryOut(BaseModel):
@@ -338,7 +452,10 @@ class JobOut(BaseModel):
         "the researcher's own PySCF script (script), whose task, method, basis and "
         "method_display are null. qmmm: a QM/MM calculation on a protein system, whose task, "
         "method and basis are its quantum region's and which has no molecule. prepare-protein: a "
-        "protein preparation, whose task, method and basis are null."))
+        "protein preparation, whose task, method and basis are null. periodic: a calculation on a "
+        "crystal or slab (periodic), whose task is null."))
+    periodic: PeriodicSummaryOut | None = Field(default=None, description=(
+        "The crystal and settings of a periodic job; null for other jobs."))
     script: ScriptSummaryOut | None = Field(description=(
         "The script of a script job; null for a calculation."))
     target: str
@@ -522,6 +639,12 @@ def job_out(view: JobView, storage: FolderStorage,
                                           if calc.uv_vis is not None else None)}
         provisional = (spec.qmmm.resolved(calc).provisional_defaults()
                        if spec.qmmm is not None else calc.provisional_defaults())
+    elif spec.periodic is not None:
+        r = spec.periodic.resolved
+        calculation = {"task": None, "method": r.value("method"), "basis": r.value("basis"),
+                       "method_display": periodic_summary(spec.periodic).method_display,
+                       "uv_vis_display": None}
+        provisional = r.provisional_defaults()
     else:
         calculation = {"task": None, "method": None, "basis": None, "method_display": None,
                        "uv_vis_display": None}
@@ -531,6 +654,7 @@ def job_out(view: JobView, storage: FolderStorage,
         job_id=spec.job_id, project_id=spec.project_id, project_name=project_name,
         set_id=spec.set_id, set_name=set_name, name=spec.name, kind=spec.kind,
         script=script_summary(script) if script is not None else None,
+        periodic=periodic_summary(spec.periodic) if spec.periodic is not None else None,
         target=spec.target, **calculation,
         route=spec.route, actor=spec.actor,
         created_at=spec.created_at, state=status.state, outcome=status.outcome,
@@ -861,7 +985,43 @@ class PreparationResultOut(BaseModel):
     result: PreparationResult
 
 
-AnyResultOut = Annotated[ResultOut | ScriptResultOut | QmmmResultOut | PreparationResultOut,
+class PeriodicResultOut(BaseModel):
+    """A periodic job's result: the energy, the structure, the band edges and densities of states
+    of a crystal or slab, with the labels and the methods paragraph that go with it."""
+
+    kind: Literal["periodic"] = "periodic"
+    job_id: str
+    unvalidated_notes: list[str] = Field(description=(
+        "The notes of the job's unvalidated capabilities, such as \"Periodic DFT is "
+        "unvalidated. Please check your work.\" (docs/validation-status.md)."))
+    labels: list[str] = Field(description=(
+        "The sentences that go with the result wherever it is shown, first \"Periodic solid\" or "
+        "\"Periodic slab\"."))
+    methods_paragraph: str | None = Field(description="Null for a failed result.")
+    citations: list[Citation]
+    result: PeriodicResult
+
+
+class PeriodicCheckIn(BaseModel):
+    """A job input with a [periodic] table and the crystal files it names."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    input_toml: str = Field(min_length=1, max_length=MAX_INPUT_CHARS)
+    script_files: ScriptFiles = Field(default_factory=dict, max_length=MAX_SCRIPT_FILES)
+    target: str | None = Field(default=None, max_length=200, description=(
+        "The target the jobs would run on, so that each job's size can be compared with the "
+        "memory it gives a job."))
+
+
+class PeriodicCheckOut(BaseModel):
+    problem: str | None = Field(description="Why a submission would be refused, or null.")
+    jobs: list[PeriodicSummaryOut] = Field(description=(
+        "The jobs a submission would create, in order; empty when it would be refused."))
+
+
+AnyResultOut = Annotated[ResultOut | ScriptResultOut | QmmmResultOut | PreparationResultOut
+                         | PeriodicResultOut,
                          Field(discriminator="kind")]
 
 
@@ -1213,6 +1373,115 @@ class TargetOut(BaseModel):
         "other target."))
 
 
+SettingValue = str | int | None
+
+
+class ClusterSetupIn(BaseModel):
+    """The address and the login of a Slurm cluster to set up."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=64, pattern=TARGET_NAME_PATTERN,
+                      description="The name of the target that the setup becomes.")
+    host: str = Field(pattern=HOST_PATTERN)
+    port: int = Field(default=22, ge=1, le=65535)
+    username: str = Field(pattern=USERNAME_PATTERN)
+    identity_file: str | None = Field(default=None, min_length=1, max_length=4096)
+    use_agent: bool = True
+    use_ssh_config: bool = True
+
+
+class SetupCheckOut(BaseModel):
+    """One of the things the workbench looks for on the login node."""
+
+    id: str
+    label: str
+    optional: bool = Field(description="True when the proposal does not need the answer.")
+    state: Literal["waiting", "running", "known", "unknown"]
+    source: str | None = Field(description="The command that answered.")
+    reason: str = Field(description="Why commands gave no answer; empty when the first one did.")
+
+
+class SettingOptionOut(BaseModel):
+    value: SettingValue
+    label: str
+    also: dict[str, SettingValue] = Field(description=(
+        "Other settings that go with this option, such as the partition that has the GPUs."))
+
+
+class SettingOut(BaseModel):
+    """A proposed setting."""
+
+    key: str = Field(description="The field of ClusterSettings that changes it.")
+    label: str
+    value: SettingValue
+    reason: str
+    needs_choice: bool = Field(description=(
+        "True when what the workbench found does not decide the setting, so the researcher "
+        "chooses."))
+    options: list[SettingOptionOut]
+
+
+class SetupProposalOut(BaseModel):
+    settings: list[SettingOut]
+    missing: list[str] = Field(description="What the cluster lacks for jobs to run.")
+    notes: list[str]
+
+
+class SettingAlternativeOut(BaseModel):
+    text: str
+    changes: dict[str, SettingValue]
+
+
+class ClusterTestOut(BaseModel):
+    """The short test job of a cluster setup."""
+
+    state: Literal["none", "waiting", "running", "passed", "failed", "refused"]
+    message: str
+    slurm_id: str | None
+    slurm_message: str | None = Field(description="Slurm's own words after a refusal or a "
+                                                  "failure.")
+    alternative: SettingAlternativeOut | None = Field(description=(
+        "The settings to try next after a refusal; null when nothing else was found."))
+    findings: list[str]
+    missing: list[str]
+    submitted_at: datetime | None
+    next_check_at: datetime | None = Field(description=(
+        "When the workbench next asks about the job, at most every two minutes."))
+
+
+class ClusterSetupOut(BaseModel):
+    """A Slurm cluster that is being set up from its address. It is not a target and takes no
+    jobs until its settings are accepted."""
+
+    name: str
+    host: str
+    port: int
+    username: str
+    connection: ConnectionOut
+    checking: bool
+    checked_at: datetime | None
+    checks: list[SetupCheckOut]
+    proposal: SetupProposalOut | None = Field(description="Null until the checks have ended.")
+    test: ClusterTestOut
+    report: str | None = Field(description=(
+        "A text for the cluster's support when something is missing or Slurm refused the test "
+        "job. It names no user, host, home folder or address."))
+
+
+class ClusterTestScriptOut(BaseModel):
+    script: str
+    sha256: str = Field(description="Sent back to submit exactly this script.")
+    folder: str = Field(description="The folder on the cluster that the job writes to.")
+
+
+class ClusterTestIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    settings: ClusterSettings = ClusterSettings()
+    script_sha256: str = Field(pattern="^[0-9a-f]{64}$")
+
+
 class TargetPatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -1374,6 +1643,15 @@ class TargetMessage(BaseModel):
     data: TargetOut
 
 
+class ClusterSetupMessage(BaseModel):
+    """An "event: cluster-setup" message, sent when the login, the checks or the test job of a
+    cluster setup changes. Its data line holds a ClusterSetupOut as JSON."""
+
+    event: Literal["cluster-setup"]
+    id: str = Field(description="The event ID, '<epoch>:<sequence>', as for job messages.")
+    data: ClusterSetupOut
+
+
 class ProgressData(BaseModel):
     """The data of a "progress" message."""
 
@@ -1410,8 +1688,8 @@ class ResyncMessage(BaseModel):
     data: ResyncData
 
 
-class EventMessage(RootModel[Annotated[JobMessage | TargetMessage | ProgressMessage
-                                       | ProjectMessage | ResyncMessage,
+class EventMessage(RootModel[Annotated[JobMessage | TargetMessage | ClusterSetupMessage
+                                       | ProgressMessage | ProjectMessage | ResyncMessage,
                                        Field(discriminator="event")]]):
     """One Server-Sent Events message. Each message is the lines "id: <id>" (job, target and
     progress messages), "event: <event>" and "data: <data as compact JSON>", followed by a
@@ -1428,12 +1706,15 @@ class ComparisonOut(BaseModel):
 
     groups: list[IsomerGroup]
     gas_phase: Literal["All results are gas-phase values."] | None = Field(description=(
-        "The phase statement of a gas-phase set; null for a QM/MM set, whose comparison is in "
-        "qmmm."))
+        "The phase statement of a gas-phase set; null for a QM/MM or periodic set, whose "
+        "comparison is in qmmm or periodic."))
     qmmm: QmmmComparison | None = Field(default=None, description=(
         "A QM/MM set's comparison: one group per partition hash, each job's total energy "
         "relative to the lowest of its group in kJ/mol, labelled one structure each; null for "
         "other sets."))
+    periodic: PeriodicComparison | None = Field(default=None, description=(
+        "A periodic set's comparison: polymorph energies per formula unit, or an adsorption "
+        "energy, or the reason there is none; null for other sets."))
     stand_in: bool = Field(description="True when the stub engine wrote any of the results: "
                                        "their values are stand-ins and no calculation was run.")
     methods_paragraph: str | None = Field(description=(

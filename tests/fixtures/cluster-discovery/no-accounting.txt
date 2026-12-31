@@ -1,0 +1,20 @@
+@@ slurm/scontrol exit 0
+AccountingStorageType   = (null)
+ClusterName             = hpc
+SLURM_VERSION           = 25.05.3
+@@ accounts/sacctmgr exit 1
+You are not running a supported accounting_storage plugin
+@@ accounts/sshare exit 1
+sshare: error: Problem talking to the database: Connection refused
+@@ accounts/test-only exit 0
+sbatch: Job 77 to start at 2026-12-24T09:00:00 a using 1 processors on nodes n1 in partition batch
+@@ partitions/sinfo exit 1
+slurm_load_partitions: Unable to contact slurm controller (connect failure)
+@@ partition_rules/scontrol exit 0
+PartitionName=batch AllowGroups=ALL AllowAccounts=ALL Default=YES MaxTime=2-00:00:00 RootOnly=NO State=UP TotalCPUs=96 TotalNodes=6 TRES=cpu=96,mem=384000M,node=6
+@@ groups/id exit 0
+clg_test
+@@ folders/home exit 0
+folder=home|/home/clg_test|yes|yes|/home/clg_test|104857600
+@@ containers/srun exit 0
+pyxis=no

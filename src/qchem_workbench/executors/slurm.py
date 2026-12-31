@@ -213,7 +213,7 @@ class SlurmExecutor(RemoteJobFolders, ExecutorDefaults):
         cluster = config.engine == "real" and remote.runtime == "cluster"
         # The cluster's own GPU4PySCF has none of the engine image's patches.
         wants = job_wants_gpu(bundle.calculation, bundle.script,
-                              frozenset() if cluster else None)
+                              frozenset() if cluster else None, periodic=bundle.periodic)
         if wants and slurm.gpus_per_job == 0 and not can_fall_back_to_cpu(bundle):
             raise SubmissionFailed(
                 f"This job needs a GPU, but target {self.name} asks Slurm for no GPUs. Set "

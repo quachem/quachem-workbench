@@ -136,11 +136,14 @@ def handle_for(job_id: str) -> str:
 
 
 def wants_gpu(bundle: JobBundle) -> bool:
-    return job_wants_gpu(bundle.calculation, bundle.script)
+    return job_wants_gpu(bundle.calculation, bundle.script, periodic=bundle.periodic)
 
 
 def can_fall_back_to_cpu(bundle: JobBundle) -> bool:
-    """True for an auto job whose method also runs its task on the CPU."""
+    """True for an auto job whose method also runs its task on the CPU. Every periodic method
+    runs on the CPU."""
+    if bundle.periodic is not None:
+        return bundle.periodic.resolved.value("device") == "auto"
     calc = bundle.calculation
     return calc is not None and calc.value("device") == "auto" and (
         calc.task == Task.SINGLE_POINT or METHODS[calc.value("method")].cpu_gradients)

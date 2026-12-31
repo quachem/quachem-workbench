@@ -1,0 +1,183 @@
+# Lattice energies for validation tier C for crystals, in kcal/mol: the revised X23 set (X23b) of
+# Dolgonos, Hoja and Boese, Phys. Chem. Chem. Phys. 2019, 21, 24333, as the file x23b of
+# crystals_sources.toml holds them. The publisher refused the download of the paper, so nobody has compared
+# these values with it, and the set's back-corrected cell volumes are not here. The structures are the
+# measured ones of the same source, which the fetch command downloads. molecules is the number of
+# molecules in the cell, and formula the formula of one. Hexamine is left out, because the measured
+# structure of the source has no hydrogen atoms.
+
+[[crystal]]
+id = "14-cyclohexanedione"
+file = "x23/14-cyclohexanedione.cif"
+molecule = "14-cyclohexanedione"
+formula = "C6H8O2"
+molecules = 2
+lattice_energy = 21.5105
+
+[[crystal]]
+id = "acetic-acid"
+file = "x23/acetic_acid.cif"
+molecule = "acetic-acid"
+formula = "C2H4O2"
+molecules = 4
+lattice_energy = 17.5908
+
+[[crystal]]
+id = "adamantane"
+file = "x23/adamantane.cif"
+molecule = "adamantane"
+formula = "C10H16"
+molecules = 2
+lattice_energy = 17.1606
+
+[[crystal]]
+id = "ammonia"
+file = "x23/ammonia.cif"
+molecule = "ammonia"
+formula = "H3N"
+molecules = 4
+lattice_energy = 9.24952
+
+[[crystal]]
+id = "anthracene"
+file = "x23/anthracene.cif"
+molecule = "anthracene"
+formula = "C14H10"
+molecules = 2
+lattice_energy = 26.3862
+
+[[crystal]]
+id = "benzene"
+file = "x23/benzene.cif"
+molecule = "benzene"
+formula = "C6H6"
+molecules = 4
+lattice_energy = 13.0975
+
+[[crystal]]
+id = "co2"
+file = "x23/co2.cif"
+molecule = "co2"
+formula = "CO2"
+molecules = 4
+lattice_energy = 7.02677
+
+[[crystal]]
+id = "cyanamide"
+file = "x23/cyanamide.cif"
+molecule = "cyanamide"
+formula = "CH2N2"
+molecules = 8
+lattice_energy = 19.479
+
+[[crystal]]
+id = "cytosine"
+file = "x23/cytosine.cif"
+molecule = "cytosine"
+formula = "C4H5N3O"
+molecules = 4
+lattice_energy = 39.0774
+
+[[crystal]]
+id = "ethylcarbamate"
+file = "x23/ethylcarbamate.cif"
+molecule = "ethylcarbamate"
+formula = "C3H7NO2"
+molecules = 2
+lattice_energy = 21.0803
+
+[[crystal]]
+id = "formamide"
+file = "x23/formamide.cif"
+molecule = "formamide"
+formula = "CH3NO"
+molecules = 4
+lattice_energy = 19.3834
+
+[[crystal]]
+id = "imidazole"
+file = "x23/imidazole.cif"
+molecule = "imidazole"
+formula = "C3H4N2"
+molecules = 4
+lattice_energy = 21.6061
+
+[[crystal]]
+id = "naphthalene"
+file = "x23/naphthalene.cif"
+molecule = "naphthalene"
+formula = "C10H8"
+molecules = 2
+lattice_energy = 19.4312
+
+[[crystal]]
+id = "oxalic-acid-alpha"
+file = "x23/oxalic_acid_alpha.cif"
+molecule = "oxalic-acid"
+formula = "C2H2O4"
+molecules = 4
+lattice_energy = 23.6138
+
+[[crystal]]
+id = "oxalic-acid-beta"
+file = "x23/oxalic_acid_beta.cif"
+molecule = "oxalic-acid"
+formula = "C2H2O4"
+molecules = 2
+lattice_energy = 23.1358
+
+[[crystal]]
+id = "pyrazine"
+file = "x23/pyrazine.cif"
+molecule = "pyrazine"
+formula = "C4H4N2"
+molecules = 2
+lattice_energy = 15.3681
+
+[[crystal]]
+id = "pyrazole"
+file = "x23/pyrazole.cif"
+molecule = "pyrazole"
+formula = "C3H4N2"
+molecules = 8
+lattice_energy = 18.8337
+
+[[crystal]]
+id = "succinic-acid"
+file = "x23/succinic_acid.cif"
+molecule = "succinic-acid"
+formula = "C4H6O4"
+molecules = 2
+lattice_energy = 31.0946
+
+[[crystal]]
+id = "triazine"
+file = "x23/triazine.cif"
+molecule = "triazine"
+formula = "C3H3N3"
+molecules = 6
+lattice_energy = 14.9618
+
+[[crystal]]
+id = "trioxane"
+file = "x23/trioxane.cif"
+molecule = "trioxane"
+formula = "C3H6O3"
+molecules = 6
+lattice_energy = 15.4398
+
+[[crystal]]
+id = "uracil"
+file = "x23/uracil.cif"
+molecule = "uracil"
+formula = "C4H4N2O2"
+molecules = 4
+lattice_energy = 32.5526
+
+[[crystal]]
+id = "urea"
+file = "x23/urea.cif"
+molecule = "urea"
+formula = "CH4N2O"
+molecules = 2
+lattice_energy = 24.4025

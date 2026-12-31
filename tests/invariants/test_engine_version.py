@@ -119,3 +119,7 @@ def test_the_runner_imports_no_module_by_name_at_run_time():
     for name, path in runner_modules().items():
         text = path.read_text(encoding="utf-8")
         assert "import_module(" not in text and "__import__(" not in text, name
+
+
+def test_the_validation_registry_can_change_without_a_new_engine_image():
+    assert "qchem_workbench.core.validation_status" not in runner_modules()

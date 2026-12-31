@@ -18,13 +18,22 @@ RUN = (f"apptainer run --containall --cleanenv --net --network none --nv "
        "--env OMP_NUM_THREADS=8 "
        f"--env QCW_IMAGE_REFERENCE={SIF.reference} --env QCW_IMAGE_DIGEST={DIGEST} "
        f"{SIF.reference} /bundle")
+# A batch shell can start without the module command, so every script that loads one adds it.
+MODULE_COMMAND = """\
+if ! type module >/dev/null 2>&1; then
+  for f in /etc/profile.d/lmod.sh /etc/profile.d/modules.sh /usr/share/lmod/lmod/init/bash; do
+    if [ -f "$f" ]; then . "$f"; fi
+  done
+fi
+if ! type module >/dev/null 2>&1 && [ -f /etc/profile ]; then . /etc/profile; fi
+"""
 BODY = f"""\
 JOB={ROOT}/jobs/{JOB}
 STATE="$JOB/qcw-state"
 mkdir -p "$STATE" "$JOB/output" {ROOT}/cache
 echo "${{SLURM_JOB_ID:-}}" > "$STATE/slurm_job_id"
 date -u +%Y-%m-%dT%H:%M:%SZ > "$STATE/started_at"
-module load apptainer/1.4.5
+{MODULE_COMMAND}module load apptainer/1.4.5
 {RUN}
 rc=$?
 echo "$rc" > "$STATE/exit_code"
@@ -131,7 +140,7 @@ ENROOT_LINES = f"""\
 mkdir -p "$STATE" "$JOB/output" {ROOT}/cache
 echo "${{SLURM_JOB_ID:-}}" > "$STATE/slurm_job_id"
 date -u +%Y-%m-%dT%H:%M:%SZ > "$STATE/started_at"
-module load gcc/13
+{MODULE_COMMAND}module load gcc/13
 MOUNTS={ROOT}/jobs/{JOB}:/bundle,{ROOT}/cache:/cache
 if [ -d /etc/slurm ]; then MOUNTS="/etc/slurm,$MOUNTS"; fi
 export OMP_NUM_THREADS=8 QCW_IMAGE_REFERENCE={SQSH.reference} QCW_IMAGE_DIGEST={DIGEST}
@@ -388,7 +397,7 @@ STATE="$JOB/qcw-state"
 mkdir -p "$STATE" "$JOB/output"
 echo "${{SLURM_JOB_ID:-}}" > "$STATE/slurm_job_id"
 date -u +%Y-%m-%dT%H:%M:%SZ > "$STATE/started_at"
-module load apptainer/1.4.5
+{MODULE_COMMAND}module load apptainer/1.4.5
 {SCRIPT_RUN}
 rc=$?
 """
@@ -396,7 +405,7 @@ SCRIPT_ENROOT_LINES = f"""\
 mkdir -p "$STATE" "$JOB/output"
 echo "${{SLURM_JOB_ID:-}}" > "$STATE/slurm_job_id"
 date -u +%Y-%m-%dT%H:%M:%SZ > "$STATE/started_at"
-module load gcc/13
+{MODULE_COMMAND}module load gcc/13
 MOUNTS={ROOT}/jobs/{JOB}:/bundle:ro,{ROOT}/jobs/{JOB}/output:/bundle/output
 if [ -d /etc/slurm ]; then MOUNTS="/etc/slurm,$MOUNTS"; fi
 export OMP_NUM_THREADS=8 HOME=/tmp CUPY_CACHE_DIR=/tmp/qcw-cupy \

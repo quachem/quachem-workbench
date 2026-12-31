@@ -3,7 +3,7 @@
 // builds 3D structures with RDKit. The method list and its caveat notes come from the service.
 import { useMutation, useQueries, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Plus } from "lucide-react";
 import { Field, Hint, Panel } from "@/components/app/layout";
 import { DateTimePicker } from "@/components/ui/date-time-picker";
@@ -15,7 +15,7 @@ import { SelectBox, SelectBoxItem, SelectSeparator } from "@/components/ui/selec
 import { useApi } from "../app/api-context";
 import { TASK_LABEL } from "../format/labels";
 import { fromLocalInput } from "../format/time";
-import { draftProblems, emptyMolecule, emptyScript, moleculeProblem, toNmrSetSubmission, toSubmission, type Draft,
+import { draftProblems, emptyMolecule, emptyScript, moleculeProblem, toNmrSetSubmission, toReactionSubmission, toSubmission, withPurpose, type Draft,
   type DraftMolecule } from "../submit/draft";
 import { NO_NMR, NO_UV_VIS, type Task } from "../submit/jobInput";
 import { NmrStep } from "../submit/NmrStep";
@@ -27,18 +27,24 @@ import { MethodPicker } from "../submit/MethodPicker";
 import { UvVisStep } from "../submit/UvVisStep";
 import { ScanStep, TsStep } from "../submit/TsScanStep";
 import { DEFAULT_SCAN, DEFAULT_TS } from "../submit/jobInput";
+import { ReactionStep } from "../submit/ReactionStep";
 import { ScriptStep } from "../submit/ScriptStep";
 import { ProteinJobForm } from "../submit/ProteinJobForm";
+import { takeHandedCrystal } from "../submit/crystalHandoff";
+import { crystalFromRecord } from "../submit/periodicInput";
 import { clearHandedSystem, handedSystem } from "../submit/proteinHandoff";
 import { clearHandedScript, handedScript } from "../submit/scriptHandoff";
 import { MoleculeList } from "../submit/MoleculeList";
 import { LookupNotice } from "../submit/MoleculeSources";
 import { MoleculeRow } from "../submit/MoleculeRow";
-import { clearHandedStructure, handedStructure } from "../submit/handoff";
+import { clearHandedStructure, handedPurpose, handedStructure, type Purpose } from "../submit/handoff";
 import { provisionalTotal, summaryLines, targetLabel } from "../submit/summary";
 import { useUnvalidatedNotes } from "../submit/unvalidated";
 import { UnvalidatedNotes } from "../ui/UnvalidatedNotes";
 import { REASON_MESSAGE } from "../api/port";
+
+// The form for crystals loads when the researcher chooses it, so the form for molecules does not carry it.
+const CrystalJobForm = lazy(() => import("../submit/CrystalJobForm").then((m) => ({ default: m.CrystalJobForm })));
 
 export { targetLabel };
 
@@ -85,13 +91,15 @@ export function SubmitScreen({ project }: { project?: string }) {
   // once the form holds it.
   // A script handed over by a finished job's Export tab opens the form on "Your script" with it.
   const [handed] = useState(() => handedScript());
-  const [d, setD] = useState<Draft>(() => ({ project: project ?? "", molecules: [handedStructure() ?? emptyMolecule()], task: "opt-freq",
+  const [d, setD] = useState<Draft>(() => withPurpose({ project: project ?? "", molecules: [handedStructure() ?? emptyMolecule()], task: "opt-freq",
     method: null, basis: null, uvVis: NO_UV_VIS, mode: handed ? "script" : "preset", script: handed ?? emptyScript(), target: "", device: "auto", startAt: null,
-    priority: "0", after: [], setName: "" }));
+    priority: "0", after: [], setName: "" }, 0, handedPurpose()));
   useEffect(() => { clearHandedStructure(); clearHandedScript(); clearHandedSystem(); }, []);
   // A prepared protein handed over by a preparation's job page opens the protein form with it.
   const [system] = useState(() => handedSystem());
-  const [protein, setProtein] = useState(system !== null);
+  // A crystal handed over by a periodic result, or by the 3D editor when a molecule's structure has a lattice.
+  const [handedCrystal, setHandedCrystal] = useState(() => takeHandedCrystal());
+  const [kind, setKind] = useState<"molecules" | "protein" | "crystal">(system !== null ? "protein" : handedCrystal !== null ? "crystal" : "molecules");
   const [startText, setStartText] = useState("");
   // One molecule per row, or all the molecules of a job set as a list. Both edit the same draft.
   const [listMode, setListMode] = useState(false);
@@ -125,6 +133,8 @@ export function SubmitScreen({ project }: { project?: string }) {
   const target = d.target || (targets.data?.find((t) => t.config.kind === "stub") ?? targets.data?.[0])?.name || "local";
   const draft = { ...d, project: chosen, target, startAt: startText ? fromLocalInput(startText) : null };
   const submit = useMutation({ mutationFn: () => {
+    const reaction = toReactionSubmission(draft);
+    if (reaction) return api.submitReactionSet(reaction);
     const nmrSet = toNmrSetSubmission(draft);
     return nmrSet ? api.submitNmrSet(nmrSet) : api.submit(toSubmission(draft));
   },
@@ -156,13 +166,19 @@ export function SubmitScreen({ project }: { project?: string }) {
     setTried(true);
     if (problems.length === 0 && scriptsOffText === null) submit.mutate();
   };
-  const setMolecule = (i: number, m: DraftMolecule) => { if (submit.error) submit.reset(); setD({ ...d, molecules: d.molecules.map((x, j) => j === i ? m : x) }); };
+  // A structure from the 3D editor can come with its purpose, which sets the task, as for a structure another screen hands over.
+  const [scanMarks, setScanMarks] = useState(0);
+  const setMolecule = (i: number, m: DraftMolecule, purpose?: Purpose) => {
+    if (submit.error) submit.reset();
+    setD(withPurpose({ ...d, molecules: d.molecules.map((x, j) => j === i ? m : x) }, i, purpose));
+    if (purpose?.task === "scan") setScanMarks(scanMarks + 1); // the scan's fields start again from the marked coordinate
+  };
   const isFrequencyTask = d.task === "freq" || d.task === "opt-freq";
   const provisional = methods.data ? provisionalTotal(draft, methods.data) : 0;
   const unvalidated = useUnvalidatedNotes(draft);
   const kindSwitch = (
-    <SegmentedControl label="What the job is for" name="job-kind" className="mb-3" value={protein}
-      options={[{ value: false, label: "Molecules" }, { value: true, label: "Protein (QM/MM)" }]} onChange={setProtein} />);
+    <SegmentedControl label="What the job is for" name="job-kind" className="mb-3" value={kind}
+      options={[{ value: "molecules", label: "Molecules" }, { value: "crystal", label: "Crystal or slab" }, { value: "protein", label: "Protein (QM/MM)" }] as const} onChange={setKind} />);
   const projectField = (
     <Field label="Project" className="max-w-md">
       <SelectBox value={chosen} onValueChange={(value) => {
@@ -176,7 +192,16 @@ export function SubmitScreen({ project }: { project?: string }) {
   // Outside the forms, so that the dialog's own form never submits the job.
   const newProject = addingProject && <NewProjectDialog onClose={() => setAddingProject(false)}
     onCreated={(p) => { setD((cur) => ({ ...cur, project: p.project_id, after: [] })); setAddingProject(false); }} />;
-  if (protein) {
+  if (kind === "crystal") {
+    return (<>
+      <h1 className="mb-3">New job</h1>
+      {kindSwitch}
+      <Suspense fallback={<p>Loading the form for crystals…</p>}>
+        <CrystalJobForm project={chosen} projectField={projectField} handed={handedCrystal} /></Suspense>
+      {newProject}
+    </>);
+  }
+  if (kind === "protein") {
     return (<>
       <h1 className="mb-3">New job</h1>
       {kindSwitch}
@@ -209,8 +234,9 @@ export function SubmitScreen({ project }: { project?: string }) {
               <MoleculeList molecules={d.molecules} onChange={(molecules) => { if (submit.error) submit.reset(); setD((cur) => ({ ...cur, molecules })); }}
                 onProblems={setListProblems} onLines={setListLines} />
             ) : d.molecules.map((m, i) => (
-              <MoleculeRow key={i} m={m} index={i} noticeId="lookup-notice" onChange={(x) => setMolecule(i, x)}
+              <MoleculeRow key={i} m={m} index={i} noticeId="lookup-notice" onChange={(x, purpose) => setMolecule(i, x, purpose)}
                 problem={refused?.index === i ? refused.reason : undefined}
+                onCrystal={(record, name) => { setHandedCrystal(crystalFromRecord(record, name)); setKind("crystal"); }}
                 onReplace={(ms) => { setD({ ...d, molecules: [...d.molecules.slice(0, i), ...ms, ...d.molecules.slice(i + 1)] }); setFocusRow(i); }}
                 onRemove={d.molecules.length > 1 ? () => setD({ ...d, molecules: d.molecules.filter((_, j) => j !== i) }) : undefined} />
             ))}
@@ -223,11 +249,12 @@ export function SubmitScreen({ project }: { project?: string }) {
 
           <Section n={2} title="Calculation" id="submit-calculation">
             <SegmentedControl label="What the job runs" name="calculation-mode" className="mb-3" value={d.mode ?? "preset"}
-              options={[{ value: "preset", label: "Preset" }, { value: "script", label: "Your script" }]}
-              onChange={(mode) => { if (submit.error) submit.reset(); setD({ ...d, mode }); }} />
+              options={[{ value: "preset", label: "Preset" }, { value: "reaction", label: "Reaction barrier" }, { value: "script", label: "Your script" }]}
+              onChange={(mode) => { if (submit.error) submit.reset(); setD({ ...d, mode, ...(mode === "reaction" ? { task: "ts" as const } : {}) }); }} />
             {script ? (
               <ScriptStep value={d.script ?? emptyScript()} onChange={(s) => { if (submit.error) submit.reset(); setD((cur) => ({ ...cur, script: s })); }} />
             ) : (<>
+              {d.mode === "reaction" ? <ReactionStep molecules={d.molecules} onChange={(molecules) => setD({ ...d, molecules })} /> :
               <fieldset className="m-0 min-w-0 border-0 p-0">
                 <legend className="mb-1.5 font-medium">Task</legend>
                 <div className="grid gap-2 @min-[640px]:grid-cols-2">
@@ -236,11 +263,11 @@ export function SubmitScreen({ project }: { project?: string }) {
                       checked={d.task === t} onChange={() => setD({ ...d, task: t })} />
                   ))}
                 </div>
-              </fieldset>
+              </fieldset>}
               <MethodPicker method={d.method} basis={d.basis} task={d.task} device={d.device} molecules={d.molecules}
                 onChange={(v) => setD({ ...d, ...v })} onBasisProblem={setBasisProblem} />
               {d.task === "ts" && <TsStep value={d.ts ?? DEFAULT_TS} onChange={(ts) => setD({ ...d, ts })} />}
-              {d.task === "scan" && <ScanStep value={d.scan ?? DEFAULT_SCAN} onChange={(scan) => setD({ ...d, scan })} />}
+              {d.task === "scan" && <ScanStep key={scanMarks} value={d.scan ?? DEFAULT_SCAN} molecules={d.molecules} onChange={(scan) => setD({ ...d, scan })} />}
             </>)}
           </Section>
 

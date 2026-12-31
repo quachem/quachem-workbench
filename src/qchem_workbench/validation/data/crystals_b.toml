@@ -1,0 +1,776 @@
+# Band gaps for validation tier B for crystals, in eV. The gaps are from the supporting table of Borlido
+# et al., J. Chem. Theory Comput. 2019, 15, 5069 (borlido2019 in crystals_sources.toml): the measured gap
+# and the paper's PBE and HSE06 gaps without spin-orbit coupling. The paper names its structures by ICSD
+# number, which is not a free source, so each structure here is an entry of the Crystallography Open
+# Database with the same composition, space group and number of atoms. The cells are primitive and the
+# coordinates are fractional.
+
+[[solid]]
+id = "Al2O3"
+materials_project = "mp-1143"
+space_group = "R-3c"
+experiment = 8.8
+paper_pbe = 6.1905
+paper_hse06 = 8.0496
+source = "Crystallography Open Database entry 9007498 (Kirfel et al., 1990)"
+cell = [5.126917, 5.126917, 5.126917, 55.281219, 55.281219, 55.281219]
+atoms = [
+  ["Al", 0.352180, 0.352180, 0.352180],
+  ["Al", 0.852180, 0.852180, 0.852180],
+  ["Al", 0.147820, 0.147820, 0.147820],
+  ["Al", 0.647820, 0.647820, 0.647820],
+  ["O", 0.556250, 0.943750, 0.250000],
+  ["O", 0.056250, 0.750000, 0.443750],
+  ["O", 0.250000, 0.556250, 0.943750],
+  ["O", 0.443750, 0.056250, 0.750000],
+  ["O", 0.943750, 0.250000, 0.556250],
+  ["O", 0.750000, 0.443750, 0.056250],
+]
+
+[[solid]]
+id = "AlAs"
+materials_project = "mp-2172"
+space_group = "F-43m"
+experiment = 2.229
+paper_pbe = 1.4338
+paper_hse06 = 2.0668
+source = "Crystallography Open Database entry 1540257 (Leszczynski et al., 1992)"
+cell = [4.00279, 4.00279, 4.00279, 60.0, 60.0, 60.0]
+atoms = [
+  ["Al", 0.000000, 0.000000, 0.000000],
+  ["As", 0.250000, 0.250000, 0.250000],
+]
+
+[[solid]]
+id = "AlN"
+materials_project = "mp-661"
+space_group = "P6_3mc"
+experiment = 6.11
+paper_pbe = 4.1358
+paper_hse06 = 5.4991
+source = "Crystallography Open Database entry 9008860 (Wyckoff, Crystal Structures, 2nd ed., 1963)"
+cell = [3.111, 3.111, 4.978, 90.0, 90.0, 120.0]
+atoms = [
+  ["Al", 0.333333, 0.666667, 0.000000],
+  ["Al", 0.666667, 0.333333, 0.500000],
+  ["N", 0.333333, 0.666667, 0.385000],
+  ["N", 0.666667, 0.333333, 0.885000],
+]
+
+[[solid]]
+id = "AlP"
+materials_project = "mp-1550"
+space_group = "F-43m"
+experiment = 2.45
+paper_pbe = 1.5794
+paper_hse06 = 2.2848
+source = "Crystallography Open Database entry 9008831 (Wyckoff, Crystal Structures, 2nd ed., 1963)"
+cell = [3.854439, 3.854439, 3.854439, 60.0, 60.0, 60.0]
+atoms = [
+  ["Al", 0.000000, 0.000000, 0.000000],
+  ["P", 0.250000, 0.250000, 0.250000],
+]
+
+[[solid]]
+id = "Ar"
+materials_project = "mp-23155"
+space_group = "Fm-3m"
+experiment = 14.15
+paper_pbe = 8.7053
+paper_hse06 = 10.3432
+source = "Crystallography Open Database entry 9008462 (Wyckoff, Crystal Structures, 2nd ed., 1963)"
+cell = [3.716553, 3.716553, 3.716553, 60.0, 60.0, 60.0]
+atoms = [
+  ["Ar", 0.000000, 0.000000, 0.000000],
+]
+
+[[solid]]
+id = "B"
+materials_project = "mp-160"
+space_group = "R-3m"
+experiment = 2
+paper_pbe = 1.0129
+paper_hse06 = 1.5001
+source = "Crystallography Open Database entry 9017847 (Will et al., 2001)"
+cell = [5.064322, 5.064322, 5.064322, 58.096212, 58.096212, 58.096212]
+atoms = [
+  ["B", 0.010190, 0.653610, 0.010190],
+  ["B", 0.010190, 0.010190, 0.653610],
+  ["B", 0.989810, 0.346390, 0.989810],
+  ["B", 0.653610, 0.010190, 0.010190],
+  ["B", 0.989810, 0.989810, 0.346390],
+  ["B", 0.346390, 0.989810, 0.989810],
+  ["B", 0.221180, 0.630600, 0.221180],
+  ["B", 0.221180, 0.221180, 0.630600],
+  ["B", 0.778820, 0.369400, 0.778820],
+  ["B", 0.630600, 0.221180, 0.221180],
+  ["B", 0.778820, 0.778820, 0.369400],
+  ["B", 0.369400, 0.778820, 0.778820],
+]
+
+[[solid]]
+id = "BeO"
+materials_project = "mp-2542"
+space_group = "P6_3mc"
+experiment = 10.585
+paper_pbe = 7.3489
+paper_hse06 = 9.2276
+source = "Crystallography Open Database entry 9008861 (Wyckoff, Crystal Structures, 2nd ed., 1963)"
+cell = [2.698, 2.698, 4.38, 90.0, 90.0, 120.0]
+atoms = [
+  ["Be", 0.333333, 0.666667, 0.000000],
+  ["Be", 0.666667, 0.333333, 0.500000],
+  ["O", 0.333333, 0.666667, 0.378000],
+  ["O", 0.666667, 0.333333, 0.878000],
+]
+
+[[solid]]
+id = "BeSe"
+materials_project = "mp-1541"
+space_group = "F-43m"
+experiment = 5.5
+paper_pbe = 2.6254
+paper_hse06 = 3.4726
+source = "Crystallography Open Database entry 9008837 (Wyckoff, Crystal Structures, 2nd ed., 1963)"
+cell = [3.585031, 3.585031, 3.585031, 60.0, 60.0, 60.0]
+atoms = [
+  ["Be", 0.000000, 0.000000, 0.000000],
+  ["Se", 0.250000, 0.250000, 0.250000],
+]
+
+[[solid]]
+id = "BN-cubic"
+materials_project = "mp-1639"
+space_group = "F-43m"
+experiment = 6.36
+paper_pbe = 4.449
+paper_hse06 = 5.7878
+source = "Crystallography Open Database entry 9008834 (Wyckoff, Crystal Structures, 2nd ed., 1963)"
+cell = [2.556191, 2.556191, 2.556191, 60.0, 60.0, 60.0]
+atoms = [
+  ["B", 0.000000, 0.000000, 0.000000],
+  ["N", 0.250000, 0.250000, 0.250000],
+]
+
+[[solid]]
+id = "BN-hexagonal"
+materials_project = "mp-984"
+space_group = "P6_3/mmc"
+experiment = 5.96
+paper_pbe = 4.2887
+paper_hse06 = 5.6187
+source = "Crystallography Open Database entry 9008997 (Wyckoff, Crystal Structures, 2nd ed., 1963)"
+cell = [2.50399, 2.50399, 6.6612, 90.0, 90.0, 120.0]
+atoms = [
+  ["B", 0.333333, 0.666667, 0.250000],
+  ["B", 0.666667, 0.333333, 0.750000],
+  ["N", 0.333333, 0.666667, 0.750000],
+  ["N", 0.666667, 0.333333, 0.250000],
+]
+
+[[solid]]
+id = "BP"
+materials_project = "mp-1479"
+space_group = "F-43m"
+experiment = 2.1
+paper_pbe = 1.2731
+paper_hse06 = 2.015
+source = "Crystallography Open Database entry 9008835 (Wyckoff, Crystal Structures, 2nd ed., 1963)"
+cell = [3.208851, 3.208851, 3.208851, 60.0, 60.0, 60.0]
+atoms = [
+  ["B", 0.000000, 0.000000, 0.000000],
+  ["P", 0.250000, 0.250000, 0.250000],
+]
+
+[[solid]]
+id = "C"
+materials_project = "mp-66"
+space_group = "Fd-3m"
+experiment = 5.5
+paper_pbe = 4.1509
+paper_hse06 = 5.3393
+source = "Crystallography Open Database entry 9008564 (Wyckoff, Crystal Structures, 2nd ed., 1963)"
+cell = [2.522101, 2.522101, 2.522101, 60.0, 60.0, 60.0]
+atoms = [
+  ["C", 0.000000, 0.000000, 0.000000],
+  ["C", 0.250000, 0.250000, 0.250000],
+]
+
+[[solid]]
+id = "CaB6"
+materials_project = "mp-865"
+space_group = "Pm-3m"
+experiment = 1.15
+paper_pbe = 0.0221
+paper_hse06 = 0.5412
+source = "Crystallography Open Database entry 1010302 (Stackelberg et al., 1932)"
+cell = [4.15, 4.15, 4.15, 90.0, 90.0, 90.0]
+atoms = [
+  ["Ca", 0.000000, 0.000000, 0.000000],
+  ["B", 0.500000, 0.500000, 0.200000],
+  ["B", 0.500000, 0.200000, 0.500000],
+  ["B", 0.200000, 0.500000, 0.500000],
+  ["B", 0.500000, 0.500000, 0.800000],
+  ["B", 0.500000, 0.800000, 0.500000],
+  ["B", 0.800000, 0.500000, 0.500000],
+]
+
+[[solid]]
+id = "CaCl2"
+materials_project = "mp-23214"
+space_group = "Pnnm"
+experiment = 6.9
+paper_pbe = 5.4257
+paper_hse06 = 6.9696
+source = "Crystallography Open Database entry 9009084 (Wyckoff, Crystal Structures, 2nd ed., 1963)"
+cell = [6.24, 6.43, 4.2, 90.0, 90.0, 90.0]
+atoms = [
+  ["Ca", 0.000000, 0.000000, 0.000000],
+  ["Ca", 0.500000, 0.500000, 0.500000],
+  ["Cl", 0.275000, 0.325000, 0.000000],
+  ["Cl", 0.775000, 0.175000, 0.500000],
+  ["Cl", 0.225000, 0.825000, 0.500000],
+  ["Cl", 0.725000, 0.675000, 0.000000],
+]
+
+[[solid]]
+id = "CaCO3"
+materials_project = "mp-3953"
+space_group = "R-3c"
+experiment = 6
+paper_pbe = 5.1491
+paper_hse06 = 7.1406
+source = "Crystallography Open Database entry 9014877 (Antao et al., 2010)"
+cell = [6.425151, 6.425151, 6.425151, 45.544943, 45.544943, 45.544943]
+atoms = [
+  ["Ca", 0.000000, 0.000000, 0.000000],
+  ["Ca", 0.500000, 0.500000, 0.500000],
+  ["C", 0.250000, 0.250000, 0.250000],
+  ["C", 0.750000, 0.750000, 0.750000],
+  ["O", 0.513000, 0.987000, 0.250000],
+  ["O", 0.013000, 0.750000, 0.487000],
+  ["O", 0.250000, 0.513000, 0.987000],
+  ["O", 0.487000, 0.013000, 0.750000],
+  ["O", 0.987000, 0.250000, 0.513000],
+  ["O", 0.750000, 0.487000, 0.013000],
+]
+
+[[solid]]
+id = "CaF2"
+materials_project = "mp-2741"
+space_group = "Fm-3m"
+experiment = 12.1
+paper_pbe = 7.2807
+paper_hse06 = 9.3438
+source = "Crystallography Open Database entry 9009005 (Wyckoff, Crystal Structures, 2nd ed., 1963)"
+cell = [3.862889, 3.862889, 3.862889, 60.0, 60.0, 60.0]
+atoms = [
+  ["Ca", 0.000000, 0.000000, 0.000000],
+  ["F", 0.250000, 0.250000, 0.250000],
+  ["F", 0.750000, 0.750000, 0.750000],
+]
+
+[[solid]]
+id = "CaO"
+materials_project = "mp-2605"
+space_group = "Fm-3m"
+experiment = 6.875
+paper_pbe = 3.6327
+paper_hse06 = 5.3115
+source = "Crystallography Open Database entry 9008605 (Wyckoff, Crystal Structures, 2nd ed., 1963)"
+cell = [3.401537, 3.401537, 3.401537, 60.0, 60.0, 60.0]
+atoms = [
+  ["Ca", 0.000000, 0.000000, 0.000000],
+  ["O", 0.500000, 0.500000, 0.500000],
+]
+
+[[solid]]
+id = "CaS"
+materials_project = "mp-1672"
+space_group = "Fm-3m"
+experiment = 4.434
+paper_pbe = 2.3587
+paper_hse06 = 3.4243
+source = "Crystallography Open Database entry 9008606 (Wyckoff, Crystal Structures, 2nd ed., 1963)"
+cell = [4.02365, 4.02365, 4.02365, 60.0, 60.0, 60.0]
+atoms = [
+  ["Ca", 0.000000, 0.000000, 0.000000],
+  ["S", 0.500000, 0.500000, 0.500000],
+]
+
+[[solid]]
+id = "CaSe"
+materials_project = "mp-1415"
+space_group = "Fm-3m"
+experiment = 3.85
+paper_pbe = 2.0381
+paper_hse06 = 2.9946
+source = "Crystallography Open Database entry 9008607 (Wyckoff, Crystal Structures, 2nd ed., 1963)"
+cell = [4.179001, 4.179001, 4.179001, 60.0, 60.0, 60.0]
+atoms = [
+  ["Ca", 0.000000, 0.000000, 0.000000],
+  ["Se", 0.500000, 0.500000, 0.500000],
+]
+
+[[solid]]
+id = "GaAs"
+materials_project = "mp-2534"
+space_group = "F-43m"
+experiment = 1.51914
+paper_pbe = 0.5676
+paper_hse06 = 1.4624
+source = "Crystallography Open Database entry 9008845 (Wyckoff, Crystal Structures, 2nd ed., 1963)"
+cell = [3.99777, 3.99777, 3.99777, 60.0, 60.0, 60.0]
+atoms = [
+  ["Ga", 0.000000, 0.000000, 0.000000],
+  ["As", 0.250000, 0.250000, 0.250000],
+]
+
+[[solid]]
+id = "GaN"
+materials_project = "mp-804"
+space_group = "P6_3mc"
+experiment = 3.503
+paper_pbe = 1.8661
+paper_hse06 = 3.1466
+source = "Crystallography Open Database entry 9008868 (Wyckoff, Crystal Structures, 2nd ed., 1963)"
+cell = [3.18, 3.18, 5.166, 90.0, 90.0, 120.0]
+atoms = [
+  ["Ga", 0.333333, 0.666667, 0.000000],
+  ["Ga", 0.666667, 0.333333, 0.500000],
+  ["N", 0.333333, 0.666667, 0.385000],
+  ["N", 0.666667, 0.333333, 0.885000],
+]
+
+[[solid]]
+id = "GaP"
+materials_project = "mp-2490"
+space_group = "F-43m"
+experiment = 2.35
+paper_pbe = 1.6436
+paper_hse06 = 2.3006
+source = "Crystallography Open Database entry 9008846 (Wyckoff, Crystal Structures, 2nd ed., 1963)"
+cell = [3.854086, 3.854086, 3.854086, 60.0, 60.0, 60.0]
+atoms = [
+  ["Ga", 0.000000, 0.000000, 0.000000],
+  ["P", 0.250000, 0.250000, 0.250000],
+]
+
+[[solid]]
+id = "GaS"
+materials_project = "mp-2507"
+space_group = "P6_3/mmc"
+experiment = 2.54
+paper_pbe = 1.5921
+paper_hse06 = 2.3267
+source = "Crystallography Open Database entry 9008966 (Wyckoff, Crystal Structures, 2nd ed., 1963)"
+cell = [3.585, 3.585, 15.5, 90.0, 90.0, 120.0]
+atoms = [
+  ["Ga", 0.333333, 0.666667, 0.170000],
+  ["Ga", 0.666667, 0.333333, 0.670000],
+  ["Ga", 0.333333, 0.666667, 0.330000],
+  ["Ga", 0.666667, 0.333333, 0.830000],
+  ["S", 0.333333, 0.666667, 0.600000],
+  ["S", 0.666667, 0.333333, 0.100000],
+  ["S", 0.333333, 0.666667, 0.900000],
+  ["S", 0.666667, 0.333333, 0.400000],
+]
+
+[[solid]]
+id = "GaSe"
+materials_project = "mp-1943"
+space_group = "P6_3/mmc"
+experiment = 2.103
+paper_pbe = 0.9449
+paper_hse06 = 1.847
+source = "Crystallography Open Database entry 9008968 (Wyckoff, Crystal Structures, 2nd ed., 1963)"
+cell = [3.742, 3.742, 15.919, 90.0, 90.0, 120.0]
+atoms = [
+  ["Ga", 0.333333, 0.666667, 0.177000],
+  ["Ga", 0.666667, 0.333333, 0.677000],
+  ["Ga", 0.333333, 0.666667, 0.323000],
+  ["Ga", 0.666667, 0.333333, 0.823000],
+  ["Se", 0.333333, 0.666667, 0.600000],
+  ["Se", 0.666667, 0.333333, 0.100000],
+  ["Se", 0.333333, 0.666667, 0.900000],
+  ["Se", 0.666667, 0.333333, 0.400000],
+]
+
+[[solid]]
+id = "Ge"
+materials_project = "mp-32"
+space_group = "Fd-3m"
+experiment = 0.744
+paper_pbe = 0.1097
+paper_hse06 = 0.863
+source = "Crystallography Open Database entry 9008567 (Wyckoff, Crystal Structures, 2nd ed., 1963)"
+cell = [4.000351, 4.000351, 4.000351, 60.0, 60.0, 60.0]
+atoms = [
+  ["Ge", 0.000000, 0.000000, 0.000000],
+  ["Ge", 0.250000, 0.250000, 0.250000],
+]
+
+[[solid]]
+id = "GeO2"
+materials_project = "mp-470"
+space_group = "P4_2/mnm"
+experiment = 5.35
+paper_pbe = 1.8847
+paper_hse06 = 3.8637
+source = "Crystallography Open Database entry 9009080 (Wyckoff, Crystal Structures, 2nd ed., 1963)"
+cell = [4.395, 4.395, 2.859, 90.0, 90.0, 90.0]
+atoms = [
+  ["Ge", 0.000000, 0.000000, 0.000000],
+  ["Ge", 0.500000, 0.500000, 0.500000],
+  ["O", 0.307000, 0.307000, 0.000000],
+  ["O", 0.693000, 0.693000, 0.000000],
+  ["O", 0.807000, 0.193000, 0.500000],
+  ["O", 0.193000, 0.807000, 0.500000],
+]
+
+[[solid]]
+id = "KBr"
+materials_project = "mp-23251"
+space_group = "Fm-3m"
+experiment = 7.8
+paper_pbe = 4.3567
+paper_hse06 = 5.5134
+source = "Crystallography Open Database entry 9009734 (Ahtee et al., 1969)"
+cell = [4.656086, 4.656086, 4.656086, 60.0, 60.0, 60.0]
+atoms = [
+  ["K", 0.000000, 0.000000, 0.000000],
+  ["Br", 0.500000, 0.500000, 0.500000],
+]
+
+[[solid]]
+id = "KCl"
+materials_project = "mp-23193"
+space_group = "Fm-3m"
+experiment = 8.69
+paper_pbe = 5.2078
+paper_hse06 = 6.518
+source = "Crystallography Open Database entry 9008651 (Wyckoff, Crystal Structures, 2nd ed., 1963)"
+cell = [4.449781, 4.449781, 4.449781, 60.0, 60.0, 60.0]
+atoms = [
+  ["K", 0.000000, 0.000000, 0.000000],
+  ["Cl", 0.500000, 0.500000, 0.500000],
+]
+
+[[solid]]
+id = "Kr"
+materials_project = "mp-612118"
+space_group = "Fm-3m"
+experiment = 11.59
+paper_pbe = 7.2706
+paper_hse06 = 8.6663
+source = "Crystallography Open Database entry 9008471 (Wyckoff, Crystal Structures, 2nd ed., 1963)"
+cell = [4.045358, 4.045358, 4.045358, 60.0, 60.0, 60.0]
+atoms = [
+  ["Kr", 0.000000, 0.000000, 0.000000],
+]
+
+[[solid]]
+id = "LiBr"
+materials_project = "mp-23259"
+space_group = "Fm-3m"
+experiment = 7.6
+paper_pbe = 4.9437
+paper_hse06 = 6.1698
+source = "Crystallography Open Database entry 9008664 (Wyckoff, Crystal Structures, 2nd ed., 1963)"
+cell = [3.890007, 3.890007, 3.890007, 60.0, 60.0, 60.0]
+atoms = [
+  ["Li", 0.000000, 0.000000, 0.000000],
+  ["Br", 0.500000, 0.500000, 0.500000],
+]
+
+[[solid]]
+id = "LiCl"
+materials_project = "mp-22905"
+space_group = "Fm-3m"
+experiment = 9.4
+paper_pbe = 6.327
+paper_hse06 = 7.7399
+source = "Crystallography Open Database entry 9008665 (Wyckoff, Crystal Structures, 2nd ed., 1963)"
+cell = [3.627133, 3.627133, 3.627133, 60.0, 60.0, 60.0]
+atoms = [
+  ["Li", 0.000000, 0.000000, 0.000000],
+  ["Cl", 0.500000, 0.500000, 0.500000],
+]
+
+[[solid]]
+id = "LiF"
+materials_project = "mp-1138"
+space_group = "Fm-3m"
+experiment = 13.6
+paper_pbe = 9.0776
+paper_hse06 = 11.389
+source = "Crystallography Open Database entry 9008667 (Wyckoff, Crystal Structures, 2nd ed., 1963)"
+cell = [2.84066, 2.84066, 2.84066, 60.0, 60.0, 60.0]
+atoms = [
+  ["Li", 0.000000, 0.000000, 0.000000],
+  ["F", 0.500000, 0.500000, 0.500000],
+]
+
+[[solid]]
+id = "LiH"
+materials_project = "mp-23703"
+space_group = "Fm-3m"
+experiment = 4.94
+paper_pbe = 3.0035
+paper_hse06 = 3.9918
+source = "Crystallography Open Database entry 9008668 (Wyckoff, Crystal Structures, 2nd ed., 1963)"
+cell = [2.84759, 2.84759, 2.84759, 60.0, 60.0, 60.0]
+atoms = [
+  ["Li", 0.000000, 0.000000, 0.000000],
+  ["H", 0.500000, 0.500000, 0.500000],
+]
+
+[[solid]]
+id = "Mg2Ge"
+materials_project = "mp-408"
+space_group = "Fm-3m"
+experiment = 0.69
+paper_pbe = 0.1529
+paper_hse06 = 0.5306
+source = "Crystallography Open Database entry 9009014 (Wyckoff, Crystal Structures, 2nd ed., 1963)"
+cell = [4.509927, 4.509927, 4.509927, 60.0, 60.0, 60.0]
+atoms = [
+  ["Ge", 0.000000, 0.000000, 0.000000],
+  ["Mg", 0.250000, 0.250000, 0.250000],
+  ["Mg", 0.750000, 0.750000, 0.750000],
+]
+
+[[solid]]
+id = "Mg2Si"
+materials_project = "mp-1367"
+space_group = "Fm-3m"
+experiment = 0.78
+paper_pbe = 0.2126
+paper_hse06 = 0.5863
+source = "Crystallography Open Database entry 9009039 (Wyckoff, Crystal Structures, 2nd ed., 1963)"
+cell = [4.518412, 4.518412, 4.518412, 60.0, 60.0, 60.0]
+atoms = [
+  ["Si", 0.000000, 0.000000, 0.000000],
+  ["Mg", 0.250000, 0.250000, 0.250000],
+  ["Mg", 0.750000, 0.750000, 0.750000],
+]
+
+[[solid]]
+id = "MgCl2"
+materials_project = "mp-23210"
+space_group = "R-3m"
+experiment = 7.5
+paper_pbe = 5.6344
+paper_hse06 = 7.0326
+source = "Crystallography Open Database entry 9009129 (Wyckoff, Crystal Structures, 2nd ed., 1963)"
+cell = [6.219741, 6.219741, 6.219741, 33.605719, 33.605719, 33.605719]
+atoms = [
+  ["Mg", 0.000000, 0.000000, 0.000000],
+  ["Cl", 0.250000, 0.250000, 0.250000],
+  ["Cl", 0.750000, 0.750000, 0.750000],
+]
+
+[[solid]]
+id = "MgF2"
+materials_project = "mp-1249"
+space_group = "P4_2/mnm"
+experiment = 12.4
+paper_pbe = 7.1793
+paper_hse06 = 9.4714
+source = "Crystallography Open Database entry 9009075 (Wyckoff, Crystal Structures, 2nd ed., 1963)"
+cell = [4.623, 4.623, 3.052, 90.0, 90.0, 90.0]
+atoms = [
+  ["Mg", 0.000000, 0.000000, 0.000000],
+  ["Mg", 0.500000, 0.500000, 0.500000],
+  ["F", 0.303000, 0.303000, 0.000000],
+  ["F", 0.697000, 0.697000, 0.000000],
+  ["F", 0.803000, 0.197000, 0.500000],
+  ["F", 0.197000, 0.803000, 0.500000],
+]
+
+[[solid]]
+id = "MgO"
+materials_project = "mp-1265"
+space_group = "Fm-3m"
+experiment = 7.672
+paper_pbe = 4.7108
+paper_hse06 = 6.4405
+source = "Crystallography Open Database entry 9008671 (Wyckoff, Crystal Structures, 2nd ed., 1963)"
+cell = [2.977768, 2.977768, 2.977768, 60.0, 60.0, 60.0]
+atoms = [
+  ["Mg", 0.000000, 0.000000, 0.000000],
+  ["O", 0.500000, 0.500000, 0.500000],
+]
+
+[[solid]]
+id = "NaBr"
+materials_project = "mp-22916"
+space_group = "Fm-3m"
+experiment = 7.1
+paper_pbe = 4.1262
+paper_hse06 = 5.3191
+source = "Crystallography Open Database entry 9008677 (Wyckoff, Crystal Structures, 2nd ed., 1963)"
+cell = [4.223719, 4.223719, 4.223719, 60.0, 60.0, 60.0]
+atoms = [
+  ["Na", 0.000000, 0.000000, 0.000000],
+  ["Br", 0.500000, 0.500000, 0.500000],
+]
+
+[[solid]]
+id = "NaCl"
+materials_project = "mp-22862"
+space_group = "Fm-3m"
+experiment = 8.75
+paper_pbe = 5.1001
+paper_hse06 = 6.4578
+source = "Crystallography Open Database entry 9008678 (Wyckoff, Crystal Structures, 2nd ed., 1963)"
+cell = [3.988478, 3.988478, 3.988478, 60.0, 60.0, 60.0]
+atoms = [
+  ["Na", 0.000000, 0.000000, 0.000000],
+  ["Cl", 0.500000, 0.500000, 0.500000],
+]
+
+[[solid]]
+id = "NaF"
+materials_project = "mp-682"
+space_group = "Fm-3m"
+experiment = 11.7
+paper_pbe = 6.306
+paper_hse06 = 8.413
+source = "Crystallography Open Database entry 9008679 (Wyckoff, Crystal Structures, 2nd ed., 1963)"
+cell = [3.266833, 3.266833, 3.266833, 60.0, 60.0, 60.0]
+atoms = [
+  ["Na", 0.000000, 0.000000, 0.000000],
+  ["F", 0.500000, 0.500000, 0.500000],
+]
+
+[[solid]]
+id = "P"
+materials_project = "mp-157"
+space_group = "Cmce"
+experiment = 0.3125
+paper_pbe = 0.0177
+paper_hse06 = 0.2479
+source = "Crystallography Open Database entry 9008572 (Wyckoff, Crystal Structures, 2nd ed., 1963)"
+cell = [5.504682, 5.504682, 4.38, 90.0, 90.0, 145.006326]
+atoms = [
+  ["P", 0.098000, 0.902000, 0.090000],
+  ["P", 0.402000, 0.598000, 0.590000],
+  ["P", 0.598000, 0.402000, 0.410000],
+  ["P", 0.902000, 0.098000, 0.910000],
+]
+
+[[solid]]
+id = "Si"
+materials_project = "mp-149"
+space_group = "Fd-3m"
+experiment = 1.17
+paper_pbe = 0.6187
+paper_hse06 = 1.2011
+source = "Crystallography Open Database entry 9008565 (Wyckoff, Crystal Structures, 2nd ed., 1963)"
+cell = [3.840085, 3.840085, 3.840085, 60.0, 60.0, 60.0]
+atoms = [
+  ["Si", 0.000000, 0.000000, 0.000000],
+  ["Si", 0.250000, 0.250000, 0.250000],
+]
+
+[[solid]]
+id = "Si3N4"
+materials_project = "mp-988"
+space_group = "P6_3/m"
+experiment = 5.1
+paper_pbe = 4.312
+paper_hse06 = 5.7799
+source = "Crystallography Open Database entry 2102550 (du Boulay et al., 2004)"
+cell = [7.6044, 7.6044, 2.9063, 90.0, 90.0, 120.0]
+atoms = [
+  ["Si", 0.768477, 0.174557, 0.250000],
+  ["Si", 0.231523, 0.825443, 0.750000],
+  ["Si", 0.825443, 0.593920, 0.250000],
+  ["Si", 0.174557, 0.406080, 0.750000],
+  ["Si", 0.406080, 0.231523, 0.250000],
+  ["Si", 0.593920, 0.768477, 0.750000],
+  ["N", 0.030500, 0.330240, 0.250000],
+  ["N", 0.969500, 0.669760, 0.750000],
+  ["N", 0.669760, 0.700260, 0.250000],
+  ["N", 0.330240, 0.299740, 0.750000],
+  ["N", 0.299740, 0.969500, 0.250000],
+  ["N", 0.700260, 0.030500, 0.750000],
+  ["N", 0.666667, 0.333333, 0.250000],
+  ["N", 0.333333, 0.666667, 0.750000],
+]
+
+[[solid]]
+id = "SiC-3C"
+materials_project = "mp-8062"
+space_group = "F-43m"
+experiment = 2.4161
+paper_pbe = 1.3509
+paper_hse06 = 2.2494
+source = "Crystallography Open Database entry 9008856 (Wyckoff, Crystal Structures, 2nd ed., 1963)"
+cell = [3.0745, 3.0745, 3.0745, 60.0, 60.0, 60.0]
+atoms = [
+  ["Si", 0.000000, 0.000000, 0.000000],
+  ["C", 0.250000, 0.250000, 0.250000],
+]
+
+[[solid]]
+id = "SiC-2H"
+materials_project = "mp-7140"
+space_group = "P6_3mc"
+experiment = 3.33
+paper_pbe = 2.3486
+paper_hse06 = 3.2578
+source = "Crystallography Open Database entry 9008875 (Wyckoff, Crystal Structures, 2nd ed., 1963)"
+cell = [3.076, 3.076, 5.048, 90.0, 90.0, 120.0]
+atoms = [
+  ["Si", 0.333333, 0.666667, 0.000000],
+  ["Si", 0.666667, 0.333333, 0.500000],
+  ["C", 0.333333, 0.666667, 0.385000],
+  ["C", 0.666667, 0.333333, 0.885000],
+]
+
+[[solid]]
+id = "SiC-6H"
+materials_project = "mp-7631"
+space_group = "P6_3mc"
+experiment = 2.86
+paper_pbe = 2.0115
+paper_hse06 = 2.9249
+source = "Crystallography Open Database entry 9010158 (Capitani et al., 2007)"
+cell = [3.081, 3.081, 15.1248, 90.0, 90.0, 120.0]
+atoms = [
+  ["Si", 0.000000, 0.000000, 0.000000],
+  ["Si", 0.000000, 0.000000, 0.500000],
+  ["Si", 0.333333, 0.666667, 0.166400],
+  ["Si", 0.666667, 0.333333, 0.666400],
+  ["Si", 0.666667, 0.333333, 0.332900],
+  ["Si", 0.333333, 0.666667, 0.832900],
+  ["C", 0.333333, 0.666667, 0.041200],
+  ["C", 0.666667, 0.333333, 0.541200],
+  ["C", 0.666667, 0.333333, 0.208000],
+  ["C", 0.333333, 0.666667, 0.708000],
+  ["C", 0.000000, 0.000000, 0.374600],
+  ["C", 0.000000, 0.000000, 0.874600],
+]
+
+[[solid]]
+id = "SiO2"
+materials_project = "mp-7000"
+space_group = "P3_221"
+experiment = 8.9
+paper_pbe = 6.0193
+paper_hse06 = 7.8731
+source = "Crystallography Open Database entry 9000775 (Levien et al., 1980)"
+cell = [4.916, 4.916, 5.4054, 90.0, 90.0, 120.0]
+atoms = [
+  ["Si", 0.469700, 0.000000, 0.666667],
+  ["Si", 0.000000, 0.469700, 0.333333],
+  ["Si", 0.530300, 0.530300, 0.000000],
+  ["O", 0.413500, 0.266900, 0.785767],
+  ["O", 0.266900, 0.413500, 0.214233],
+  ["O", 0.733100, 0.146600, 0.452433],
+  ["O", 0.586500, 0.853400, 0.880900],
+  ["O", 0.853400, 0.586500, 0.119100],
+  ["O", 0.146600, 0.733100, 0.547567],
+]

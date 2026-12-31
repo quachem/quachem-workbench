@@ -24,7 +24,8 @@ from .edit_history import (
     EditHistory,
 )
 from .errors import InputError
-from .molecule import MAX_RECORD_ATOMS, StructureRecord, record_problem
+from .molecule import MAX_RECORD_ATOMS, Lattice, StructureRecord, record_problem
+from .periodic import PeriodicRequest
 from .prepare import MAX_STRUCTURE_BYTES, PrepareRequest
 from .qmmm import QmmmRequest, QmmmSetup
 from .qmmm_job import MAX_SYSTEM_BYTES, MAX_TOPOLOGY_BYTES
@@ -134,6 +135,38 @@ class QmmmTable(QmmmRequest):
         return [self.setup] if isinstance(self.setup, str) else list(self.setup)
 
 
+# A crystal file of 200 atoms is a few kB; this leaves room for symmetry tables and comments.
+MAX_CRYSTAL_BYTES = 5 * 1024 * 1024
+
+
+class CrystalSpec(BaseModel):
+    """A [[crystal]] entry: a file, or a lattice (three vectors in Å) with its atoms, each as
+    ["Si", x, y, z] in Å, or in fractions of the lattice vectors with fractional = true."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str | None = None
+    file: str | None = None
+    lattice: Lattice | None = None
+    atoms: list[tuple[str, float, float, float]] | None = Field(
+        default=None, min_length=1, max_length=MAX_RECORD_ATOMS)
+    fractional: bool = False
+    # True for a slab with its vacuum along c, which a CIF or POSCAR file cannot say.
+    slab: bool | None = None
+    # 0-based atoms that stay where they are in a relaxation.
+    fixed_atoms: tuple[int, ...] | None = None
+    # 0-based atoms of an adsorbate: the entry then gives an adsorption energy from three jobs.
+    adsorbate_atoms: tuple[int, ...] | None = None
+
+    @model_validator(mode="after")
+    def _one_source(self) -> "CrystalSpec":
+        inline = self.lattice is not None and self.atoms is not None
+        if (self.file is not None) == inline or (
+                self.file is not None and (self.lattice or self.atoms or self.fractional)):
+            raise ValueError("a crystal needs either file, or lattice and atoms")
+        return self
+
+
 class JobInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -142,6 +175,9 @@ class JobInput(BaseModel):
     script: ScriptRequest | None = None
     qmmm: QmmmTable | None = None
     prepare: PrepareRequest | None = None
+    periodic: PeriodicRequest | None = None
+    # The crystals of a periodic job file; several make a job set.
+    crystals: list[CrystalSpec] = Field(default_factory=list)
     # A calculation needs at least one molecule; a script may have none.
     molecules: list[MoleculeSpec] = Field(default_factory=list)
     # The folder XYZ files, the script and its inputs are read from; None when the input
@@ -154,6 +190,14 @@ class JobInput(BaseModel):
 
     @model_validator(mode="after")
     def _calculation_or_script(self) -> "JobInput":
+        if (self.periodic is None) != (not self.crystals):
+            raise ValueError("a [periodic] table needs at least one [[crystal]] entry, and a "
+                             "[[crystal]] entry needs a [periodic] table")
+        if self.periodic is not None:
+            if len(self.crystals) > 1 and any(c.adsorbate_atoms is not None
+                                              for c in self.crystals):
+                raise ValueError("a job file with adsorbate_atoms has one [[crystal]] entry")
+            return self
         if self.qmmm is not None or self.prepare is not None:
             if self.molecules:
                 raise ValueError("a [qmmm] or [prepare] job takes its structure from its own "
@@ -199,27 +243,37 @@ def parse_job_input(text: str, source: Path, *, base_dir: Path | None = None,
     except tomllib.TOMLDecodeError as exc:
         raise InputError(f"{source} is not valid TOML: {exc}") from exc
     for key in data:
-        if key not in ("calculation", "script", "molecule", "qmmm", "prepare"):
+        if key not in ("calculation", "script", "molecule", "qmmm", "prepare", "periodic",
+                       "crystal"):
             raise InputError(
                 f"{source} has an unknown section [{key}]; a job input has [calculation], "
-                "[script], [qmmm] or [prepare], and [[molecule]]"
+                "[script], [qmmm], [prepare] or [periodic], and [[molecule]] or [[crystal]]"
             )
-    if sum(k in data for k in ("calculation", "script", "qmmm", "prepare")) > 1:
-        raise InputError(f"{source} has more than one of [calculation], [script], [qmmm] and "
-                         "[prepare]; a job input has one of them")
+    if sum(k in data for k in ("calculation", "script", "qmmm", "prepare", "periodic")) > 1:
+        raise InputError(f"{source} has more than one of [calculation], [script], [qmmm], "
+                         "[prepare] and [periodic]; a job input has one of them")
+    is_periodic = "periodic" in data
+    if "crystal" in data and not is_periodic:
+        raise InputError(f"{source}: a [[crystal]] entry needs a [periodic] table")
+    if is_periodic and data.get("molecule"):
+        raise InputError(f"{source}: a [periodic] job takes [[crystal]] entries and no "
+                         "[[molecule]] table")
     is_script, is_prepare = "script" in data, "prepare" in data
     is_qmmm = "qmmm" in data or is_prepare
     if is_qmmm and data.get("molecule"):
         raise InputError(f"{source}: a [qmmm] or [prepare] job takes its structure from its "
                          "own file, so it takes no [[molecule]] table")
-    if not is_script and not is_qmmm and not data.get("molecule"):
+    if not (is_script or is_qmmm or is_periodic) and not data.get("molecule"):
         raise InputError(f"{source} needs at least one [[molecule]] entry")
     try:
         return JobInput(
-            calculation=None if is_script or is_qmmm else data.get("calculation", {}),
+            calculation=(None if is_script or is_qmmm or is_periodic
+                         else data.get("calculation", {})),
             script=data["script"] if is_script else None,
             qmmm=data.get("qmmm"),
             prepare=data.get("prepare"),
+            periodic=data.get("periodic"),
+            crystals=data.get("crystal", []),
             molecules=data.get("molecule", []),
             base_dir=base_dir,
             source_path=Path(source),
@@ -335,6 +389,29 @@ def prepare_payload(job: JobInput) -> bytes:
     if len(data) > MAX_STRUCTURE_BYTES:
         raise InputError(f"{source}: the structure {table.structure} is {len(data)} bytes, and "
                          f"a preparation job takes at most {MAX_STRUCTURE_BYTES} bytes")
+    return data
+
+
+def crystal_file(job: JobInput, spec: CrystalSpec) -> bytes:
+    """The file a [[crystal]] entry names, read from the job file's folder or taken from the
+    files sent with the input."""
+    source = job.source_path
+    if problem := input_name_problem(spec.file):
+        raise InputError(f"{source}: {problem}")
+    if job.base_dir is not None:
+        return _read_beside(job.base_dir / spec.file, f"the crystal {spec.file}",
+                            MAX_CRYSTAL_BYTES, source, "a periodic job")
+    named = {c.file for c in job.crystals}
+    for name in sorted(job.script_files):
+        if name not in named:
+            raise InputError(f"{source}: the file {name} was sent, but no [[crystal]] entry "
+                             "names it")
+    if spec.file not in job.script_files:
+        raise InputError(f"{source}: the crystal {spec.file} was not sent with the job input")
+    data = job.script_files[spec.file]
+    if len(data) > MAX_CRYSTAL_BYTES:
+        raise InputError(f"{source}: the crystal {spec.file} is {len(data)} bytes, and a "
+                         f"periodic job takes at most {MAX_CRYSTAL_BYTES} bytes")
     return data
 
 

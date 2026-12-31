@@ -5,7 +5,7 @@
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useQuery } from "@tanstack/react-query";
 import { Download } from "lucide-react";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Field, Fieldset, Hint } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,6 +25,10 @@ import { SpectrumHover } from "./SpectrumHover";
 import { niceTicks, niceTop, RangeControls, tickLabel, useMeasuredWidth, ZoomSurface, type Range } from "../ui/chart";
 import { saveText, useSavedIr } from "./useSavedIr";
 import { TableScroll } from "../ui/TableScroll";
+import type { Vec3 } from "../structure/geometry";
+
+// The animation loads when the researcher first shows a mode.
+const ModeAnimation = lazy(() => import("./ModeAnimation").then((m) => ({ default: m.ModeAnimation })));
 
 const H = 320;
 const PAD = { left: 64, right: 16, top: 12, bottom: 40 };
@@ -42,6 +46,8 @@ function peakLine(p: { wavenumber: number; intensity?: string | null; label?: st
 /** `highlightModes` marks those modes' rows in the table and scrolls the first into view. */
 export function SpectrumView({ job, out, highlightModes = [] }: { job: JobOut; out: ResultOut; highlightModes?: readonly number[] }) {
   const vib = out.result.vibrations!;
+  const modesStored = vib.normal_modes && out.result.final_molecule ? vib.normal_modes as unknown as Vec3[][] : null;
+  const [animated, setAnimated] = useState<number | null>(null);
   const highlighted = useRef<HTMLTableRowElement | null>(null);
   useEffect(() => { highlighted.current?.scrollIntoView?.({ block: "center" }); }, []);
   const api = useApi();
@@ -233,7 +239,7 @@ export function SpectrumView({ job, out, highlightModes = [] }: { job: JobOut; o
       <h2>Modes</h2>
       <TableScroll>
         <table className="rows">
-          <thead><tr><th className="num">Mode</th><th className="num">Harmonic (cm⁻¹)</th><th className="num">Scaled (cm⁻¹)</th><th className="num">Intensity (km/mol)</th></tr></thead>
+          <thead><tr><th className="num">Mode</th><th className="num">Harmonic (cm⁻¹)</th><th className="num">Scaled (cm⁻¹)</th><th className="num">Intensity (km/mol)</th>{modesStored && <th>Motion</th>}</tr></thead>
           <tbody>
             {modes.map((m) => {
               const marked = highlightModes.includes(m.number);
@@ -241,12 +247,23 @@ export function SpectrumView({ job, out, highlightModes = [] }: { job: JobOut; o
               <tr key={m.number} ref={marked && m.number === highlightModes[0] ? highlighted : undefined}
                 data-highlighted={marked || undefined} className={marked ? "bg-error-bg font-semibold" : undefined}><td className="num">{m.number}</td>
                 <td className="num">{m.imaginary ? `${Math.abs(m.harmonic).toFixed(2)}i` : m.harmonic.toFixed(2)}</td>
-                <td className="num">{m.imaginary ? "" : m.scaled.toFixed(1)}</td><td className="num">{m.intensity.toFixed(1)}</td></tr>
+                <td className="num">{m.imaginary ? "" : m.scaled.toFixed(1)}</td><td className="num">{m.intensity.toFixed(1)}</td>
+                {modesStored && <td><Button type="button" size="sm" variant="outline" aria-pressed={animated === m.number} aria-label={`${animated === m.number ? "Hide" : "Show"} the motion of mode ${m.number}`}
+                  onClick={() => setAnimated(animated === m.number ? null : m.number)}>{animated === m.number ? "Hide" : "Show"}</Button></td>}</tr>
               );
             })}
           </tbody>
         </table>
       </TableScroll>
+      {animated !== null && modesStored?.[animated - 1] && (
+        <section aria-label={`Motion of mode ${animated}`} className="mt-3">
+          <h2>Motion of mode {animated}</h2>
+          <Suspense fallback={<p>Loading the animation...</p>}>
+            <ModeAnimation key={animated} jobId={job.job_id} jobName={job.name} molecule={out.result.final_molecule!} mode={modesStored[animated - 1]!}
+              index={animated - 1} label={`Mode ${animated}, animated`} />
+          </Suspense>
+        </section>
+      )}
       {matches.length > 0 && (
         <>
           <h2>Measured peaks and the predicted modes they pair with</h2>

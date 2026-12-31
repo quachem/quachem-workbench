@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { MockWorkbench } from "../api/mock/mockApi";
 import { emptyMolecule, type Draft } from "./draft";
 import { NO_NMR, NO_UV_VIS } from "./jobInput";
+import { PERIODIC_NOTE } from "./CrystalJobForm";
 import { QMMM_NOTE } from "./ProteinJobForm";
 import { checkInput } from "./unvalidated";
 
@@ -64,6 +65,10 @@ describe("every capability the validation suite has not checked", () => {
       const [name, note] = [row[1]!, row[6]!];
       if (name === "QM/MM") {
         expect(QMMM_NOTE).toBe(note); // the protein form shows it for every job (ProteinResultViews.test.tsx)
+        continue;
+      }
+      if (name === "Periodic DFT") {
+        expect(PERIODIC_NOTE).toBe(note); // the crystal form shows it for every job (CrystalJobForm.test.tsx)
         continue;
       }
       const fields = DRAFT_FOR[name];

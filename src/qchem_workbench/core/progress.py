@@ -40,11 +40,13 @@ MAX_READ_BYTES = 1 << 20
 # transition-state search, with a step per evaluation like an optimisation. irc: the intrinsic
 # reaction coordinate in both directions. irc_ends: the optimisations of the IRC's two ends.
 # scan: a relaxed scan, one constrained optimisation per point (runner/ts.py, irc.py, scan.py).
+# relaxation: a periodic job's relaxation, with a step per evaluation; bands: its band path;
+# band_gap_step: its hybrid single point (runner/periodic/run.py).
 Stage = Literal["scf", "optimisation", "final_scf", "hessian", "ir_intensities",
                 "excited_states", "nmr", "script", "ts_hessian", "ts_search", "irc", "irc_ends",
-                "scan"]
+                "scan", "relaxation", "bands", "band_gap_step"]
 # Stages whose records carry an optimisation step, an energy and gradient norms.
-STEP_STAGES = ("optimisation", "ts_search")
+STEP_STAGES = ("optimisation", "ts_search", "relaxation")
 MESSAGE_MAX_CHARS = 200
 
 # The stages each task runs, in the runner's order: runner/run.py runs the optimisation, then the
@@ -70,6 +72,13 @@ def planned_stages(task: str, uv_vis: bool = False, nmr: bool = False) -> tuple[
     "script"."""
     return (_PLANNED[str(task)] + (("excited_states",) if uv_vis else ())
             + (("nmr",) if nmr else ()))
+
+
+def periodic_stages(task: str, bands: bool = False, band_gap: bool = False) -> tuple[Stage, ...]:
+    """The stages of a periodic job, in the runner's order. A relaxation whose last step used the
+    final structure's own plane-wave mesh skips final_scf."""
+    return (("scf",) if task == "single-point" else ("relaxation", "final_scf")) + (
+        (("bands",) if bands else ()) + (("band_gap_step",) if band_gap else ()))
 
 
 # How many optimisation energies the service keeps for a running job.
@@ -121,6 +130,9 @@ class ProgressRecord(BaseModel):
         "The root mean square of the per-atom gradient norms, as geomeTRIC takes it."))
     thresholds: OptimisationThresholds | None = Field(default=None, description=(
         "The optimiser's convergence thresholds; null outside the optimisation."))
+    max_stress_gpa: float | None = Field(default=None, exclude_if=lambda value: value is None,
+                                         description=(
+        "The largest component of the stress in a cell relaxation, in GPa; absent otherwise."))
     # Left out of the line when null, so a preset job's lines are unchanged.
     message: str | None = Field(default=None, max_length=MESSAGE_MAX_CHARS,
                                 exclude_if=lambda value: value is None, description=(
@@ -225,6 +237,21 @@ class ProgressWriter:
 
         self._write(build)
 
+    def relaxation_step(self, step: int, energy: float, max_gradient: float,
+                        max_stress_gpa: float | None) -> None:
+        """A step of a periodic relaxation, with the largest force on a free atom in
+        hartree/bohr."""
+        def build() -> ProgressRecord:
+            change = None if self._last_energy is None else energy - self._last_energy
+            record = ProgressRecord(
+                at=self._clock(), stage="relaxation", step=step, energy_hartree=energy,
+                energy_change_hartree=change, max_gradient_hartree_per_bohr=max_gradient,
+                max_stress_gpa=max_stress_gpa)
+            self._last_energy = energy
+            return record
+
+        self._write(build)
+
     def _write(self, build: Callable[[], ProgressRecord]) -> None:
         if self.failed:
             return
@@ -299,6 +326,9 @@ _STAGE_TEXT: dict[str, str] = {
     "irc": "reaction path (IRC) in both directions",
     "irc_ends": "optimisation of the reaction path's ends",
     "scan": "relaxed scan",
+    "relaxation": "relaxation: SCF, forces and stress on the starting structure",
+    "bands": "band structure",
+    "band_gap_step": "hybrid band-gap step",
 }
 
 
@@ -314,7 +344,7 @@ def summary(record: ProgressRecord) -> str:
         return f"{_STAGE_TEXT['script']}: {record.message}"
     if record.stage not in STEP_STAGES or record.step is None:
         return _STAGE_TEXT[record.stage]
-    name = "optimisation" if record.stage == "optimisation" else "transition-state search"
+    name = {"ts_search": "transition-state search"}.get(record.stage, record.stage)
     text = f"{name} step {record.step}"
     if record.energy_hartree is None:
         return text
@@ -326,4 +356,6 @@ def summary(record: ProgressRecord) -> str:
         text += f", {'down' if change < 0 else 'up'} {_sci(change)}"
     if record.max_gradient_hartree_per_bohr is not None:
         text += f"; max gradient {_sci(record.max_gradient_hartree_per_bohr)}"
+    if record.max_stress_gpa is not None:
+        text += f"; max stress {record.max_stress_gpa:.2f} GPa"
     return text

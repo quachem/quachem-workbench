@@ -20,12 +20,16 @@ from . import ground, saddle, spectra, vibrations
 from .agreement import moves_atoms
 from .writer import Script, ScriptRefused, comment, file_stem, one_line
 
-__all__ = ["OTHER_ENGINE_REFUSAL", "SavedScript", "ScriptRefused", "save_as_script",
-           "script_refusal"]
+__all__ = ["OTHER_ENGINE_REFUSAL", "PERIODIC_REFUSAL", "SavedScript", "ScriptRefused",
+           "save_as_script", "script_refusal"]
 
 # Why a QM/MM job and a protein preparation have no script.
 OTHER_ENGINE_REFUSAL = ("it combines OpenMM with the workbench's own code for proteins, which a "
                         "plain PySCF script does not have")
+# Why a periodic job has none yet. A script would have to repeat runner/periodic: the gradient in
+# blocks, the half k-mesh, the cutoff of each element and periodic D3.
+PERIODIC_REFUSAL = ("it runs the workbench's own code for the forces, the k-points and the "
+                    "dispersion of a crystal, and nobody has written a script that repeats it")
 
 _TASK_TEXT = {Task.SINGLE_POINT: "a single point", Task.OPT: "an optimisation",
               Task.FREQ: "frequencies", Task.OPT_FREQ: "an optimisation and frequencies",

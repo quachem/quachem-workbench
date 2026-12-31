@@ -1,0 +1,40 @@
+import { describe, expect, it } from "vitest";
+import type { StructureRecord } from "../api/types";
+import { atomList, atomText, crystalFromFile, crystalFromRecord, EMPTY_PERIODIC, periodicProblems, periodicSubmission } from "./periodicInput";
+
+const SLAB = { schema_version: 2, name: "slab", elements: ["B", "N", "He"], coordinates_angstrom: [[0, 0, 0], [1, 1, 0], [0, 0, 3]],
+  charge: 0, multiplicity: 1, bonds: null, parent_hash: null, lattice: [[2.5, 0, 0], [0, 2.5, 0], [0, 0, 20]], pbc: [true, true, false],
+  groups: { fixed: [0, 1], Adsorbate: [2] } } as unknown as StructureRecord;
+
+describe("the job input for crystals", () => {
+  it("names the task and leaves the defaults out for a silicon file", () => {
+    const out = periodicSubmission({ ...EMPTY_PERIODIC, task: "relax-cell", crystals: [crystalFromFile("Si primitive.cif", "data_si\n")] });
+    expect(out.input_toml).toBe('[periodic]\ntask = "relax-cell"\n\n[[crystal]]\nname = "Si primitive"\nfile = "crystal-1.cif"\n');
+    expect(atob(out.script_files["crystal-1.cif"]!)).toBe("data_si\n");
+  });
+  it("writes a changed method, density, smearing, bands and band-gap step", () => {
+    const out = periodicSubmission({ ...EMPTY_PERIODIC, method: "pbesol", density: "30", smearing: true, bands: true, bandGap: "pbe0",
+      bandGapDensity: "15", crystals: [crystalFromFile("POSCAR", "Si\n")] });
+    expect(out.input_toml).toBe('[periodic]\ntask = "single-point"\nmethod = "pbesol"\nkpoint_density = 30\nsmearing = true\nbands = true\n\n' +
+      '[periodic.band_gap]\nmethod = "pbe0"\nkpoint_density = 15\n\n[[crystal]]\nname = "POSCAR"\nfile = "crystal-1.vasp"\n');
+  });
+  it("takes the slab, the fixed atoms and the adsorbate from the editor's structure and its groups", () => {
+    const crystal = crystalFromRecord(SLAB, null);
+    expect(crystal).toMatchObject({ name: "slab", slab: true, fixed: "1-2", adsorbate: "3" });
+    const out = periodicSubmission({ ...EMPTY_PERIODIC, task: "relax-atoms", crystals: [crystal] });
+    expect(out.input_toml).toContain('file = "crystal-1.json"\nslab = true\nfixed_atoms = [0, 1]\nadsorbate_atoms = [2]\n');
+  });
+  it("sets the fixed atoms aside for a task that relaxes nothing", () => {
+    expect(periodicSubmission({ ...EMPTY_PERIODIC, crystals: [crystalFromRecord(SLAB, null)] }).input_toml).toContain("fixed_atoms = []\n");
+  });
+  it("reads and writes 1-based atom ranges", () => {
+    expect(atomList("1-3, 9")).toEqual([0, 1, 2, 8]);
+    expect(atomText([8, 0, 1, 2])).toBe("1-3, 9");
+    expect([atomList("0"), atomList("3-1"), atomList("a")]).toEqual([null, null, null]);
+  });
+  it("asks for a crystal and a density before it asks the service", () => {
+    expect(periodicProblems({ ...EMPTY_PERIODIC, density: "x" })).toEqual([
+      "Add a crystal: choose a CIF, POSCAR or extended XYZ file, or open the 3D editor.",
+      "The k-point density must be a number above 0 and at most 200 Å."]);
+  });
+});

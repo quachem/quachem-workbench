@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 
 from .bundle import EngineEnvironment, EngineImage, check_runs_in
 from .molecule import Molecule, v1_problems
+from .periodic_result import PeriodicResult
 from .prepare_result import PreparationResult
 from .qmmm_result import QmmmResult
 from .result import (
@@ -207,20 +208,23 @@ class ScriptResult(BaseModel):
         return self
 
 
-AnyResult = Result | ScriptResult | QmmmResult | PreparationResult
+AnyResult = Result | ScriptResult | QmmmResult | PreparationResult | PeriodicResult
 
 
 def parse_job_result(text: str) -> AnyResult:
     """A job's result from its JSON text: a ScriptResult when its "kind" is "script", a
-    QmmmResult when it is "qmmm", and a preset Result when it has no "kind". ResultUnreadable
-    otherwise, with a message that never repeats the text (core/result.py, unreadable)."""
+    QmmmResult when it is "qmmm", a PeriodicResult when it is "periodic", and a preset
+    Result when it has no "kind". ResultUnreadable otherwise, with a message that never repeats
+    the text (core/result.py, unreadable)."""
     known = (field_names(Result) | field_names(ScriptResult) | field_names(QmmmResult)
-             | field_names(PreparationResult))
+             | field_names(PreparationResult) | field_names(PeriodicResult))
     try:
         data = json.loads(text)
         if isinstance(data, dict) and "kind" in data:
             if data["kind"] == "qmmm":
                 return QmmmResult.model_validate_json(text)
+            if data["kind"] == "periodic":
+                return PeriodicResult.model_validate_json(text)
             if data["kind"] == "prepare-protein":
                 return PreparationResult.model_validate_json(text)
             if data["kind"] != "script":

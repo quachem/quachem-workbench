@@ -18,7 +18,7 @@ import { PaperDownload } from "../ui/PaperDownload";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import type { StructureIn } from "@qcw/editor";
-import { editedOrigin, EditorDialog } from "../editor/EditorDialog";
+import { editedOrigin, EditorDialog, type EditedStructure } from "../editor/EditorDialog";
 import { repeatFiles } from "../editor/startFile";
 import { emptyMolecule, withEditedStructure } from "../submit/draft";
 import { handToNewJob } from "../submit/handoff";
@@ -124,10 +124,10 @@ export function StructurePanel({ job, out }: { job: JobOut; out: ResultOut }) {
   const which = job.task === "opt" || job.task === "opt-freq" ? "optimised" : "final";
   // The edited structure becomes the first molecule of a new job in the same project; this
   // result stays as it is.
-  const useEdited = (edited: Parameters<typeof withEditedStructure>[1]) => {
+  const useEdited = (edited: EditedStructure) => {
     setEditing(false);
     const origin = `${editedOrigin(edited.log).replace(/\.$/, "")}, starting from the ${which} structure of ${job.name}.`;
-    handToNewJob(withEditedStructure({ ...emptyMolecule(), name: job.name }, { ...edited, name: edited.name ?? job.name }, origin));
+    handToNewJob(withEditedStructure({ ...emptyMolecule(), name: job.name }, { ...edited, name: edited.name ?? job.name }, origin), edited.purpose ?? null);
     void navigate({ to: "/submit", search: { project: job.project_id } });
   };
   return (

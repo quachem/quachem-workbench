@@ -16,7 +16,8 @@ export function Tabs<T extends string>({ tabs, current, onChange }: { tabs: { id
     // scrolls through a long result. The row's bottom border is the card's top edge; the selected tab takes
     // the card's surface and covers that border, so it joins the card, and the others stay recessed. The page colour behind them keeps the
     // content from showing through, and its shadow in the page colour covers the scroll area's top padding.
-    <div role="tablist" className="sticky top-0 z-10 flex flex-wrap gap-1 border-b border-border bg-background pt-1 shadow-[0_-1.5rem_0_0_var(--background)]" aria-label="Result views">
+    // The margin is as tall as the shadow, so the shadow leaves the bottom border of the card above visible.
+    <div role="tablist" className="sticky top-0 z-10 mt-6 flex flex-wrap gap-1 border-b border-border bg-background pt-1 shadow-[0_-1.5rem_0_0_var(--background)]" aria-label="Result views">
       {tabs.map((t, i) => (
         <button key={t.id} id={`tab-${t.id}`} role="tab" type="button" aria-selected={t.id === current}
           aria-controls={`panel-${t.id}`} tabIndex={t.id === current ? 0 : -1}

@@ -5,21 +5,23 @@
 // nothing: a finished job returns one of the stored demonstration results in results.json.
 import { ApiError, JOB_PAGE_SIZE, REASON_MESSAGE, ServiceUnreachable, SET_PAGE_SIZE } from "../port";
 import type { EntryQuery, JobQuery, LinkState, LiveEvent, SetQuery, WorkbenchApi } from "../port";
-import type {
+import { demoChecks, demoHash, demoProposal, demoScript, NO_TEST } from "./clusterSetups";
+import type { ClusterSettings, ClusterSetupIn, ClusterSetupOut, ClusterTestIn, ClusterTestOut, ClusterTestScriptOut, SetupProposalOut,
   ApprovalLimits, ApproveIn, ScriptSwitchesOut, EntryPage, HealthOut, HoldOut, JobEntry, SetSummaryOut, JobOut, JobPage, JobState, ArchiveLinkOut, PaperLinkOut, MethodsOut, BasisListOut, BasisCheckOut, NameLookupOut, NameMatch, FetchedFileOut, PrepareIn, PreparedOut, EditorSessionIn, EditorStateOut, CheckOut, DepictIn, DepictOut, SetPage,
   MoveIn, ProjectIn, ProjectOut, ProjectPatch, RebuildOut, RegisterIn, ResultOut, ScaleFactorOut, ScaleFactorsOut, IrAnnotations, IrAnnotationsIn, UvVisAnnotations, UvVisAnnotationsIn, StartMode, StartModeOut, ServiceOut, SetOut, ComparisonOut, SpectrumMatchIn, SpectrumMatchOut, Settings, SettingsPatch, SubmissionIn,
   ProgressOut, SubmissionOut, TargetConfig, TargetOut, TargetPatch, Task, AuthAnswerIn, AuthPromptOut, AutomationKeyIn,
   AutomationSetupOut, ConnectionOut, ImageBuildIn, ImageStateOut, RemoteConfig, SlurmConfig, UnvalidatedCapability,
   UnvalidatedCheckIn, UnvalidatedCheckOut, ScriptFilesOut, ScriptOut, ScriptResultOut, ScriptTemplateOut,
   EnvironmentOut, EnvironmentSetupOut, JobScriptOut, QmmmResultOut, PreparationResultOut, ProteinSystem, QmmmSetup,
-  QmmmCheckIn, QmmmCheckOut,
+  QmmmCheckIn, QmmmCheckOut, PeriodicCheckIn, PeriodicCheckOut, PeriodicResultOut, PeriodicSummaryOut,
   NmrShiftsMatchOut, NmrAnnotationsOut, NmrAnnotationsIn, NmrReferenceOut, NmrSetAverage, NmrSetAnnotationsOut,
   NmrSetAnnotationsIn, NmrSetIn, NmrSetSubmissionOut,
-  BarrierTable, ReactionAnnotationsIn, ReactionAnnotationsOut, TsFromScanIn,
+  BarrierTable, ReactionAnnotationsIn, ReactionAnnotationsOut, TsFromScanIn, TsOut, ScanOut, ReactionSetIn, ReactionFromJobsIn,
 } from "../types";
 import { CUSTOM_SCRIPT_NOTE, demoFinishedScript, demoRunningScript, type MockScript, readScriptTable, SCRIPT_TEMPLATES,
   scriptFromSubmission, scriptProgress, sha256Hex, standInScriptResult } from "./scripts";
 import { mockUnvalidated, roughElements } from "./unvalidated";
+import { checkPeriodic, periodicComparison, periodicNotes, readPeriodicTable, standInCrystal, standInPeriodicResult, type PeriodicTable } from "./periodic";
 import { checkSetup, METAL_NOTE, QMMM_NOTE, qmmmComparison, readProteinTable, standInPreparationResult, standInQmmmResult, standInSystem,
   type ProteinTable } from "./protein";
 import { nextOpening, parseWindow, windowOpen } from "../../schedule/windows";
@@ -36,7 +38,7 @@ import { compareIsomers, hillFormula, type IsomerInput } from "./isomers";
 import { BEST_MARGIN, bestMatch, COMMON_EXPLANATION, matchScore, PEAK_EXPLANATION, SPECTRUM_MATCH_NOTE, TRACE_EXPLANATION,
   type MeasuredInput } from "./spectrumMatch";
 import resultsJson from "./results.json";
-import reactionsJson from "./reactions.json";
+import { mockBarrierTable, readRoles, scanOut, tsOut, type MockMember, type ReadMember } from "./reactions";
 import { EMPTY_NMR_RECORD, mockJobNmr, NMR_VIEWS } from "./nmr";
 import { SEED_JOBS, SEED_PROJECTS, SEED_SETS, START } from "./seed";
 
@@ -47,6 +49,7 @@ const RESULTS = resultsJson as unknown as Record<string, ResultOut>;
 const STAND_IN_REFUSAL = "the demonstration target wrote stand-in values for this job, and no calculation ran";
 const FAILED_REFUSAL = "the job did not complete, so it has no numbers for a script to repeat";
 const OTHER_ENGINE_REFUSAL = "it combines OpenMM with the workbench's own code for proteins, which a plain PySCF script does not have";
+const PERIODIC_REFUSAL = "it runs the workbench's own code for the forces, the k-points and the dispersion of a crystal, and nobody has written a script that repeats it";
 const DEFAULT_REACTION_CHOICES: ReactionAnnotationsOut = { thermo: "rrho", standard_state: "1atm", wigner: false,
   unit: "kj", updated_at: null };
 const METHODS = methodsJson as unknown as MethodsOut;
@@ -114,9 +117,9 @@ const MOCK_CHECKS: Record<string, CheckOut> = {
     fix: "Look the name up, or type the SMILES string; water is O.", position: 0 }] },
 };
 
-const VERSION = "0.9.2";
+const VERSION = "0.10.0";
 // The engine image's own version (ENGINE_VERSION in src/qchem_workbench/__init__.py).
-const ENGINE_VERSION = "0.9.0";
+const ENGINE_VERSION = "0.10.0";
 /** The service's own wording for each start mode, as it gives it on Linux (api/admin.py). */
 const START_MODE_HELP: Record<string, string> = {
   none: "The service starts when a command or the workbench window needs it, and stops when the computer restarts.",
@@ -246,6 +249,8 @@ interface MockJob {
   /** A protein preparation or QM/MM job's table, its stand-in result once it finishes, and its system. */
   protein?: { table: ProteinTable; metal: boolean; prepared: boolean;
     result: QmmmResultOut | PreparationResultOut | null; system: ProteinSystem };
+  /** A periodic job's crystal and settings, and its stand-in result once it finishes. */
+  periodic?: { summary: PeriodicSummaryOut; result: PeriodicResultOut | null };
 }
 
 interface MockSet {
@@ -256,9 +261,10 @@ interface MockSet {
   route: "cli" | "interface";
   actor: string | null;
   job_ids: string[];
-  /** "reaction" for the demo's reaction set, whose barrier tables reactions.json holds. */
   set_kind?: "plain" | "nmr" | "reaction";
+  /** A reaction set's saved choices, and its jobs with their roles. */
   reaction?: ReactionAnnotationsOut;
+  members?: MockMember[];
 }
 
 export interface MockOptions {
@@ -362,7 +368,9 @@ const STAGE_SUMMARY: Record<ProgressOut["stage"], string> = { scf: "SCF on the s
   hessian: "frequencies (Hessian)", ir_intensities: "IR intensities", excited_states: "UV-Vis excited states",
   nmr: "NMR shieldings", script: "running your script", ts_hessian: "Hessian at the transition-state guess",
   ts_search: "transition-state search", irc: "reaction path (IRC) in both directions",
-  irc_ends: "optimisation of the reaction path's ends", scan: "relaxed scan" };
+  irc_ends: "optimisation of the reaction path's ends", scan: "relaxed scan",
+  relaxation: "relaxation: SCF, forces and stress on the starting structure", bands: "band structure",
+  band_gap_step: "hybrid band-gap step" };
 const OPT_STEPS = 6;
 
 /** The stages each task runs, in the runner's order (core/progress.py, planned_stages). */
@@ -456,6 +464,8 @@ export class MockWorkbench implements WorkbenchApi {
   private counter = 0;
   private link: LinkState | "down" = "open";
   private remotes = new Map<string, MockRemote>();
+  /** Clusters that are being set up from their address: known to the logins, and not targets. */
+  private setups = new Map<string, { config: TargetConfig; checkedAt: string | null; test: ClusterTestOut }>();
   private startedAt: number;
 
   constructor(options: MockOptions = {}) {
@@ -523,6 +533,10 @@ export class MockWorkbench implements WorkbenchApi {
       }
       if (job.protein) {
         this.tickProtein(job, now);
+        continue;
+      }
+      if (job.periodic) {
+        this.tickPeriodic(job, now);
         continue;
       }
       const task = o.task;
@@ -740,6 +754,8 @@ export class MockWorkbench implements WorkbenchApi {
   async submit(body: SubmissionIn): Promise<SubmissionOut> {
     this.ready();
     const project = this.findProject(body.project);
+    const periodic = readPeriodicTable(body.input_toml, body.script_files ?? {});
+    if (periodic !== null) return this.submitPeriodic(body, project.project_id, periodic);
     const protein = readProteinTable(body.input_toml);
     if (protein !== null) return this.submitProtein(body, project.project_id, protein);
     const table = readScriptTable(body.input_toml);
@@ -765,6 +781,59 @@ export class MockWorkbench implements WorkbenchApi {
       method: input.method, basis: input.basis, uvVis: input.uvVis, uvVisDisplay: input.uvVisDisplay });
     this.tick();
     return { ...out, jobs: out.jobs.map((j) => structuredClone(this.jobsById.get(j.job_id)!.out)) };
+  }
+
+  /** A [periodic] submission: one job per crystal, or three for an adsorption energy. */
+  private submitPeriodic(body: SubmissionIn, projectId: string, table: PeriodicTable): SubmissionOut {
+    if (!this.targetConfigs.has(body.target ?? "local")) throw new ApiError(404, `there is no compute target named '${body.target}'`);
+    const out = this.create({ project_id: projectId, task: null, route: "interface", actor: null, approval_reasons: [],
+      molecules: table.jobs.map((p) => ({ name: p.name ?? p.reduced_formula, result: "", atoms: p.atoms, unvalidated: periodicNotes })),
+      target: body.target ?? "local", not_before: body.not_before ?? null, after: body.after ?? [], priority: body.priority ?? 0, set_name: body.set_name
+        ?? (table.jobs[0]!.role ? `${table.jobs[0]!.name!.replace(/ with adsorbate$/, "")} adsorption` : table.jobs.length > 1 ? table.jobs[0]!.name : null) });
+    out.jobs.forEach((j, i) => {
+      const job = this.jobsById.get(j.job_id)!;
+      const p = table.jobs[i]!;
+      job.out = { ...job.out, kind: "periodic", periodic: p, method: "pbe-d3bj", basis: "gth-dzvp-molopt-sr", method_display: p.method_display,
+        provisional_defaults: ["periodic.method", "periodic.basis", "periodic.kpoint_density_angstrom"] };
+      job.periodic = { summary: p, result: null };
+      this.emitJob(job.out);
+    });
+    this.tick();
+    return { ...out, jobs: out.jobs.map((j) => structuredClone(this.jobsById.get(j.job_id)!.out)) };
+  }
+
+  /** A periodic job runs like a script job, then finishes with its stand-in result. */
+  private tickPeriodic(job: MockJob, now: number): void {
+    const o = job.out;
+    if (o.state === "submitted" && now - job.phaseSince >= SUBMIT_SECONDS * 1000) {
+      this.moveTo(job, "running", now);
+    } else if (o.state === "running" && now - job.phaseSince >= SCRIPT_RUN_SECONDS * 1000) {
+      job.periodic!.result = standInPeriodicResult(o.job_id, job.periodic!.summary, iso(now), o.target);
+      this.moveTo(job, "finished", now, { outcome: "completed", result_available: true });
+    }
+  }
+
+  async periodicResult(jobId: string): Promise<PeriodicResultOut> {
+    this.ready();
+    const job = this.findJob(jobId);
+    if (!job.periodic) throw new ApiError(409, `job ${jobId} is not a periodic job, so it has no crystal`);
+    if (!job.periodic.result) throw new ApiError(409, `job ${jobId} has no result (it is ${job.out.state})`);
+    return structuredClone(job.periodic.result);
+  }
+
+  async checkPeriodic(body: PeriodicCheckIn): Promise<PeriodicCheckOut> {
+    this.ready();
+    return structuredClone(checkPeriodic(body));
+  }
+
+  async jobCrystal(jobId: string, format: "cif" | "poscar" | "extxyz"): Promise<string> {
+    await this.periodicResult(jobId);
+    return standInCrystal(format);
+  }
+
+  async jobCurve(jobId: string, kind: "bands" | "dos"): Promise<string> {
+    await this.periodicResult(jobId);
+    return standInCrystal(kind);
   }
 
   /** A [prepare] or [qmmm] submission: one job per setup (several make a set), or one preparation. */
@@ -942,7 +1011,8 @@ export class MockWorkbench implements WorkbenchApi {
         const filtered = (query.state?.length ?? 0) > 0 || query.q !== undefined;
         entries.push({ kind: "set", job: null, set: {
           set_id: set.set_id, project_id: set.project_id, name: set.name, created_at: set.created_at,
-          route: set.route, actor: set.actor, kind: all.some((j) => j.kind === "script") ? "script" : all.some((j) => j.kind === "qmmm") ? "qmmm" : "calculation",
+          route: set.route, actor: set.actor, kind: all.some((j) => j.kind === "script") ? "script" : all.some((j) => j.kind === "qmmm") ? "qmmm"
+            : all.some((j) => j.kind === "periodic") ? "periodic" : "calculation",
           job_count: all.length, state_counts,
           not_minimum: all.filter((j) => j.state === "finished" && j.outcome === "completed" && j.is_minimum === false
             && !(j.task === "ts" && j.imaginary_count === 1)).length,
@@ -1194,7 +1264,8 @@ export class MockWorkbench implements WorkbenchApi {
     const job = this.findJob(jobId);
     const script = job.script;
     if (!script) {
-      const refusal = job.out.kind === "calculation" ? (await this.result(jobId)).script_refusal : OTHER_ENGINE_REFUSAL;
+      const refusal = job.out.kind === "calculation" ? (await this.result(jobId)).script_refusal
+        : job.out.kind === "periodic" ? PERIODIC_REFUSAL : OTHER_ENGINE_REFUSAL;
       throw new ApiError(409, `the workbench cannot save job ${jobId} as a script: ${refusal}`);
     }
     return { job_id: jobId, origin: "submitted", name: script.name, text: script.text, sha256: script.sha256, device: script.device,
@@ -1322,11 +1393,84 @@ export class MockWorkbench implements WorkbenchApi {
     return set;
   }
 
+  private readMembers(members: readonly MockMember[]): ReadMember[] {
+    return members.map((m) => {
+      const job = this.findJob(m.job_id);
+      const done = job.out.state === "finished";
+      return { ...m, name: job.out.name, state: job.out.state, result: done ? job.result : null,
+        stored: done ? RESULTS[job.result]?.result ?? null : null };
+    });
+  }
+
   async reactionTable(setId: string, choices: Partial<ReactionAnnotationsIn> = {}): Promise<BarrierTable> {
     this.ready();
-    const saved = this.reactionSet(setId).reaction ?? DEFAULT_REACTION_CHOICES;
-    const key = `${choices.thermo ?? saved.thermo}/${choices.standard_state ?? saved.standard_state}/${String(choices.wigner ?? saved.wigner)}`;
-    return structuredClone((reactionsJson as Record<string, BarrierTable>)[key]!);
+    const set = this.reactionSet(setId);
+    return mockBarrierTable(setId, this.readMembers(set.members ?? []), set.reaction ?? DEFAULT_REACTION_CHOICES, choices);
+  }
+
+  async tsDetails(jobId: string): Promise<TsOut> {
+    const { result } = await this.result(jobId);
+    if (result.provenance.task !== "ts") throw new ApiError(404, `job ${jobId} is not a transition-state search`);
+    return tsOut(result, [...this.setsById.values()].filter((s) => s.set_kind === "reaction" && s.job_ids.includes(jobId))
+      .map((s) => ({ set_id: s.set_id, name: s.name })));
+  }
+
+  async scanDetails(jobId: string): Promise<ScanOut> {
+    const { result } = await this.result(jobId);
+    if (!result.scan) throw new ApiError(404, `job ${jobId} has no relaxed scan`);
+    return scanOut(result.scan);
+  }
+
+  /** The files the service writes hold numbers; in the demonstration they hold only this note. */
+  private noteFile(type: string): Blob {
+    return new Blob(["# This is a demonstration. The workbench service writes this file for a real job.\n"], { type });
+  }
+  async modeFile(jobId: string, _index = 0): Promise<Blob> { await this.result(jobId); return this.noteFile("text/plain"); }
+  async ircFile(jobId: string, format: "csv" | "xyz"): Promise<Blob> {
+    await this.tsDetails(jobId);
+    return this.noteFile(format === "csv" ? "text/csv" : "text/plain");
+  }
+  async scanFile(jobId: string): Promise<Blob> { await this.scanDetails(jobId); return this.noteFile("text/csv"); }
+
+  async submitReactionSet(body: ReactionSetIn): Promise<SubmissionOut> {
+    this.ready();
+    const roles = readRoles(body.input_toml);
+    if (roles.length === 0 || roles.some((m) => m.role === null)) {
+      throw new ApiError(422, "Every molecule of a reaction set needs a role: reactant, product, ts, reactant-complex or product-complex.");
+    }
+    if (roles.filter((m) => m.role === "ts").length !== 1) throw new ApiError(422, 'A reaction set needs exactly one molecule with role = "ts".');
+    if (!roles.some((m) => m.role === "reactant")) throw new ApiError(422, 'A reaction set needs at least one molecule with role = "reactant".');
+    const input = readSubmittedInput(body.input_toml);
+    const project = this.findProject(body.project);
+    const out = this.create({ project_id: project.project_id, task: "opt-freq",
+      molecules: input.molecules.map((m, i) => {
+        const task: Task = roles[i]!.role === "ts" ? "ts" : "opt-freq";
+        return { name: `${body.name}: ${m.name}`, task, atoms: m.atoms, unvalidated: inputNotes({ ...input, task }, [m]),
+          result: { ts: "job-hcn-ts", reactant: "job-hcn", product: "job-hnc" }[roles[i]!.role as string] ?? "job-hcn" };
+      }),
+      route: "interface", actor: null, approval_reasons: [], target: body.target ?? "local", not_before: body.not_before ?? null,
+      after: body.after ?? [], priority: body.priority ?? 0, set_name: body.name, method: input.method, basis: input.basis });
+    Object.assign(this.setsById.get(out.set_id!)!, { set_kind: "reaction",
+      members: out.jobs.map((j, i) => ({ job_id: j.job_id, role: roles[i]!.role!, count: roles[i]!.count })) });
+    this.tick();
+    return out;
+  }
+
+  async reactionSetFromJobs(body: ReactionFromJobsIn): Promise<SetOut> {
+    this.ready();
+    const project = this.findProject(body.project);
+    const members = body.members.map((m) => ({ job_id: m.job_id, role: m.role, count: m.count ?? 1 }));
+    if (members.filter((m) => m.role === "ts").length !== 1) throw new ApiError(422, "A reaction set needs exactly one transition state.");
+    if (!members.some((m) => m.role === "reactant")) throw new ApiError(422, "A reaction set needs at least one reactant.");
+    const read = this.readMembers(members);
+    const open = read.find((m) => m.stored === null);
+    if (open) throw new ApiError(409, `${open.name} has not finished with a result, so it cannot be added yet.`);
+    const set: MockSet = { set_id: this.id("set"), project_id: project.project_id, name: body.name, created_at: iso(this.clock.now()),
+      route: "interface", actor: null, job_ids: members.map((m) => m.job_id), set_kind: "reaction", members };
+    const { refusal } = mockBarrierTable(set.set_id, read, DEFAULT_REACTION_CHOICES, {});
+    if (refusal) throw new ApiError(409, refusal);
+    this.setsById.set(set.set_id, set);
+    return this.setOut(set);
   }
 
   async reactionAnnotations(setId: string): Promise<ReactionAnnotationsOut> {
@@ -1367,6 +1511,8 @@ export class MockWorkbench implements WorkbenchApi {
       throw new ApiError(409, `the job set ${set.name} holds script jobs, whose results have no energy comparison`);
     }
     const proteins = set.job_ids.map((id) => this.jobsById.get(id)!);
+    if (proteins.some((j) => j.periodic)) return periodicComparison(proteins.map((j) => ({ name: j.out.name,
+      role: j.periodic?.summary.role ?? null, result: j.periodic?.result ?? null })));
     if (proteins.some((j) => j.out.kind === "qmmm")) return qmmmComparison(proteins.map((j) => ({ name: j.out.name,
       result: j.protein?.result?.kind === "qmmm" ? j.protein.result : null })));
     const results = set.job_ids.map((id) => {
@@ -1601,6 +1747,11 @@ export class MockWorkbench implements WorkbenchApi {
   }
 
   async connectTarget(name: string): Promise<TargetOut> {
+    this.startLogin(name);
+    return this.targetOut(name);
+  }
+
+  private startLogin(name: string): void {
     const r = this.remote(name);
     if (r.interactive === "closed") {
       r.interactive = "connecting";
@@ -1610,7 +1761,109 @@ export class MockWorkbench implements WorkbenchApi {
       r.steps = r.trusted ? login : ["host_key", ...login];
       this.nextPrompt(name, r);
     }
+  }
+
+  async clusterSetups(): Promise<ClusterSetupOut[]> {
+    this.ready();
+    return [...this.setups.keys()].sort().map((name) => this.setupOut(name));
+  }
+
+  async startClusterSetup(body: ClusterSetupIn): Promise<ClusterSetupOut> {
+    this.ready();
+    const { name, host, port = 22, username, identity_file = null } = body;
+    if (this.targetConfigs.has(name)) throw new ApiError(409, `a target named '${name}' already exists`);
+    if (this.setups.has(name)) throw new ApiError(409, `a cluster named '${name}' is already being set up`);
+    const config = structuredClone(this.targetConfigs.get("hpc")!);
+    Object.assign(config, { name, engine: "real" });
+    Object.assign(config.remote!, { host, port, username, identity_file, runtime: "cluster", modules: [], automation: null });
+    this.setups.set(name, { config, checkedAt: null, test: NO_TEST });
+    this.remotes.set(name, this.newRemote(config));
+    this.startLogin(name);
+    return this.setupOut(name);
+  }
+
+  async cancelClusterSetup(name: string): Promise<void> {
+    this.setup(name);
+    this.setups.delete(name);
+    this.remotes.delete(name);
+  }
+
+  async connectClusterSetup(name: string): Promise<ClusterSetupOut> {
+    this.setup(name);
+    this.startLogin(name);
+    return this.setupOut(name);
+  }
+
+  async checkClusterSetup(name: string): Promise<ClusterSetupOut> {
+    const setup = this.setup(name);
+    if (this.remote(name).interactive !== "open") throw new ApiError(503, `Connect to ${setup.config.remote!.host} first; the checks run over your login.`);
+    setup.checkedAt = iso(this.clock.now());
+    return this.setupOut(name);
+  }
+
+  async proposeClusterSettings(name: string, settings: ClusterSettings): Promise<SetupProposalOut> {
+    return demoProposal(this.setup(name).config.remote!.username, settings);
+  }
+
+  async clusterTestScript(name: string, settings: ClusterSettings): Promise<ClusterTestScriptOut> {
+    const user = this.setup(name).config.remote!.username;
+    this.chosen(settings);
+    const script = demoScript(user, settings);
+    return { script, sha256: demoHash(script), folder: `/home/${user}/scratch/qcw/setup-test` };
+  }
+
+  async submitClusterTest(name: string, body: ClusterTestIn): Promise<ClusterSetupOut> {
+    const setup = this.setup(name);
+    const shown = await this.clusterTestScript(name, body.settings ?? {});
+    if (shown.sha256 !== body.script_sha256) throw new ApiError(409, "The settings changed after the script was shown. Look at the script again, then submit it.");
+    const now = this.clock.now();
+    setup.test = { ...NO_TEST, state: "waiting", message: "Slurm accepted the test job, and it waits to start.", slurm_id: "4243",
+      submitted_at: iso(now), next_check_at: iso(now + 20_000) };
+    this.emitTarget(name);
+    return this.setupOut(name);
+  }
+
+  /** The demonstration's test job ends as `test` says. */
+  endClusterTest(name: string, test: Partial<ClusterTestOut>): void {
+    const setup = this.setup(name);
+    setup.test = { ...setup.test, next_check_at: null, ...test };
+    this.emitTarget(name);
+  }
+
+  async acceptClusterSetup(name: string, settings: ClusterSettings): Promise<TargetOut> {
+    const { config } = this.setup(name);
+    this.chosen(settings);
+    const proposed = Object.fromEntries(demoProposal(config.remote!.username, settings).settings.map((s) => [s.key, s.value]));
+    const v = { ...proposed, ...settings } as Required<ClusterSettings>;
+    Object.assign(config, { cpus_per_job: v.cpus_per_job, max_concurrent: v.max_concurrent });
+    Object.assign(config.remote!, { remote_root: v.remote_root, setup: v.setup });
+    Object.assign(config.remote!.slurm!, { account: v.account, partition: v.partition, time_limit: v.time_limit,
+      mem_per_job: v.mem_per_job, gpus_per_job: v.gpus_per_job, gpu_type: v.gpu_type });
+    this.setups.delete(name);
+    this.targetConfigs.set(name, config);
+    this.checkedAt.set(name, this.clock.now());
+    this.emitTarget(name);
     return this.targetOut(name);
+  }
+
+  private chosen(settings: ClusterSettings): void {
+    if (settings.account == null) throw new ApiError(422, "Choose first: Account to charge.");
+  }
+
+  private setup(name: string) {
+    this.ready();
+    const setup = this.setups.get(name);
+    if (!setup) throw new ApiError(404, `there is no cluster setup named '${name}'`);
+    return setup;
+  }
+
+  private setupOut(name: string): ClusterSetupOut {
+    const { config, checkedAt, test } = this.setups.get(name)!;
+    const { host, port, username } = config.remote!;
+    return structuredClone({ name, host, port, username, connection: this.connectionOut(name)!, checking: false,
+      checked_at: checkedAt, checks: demoChecks(checkedAt !== null),
+      proposal: checkedAt === null ? null : demoProposal(username, {}), test,
+      report: test.state === "refused" || test.missing.length ? `Hello,\n\nWhat is missing:\n- ${test.missing[0] ?? test.slurm_message}\n` : null });
   }
 
   async disconnectTarget(name: string): Promise<TargetOut> {
@@ -2036,6 +2289,10 @@ export class MockWorkbench implements WorkbenchApi {
 
   private emitTarget(name: string): void {
     this.seq += 1;
+    if (this.setups.has(name)) {
+      this.emit({ kind: "cluster-setup", id: `mock:${this.seq}`, setup: this.setupOut(name) });
+      return;
+    }
     this.emit({ kind: "target", id: `mock:${this.seq}`, target: this.targetOut(name) });
   }
 
@@ -2139,7 +2396,7 @@ export class MockWorkbench implements WorkbenchApi {
   }
 
   private create(spec: { project_id: string; task: Task | null; route: "cli" | "interface";
-    actor: string | null; molecules: { name: string; result: string; atoms: number; reasons?: string[];
+    actor: string | null; molecules: { name: string; result: string; atoms: number; task?: Task; reasons?: string[];
       unvalidated?: UnvalidatedCapability[]; structure?: MockJob["structure"] }[];
     approval_reasons: string[]; submission_reasons?: string[]; target: string; not_before: string | null; after: string[];
     priority: number; set_name: string | null; rerun_of?: string; method?: string | null;
@@ -2160,8 +2417,8 @@ export class MockWorkbench implements WorkbenchApi {
       const own = [...spec.approval_reasons, ...(m.reasons ?? [])];
       const out: JobOut = {
         job_id: this.id("job"), project_id: spec.project_id, project_name: projectName, set_id: setId,
-        set_name: setName, name: m.name, kind: "calculation", script: null,
-        target: spec.target, task: spec.task, method,
+        set_name: setName, name: m.name, kind: "calculation", script: null, periodic: null,
+        target: spec.target, task: m.task ?? spec.task, method,
         basis: spec.basis ?? (method === "r2scan-3c" ? "def2-mtzvpp" : "def2-tzvp"),
         method_display: methodDisplay(method, spec.basis ?? (method === "r2scan-3c" ? "def2-mtzvpp" : "def2-tzvp")),
         uv_vis_display: spec.uvVisDisplay ?? null,
@@ -2209,7 +2466,7 @@ export class MockWorkbench implements WorkbenchApi {
       this.setsById.set(s.set_id, { set_id: s.set_id, project_id: s.project_id, name: s.name,
         created_at: at(s.created), route: s.route, actor: s.actor,
         job_ids: SEED_JOBS.filter((j) => j.set_id === s.set_id).map((j) => j.job_id),
-        set_kind: "set_kind" in s ? s.set_kind : "plain" });
+        ...("set_kind" in s ? { set_kind: s.set_kind, members: s.members } : { set_kind: "plain" as const }) });
     }
     SEED_JOBS.forEach((seed, index) => {
       const stored = RESULTS[seed.result]!;
@@ -2223,7 +2480,7 @@ export class MockWorkbench implements WorkbenchApi {
       const out: JobOut = {
         job_id: seed.job_id, project_id: seed.project_id, project_name: this.findProject(seed.project_id).name,
         set_id: seed.set_id, set_name: seed.set_id === null ? null : this.setsById.get(seed.set_id)!.name,
-        name: seed.name, kind: "calculation", script: null,
+        name: seed.name, kind: "calculation", script: null, periodic: null,
         target: seed.target, task: seed.task, method: "r2scan-3c", basis: "def2-mtzvpp", method_display: "r2SCAN-3c",
         uv_vis_display: seed.uv_vis_display ?? null,
         route: seed.route, actor: seed.actor, created_at: created, state: seed.state,
@@ -2333,7 +2590,8 @@ export class MockWorkbench implements WorkbenchApi {
     return { set_id: set.set_id, project_id: set.project_id, name: set.name,
       created_at: set.created_at, route: set.route, actor: set.actor,
       kind: set.job_ids.some((id) => this.jobsById.get(id)!.out.kind === "script") ? "script"
-        : set.job_ids.some((id) => this.jobsById.get(id)!.out.kind === "qmmm") ? "qmmm" : "calculation",
+        : set.job_ids.some((id) => this.jobsById.get(id)!.out.kind === "qmmm") ? "qmmm"
+        : set.job_ids.some((id) => this.jobsById.get(id)!.out.kind === "periodic") ? "periodic" : "calculation",
       set_kind: set.set_kind ?? "plain",
       jobs: set.job_ids.map((id) => structuredClone(this.jobsById.get(id)!.out)) };
   }
@@ -2462,7 +2720,7 @@ export class MockWorkbench implements WorkbenchApi {
   }
 
   private config(name: string): TargetConfig {
-    const config = this.targetConfigs.get(name);
+    const config = this.targetConfigs.get(name) ?? this.setups.get(name)?.config;
     if (!config) throw new ApiError(404, `there is no compute target named '${name}'`);
     return config;
   }
@@ -2483,6 +2741,8 @@ export class MockWorkbench implements WorkbenchApi {
   private open(name: string, r: MockRemote): void {
     const now = iso(this.clock.now());
     Object.assign(r, { interactive: "open", prompt: null, pod: null, connectedSince: now, lastChecked: now });
+    const setup = this.setups.get(name);
+    if (setup) setup.checkedAt = now;
     this.emitTarget(name);
   }
 
@@ -2517,7 +2777,7 @@ export class MockWorkbench implements WorkbenchApi {
   }
 
   private connectionOut(name: string): ConnectionOut | null {
-    const config = this.targetConfigs.get(name)!;
+    const config = this.config(name);
     const r = this.remotes.get(name);
     if (!config.remote || !r) return null;
     const host = config.remote.host;

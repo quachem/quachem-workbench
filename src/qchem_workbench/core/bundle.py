@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from .calculation import ResolvedCalculation
 from .molecule import Molecule, format_xyz
+from .periodic import PeriodicJob
 from .prepare import PrepareJob
 from .qmmm_job import QmmmJob
 from .script import ScriptJob, sha256_hex
@@ -31,10 +32,15 @@ FILES_DIR, SCRIPT_LOG = "files", "script.log"
 
 def check_job_contents(molecule: Molecule | None, calculation: ResolvedCalculation | None,
                        script: ScriptJob | None, qmmm: QmmmJob | None = None,
-                       prepare: PrepareJob | None = None) -> None:
-    """A job holds a calculation, a script or a protein preparation. A calculation needs a
-    molecule, except in a QM/MM job, whose calculation is its quantum region's and whose system
-    is in its own files."""
+                       prepare: PrepareJob | None = None,
+                       periodic: PeriodicJob | None = None) -> None:
+    """A job holds a calculation, a script, a protein preparation or a periodic calculation. A
+    calculation needs a molecule, except in a QM/MM job, whose calculation is its quantum
+    region's and whose system is in its own files."""
+    if periodic is not None:
+        if any(x is not None for x in (calculation, script, molecule, qmmm, prepare)):
+            raise ValueError("a periodic job holds only its crystal and its periodic settings")
+        return
     if prepare is not None:
         if calculation is not None or script is not None or molecule is not None or qmmm:
             raise ValueError("a preparation job holds only its preparation")
@@ -184,6 +190,8 @@ class JobBundle(BaseModel):
     qmmm: QmmmJob | None = Field(default=None, exclude_if=lambda v: v is None)
     # A protein preparation's request and structure file (core/prepare.py); left out when None.
     prepare: PrepareJob | None = Field(default=None, exclude_if=lambda v: v is None)
+    # A periodic job's crystal or slab and its settings (core/periodic.py); left out when None.
+    periodic: PeriodicJob | None = Field(default=None, exclude_if=lambda v: v is None)
     # The engine image, or for runtime "cluster" the host's environment; exactly one is set.
     image: EngineImage | None = None
     environment: EngineEnvironment | None = Field(default=None,
@@ -195,7 +203,7 @@ class JobBundle(BaseModel):
     @model_validator(mode="after")
     def _one_kind(self) -> "JobBundle":
         check_job_contents(self.molecule, self.calculation, self.script, self.qmmm,
-                           self.prepare)
+                           self.prepare, self.periodic)
         check_runs_in(self.image, self.environment)
         return self
 

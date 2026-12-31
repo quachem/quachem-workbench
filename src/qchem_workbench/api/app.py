@@ -63,6 +63,10 @@ from ..core.inputfile import (
 from ..core.methods import METHODS
 from ..core.molecule import Molecule
 from ..core.nmr_step import check_nmr_basis_covers
+from ..core.periodic import PeriodicJob
+from ..core.periodic_labels import labels as periodic_labels
+from ..core.periodic_methods import periodic_citations, periodic_methods_paragraph
+from ..core.periodic_result import PeriodicResult
 from ..core.prepare import PrepareJob
 from ..core.prepare_result import PreparationResult
 from ..core.protein import ProteinSystem
@@ -136,6 +140,7 @@ from ..storage.annotations import RecordTooLarge, StaleRecord, UvVisAnnotationSt
 from ..storage.base import CorruptRecord, NotFound, ProjectExists, StorageFull
 from ..storage.paper import NothingToDownload, PaperTooLarge
 from ..storage.records import JobSetRecord
+from ..structio.crystals import periodic_jobs
 from .context import ApiContext
 from .events import stream
 from .models import (
@@ -171,6 +176,7 @@ from .models import (
     JobState,
     MoveIn,
     PasswordIn,
+    PeriodicResultOut,
     PreparationResultOut,
     PriorityIn,
     ProgressData,
@@ -409,6 +415,7 @@ def _set_out(ctx: ApiContext, record: JobSetRecord,
             for j in record.job_ids if j in views]
     kinds = {j.kind for j in jobs}
     kind = ("script" if "script" in kinds else "qmmm" if "qmmm" in kinds
+            else "periodic" if "periodic" in kinds
             else "prepare-protein" if "prepare-protein" in kinds else "calculation")
     return SetOut(set_id=record.set_id, project_id=record.project_id, name=record.name,
                   created_at=record.created_at, route=record.route, actor=record.actor,
@@ -661,6 +668,7 @@ def _submit(ctx: ApiContext, who: Caller, *, project_id: str,
             script_inputs: Mapping[str, bytes] | None = None,
             qmmm_jobs: Sequence[QmmmJob] = (),
             prepare_jobs: Sequence[PrepareJob] = (),
+            periodic: Sequence[PeriodicJob] = (),
             nmr_set: Any = None, reaction_set: Any = None,
             calculations: Sequence[ResolvedCalculation] = ()) -> SubmissionOut:
     """edits: each molecule's history in the 3D editor, in molecule order, or none. names: each
@@ -671,14 +679,18 @@ def _submit(ctx: ApiContext, who: Caller, *, project_id: str,
     NmrSetInfo). reaction_set: the roles of a reaction set's members, one per molecule, and
     calculations: each molecule's own calculation, in molecule order."""
     config = _target_config(ctx, target)
-    if (qmmm_jobs or prepare_jobs) and (config.kind == "stub" or config.engine == "stub"):
+    if (qmmm_jobs or prepare_jobs or periodic) and (config.kind == "stub"
+                                                    or config.engine == "stub"):
         raise InvalidOperation(f"the target {target} runs the stub engine, which writes no "
-                               "stand-in QM/MM or preparation results; choose another target")
+                               "stand-in QM/MM, preparation or periodic results; choose another "
+                               "target")
     for calc in ([calculation] if calculation is not None else []) + list(calculations):
         _refuse_unsupported(ctx, config, calc)
     histories = list(edits) + [None] * (len(molecules) - len(edits))
     limits = ctx.settings.load().approval
-    approval_reasons(who.route, molecules, target, limits)  # refuses an unknown route
+    # What the atom limit counts: each job's molecule, or its crystal.
+    sized = [p.structure for p in periodic] or molecules
+    approval_reasons(who.route, sized, target, limits)  # refuses an unknown route
     held = who.route != "interface"
 
     def name(i: int, molecule: Molecule | None) -> str:
@@ -692,10 +704,12 @@ def _submit(ctx: ApiContext, who: Caller, *, project_id: str,
         views = ctx.manager.submit(SubmissionRequest(
             project_id=project_id, calculation=calculation,
             molecules=tuple(NewJob(name=name(i, m), molecule=m,
-                                   approval_reasons=job_reasons(m, target, limits) if held else (),
+                                   approval_reasons=(job_reasons(sized[i], target, limits)
+                                                     if held else ()),
                                    edit=histories[i],
                                    qmmm=qmmm_jobs[i] if qmmm_jobs else None,
                                    prepare=prepare_jobs[i] if prepare_jobs else None,
+                                   periodic=periodic[i] if periodic else None,
                                    calculation=calculations[i] if calculations else None)
                             for i, m in enumerate(molecules)),
             route=who.route, target=target, actor=who.actor, set_name=set_name,
@@ -887,6 +901,15 @@ def submit(body: SubmissionIn, ctx: Ctx, who: Who) -> SubmissionOut:
         return _submit_script(ctx, who, body, project.record.project_id, job)
     if job.qmmm is not None:
         return _submit_qmmm(ctx, who, body, project.record.project_id, job)
+    if job.periodic is not None:
+        jobs = periodic_jobs(job, body.device)
+        return _submit(ctx, who, project_id=project.record.project_id, calculation=None,
+                       molecules=[None] * len(jobs), target=body.target,
+                       not_before=body.not_before, after=body.after, priority=body.priority,
+                       set_name=body.set_name or (
+                           f"{jobs[0].structure.name.removesuffix(' with adsorbate')} adsorption"
+                           if jobs[0].role is not None else None), periodic=jobs,
+                       names=[p.structure.name or p.structure.reduced_formula for p in jobs])
     if job.prepare is not None:
         data = prepare_payload(job)
         record = PrepareJob(request=job.prepare,
@@ -898,8 +921,8 @@ def submit(body: SubmissionIn, ctx: Ctx, who: Who) -> SubmissionOut:
                        names=[f"prepare {name}"], script_inputs={job.prepare.structure: data},
                        prepare_jobs=[record])
     if body.script_files:
-        raise InputError("script_files are sent only with a job input that has a [script] "
-                         "or [qmmm] table, and this one has [calculation]")
+        raise InputError("script_files are sent only with a job input that has a [script], "
+                         "[qmmm], [prepare] or [periodic] table, and this one has [calculation]")
     refuse_roles(job)
     request = job.calculation
     if body.device is not None:
@@ -1034,12 +1057,14 @@ def show_job(job_id: str, ctx: Ctx, who: Who) -> JobOut:
 @router.get("/jobs/{job_id}/result", response_model=AnyResultOut,
             responses=errors(404, 409, validates=False))
 def job_result(job_id: str, ctx: Ctx, who: Who
-               ) -> ResultOut | ScriptResultOut | QmmmResultOut | PreparationResultOut:
+               ) -> (ResultOut | ScriptResultOut | QmmmResultOut | PreparationResultOut
+                     | PeriodicResultOut):
     """A finished job's result, by its kind. A calculation's result (kind calculation) comes
     with its summary, and its provenance carries the molecule's history in the 3D editor from
     the job's record (provenance.edit), which the result file does not hold. A script job's
     result (kind script) carries the trust label "Computed by your script". A QM/MM job's result
-    has kind qmmm. 409 before the job has finished."""
+    has kind qmmm, and a crystal's or slab's has kind periodic, with its labels. 409 before the
+    job has finished."""
     spec = ctx.storage.spec(_checked_id(job_id, "job"))
     notes = [u.note for u in spec.unvalidated_notes()]
     if spec.prepare is not None:
@@ -1047,6 +1072,14 @@ def job_result(job_id: str, ctx: Ctx, who: Who
         if not isinstance(prepared, PreparationResult):
             raise InvalidOperation(f"the result file of job {job_id} is not a preparation result")
         return PreparationResultOut(job_id=job_id, unvalidated_notes=notes, result=prepared)
+    if spec.periodic is not None:
+        periodic = finished_periodic_result(ctx, job_id)
+        done = periodic.status == "completed"
+        return PeriodicResultOut(
+            job_id=job_id, unvalidated_notes=notes, labels=periodic_labels(periodic),
+            methods_paragraph=periodic_methods_paragraph(periodic) if done else None,
+            citations=[dataclasses.asdict(c) for c in periodic_citations(periodic)]
+            if done else [], result=periodic)
     if spec.qmmm is not None:
         qmmm_result = _read_finished(ctx, job_id, read_job_result)
         if not isinstance(qmmm_result, QmmmResult):
@@ -1123,6 +1156,17 @@ def finished_result(ctx: ApiContext, job_id: str) -> Result:
         raise InvalidOperation(f"job {job_id} ran the script {spec.script.name}, and this route "
                                "serves only the result of a calculation")
     return with_job_record(ctx, job_id, _read_finished(ctx, job_id, read_result))
+
+
+def finished_periodic_result(ctx: ApiContext, job_id: str) -> PeriodicResult:
+    """The result of a finished periodic job; 404 for an unknown job, 409 for another kind of
+    job, a job that has not finished, or a result file that cannot be read."""
+    if ctx.storage.spec(_checked_id(job_id, "job")).periodic is None:
+        raise InvalidOperation(f"job {job_id} is not a periodic job, so it has no crystal")
+    result = _read_finished(ctx, job_id, read_job_result)
+    if not isinstance(result, PeriodicResult):
+        raise InvalidOperation(f"the result file of job {job_id} is not a periodic result")
+    return result
 
 
 def finished_script_result(ctx: ApiContext, job_id: str) -> ScriptResult:
@@ -1212,6 +1256,10 @@ def rerun_job(job_id: str, body: RerunIn, ctx: Ctx, who: Who) -> SubmissionOut:
                        rerun_of=job_id, script_inputs=inputs,
                        qmmm_jobs=[spec.qmmm] if spec.qmmm else (),
                        prepare_jobs=[spec.prepare] if spec.prepare else ())
+    if spec.periodic is not None:
+        return _submit(ctx, who, project_id=spec.project_id, calculation=None,
+                       molecules=[None], names=[spec.name], target=body.target or spec.target,
+                       rerun_of=job_id, periodic=[spec.periodic])
     molecule = spec.molecule.model_copy(update={"name": spec.name})
     return _submit(ctx, who, project_id=spec.project_id, calculation=spec.calculation,
                    molecules=[molecule], target=body.target or spec.target, rerun_of=job_id,
@@ -1322,46 +1370,60 @@ def create_target(body: TargetConfig, ctx: Ctx, who: Who) -> TargetOut:
     if body.kind in ("ssh", "slurm") and ctx.remote is None:
         raise EngineUnavailable("remote targets are not available in this service")
     with ctx.targets_lock:
-        if body.name in ctx.manager.targets:
-            raise InvalidOperation(f"a target named {body.name!r} already exists")
-        if body.remote is not None:
-            # A folder left by an earlier target of this name (its removal could not delete
-            # it) holds that target's key and image records; the new target starts clean.
-            _remove_target_data(ctx, body.name, strict=True)
-        executor = build_executor(body, ctx.settings.load().engine_image,
-                                  hub=ctx.remote.hub if ctx.remote else None,
-                                  bundle_dir_of=ctx.storage.bundle_dir)
-        # The target, its line in targets.json and, for a Slurm target, its place in the
-        # approval limits are added together: a failure of any step undoes the others.
-        existed = ctx.home.targets.exists()
-        previous = load_targets(ctx.home.targets)
-        added = False
+        add_target(ctx, who, body)
+    return _target_out(ctx, body.name)
+
+
+def add_target(ctx: ApiContext, who: Caller, body: TargetConfig, *, keep_login: bool = False
+               ) -> None:
+    """Add a target to the manager, targets.json and, for a Slurm target, the approval limits,
+    and record it. keep_login: the hub holds an open login of this name from a cluster setup
+    (api/cluster_setups.py), which the target takes over and a failure leaves open. The
+    caller holds ctx.targets_lock."""
+    if body.name in ctx.manager.targets:
+        raise InvalidOperation(f"a target named {body.name!r} already exists")
+    if ctx.remote is not None and ctx.remote.setups is not None and (
+            body.name in ctx.remote.setups):
+        # The name's login belongs to the setup, so only accepting the setup hands it over.
+        raise InvalidOperation(f"a cluster named {body.name!r} is being set up; accept or "
+                               "cancel that setup first")
+    if body.remote is not None and not keep_login:
+        # A folder left by an earlier target of this name (its removal could not delete
+        # it) holds that target's key and image records; the new target starts clean.
+        _remove_target_data(ctx, body.name, strict=True)
+    executor = build_executor(body, ctx.settings.load().engine_image,
+                              hub=ctx.remote.hub if ctx.remote else None,
+                              bundle_dir_of=ctx.storage.bundle_dir)
+    # The target, its line in targets.json and, for a Slurm target, its place in the
+    # approval limits are added together: a failure of any step undoes the others.
+    existed = ctx.home.targets.exists()
+    previous = load_targets(ctx.home.targets)
+    added = False
+    try:
+        save_targets(ctx.home.targets, {**previous, body.name: body})
+        ctx.manager.add_target(body, executor)
+        added = True
+        if body.kind == "slurm":
+            limits = ctx.settings.load().approval
+            if body.name not in limits.targets_requiring_approval:
+                ctx.settings.update(approval=limits.model_copy(update={
+                    "targets_requiring_approval": (*limits.targets_requiring_approval,
+                                                   body.name)}))
+    except BaseException:
+        if added:
+            ctx.manager.remove_target(body.name)
         try:
-            save_targets(ctx.home.targets, {**previous, body.name: body})
-            ctx.manager.add_target(body, executor)
-            added = True
-            if body.kind == "slurm":
-                limits = ctx.settings.load().approval
-                if body.name not in limits.targets_requiring_approval:
-                    ctx.settings.update(approval=limits.model_copy(update={
-                        "targets_requiring_approval": (*limits.targets_requiring_approval,
-                                                       body.name)}))
-        except BaseException:
-            if added:
-                ctx.manager.remove_target(body.name)
-            try:
-                if existed:
-                    save_targets(ctx.home.targets, previous)
-                else:
-                    ctx.home.targets.unlink(missing_ok=True)
-            except OSError:
-                log.exception("targets.json could not be put back after a failed creation")
-            if ctx.remote is not None and body.remote is not None:
-                ctx.remote.hub.remove(body.name)
-            raise
+            if existed:
+                save_targets(ctx.home.targets, previous)
+            else:
+                ctx.home.targets.unlink(missing_ok=True)
+        except OSError:
+            log.exception("targets.json could not be put back after a failed creation")
+        if ctx.remote is not None and body.remote is not None and not keep_login:
+            ctx.remote.hub.remove(body.name)
+        raise
     record_change(ctx.home.changes, route=who.route, actor=who.actor, kind="target",
                   data={"name": body.name, "created": body.model_dump(mode="json")})
-    return _target_out(ctx, body.name)
 
 
 @router.delete("/targets/{name}", status_code=204,
@@ -1886,8 +1948,9 @@ async def events(request: Request, ctx: Ctx, who: Who,
                  max_events: Annotated[int | None, Query(ge=1)] = None) -> StreamingResponse:
     """Job and target changes as Server-Sent Events: each job event's data is a JobOut, and
     each target event's data is a TargetOut, sent when a target's availability, connection,
-    login prompts, polling or engine image changes. A target event carries the number of
-    waiting prompts, never their text."""
+    login prompts, polling or engine image changes. A cluster-setup event does the same for a
+    cluster that is being set up. Both carry the number of waiting prompts, never their
+    text."""
     return EventStreamResponse(
         stream(ctx.bus, last_event_id, is_disconnected=request.is_disconnected,
                max_events=max_events),
@@ -2033,7 +2096,8 @@ def publish_jobs(ctx: ApiContext) -> None:
 
 class TargetEvents:
     """Publishes an "event: target" message whenever a remote target's connection, prompts,
-    polling or engine image changes, and sends a desktop notification when a new login prompt
+    polling or engine image changes, and "event: cluster-setup" for a cluster that is being set
+    up, and sends a desktop notification when a new login prompt
     appears.
 
     The hub and the prompt broker call notify() from the SSH loop thread, often while a session
@@ -2085,10 +2149,17 @@ class TargetEvents:
     def _publish(self, names: set[str]) -> None:
         for name in sorted(names):
             try:
-                if name not in self.ctx.manager.targets:
+                remote = self.ctx.remote
+                if name in self.ctx.manager.targets:
+                    self.ctx.bus.publish("target", _target_out(self.ctx, name).model_dump(
+                        mode="json"))
+                elif remote is not None and remote.setups is not None and name in remote.setups:
+                    from .cluster_setups import setup_out  # that module imports this one
+
+                    self.ctx.bus.publish("cluster-setup", setup_out(self.ctx, name).model_dump(
+                        mode="json"))
+                else:
                     continue
-                self.ctx.bus.publish("target", _target_out(self.ctx, name).model_dump(
-                    mode="json"))
                 self._alert(name)
             except Exception:
                 log.exception("the change of target %s could not be published", name)
@@ -2106,7 +2177,7 @@ class TargetEvents:
         if not new or alert is None:
             return
         self._alerted.update(p.prompt_id for p in new)
-        host = self.ctx.manager.targets[name].remote.host
+        host = remote.hub.config(name).remote.host
         # The notification names the target and its host, never the prompt's text.
         alert(f"Login needed for {name}",
               f"The workbench window asks for your answer to log in to {host}.")
@@ -2221,9 +2292,11 @@ def create_app(ctx: ApiContext | None) -> FastAPI:
     app.include_router(pages_router)
     from .admin import add_handlers as add_admin_handlers
     from .admin import router as admin_router
+    from .cluster_setups import router as cluster_setups_router
     from .molecules import add_handlers as add_molecule_handlers
     from .molecules import router as molecules_router
     from .nmr import router as nmr_router
+    from .periodic import router as periodic_router
     from .reactions import router as reactions_router
     from .results import router as results_router
     from .scripts import router as scripts_router
@@ -2236,8 +2309,10 @@ def create_app(ctx: ApiContext | None) -> FastAPI:
     app.include_router(sets_router)
     app.include_router(results_router)
     app.include_router(ts_router)
+    app.include_router(cluster_setups_router)
     app.include_router(reactions_router)
     app.include_router(nmr_router)
+    app.include_router(periodic_router)
     app.include_router(scripts_router)
     app.include_router(admin_router)
     app.include_router(webapp_router)

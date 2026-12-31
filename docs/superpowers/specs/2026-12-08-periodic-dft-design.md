@@ -157,7 +157,7 @@ Every default is provisional until the chemist collaborator reviews it. The reso
 | Pseudopotential | GTH for the functional: `gth-pbe` for PBE, PBE-D3(BJ), HSE06 and PBE0; `gth-pbesol` for PBEsol | Goedecker, Teter and Hutter 1996; Hartwigsen, Goedecker and Hutter 1998; Krack 2005. Hybrids use the PBE pseudopotentials, as is usual; the methods paragraph states it. |
 | Basis set | `gth-dzvp-molopt-sr` | VandeVondele and Hutter 2007: optimised on molecules for condensed-phase use, with short-range functions that limit linear dependence. `gth-tzv2p-molopt` and the GTH-cc sets are offered. |
 | k-mesh | Γ-centred Monkhorst-Pack mesh with n_i = max(1, ⌈25 Å / \|a_i\|⌉) along each periodic direction, and 1 along a slab's vacuum direction, capped at 12 per direction with a warning | A k-point density, so one setting fits cells of every size. 25 Å is a workbench choice for insulators, checked by the k-convergence test of tier A0 (section 8). The cap stops a very small cell from asking for thousands of k-points by default; a mesh set in the job input is not capped. |
-| Density fitting | Semilocal on the CPU: FFTDF (needed for CPU gradients and stress). Semilocal on the GPU: the multigrid integrator, which is an FFTDF method and gave the CPU FFTDF energy and stress in the probe. Hybrids: GDF on both. | PySCF documentation and the probe (section 1.3). |
+| Density fitting | Semilocal on the CPU: FFTDF (needed for CPU gradients and stress); since 2026-12-24 the SCF of a cell with a large mesh uses multigrid (`docs/decisions.md`, "Periodic job size"). Semilocal on the GPU: the multigrid integrator, which is an FFTDF method and gave the CPU FFTDF energy and stress in the probe. Hybrids: GDF on both. | PySCF documentation and the probe (section 1.3). |
 | SCF convergence | 1e-8 hartree per cell, at most 100 cycles | PySCF 2.15.1 default `conv_tol` for periodic SCF is 1e-7; a tighter value keeps forces and stresses smooth for the optimiser. |
 | Smearing | Off. When on: Fermi-Dirac, 0.01 hartree (0.27 eV) | PySCF `scf.addons.smearing_`. A metal is labelled "Metals are unvalidated. Please check your work." |
 | Relaxation thresholds | Largest atomic force below 0.023 eV/Å (4.5e-4 hartree/bohr) and largest stress component below 0.1 GPa, at most 200 steps | The force threshold equals the molecular optimiser's maximum-gradient threshold (spec section 4). 0.1 GPa changes the lattice constant of silicon (bulk modulus about 98 GPa) by about 0.03%. |
@@ -178,8 +178,8 @@ Every default is provisional until the chemist collaborator reviews it. The reso
 
 | Path | CPU | GPU in the first version |
 |---|---|---|
-| Semilocal SCF, forces, stress, relaxations | FFTDF | Multigrid, once its test against CPU FFTDF passes |
-| Band path (semilocal) | FFTDF | FFTDF or multigrid |
+| Semilocal SCF, forces, stress, relaxations | FFTDF, with a multigrid SCF for large meshes | Multigrid, once its test against CPU FFTDF passes |
+| Band path (semilocal) | As the SCF | FFTDF or multigrid |
 | Hybrid band-gap step | GDF | GDF, once its gap agrees with a CPU FFTDF hybrid reference within the hybrid tolerance below |
 | Hybrid band path | not offered | not offered (GPU GDF has no band path) |
 

@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from "@tanstack/react-router";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { MockWorkbench } from "../api/mock/mockApi";
@@ -18,7 +18,8 @@ function setup() {
   const page = createRoute({ getParentRoute: () => root, path: "/projects/$projectId",
     component: function Page() { return <ProjectScreen projectId={page.useParams().projectId} />; } });
   const submit = createRoute({ getParentRoute: () => root, path: "/submit", component: () => null });
-  const router = createRouter({ routeTree: root.addChildren([page, submit]),
+  const set = createRoute({ getParentRoute: () => root, path: "/sets/$setId", component: () => <p>The set page</p> });
+  const router = createRouter({ routeTree: root.addChildren([page, submit, set]),
     history: createMemoryHistory({ initialEntries: ["/projects/prj-thesis"] }) });
   render(<ApiProvider api={api}><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
     <LiveProvider api={api}><RouterProvider router={router} /></LiveProvider></QueryClientProvider></ApiProvider>);
@@ -110,5 +111,36 @@ describe("exporting a project", () => {
     expect(document.activeElement).toBe(button);
     await user.keyboard("{Enter}");
     await waitFor(() => expect(downloadUrl).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe("computing a barrier from finished jobs", () => {
+  const choose = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(await screen.findByRole("button", { name: "Compute a barrier from finished jobs" }));
+    const dialog = await screen.findByRole("dialog", { name: "Compute a barrier from finished jobs" });
+    for (const name of ["transition state", "HCN", "HNC"]) {
+      await user.click(await within(dialog).findByRole("button", { name: `Add HCN isomerisation: ${name}` }));
+    }
+    return dialog;
+  };
+
+  it("sends each chosen job with its role and count, and opens the new set", async () => {
+    const api = setup();
+    const make = vi.spyOn(api, "reactionSetFromJobs");
+    const user = userEvent.setup();
+    const dialog = await choose(user);
+    await user.click(within(dialog).getByRole("button", { name: "Make the reaction set" }));
+    expect(make).toHaveBeenCalledWith({ project: "prj-thesis", name: "Barrier: HCN isomerisation: transition state", members: [
+      { job_id: "job-hcn-ts", role: "ts", count: 1 }, { job_id: "job-hcn", role: "reactant", count: 1 }, { job_id: "job-hnc", role: "product", count: 1 }] });
+    expect(await screen.findByText("The set page")).toBeTruthy();
+  });
+
+  it("shows the service's reason and stays open when the jobs cannot give a barrier", async () => {
+    const api = setup();
+    vi.spyOn(api, "reactionSetFromJobs").mockRejectedValue(new ApiError(409, "HNC used another basis set, so no barrier can be computed."));
+    const user = userEvent.setup();
+    const dialog = await choose(user);
+    await user.click(within(dialog).getByRole("button", { name: "Make the reaction set" }));
+    expect((await within(dialog).findByRole("alert")).textContent).toContain("HNC used another basis set");
   });
 });

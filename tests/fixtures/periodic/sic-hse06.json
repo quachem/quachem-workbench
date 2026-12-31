@@ -1,0 +1,20 @@
+{
+ "case": "sic-hse06",
+ "pyscf": "2.15.1",
+ "pyscf_dispersion": "1.7.0",
+ "structure_hash": "sha256:ad7a57e6754fbeb77992123ce18e51bb325285f33a582ce218c153e07181364f",
+ "pw_mesh": [
+  41,
+  41,
+  41
+ ],
+ "fftdf": {
+  "energy_hartree": -9.561820049249125,
+  "gap_ev": 2.4309233677518716
+ },
+ "gdf": {
+  "energy_hartree": -9.561822791973373,
+  "gap_ev": 2.4309247739227153
+ },
+ "seconds": 1357.6
+}

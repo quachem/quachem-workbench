@@ -115,7 +115,7 @@ from ..jobs.targets import LOCAL_IMAGE_PATTERN
 from ..storage.files import replace_text
 from ..storage.folders import utc_now
 from .commands import mkdir, sacct, scancel, scontrol_show, untar_into
-from .jobscript import _plain
+from .jobscript import MODULE_INIT, _plain
 from .slurm import (
     accounting_disabled,
     execution_state,
@@ -532,7 +532,7 @@ def _build_header(root: str, token: str, image_id: str, paths, slurm, modules) -
         lines.append(f"#SBATCH --partition={_plain(slurm.partition, 'partition')}")
     if slurm is not None and slurm.account:
         lines.append(f"#SBATCH --account={_plain(slurm.account, 'account')}")
-    return lines + [f"module load {m}" for m in modules]
+    return lines + ([*MODULE_INIT, *(f"module load {m}" for m in modules)] if modules else [])
 
 
 def _finish(root: str, token: str, image_id: str, image: str, removed: str) -> list[str]:

@@ -1,0 +1,22 @@
+{
+  "methods": [
+    { "name": "pbe-d3bj", "display": "PBE-D3(BJ)", "hybrid": false },
+    { "name": "pbe", "display": "PBE", "hybrid": false },
+    { "name": "pbesol", "display": "PBEsol", "hybrid": false },
+    { "name": "pbesol-d3bj", "display": "PBEsol-D3(BJ)", "hybrid": false },
+    { "name": "hse06", "display": "HSE06", "hybrid": true },
+    { "name": "pbe0", "display": "PBE0", "hybrid": true }
+  ],
+  "basisSets": [
+    { "name": "gth-dzvp-molopt-sr", "display": "DZVP-MOLOPT-SR-GTH" },
+    { "name": "gth-szv-molopt-sr", "display": "SZV-MOLOPT-SR-GTH" },
+    { "name": "gth-tzv2p-molopt", "display": "TZV2P-MOLOPT-GTH" },
+    { "name": "gth-cc-dzvp", "display": "GTH-cc-pVDZ" },
+    { "name": "gth-cc-tzvp", "display": "GTH-cc-pVTZ" },
+    { "name": "gth-dzvp", "display": "DZVP-GTH" },
+    { "name": "gth-tzvp", "display": "TZVP-GTH" },
+    { "name": "gth-tzv2p", "display": "TZV2P-GTH" },
+    { "name": "gth-szv", "display": "SZV-GTH" }
+  ],
+  "defaults": { "method": "pbe-d3bj", "basis": "gth-dzvp-molopt-sr", "kpointDensity": 25, "bandGapDensity": 12.5 }
+}

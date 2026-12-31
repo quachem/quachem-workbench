@@ -34,6 +34,11 @@ export type BarrierTable = Schemas["BarrierTable"];
 export type ReactionAnnotationsOut = Schemas["ReactionAnnotationsOut"];
 export type ReactionAnnotationsIn = Schemas["ReactionAnnotationsIn"];
 export type TsFromScanIn = Schemas["TsFromScanIn"];
+export type TsOut = Schemas["TsOut"];
+export type ScanOut = Schemas["ScanOut"];
+export type ReactionSetIn = Schemas["ReactionSetIn"];
+export type ReactionFromJobsIn = Schemas["ReactionFromJobsIn"];
+export type ReactionRole = Schemas["ReactionMember"]["role"];
 export type JobPage = Schemas["JobPage"];
 export type SetPage = Schemas["SetPage"];
 export type JobEntry = Schemas["JobEntry"];
@@ -105,6 +110,14 @@ export type AutomationSetupOut = Schemas["AutomationSetupOut"];
 export type ImageBuildIn = Schemas["ImageBuildIn"];
 export type ImageStateOut = Schemas["ImageStateOut"];
 export type EnvironmentOut = Schemas["EnvironmentOut"];
+export type ClusterSetupIn = Schemas["ClusterSetupIn"];
+export type ClusterSetupOut = Schemas["ClusterSetupOut"];
+export type ClusterSettings = Schemas["ClusterSettings"];
+export type ClusterTestIn = Schemas["ClusterTestIn"];
+export type ClusterTestOut = Schemas["ClusterTestOut"];
+export type ClusterTestScriptOut = Schemas["ClusterTestScriptOut"];
+export type SetupProposalOut = Schemas["SetupProposalOut"];
+export type SettingOut = Schemas["SettingOut"];
 export type EnvironmentSetupOut = Schemas["EnvironmentSetupOut"];
 export type JobScriptOut = Schemas["JobScriptOut"];
 export type EngineEnvironment = Schemas["EngineEnvironment"];
@@ -137,6 +150,16 @@ export type QmmmSetup = Schemas["QmmmSetup"];
 export type QmmmCheckIn = Schemas["QmmmCheckIn"];
 export type QmmmCheckOut = Schemas["QmmmCheckOut"];
 export type QmmmComparison = Schemas["QmmmComparison"];
+export type PeriodicResultOut = Schemas["PeriodicResultOut"];
+export type PeriodicResult = Schemas["PeriodicResult"];
+export type PeriodicStructure = Schemas["PeriodicStructure"];
+export type PeriodicSummaryOut = Schemas["PeriodicSummaryOut"];
+export type PeriodicCheckIn = Schemas["PeriodicCheckIn"];
+export type PeriodicCheckOut = Schemas["PeriodicCheckOut"];
+export type PeriodicComparison = Schemas["PeriodicComparison"];
+export type BandEdges = Schemas["BandEdges"];
+export type BandPath = Schemas["BandPath"];
+export type Dos = Schemas["Dos"];
 
 /** The schemas the interface relies on; contract.test.ts checks that the document has each. */
 export const REQUIRED_SCHEMAS = [
@@ -152,7 +175,9 @@ export const REQUIRED_SCHEMAS = [
   "ReportedEnergy", "ReportedStructure", "ReportedValue", "EnvironmentOut", "EnvironmentSetupOut", "JobScriptOut",
   "EngineEnvironment", "QmmmResultOut", "QmmmResult", "QmmmEnergies", "PreparationResultOut", "PreparationResult",
   "ProteinSystem", "QmmmSetup", "QmmmCheckIn", "QmmmCheckOut", "QmmmComparison",
+  "PeriodicResultOut", "PeriodicResult", "PeriodicStructure", "PeriodicSummaryOut", "PeriodicCheckIn", "PeriodicCheckOut",
+  "PeriodicComparison", "BandEdges", "BandPath", "Dos",
   "EngineEnvironment", "NmrShiftsMatchOut", "GroupShift", "AtomShift", "MatchOut", "NmrAnnotationsOut", "NmrAnnotationsIn",
   "NmrReferenceOut", "NmrSetAverage", "CandidateAverage", "NmrSetAnnotationsOut", "NmrSetAnnotationsIn", "NmrSetIn",
-  "NmrSetSubmissionOut",
+  "NmrSetSubmissionOut", "ClusterSetupIn", "ClusterSetupOut", "ClusterSettings", "ClusterTestIn", "ClusterTestOut", "ClusterTestScriptOut", "SetupProposalOut", "SettingOut", "ClusterSetupMessage",
 ] as const;

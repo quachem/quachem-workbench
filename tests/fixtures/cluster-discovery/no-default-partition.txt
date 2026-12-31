@@ -1,0 +1,18 @@
+@@ slurm/sbatch exit 0
+slurm 25.11.2
+@@ accounts/sacctmgr exit 0
+hpc|chem||normal|normal|||
+@@ partitions/sinfo exit 0
+short|up|4:00:00|10|32|192000|(null)|(null)|idle
+long|up|7-00:00:00|10|32|192000|(null)|(null)|idle
+admin|up|infinite|1|32|192000|(null)|(null)|idle
+@@ partition_rules/scontrol exit 0
+PartitionName=short AllowGroups=ALL AllowAccounts=ALL Default=NO MaxTime=04:00:00 RootOnly=NO State=UP TotalCPUs=320 TotalNodes=10
+PartitionName=long AllowGroups=ALL AllowAccounts=ALL Default=NO MaxTime=7-00:00:00 RootOnly=NO State=UP TotalCPUs=320 TotalNodes=10
+PartitionName=admin AllowGroups=staff AllowAccounts=ALL Default=NO MaxTime=UNLIMITED RootOnly=NO State=UP TotalCPUs=32 TotalNodes=1
+@@ groups/id exit 0
+clg_test
+@@ folders/all exit 0
+folder=home|/home/clg_test|yes|yes|/home/clg_test|104857600
+@@ containers/srun exit 0
+pyxis=no

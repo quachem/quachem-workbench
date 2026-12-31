@@ -714,6 +714,50 @@ Rydberg states need diffuse functions, so their deviations in def2-TZVP are larg
 - Set in: `core/uvvis.py` (`davidson_space_inc`, `RETRY_CYCLE_FACTOR`, `RETRY_EXTRA_STATES`)
 - Checked by: nobody yet
 
+## Crystals and surfaces
+
+### H1. Default method and pseudopotentials for crystals
+- Now: PBE-D3(BJ) with GTH-PBE pseudopotentials and the DZVP-MOLOPT-SR basis set; PBE, PBEsol and PBEsol-D3(BJ) are offered
+- Check: Is PBE-D3(BJ) the right single default, or should dense inorganic solids default to PBEsol? Is DZVP-MOLOPT-SR good enough for lattice constants, or should relaxations default to TZV2P?
+- Source: Perdew, Burke and Ernzerhof, Phys. Rev. Lett. 1996, 77, 3865; Grimme, Ehrlich and Goerigk, J. Comput. Chem. 2011, 32, 1456; VandeVondele and Hutter, J. Chem. Phys. 2007, 127, 114105
+- Set in: `core/defaults.py` (`PERIODIC_DEFAULTS`); `core/periodic.py` (`PERIODIC_METHODS`)
+- Checked by: nobody yet
+
+### H2. PBEsol with PBE pseudopotentials
+- Now: PBEsol calculations use the GTH-PBE pseudopotentials
+- Check: PySCF 2.15.1 has a GTH-PBEsol pseudopotential for boron only. Is GTH-PBE acceptable with PBEsol, and for which properties is it not?
+- Source: PySCF 2.15.1, `pyscf/pbc/gto/pseudo/gth-pbesol.dat`; workbench choice
+- Set in: `core/periodic.py` (`PERIODIC_METHODS`)
+- Checked by: nobody yet
+
+### H3. k-point density and relaxation thresholds
+- Now: 25 Å (points along a direction = 25 Å divided by the cell length, rounded up, at most 12); forces below 0.023 eV/Å and stress below 0.1 GPa
+- Check: Are the density, the limit of 12 and the two thresholds right for insulators and semiconductors?
+- Source: Workbench choice
+- Set in: `core/defaults.py` (`PERIODIC_DEFAULTS`); `core/crystal.py` (`KMESH_CAP`)
+- Checked by: nobody yet
+
+### H4. Hybrid band-gap step
+- Now: HSE06 with GTH-PBE pseudopotentials at a k-point density of 12.5 Å, half that of the geometry; PBE0 is offered
+- Check: Should the step default to HSE06 or PBE0, and is 12.5 Å dense enough for a reported gap? The cost of exact exchange grows with the square of the number of k-points.
+- Source: Heyd, Scuseria and Ernzerhof, J. Chem. Phys. 2003, 118, 8207; Krukau et al., J. Chem. Phys. 2006, 125, 224106; the density is a workbench choice
+- Set in: `core/defaults.py` (`PERIODIC_DEFAULTS`)
+- Checked by: nobody yet
+
+### H5. Metals and slabs
+- Now: a gap below 0.05 eV without smearing fails the job as metallic; smearing is Fermi-Dirac at 0.01 hartree; a slab with a dipole above 0.1 e·Å per Å² across its vacuum, from Mulliken charges, is refused
+- Check: Are the three limits sensible?
+- Source: Workbench choice
+- Set in: `runner/periodic/scf.py` (`METALLIC_GAP_EV`); `runner/periodic/slab.py` (`MAX_DIPOLE_PER_AREA`); `core/defaults.py` (`PERIODIC_DEFAULTS`)
+- Checked by: nobody yet
+
+### H6. The plane-wave cutoff
+- Now: PySCF's estimate from the tightest basis function of the cell, times 0.4 for hydrogen, carbon, nitrogen and silicon, 0.5 for oxygen, fluorine and magnesium, 0.51 for lithium, 0.751 for calcium and 1.067 for zinc; other elements get the whole estimate. The forces of a cell with fluorine use the whole estimate, and with magnesium 1.5 times it. A job warns when its forces add up to more than 0.0023 eV/Å
+- Check: Are the limits behind the shares sensible (1e-6 hartree per atom, 1e-3 eV in the gap, a tenth of the relaxation thresholds)? Is a limit of 0.0023 eV/Å for the mesh error of a force acceptable?
+- Source: `docs/evidence/2026-12-23-periodic-meshes`, one crystal for each element
+- Set in: `core/periodic_cost.py` (`TESTED_SHARES`); `runner/periodic/run.py` (`MAX_NET_FORCE_EV_PER_ANGSTROM`)
+- Checked by: nobody yet
+
 ## Notes
 
 Paths are under `src/qchem_workbench/` unless they start with `web/`, `tests/` or `docs/`. The E items cover the validation suite (`validation/`, specified in Plan 6) and its reference extracts in `validation/data/`.

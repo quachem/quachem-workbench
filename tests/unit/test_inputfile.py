@@ -69,8 +69,9 @@ def test_misspelled_top_level_section_is_rejected_with_its_name(tmp_path):
     path = write(tmp_path, '[calculations]\ntask = "opt"\n'
                  '[[molecule]]\nname = "x"\nsmiles = "O"\n')
     with pytest.raises(InputError, match=r"job\.toml has an unknown section \[calculations\]; "
-                       r"a job input has \[calculation\], \[script\], \[qmmm\] or \[prepare\], and "
-                       r"\[\[molecule\]\]"):
+                       r"a job input has \[calculation\], \[script\], \[qmmm\], "
+                       r"\[prepare\] or \[periodic\], and "
+                       r"\[\[molecule\]\] or \[\[crystal\]\]"):
         load_job_input(path)
 
 
@@ -309,7 +310,8 @@ def test_a_starting_record_with_aromatic_bonds_in_range_is_accepted():
     p for p in EXAMPLE.parent.glob("*.toml") if p.name != "ts-hcn-isomerisation.toml"),
     ids=lambda p: p.name)
 def test_every_example_job_file_parses(path):
-    assert load_job_input(path).molecules
+    job = load_job_input(path)
+    assert job.crystals if job.periodic is not None else job.molecules
 
 
 def test_the_uv_vis_example_computes_its_spectrum_in_ethanol_down_to_200_nm():
@@ -329,7 +331,7 @@ def test_a_job_file_with_a_script_table_and_no_molecule_is_read(tmp_path):
 
 def test_a_job_file_with_both_calculation_and_script_is_refused(tmp_path):
     with pytest.raises(InputError, match=r"has more than one of \[calculation\], \[script\], "
-                       r"\[qmmm\] and \[prepare\]"):
+                       r"\[qmmm\], \[prepare\] and \[periodic\]"):
         load_job_input(write(tmp_path, '[calculation]\ntask = "opt"\n[script]\nfile = "r.py"\n'
                                        '[[molecule]]\nname = "w"\nsmiles = "O"\n'))
 

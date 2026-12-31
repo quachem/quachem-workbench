@@ -16,10 +16,9 @@ the usual C-H length; docs/decisions.md, "Quantum regions in the 3D editor").
 from dataclasses import dataclass
 
 from ..core.annotations import Annotations
-from ..core.elements import ATOMIC_NUMBER
+from ..core.elements import ATOMIC_NUMBER, METALS
 from ..core.protein import ProteinSystem, template_formal_charge
 from ..core.qmmm import QmmmSetup, check_setup
-from ..core.validation_status import METALS
 from ..editor.errors import EditError
 from ..editor.geometry import add, scale, sub, unit
 from ..editor.structure import Bond, Structure, Vec3

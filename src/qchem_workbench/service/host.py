@@ -40,6 +40,7 @@ from ..api.events import EventBus
 from ..chem.pubchem import PubChemClient
 from ..jobs.manager import JobManager
 from ..jobs.targets import TargetConfig, build_executors, load_targets, save_targets
+from ..remote.cluster_setup import ClusterSetupService
 from ..remote.environment import EnvironmentService
 from ..remote.hub import ConnectionHub
 from ..remote.images import ImageProvisioner
@@ -265,9 +266,10 @@ def build_service(home: Home, *, executors=None, inhibitor=None, notifier=None,
                 save_targets(home.targets, {**saved, name: updated})
             hub.set_config(updated)
 
+    environments = EnvironmentService(hub, on_setup=environment_set_up)
     ctx.remote = RemoteServices(hub=hub, images=ImageProvisioner(hub, on_ready=image_loaded),
-                                environments=EnvironmentService(hub,
-                                                                on_setup=environment_set_up))
+                                environments=environments,
+                                setups=ClusterSetupService(hub, environments))
     start_target_events(ctx)
     # A build recorded as running when the last service stopped is followed again.
     ctx.remote.images.resume()

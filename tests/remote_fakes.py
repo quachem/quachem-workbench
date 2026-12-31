@@ -163,6 +163,21 @@ READY_ENVIRONMENT = (
     "package=scipy=1.15.3")
 
 
+def discovery_answers(name: str) -> dict[str, tuple[str, int]]:
+    """A file of tests/fixtures/cluster-discovery as "<check>/<attempt>" -> (output, status)."""
+    path = Path(__file__).parent / "fixtures" / "cluster-discovery" / f"{name}.txt"
+    parts = re.split(r"^@@ (\S+) exit (\d+)\n", path.read_text(encoding="utf-8"), flags=re.M)
+    return {parts[i]: (parts[i + 2], int(parts[i + 1])) for i in range(1, len(parts), 3)}
+
+
+def discovery_reply(answers: dict[str, tuple[str, int]], script: str) -> str:
+    """What the login node prints for one command of remote/discovery.py, after a line of the
+    site's own login script."""
+    attempt = script.split("\n", 1)[0].removeprefix("# qcw-discover ")
+    text, status = answers.get(attempt, ("bash: command not found\n", 127))
+    return f"Welcome to the cluster\nQCW-BEGIN\n{text}QCW-EXIT {status}\n"
+
+
 class FakeCluster:
     def __init__(self, base: Path, clock, *, user: str = "clg_test", kind: str = "slurm",
                  duo: bool = True, accounting: bool = True):
@@ -196,6 +211,9 @@ class FakeCluster:
         # ready ~/quachem/env holding PySCF 2.14.0.
         self.environment_lines: list[str] = list(READY_ENVIRONMENT)
         self.setups: list[str] = []  # the setup scripts run
+        self.discovery = discovery_answers("slurm-26.05")  # what the setup checks print
+        self.submitted: list[str] = []  # the scripts sbatch read from its standard input
+        self.test_only_error: str | None = None  # set to make sbatch --test-only refuse
         self.shipped: list[str] = []  # the runner folders copied
         self.sbatch_error: str | None = None  # set to make sbatch refuse every job
         self.squeue_error: str | None = None  # set to make squeue fail with this message
@@ -417,6 +435,7 @@ class FakeCluster:
                 return
             stdin = read
         elif (argv[:2] in (["tar", "-xf"], ["sh", "-c"]) or argv[:2] == ["docker", "load"]
+              or argv in (["sbatch", "--test-only"], ["sbatch", "--parsable"])
               or (argv[:2] == ["bash", "-lc"] and "tar -xzf - -C" in argv[2])):
             stdin = await process.stdin.read()
         if via == "automation" and not self.guard_allows(command):
@@ -517,6 +536,14 @@ class FakeCluster:
                 return b"", "", 0
             case ["tar", "-cf", "-", "-C", path, *members]:
                 return self._tar_out(path, members)
+            case ["sbatch", "--test-only"]:
+                if self.test_only_error is not None:
+                    return b"", self.test_only_error, 1
+                return b"", "sbatch: Job 4000 to start at 2026-12-24T16:29:30\n", 0
+            case ["sbatch", "--parsable"]:  # the script comes on standard input
+                if self.sbatch_error is not None:
+                    return b"", self.sbatch_error, 1
+                return self._sbatch_stdin(stdin.decode())
             case ["sbatch", "--parsable", script]:
                 return self._sbatch(script)
             case ["sbatch", "--parsable", option, script] if option.startswith("--begin="):
@@ -560,6 +587,8 @@ class FakeCluster:
                 return self._ws(helper.rsplit("/", 1)[0], verb)
             case ["bash", "-lc", script] if script.startswith("# qcw-probe"):
                 return self._probe(script)
+            case ["bash", "-lc", script] if script.startswith("# qcw-discover"):
+                return discovery_reply(self.discovery, script).encode(), "", 0
             case ["bash", "-lc", script] if script.startswith("# qcw-environment"):
                 return (f"home=/home/{self.user}\n"
                         + "".join(f"{line}\n" for line in self.environment_lines)).encode(), "", 0
@@ -686,6 +715,24 @@ class FakeCluster:
             folder=script.rsplit("/", 1)[0], directives=directives, script=script,
             reason="BeginTime" if "--begin" in directives else "Priority")
         return f"{slurm_id}\n".encode(), "", 0
+
+    def _sbatch_stdin(self, text: str) -> tuple[bytes, str, int]:
+        self.submitted.append(text)
+        directives = dict(re.findall(r"^#SBATCH (--[a-z-]+)=(\S+)$", text, flags=re.M))
+        slurm_id = str(self._next_id)
+        self._next_id += 1
+        self.jobs[slurm_id] = FakeJob(
+            slurm_id=slurm_id, name=directives.get("--job-name", "job"),
+            folder=directives["--output"].rsplit("/", 1)[0], directives=directives)
+        return f"{slurm_id}\n".encode(), "", 0
+
+    def end_setup_job(self, slurm_id: str, output: str | None) -> None:
+        """The setup's test job leaves the queue; output is what it printed, or None for none."""
+        job = self.jobs[slurm_id]
+        job.state, job.reason = "COMPLETED", "None"
+        if output is not None:
+            path = self.path(job.directives["--output"].replace("%j", slurm_id))
+            path.write_text(output, encoding="utf-8")
 
     def _ws(self, folder: str, verb: str) -> tuple[bytes, str, int]:
         local = self.path(folder)

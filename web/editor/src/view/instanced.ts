@@ -78,6 +78,19 @@ export function cylinderMesh(geometry: THREE.BufferGeometry, material: THREE.Mat
   return mesh;
 }
 
+/** The dashes along a line through the points: each piece starts with a dash at its first point. */
+export function dashes(points: readonly Vec3[], dash: number, gap: number): [Vec3, Vec3][] {
+  const out: [Vec3, Vec3][] = [];
+  for (let k = 1; k < points.length; k++) {
+    const p = points[k - 1]!;
+    const q = points[k]!;
+    const length = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]);
+    const at = (d: number): Vec3 => [0, 1, 2].map((i) => p[i]! + ((q[i]! - p[i]!) * d) / length) as unknown as Vec3;
+    for (let d = 0; d < length; d += dash + gap) out.push([at(d), at(Math.min(d + dash, length))]);
+  }
+  return out;
+}
+
 /** What a ray hit on an instanced mesh stands for, or null. */
 export function targetOf(hit: THREE.Intersection): InstanceTarget | null {
   const targets = (hit.object.userData as { targets?: (InstanceTarget | null)[] }).targets;

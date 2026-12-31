@@ -1,0 +1,17 @@
+# Relax silicon's cell, draw its band structure and compute an HSE06 band gap.
+# Check it first with: qcw periodic check examples/silicon.toml
+# On 8 CPU threads one step on the default 7 x 7 x 7 k-mesh takes an estimated 44 minutes.
+
+[periodic]
+task = "relax-cell"        # single-point (the default), relax-atoms or relax-cell
+bands = true
+
+[periodic.band_gap]
+method = "hse06"           # or pbe0
+
+[[crystal]]
+name = "silicon"
+lattice = [[0, 2.7155, 2.7155], [2.7155, 0, 2.7155], [2.7155, 2.7155, 0]]   # Å
+atoms = [["Si", 0, 0, 0], ["Si", 0.25, 0.25, 0.25]]
+fractional = true
+# or: file = "silicon.cif"

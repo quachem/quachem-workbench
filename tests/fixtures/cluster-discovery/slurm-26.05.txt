@@ -1,0 +1,45 @@
+@@ slurm/scontrol exit 0
+AccountingStorageEnforce = associations,limits,qos
+AccountingStorageType   = accounting_storage/slurmdbd
+ClusterName             = hpc
+DefMemPerNode           = UNLIMITED
+EnforcePartLimits       = NO
+MaxMemPerNode           = UNLIMITED
+SelectType              = select/cons_tres
+SelectTypeParameters    = CR_CORE_MEMORY
+SLURM_VERSION           = 26.05.4
+@@ accounts/sacctmgr exit 0
+hpc|main||login,normal||||
+@@ accounts/sshare exit 0
+main|clg_test|1
+@@ accounts/test-only exit 0
+sbatch: Job 11084 to start at 2026-12-24T16:29:30 a using 2 processors on nodes node4 in partition compute
+@@ partitions/sinfo exit 0
+login|up|infinite|2|32|128000|gpu:gtx1080:4,shard:gtx1080:16|compute|mixed
+login|up|infinite|1|32|128000|gpu:gtx1080:4,shard:gtx1080:16|compute|allocated
+login|up|infinite|2|12|32094+|(null)|login|idle
+login|up|infinite|1|32|128000|gpu:gtx1080:4,shard:gtx1080:16|compute|idle
+login|up|infinite|1|16|32093|(null)|login|down
+compute*|up|infinite|2|32|128000|gpu:gtx1080:4,shard:gtx1080:16|compute|mixed
+compute*|up|infinite|1|32|128000|gpu:gtx1080:4,shard:gtx1080:16|compute|allocated
+compute*|up|infinite|1|32|128000|gpu:gtx1080:4,shard:gtx1080:16|compute|idle
+@@ partition_rules/scontrol exit 0
+PartitionName=login AllowGroups=ALL AllowAccounts=ALL AllowQos=ALL AllocNodes=ALL Default=NO QoS=login DefaultTime=NONE DisableRootJobs=NO Exclusive=NO GraceTime=0 Hidden=NO MaxNodes=UNLIMITED MaxTime=UNLIMITED MinNodes=0 LLN=NO MaxCPUsPerNode=UNLIMITED MaxCPUsPerSocket=UNLIMITED NodeSets=compute,login Nodes=node[1-4],service-node,login-node[1-2] PriorityJobFactor=1 PriorityTier=20 RootOnly=NO ReqResv=NO OverSubscribe=YES:4 OverTimeLimit=NONE PreemptMode=REQUEUE State=UP TotalCPUs=168 TotalNodes=7 SelectTypeParameters=NONE JobDefaults=(null) DefMemPerNode=UNLIMITED MaxMemPerNode=UNLIMITED TRES=cpu=168,mem=608281M,node=7,billing=168,gres/gpu=16,gres/gpu:gtx1080=16,gres/shard=64,gres/shard:gtx1080=64
+PartitionName=compute AllowGroups=ALL AllowAccounts=ALL AllowQos=ALL AllocNodes=ALL Default=YES QoS=N/A DefaultTime=NONE DisableRootJobs=NO Exclusive=NO GraceTime=0 Hidden=NO MaxNodes=UNLIMITED MaxTime=UNLIMITED MinNodes=0 LLN=NO MaxCPUsPerNode=UNLIMITED MaxCPUsPerSocket=UNLIMITED NodeSets=compute Nodes=node[1-4] PriorityJobFactor=1 PriorityTier=20 RootOnly=NO ReqResv=NO OverSubscribe=NO OverTimeLimit=NONE PreemptMode=REQUEUE State=UP TotalCPUs=128 TotalNodes=4 SelectTypeParameters=NONE JobDefaults=(null) DefMemPerNode=500 MaxMemPerNode=UNLIMITED TRES=cpu=128,mem=512000M,node=4,billing=128,gres/gpu=16,gres/gpu:gtx1080=16,gres/shard=64,gres/shard:gtx1080=64
+@@ groups/id exit 0
+clg_test
+@@ folders/all exit 0
+folder=home|/home/clg_test|yes|yes|/home/clg_test|22119424
+folder=$SCRATCH|/scratch/clg_test|no|no||
+folder=scratch|/home/clg_test/scratch|yes|yes|/home/clg_test/scratch|22119424
+folder=scratch|/scratch/clg_test|no|no||
+folder=project|/home/clg_test/project|no|no||
+folder=work|/home/clg_test/work|no|no||
+@@ folders/home exit 0
+folder=home|/home/clg_test|yes|yes|/home/clg_test|22119424
+@@ quota/quota exit 127
+timeout: failed to run command ‘quota’: No such file or directory
+@@ quota/diskusage_report exit 1
+ERROR: Did not find any supported filesystems. Exiting.
+@@ containers/srun exit 0
+pyxis=yes

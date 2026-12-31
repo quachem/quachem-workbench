@@ -78,11 +78,12 @@ export function plainSetting(key: string, labels: SettingLabels = {}): string {
   return key.startsWith("uv_vis.") ? `UV-Vis ${wordsOfKey(key.slice("uv_vis.".length))}` : wordsOfKey(key);
 }
 
-/** The service's names for every setting (GET /api/v1/methods): the ground-state defaults by key, and
+/** The service's names for every setting (GET /api/v1/methods): the ground-state and crystal settings by key, and
  *  the UV-Vis step's by "uv_vis.<key>", as a job lists them among its provisional defaults. `uv_vis_labels`
  *  also names the settings a UV-Vis step records that are not defaults of their own, such as its SCF settings. */
-export function settingLabels(list: Pick<MethodsOut, "defaults" | "uv_vis_defaults"> & Partial<Pick<MethodsOut, "uv_vis_labels">>): SettingLabels {
+export function settingLabels(list: Pick<MethodsOut, "defaults" | "uv_vis_defaults"> & Partial<Pick<MethodsOut, "uv_vis_labels" | "setting_labels">>): SettingLabels {
   return Object.fromEntries([
+    ...Object.entries(list.setting_labels ?? {}),
     ...list.defaults.map((d) => [d.key, d.label] as const),
     ...Object.entries(list.uv_vis_defaults).map(([k, d]) => [`uv_vis.${k}`, d.label] as const),
     ...Object.entries(list.uv_vis_labels ?? {}).map(([k, label]) => [`uv_vis.${k}`, label] as const),
@@ -146,6 +147,11 @@ export function submittedBy(job: Pick<JobOut, "route" | "actor">): string {
   return job.actor ? `Submitted from ${where} by ${job.actor}` : `Submitted from ${where}`;
 }
 
+/** The tasks of a periodic job as the interface names them. */
+export const PERIODIC_TASK_LABEL: Record<NonNullable<JobOut["periodic"]>["task"], string> = {
+  "single-point": "Single point", "relax-atoms": "Relax the atoms", "relax-cell": "Relax the cell",
+};
+
 export const TASK_LABEL: Record<NonNullable<JobOut["task"]>, string> = {
   "single-point": "Single point",
   opt: "Optimisation",
@@ -159,7 +165,11 @@ export const TASK_LABEL: Record<NonNullable<JobOut["task"]>, string> = {
  *  job has one, such as "Optimisation then frequencies, r2SCAN-3c; then UV-Vis, 10 singlet states,
  *  CAM-B3LYP/def2-TZVP". */
 export function jobCalculation(job: Pick<JobOut, "task" | "method_display" | "uv_vis_display">
-  & Partial<Pick<JobOut, "script" | "kind">>): string {
+  & Partial<Pick<JobOut, "script" | "kind" | "periodic">>): string {
+  if (job.periodic) {
+    const p = job.periodic;
+    return `${PERIODIC_TASK_LABEL[p.task]} of a ${p.slab ? "slab" : "crystal"}, ${p.method_display}${p.band_gap_display ? `; then ${p.band_gap_display}` : ""}`;
+  }
   if (job.kind === "prepare-protein") return "Protein preparation";
   // A script job has no task or method; it is named by its script.
   if (job.task === null || job.method_display === null) return job.script ? `Script: ${job.script.name}` : "Script";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { draftProblems, emptyMolecule, fromFragments, moleculeProblem, sceneMolecules, toNmrSetSubmission, toSubmission, withArrivingName, withKind, withTypedName, withEditedStructure, withTypedText, xyzAtomCount, type Draft } from "./draft";
+import { draftProblems, emptyMolecule, fromFragments, moleculeProblem, reactionProblems, rolesOf, scanAtomProblems, sceneMolecules, toNmrSetSubmission, toSubmission, withArrivingName, withKind, withTypedName, withEditedStructure, withPurpose, withTypedText, xyzAtomCount, type Draft, type DraftMolecule } from "./draft";
 
 const NITROGEN = { schema_version: 1 as const, elements: ["N"], coordinates_angstrom: [[0, 0, 0]] as [number, number, number][], charge: 0, multiplicity: 1, bonds: [] };
 const HISTORY = { log: "element O, 1  # typed\n", start: NITROGEN, startCharge: 0, endCharge: 0 };
@@ -238,5 +238,45 @@ describe("sceneMolecules", () => {
     const out = sceneMolecules([{ xyz: "1\n\nO 0 0 0\n", name: "butane conformer 1", charge: 0 }, { xyz: "1\n\nO 0 0 1\n", name: null, charge: -1 }]);
     expect(out.map((m) => [m.name, m.kind, m.charge, m.nameTyped])).toEqual([["butane conformer 1", "xyz", "0", true], ["structure 2", "xyz", "-1", false]]);
     expect(out[1]!.origin).toBe("Structure 2 of 2 from the 3D editor's scene.");
+  });
+});
+
+describe("the roles of a reaction's molecules", () => {
+  const m = (fields: Partial<DraftMolecule> = {}): DraftMolecule => ({ ...emptyMolecule(), ...fields });
+  it("are a reactant, the transition-state guess and products in that order until the researcher chooses", () => {
+    expect(rolesOf([m(), m(), m(), m()])).toEqual(["reactant", "ts", "product", "product"]);
+    expect(rolesOf([m({ role: "ts" }), m(), m()])).toEqual(["ts", "reactant", "product"]);
+  });
+  it("must include exactly one guess and a reactant, with whole counts", () => {
+    expect(reactionProblems([m()])).toEqual(["A reaction needs exactly one transition-state guess. Add it in section 1 and give it that role."]);
+    expect(reactionProblems([m({ role: "ts" }), m({ role: "product" })])).toEqual(["A reaction needs at least one reactant."]);
+    expect(reactionProblems([m({ count: "0" }), m()])).toEqual(["Molecule 1: the count must be a whole number, 1 or more."]);
+    expect(reactionProblems([m({ count: "2" }), m()])).toEqual([]);
+  });
+});
+
+describe("a scan's atom numbers", () => {
+  const scan = (atoms: number[]) => ({ coordinates: [{ kind: "distance" as const, atoms, start: 1, stop: 2, points: 3 }] });
+  const water = { ...emptyMolecule(), kind: "xyz" as const, text: "3\n\nO 0 0 0\nH 0 0 1\nH 0 1 0" };
+  it("are refused when the molecule given as coordinates has fewer atoms", () => {
+    expect(scanAtomProblems(scan([1, 4]), [water])).toEqual(["Atom 4 is not in this molecule, which has 3 atoms."]);
+    expect(scanAtomProblems(scan([1, 3]), [water])).toEqual([]);
+    expect(scanAtomProblems(scan([1, 4]), [{ ...emptyMolecule(), text: "O" }])).toEqual([]);
+  });
+});
+
+describe("the purpose a structure from the 3D editor comes with", () => {
+  const draft = (fields: Partial<Draft>): Draft => ({ project: "p", molecules: [emptyMolecule(), emptyMolecule(), emptyMolecule()], task: "opt-freq", method: null, basis: null,
+    target: "", device: "auto", startAt: null, priority: "0", after: [], setName: "", ...fields });
+  it("gives the molecule the guess's role in a reaction barrier, and its own role to the earlier guess", () => {
+    const d = withPurpose(draft({ mode: "reaction" }), 2, { task: "ts" });
+    expect([d.mode, d.task, d.molecules.map((m) => m.role)]).toEqual(["reaction", "opt-freq", ["reactant", "product", "ts"]]);
+  });
+  it("sets the task to a transition-state search for any other job", () => {
+    expect(withPurpose(draft({}), 0, { task: "ts" }).task).toBe("ts");
+  });
+  it("sets a scan of the marked coordinate from its value over the next 1 Å", () => {
+    const d = withPurpose(draft({ mode: "reaction" }), 0, { task: "scan", coordinate: { kind: "distance", atoms: [1, 3], value: 1.065 } });
+    expect([d.mode, d.task, d.scan]).toEqual(["preset", "scan", { coordinates: [{ kind: "distance", atoms: [1, 3], start: 1.065, stop: 2.065, points: 11 }] }]);
   });
 });

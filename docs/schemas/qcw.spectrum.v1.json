@@ -20,7 +20,9 @@
     "kind": {
       "enum": [
         "uv-vis",
-        "ir"
+        "ir",
+        "bands",
+        "dos"
       ],
       "title": "Kind",
       "type": "string"
