@@ -1999,9 +1999,10 @@ export interface paths {
          * @description A job set as one ZIP for a paper: one folder per molecule with the files of
          *     GET /jobs/{job_id}/paper, every structure in structures.xyz, the comparison of the set's
          *     energies (comparison.csv), each molecule's predicted IR spectrum on one 2 cm⁻¹ grid
-         *     (spectra.csv), METHODS.md with one methods paragraph per level of theory naming its
-         *     molecules and one numbered reference list, and README.txt. 409 when no job has a completed
-         *     result or the ZIP is above 200 MB.
+         *     (spectra.csv), a reaction set's barriers with its saved choices (barriers.csv), METHODS.md
+         *     with one methods paragraph per level of theory naming its molecules and one numbered
+         *     reference list, and README.txt. 409 when no job has a completed result or the ZIP is above
+         *     200 MB.
          */
         get: operations["set_paper"];
         put?: never;
@@ -5035,7 +5036,7 @@ export interface components {
             unconfirmed_reason: string | null;
             /**
              * Unvalidated
-             * @description The capabilities the job uses that the validation suite has not yet shown correct, each with the note the job carries, such as "UV-Vis spectra are unvalidated. Please check your work." The list is recorded when the job is submitted; docs/validation-status.md lists every capability. The result's summary repeats the notes among its warnings.
+             * @description The capabilities the job uses that the validation suite has not yet shown correct, each with the note the job carries, such as "NMR shifts are unvalidated. Please check your work." The list is recorded when the job is submitted; docs/validation-status.md lists every capability. The result's summary repeats the notes among its warnings.
              */
             unvalidated: components["schemas"]["UnvalidatedCapability"][];
             /**

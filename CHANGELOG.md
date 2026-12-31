@@ -2,6 +2,27 @@
 
 Each release has one entry, newest first, written from its GitHub release notes. The steps for a release are in [RELEASING.md](RELEASING.md).
 
+## 0.12.0 (early preview)
+
+Quachem Workbench 0.12.0 publishes the UV-Vis validation report and adds the barriers of a reaction set to its download for a paper. You can keep your engine image from 0.11.0. Update with `uv tool upgrade quachem`. [Release notes on GitHub](https://github.com/quachem/quachem-workbench/releases/tag/v0.12.0).
+
+### UV-Vis spectra are validated for full TDDFT
+
+- We compared 78 excited states of small molecules with published TDDFT values. The largest differences were 0.009 eV in energy and 0.0045 in oscillator strength.
+- Against the best theoretical estimates, singlet valence states are off by 0.29 to 0.31 eV on average with ωB97X-3c, CAM-B3LYP, PBE0 and B3LYP. Triplet states come out 0.3 to 0.5 eV too low.
+- Against the measured spectra of 30 dyes, with CAM-B3LYP, the average error is 0.65 eV in the gas phase and 0.37 eV with the solvent model.
+- Jobs at the levels the report covers no longer carry the "unvalidated" note. The Tamm-Dancoff approximation and other basis sets still do.
+- Evidence: `docs/evidence/2026-12-31-uv-vis-validation`.
+
+### Barriers in the download for a paper
+
+- A reaction set's download now has `barriers.csv`, with the forward, reverse and reaction energies in kJ/mol. Its `METHODS.md` says how the barriers were computed and cites the sources.
+- An NMR set's `METHODS.md` says how the conformers were found.
+
+### Also fixed
+
+- The methods text of a job set left out transition states, relaxed scans and NMR shieldings. **If you copied the methods text of such a set into a manuscript, copy it again.**
+
 ## 0.11.0 (early preview)
 
 Quachem Workbench 0.11.0 lets a cluster's operators install PySCF once for every Quachem user. It needs a new engine image if you run jobs in the image: run `qcw engine build`. Update with `uv tool upgrade quachem`. [Release notes on GitHub](https://github.com/quachem/quachem-workbench/releases/tag/v0.11.0).
