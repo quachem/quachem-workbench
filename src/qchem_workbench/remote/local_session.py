@@ -22,6 +22,7 @@ from collections.abc import Callable, Iterator, Mapping
 from datetime import datetime
 from typing import BinaryIO, Literal
 
+from ..core.processes import hidden_window_options
 from ..storage.folders import utc_now
 from .session import (
     STREAM_CHUNK_BYTES,
@@ -135,7 +136,7 @@ class LocalSession:
         return await asyncio.create_subprocess_exec(
             *argv, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE, env=dict(env), start_new_session=True,
-            cwd=env.get("HOME") or "/")
+            cwd=env.get("HOME") or "/", **hidden_window_options())
 
     async def _start(self, command: str) -> asyncio.subprocess.Process:
         if self.state != "open":

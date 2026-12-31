@@ -26,7 +26,7 @@ case "${1:-}" in
     docker run -d --name "$name" --network qcw-slurmtest-net -v qcw-slurmtest-home:/home \
       -p 127.0.0.1:8080:8080 "$name:$version" >/dev/null
     for _ in $(seq 60); do
-      if curl -fsL -o /dev/null http://localhost:8080/ 2>/dev/null; then
+      if curl -fsL http://localhost:8080/ >/dev/null 2>&1; then
         echo "Open OnDemand $version is up at http://localhost:8080"
         exit 0
       fi

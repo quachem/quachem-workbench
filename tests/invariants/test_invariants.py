@@ -1771,7 +1771,8 @@ def test_on_windows_no_child_process_of_the_service_opens_a_console_window():
                      ("service/inhibit.py", "_set_active"),
                      ("validation/batch.py", "run_on_host"),
                      ("validation/jobs.py", "run_command"),
-                     ("validation/service.py", "_run")}
+                     ("validation/service.py", "_run"),
+                     ("remote/local_session.py", "_spawn")}
     assert set(_WINDOW_ALLOWED) <= sites
 
 
