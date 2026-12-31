@@ -6224,7 +6224,7 @@ export interface components {
             ] | null;
             /**
              * Memory Gb
-             * @description The least memory the job needs on the CPU, by the workbench's estimate.
+             * @description The memory the job needs on the CPU, by the workbench's estimate.
              */
             memory_gb: number;
             /**
@@ -6243,7 +6243,7 @@ export interface components {
             set_by: string;
             /**
              * Single Point Hours
-             * @description A rough time for one SCF with its forces and stress on 8 CPU threads, from a few measured crystals. A relaxation takes about this long for each step.
+             * @description A rough time for one SCF with its forces and stress on 8 CPU threads, from a few measured crystals, which took from half to 1.6 times their estimates. A relaxation takes about this long for each step.
              */
             single_point_hours: number;
             /**

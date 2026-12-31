@@ -2,7 +2,9 @@
 
 Each release has one entry, newest first, written from its GitHub release notes. The steps for a release are in [RELEASING.md](RELEASING.md).
 
-## Unreleased
+## 0.10.0 (early preview)
+
+Quachem Workbench 0.10.0 sets up a Slurm cluster from its address, computes reaction barriers in the browser, and adds crystals and slabs (periodic DFT). It needs a new engine image: run `qcw engine build`. Update with `uv tool upgrade quachem`. [Release notes on GitHub](https://github.com/quachem/quachem-workbench/releases/tag/v0.10.0).
 
 ### Set up a cluster from its address
 
@@ -11,6 +13,7 @@ Each release has one entry, newest first, written from its GitHub release notes.
 - You can try the settings with a short test job (1 CPU, 2 minutes). You see its script first, and the workbench submits it only when you press the button.
 - When something is missing, the workbench writes a short text that you can send to the cluster's support. It leaves out your user name, home folder and addresses.
 - On the command line, use `qcw targets discover start hpc --host hpc.example.org --user you`.
+- We ran the whole setup on one university cluster: sign-in, checks, test job, the cluster's own PySCF, and a real water calculation. Other clusters are untested.
 - Jobs now find the cluster's modules on clusters whose batch jobs start without the `module` command. Before, a job that used the cluster's own Python failed there.
 
 ### Transition states and barriers in the browser
