@@ -123,6 +123,24 @@ def davidson_space(module, nstates: int):
         module.MAX_SPACE_INC = original
 
 
+@contextmanager
+def one_trial_space(mol):
+    """Turns the molecule's symmetry flag off while a TD calculation runs, and restores it
+    afterwards, also after an error. PySCF 2.15.1 gives the Davidson solver a symmetry label for
+    each trial vector when the flag is on (pyscf/tdscf/rhf.py, TDA.kernel and TDHF.kernel), and
+    the solver then diagonalises each irreducible representation apart. The vectors of a
+    slightly asymmetric structure mix the representations, so a state could be found once in
+    each of them. Only a validation job that asks for state labels has the flag on; with it off,
+    its TD calculation is the one that every other job runs. GPU4PySCF 1.9.2 never passes the
+    labels."""
+    symmetry = mol.symmetry
+    mol.symmetry = False
+    try:
+        yield
+    finally:
+        mol.symmetry = symmetry
+
+
 @dataclass
 class SubspaceRecord:
     """What the subspace solves of one full-response TD calculation showed: the number of
@@ -151,11 +169,12 @@ class UnstableReference(Exception):
 # below the -1e-4 at which GPU4PySCF 1.9.2 itself raises for the same matrix.
 A_MINUS_B_TOLERANCE = 1e-5
 # A root that the engine dropped (omega² ≤ 0) shows an instability only when the projected
-# A + B has an eigenvalue below -1e-5 hartree. A trial space that has become linearly dependent
+# A + B has an eigenvalue below -1e-7 hartree. A trial space that has become linearly dependent
 # gives A + B eigenvalues of about +1e-15 and drops their roots without any negative direction
 # (docs/evidence/2026-12-08-cluster-uv-vis, diazirine B3LYP/def2-TZVP singlets at 4 threads).
-# The same fixed 1e-5 hartree as A_MINUS_B_TOLERANCE, a workbench choice, provisional.
-A_PLUS_B_TOLERANCE = 1e-5
+# The value must stay well below a real but small negative eigenvalue: nitrosomethane
+# PBE0/def2-TZVP triplets have -7e-6 hartree. A workbench choice, provisional.
+A_PLUS_B_TOLERANCE = 1e-7
 
 
 def lowest_a_minus_b(a, b, sign: int = -1) -> float | None:
@@ -320,10 +339,11 @@ def run_excitations(mf, step: dict[str, ResolvedSetting], *, spin: Spin, nstates
     td.nstates = nstates
     module = lr_eig_module(device)
     if step["approximation"].value == "tda":
-        with davidson_space(module, nstates):
+        with davidson_space(module, nstates), one_trial_space(mf.mol):
             td.kernel()
     else:
-        with davidson_space(module, nstates), watch_subspace_solver(module) as record:
+        with (davidson_space(module, nstates), one_trial_space(mf.mol),
+              watch_subspace_solver(module) as record):
             try:
                 td.kernel()
             except Exception as exc:
