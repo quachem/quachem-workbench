@@ -11,7 +11,8 @@ its numbered references, and README.txt, which says what each file holds. For a 
 holds one folder per molecule with those files, and beside them every structure in one XYZ file,
 the comparison of the set's energies (CSV), the broadened IR spectra of every molecule on one grid
 (CSV) and one METHODS.md whose paragraph names every molecule. A reaction set's ZIP adds its
-barriers and reaction energies (CSV), and METHODS.md says how they were computed.
+barriers and reaction energies (CSV), and METHODS.md says how they were computed. An NMR set's
+METHODS.md says where its conformers came from.
 
 The ZIP is written one file at a time into a spooled temporary file, which is held in memory up
 to SPOOL_BYTES and written to the system's temporary folder beyond that; the operating system
@@ -41,6 +42,7 @@ from ..core.isomers import IsomerGroup, compare, result_isomer_input
 from ..core.methods import method_display
 from ..core.methods_text import (
     citations_for,
+    citations_in,
     finished_excited_states,
     methods_paragraph,
     script_citations,
@@ -48,10 +50,11 @@ from ..core.methods_text import (
     set_citations,
     set_methods_paragraph,
     uv_vis_warnings,
+    with_citations,
 )
 from ..core.minimum import not_minimum_cause, not_minimum_label
 from ..core.molecule import Molecule
-from ..core.reaction_sets import BarrierTable, barrier_citations
+from ..core.reaction_sets import BarrierTable, barrier_sentences
 from ..core.result import Result, is_stub, step_failed_line
 from ..core.scale_factors import JobScaleFactors, StartingFactor, common_factor, starting_factor
 from ..core.script_result import TRUST_LABEL, ScriptResult
@@ -350,7 +353,7 @@ def _references(citations) -> str:
 
 
 def _methods_document(done: Sequence[PaperEntry], set_name: str | None,
-                      barriers: BarrierTable | None = None) -> str:
+                      closing: str = "") -> str:
     title = f"# Methods: {set_name}" if set_name else f"# Methods: {done[0].name}"
     if set_name is None:
         r, display = done[0].result, done[0].uv_vis_display
@@ -358,9 +361,9 @@ def _methods_document(done: Sequence[PaperEntry], set_name: str | None,
     else:
         pairs = [(e.name, e.result, e.uv_vis_display) for e in done]
         paragraph, citations = set_methods_paragraph(pairs), set_citations(pairs)
-    if barriers is not None:
-        paragraph += f"\n\n{barriers.methods_sentences}"
-        citations = list(dict.fromkeys([*citations, *barrier_citations(barriers)]))
+    if closing:
+        paragraph += f"\n\n{with_citations(closing)}"
+        citations = list(dict.fromkeys([*citations, *citations_in(closing)]))
     refs = _references(citations)
     stepped = [e for e in done if e.step_failed]
     step = ""
@@ -641,10 +644,13 @@ def _write(files: Files) -> PaperArchive:
 
 def paper_zip(entries: Sequence[PaperEntry], *, set_name: str | None,
               comparison: Sequence[IsomerGroup] | None = None,
-              barriers: BarrierTable | None = None) -> PaperArchive:
+              barriers: BarrierTable | None = None,
+              set_sentences: str = "") -> PaperArchive:
     """The ZIP for a paper of one job (`set_name` None) or of a job set. `comparison` is the
     set's comparison when the caller has it; otherwise it is computed from the entries.
     `barriers` is a reaction set's barrier table; a table without rows adds nothing.
+    `set_sentences` are the methods sentences about the set as a whole, with their citation
+    tokens; a reaction set's come from its barrier table.
     NothingToDownload when no job has a completed result."""
     done = [e for e in entries if e.completed]
     if not done:
@@ -669,7 +675,8 @@ def paper_zip(entries: Sequence[PaperEntry], *, set_name: str | None,
     if barriers is not None:
         files["barriers.csv"] = lambda: barriers_csv(
             barriers, stub=any(is_stub(e.result) for e in done))
-    files["METHODS.md"] = lambda: _methods_document(done, set_name, barriers)
+        set_sentences = barrier_sentences(barriers)
+    files["METHODS.md"] = lambda: _methods_document(done, set_name, set_sentences)
     names = [*files, "README.txt"]
     files["README.txt"] = lambda: _readme(entries, done, set_name, names)
     return _write(files)

@@ -408,7 +408,8 @@ def _signed(x: float, digits: int) -> str:
     return f"−{text}" if x < 0 else text
 
 
-def _nmr_sentences(result: Result, display: "NmrDisplay | None") -> list[str]:
+def _nmr_sentences(result: Result, display: "NmrDisplay | None",
+                   structures: str = "structure") -> list[str]:
     """The NMR sentences of ``result`` (design 2026-11-28 section 3.8)."""
     block = finished_nmr(result)
     if block is None:
@@ -426,7 +427,7 @@ def _nmr_sentences(result: Result, display: "NmrDisplay | None") -> list[str]:
         engine = "pyscf-properties at commit 4eee5a4 {cite:pyscf-properties}"
     parts = [f"NMR shielding tensors were computed with gauge-including atomic orbitals "
              f"{{cite:ditchfield}} {{cite:wolinski}} using {method.display}{cites} in the "
-             f"{basis} basis set{pcs}, at the structure described above, with {engine}."]
+             f"{basis} basis set{pcs}, at the {structures} described above, with {engine}."]
     conversions = display.conversions if display is not None else None
     if not conversions:
         parts.append("Shieldings were converted to shifts as stated with the shift table.")
@@ -624,6 +625,16 @@ def _uv_key(result: Result) -> tuple | None:
             block.device, block.solvation.solvent if block.solvation else None)
 
 
+def _nmr_key(result: Result) -> tuple | None:
+    """The NMR step's settings, method, basis and device; None without finished shieldings."""
+    block = finished_nmr(result)
+    if block is None:
+        return None
+    settings = tuple(sorted((k, repr(v.value))
+                            for k, v in (result.provenance.settings_nmr or {}).items()))
+    return settings, block.method, block.basis, block.device
+
+
 # One job of a set: its name, its result and the UV-Vis display saved with it (None: the default
 # width and no shift).
 SetMember = tuple[str, Result, UvVisDisplay | None]
@@ -631,23 +642,27 @@ SetMember = tuple[str, Result, UvVisDisplay | None]
 
 def _level_key(result: Result, display: UvVisDisplay) -> tuple:
     """What two results share when one paragraph can describe both. For results with finished
-    excited states this includes the broadening width and the shift the paragraph states."""
+    excited states this includes the broadening width and the shift the paragraph states, and
+    for results with NMR shieldings the step's settings."""
     prov = result.provenance
     settings = tuple(sorted((k, repr(v.value)) for k, v in prov.settings.items()))
     uv = _uv_key(result)
-    return (is_stub(result), settings, uv, display if uv is not None else None, prov.task,
-            prov.device, prov.gpu.name if prov.gpu else None, prov.gpu_mode,
-            tuple(sorted(prov.engine_versions.items())), prov.workbench_version)
+    return (is_stub(result), settings, uv, display if uv is not None else None,
+            _nmr_key(result), prov.task, prov.device, prov.gpu.name if prov.gpu else None,
+            prov.gpu_mode, tuple(sorted(prov.engine_versions.items())), prov.workbench_version)
 
 
 def _levels(results: Sequence[SetMember]
             ) -> list[tuple[list[tuple[str, Result]], UvVisDisplay]]:
-    """The completed results grouped by level of theory, each group with its UV-Vis display."""
+    """The completed results grouped by level of theory, each group with its UV-Vis display. A
+    transition state and a scan each form their own group, because their sentences state what
+    that one job found."""
     groups: dict[tuple, tuple[list[tuple[str, Result]], UvVisDisplay]] = {}
-    for name, result, saved in results:
+    for i, (name, result, saved) in enumerate(results):
         display = saved or UvVisDisplay()
         if result.status == "completed" or result.keeps_ground_state:
-            key = _level_key(result, display)
+            alone = result.provenance.task in (Task.TS, Task.SCAN)
+            key = (i if alone else None, _level_key(result, display))
             groups.setdefault(key, ([], display))[0].append((name, result))
     return list(groups.values())
 
@@ -669,6 +684,10 @@ def _set_template(group: Sequence[tuple[str, Result]], display: UvVisDisplay) ->
     parts = [f"Calculations on {_subject(names)} used {engine}, run through "
              f"Quachem Workbench {prov.workbench_version}; {scope} gas-phase calculations.",
              *_level_sentences(first, ecp)]
+    if prov.task is Task.TS:
+        parts.extend(_ts_sentences(first))
+    if prov.task is Task.SCAN:
+        parts.extend(_scan_sentences(first))
     if prov.task in (Task.FREQ, Task.OPT_FREQ):
         with_thermo = [n for n, r in group if r.thermochemistry is not None]
         no_symmetry = [n for n, r in group
@@ -691,6 +710,7 @@ def _set_template(group: Sequence[tuple[str, Result]], display: UvVisDisplay) ->
     # Every job of the group has the same saved width and shift (_level_key).
     parts.extend(_uv_vis_sentences(
         first, display, lambda_checked=any(_low_lambda_states(r) for _, r in group)))
+    parts.extend(_nmr_sentences(first, None, "structure" if len(group) == 1 else "structures"))
     device = _device_sentence(first)
     if device:
         parts.append(device)
@@ -706,17 +726,12 @@ def set_methods_paragraph(results: Sequence[SetMember]) -> str:
     settings ("Calculations on the three molecules acetaldehyde, vinyl alcohol and oxirane used
     ..."), and otherwise one paragraph per level of theory, each naming its molecules, separated
     by a blank line. Jobs whose spectra are drawn with different widths or shifts get separate
-    paragraphs, so each paragraph states its own. Results that did not complete are left out,
-    except a failed result that kept the finished ground-state task
-    (Result.keeps_ground_state)."""
+    paragraphs, so each paragraph states its own, and so do a transition state and a scan.
+    Results that did not complete are left out, except a failed result that kept the finished
+    ground-state task (Result.keeps_ground_state)."""
     return "\n\n".join(_RUN.sub(_group, _set_template(g, d)) for g, d in _levels(results))
 
 
 def set_citations(results: Sequence[SetMember]) -> list[Citation]:
     """The references that set_methods_paragraph cites, in the order it first cites them."""
-    seen: list[str] = []
-    for group, display in _levels(results):
-        for key in _TOKEN.findall(_set_template(group, display)):
-            if key not in seen:
-                seen.append(key)
-    return [CITATIONS[k] for k in seen]
+    return citations_in(" ".join(_set_template(g, d) for g, d in _levels(results)))

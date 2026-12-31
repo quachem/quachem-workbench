@@ -281,6 +281,7 @@ def test_a_reaction_sets_methods_document_cites_the_sources_of_its_barriers_once
     assert "Barriers were computed from the" in text
     references = text.split("## References")[1]
     assert references.count("Gonzalez") == 1
+    assert "The transition state was located with geomeTRIC" in text
 
 
 def test_a_reaction_set_without_a_finished_transition_state_downloads_without_barriers(api_env):

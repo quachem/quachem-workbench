@@ -1,4 +1,6 @@
+import io
 import json
+import zipfile
 
 from qchem_workbench.storage.records import JobSetRecord
 
@@ -80,3 +82,21 @@ def test_set_measured_shifts_read_back_as_they_were_saved(api_env):
                        json={"measured": {"H": [], "C": [{"value_ppm": 69.3}]}})
     assert api_env.client.get(url, headers=api_env.auth()).json()["measured"]["C"][0][
         "value_ppm"] == 69.3
+
+
+def test_an_nmr_sets_paper_download_says_how_its_conformers_were_found(api_env):
+    from helpers import nmr_block, nmr_result_for
+
+    out = _post(api_env, name="butanol", input_toml=BUTANOL_JOB,
+                conformer_settings={"max_conformers": 1}).json()
+    api_env.tick()
+    [job] = out["jobs"]
+    molecule = api_env.ctx.storage.spec(job["job_id"]).molecule
+    api_env.executor.finish(job["job_id"], nmr_result_for(
+        molecule, nmr_block(molecule, [100.0] * len(molecule.elements))))
+    api_env.tick()
+    r = api_env.client.get(f"/api/v1/sets/{out['set_id']}/paper", headers=api_env.auth())
+    text = zipfile.ZipFile(io.BytesIO(r.content)).read("METHODS.md").decode()
+    assert "using the ETKDG method (Riniker and Landrum, 2015; Wang et al., 2020)" in text
+    assert "NMR shielding tensors were computed" in text and "{cite:" not in text
+    assert text.split("## References")[1].count("Merck molecular force field") == 1

@@ -698,3 +698,39 @@ def test_shieldings_whose_convergence_the_engine_does_not_report_get_a_warning()
 
     assert ("The engine does not report whether the shielding calculation's coupled-perturbed "
             "equations converged.") in nmr_warnings(_nmr_result(cphf_converged=None))
+
+
+def test_a_sets_methods_text_says_how_each_transition_state_was_located():
+    from helpers import ts_result
+
+    from qchem_workbench.core.methods_text import set_citations, set_methods_paragraph
+
+    members = [("TS a", ts_result(), None),
+               ("TS b", ts_result(frequencies=(-1500.0, 2267.3, 2902.4)), None)]
+    first, second = set_methods_paragraph(members).split("\n\n")
+    assert "the molecule TS a" in first and "a single imaginary frequency of 1199.7i cm⁻¹" in first
+    assert "the molecule TS b" in second and "1500.0i cm⁻¹" in second
+    assert "bofill" in [c.key for c in set_citations(members)]
+
+
+def test_a_sets_methods_text_describes_its_relaxed_scan():
+    from helpers import scan_result
+
+    from qchem_workbench.core.methods_text import set_methods_paragraph
+
+    assert "A relaxed scan of the " in set_methods_paragraph([("water", scan_result(), None)])
+
+
+def test_a_sets_methods_text_describes_its_nmr_shieldings():
+    from helpers import nmr_block, nmr_result_for
+
+    from qchem_workbench.chem.smiles import molecule_from_smiles
+    from qchem_workbench.core.methods_text import set_citations, set_methods_paragraph
+
+    acetone = molecule_from_smiles("CC(C)=O", name="acetone")
+    result = nmr_result_for(acetone, nmr_block(acetone, [100.0] * 10))
+    members = [("a", result, None), ("b", result, None)]
+    text = set_methods_paragraph(members)
+    assert text.count("NMR shielding tensors were computed") == 1
+    assert "at the structures described above" in text
+    assert "wolinski" in [c.key for c in set_citations(members)]

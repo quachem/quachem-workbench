@@ -55,6 +55,7 @@ from .models import (
     StateCounts,
     job_outs,
 )
+from .nmr import nmr_set_sentences
 from .reactions import reaction_table
 from .results import PAPER_ZIP_RESPONSE, paper_download, paper_entry, paper_link
 
@@ -291,8 +292,10 @@ def set_paper_download(ctx, set_id: str):
                                "is nothing to download for a paper")
     comparison = compare([isomer_input(j, r) for j, r in pairs])
     barriers = reaction_table(ctx, set_id) if record.set_kind == "reaction" else None
+    conformers = (nmr_set_sentences(ctx.storage.job_set(record.set_id))
+                  if record.set_kind == "nmr" else "")
     return paper_download(name, paper_zip(entries, set_name=name, comparison=comparison,
-                                          barriers=barriers))
+                                          barriers=barriers, set_sentences=conformers))
 
 
 @router.get("/sets/{set_id}/paper", response_class=Response,

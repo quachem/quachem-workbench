@@ -11,7 +11,6 @@ from pydantic import BaseModel, ConfigDict
 
 from ..chem.compare import EndComparison, compare_end
 from ..storage.records import ReactionMember, ReactionRole
-from .citations import Citation
 from .kinetics import (
     eyring_rate_per_s,
     half_life_s,
@@ -20,7 +19,7 @@ from .kinetics import (
     wigner_kappa,
 )
 from .methods import METHODS
-from .methods_text import citations_in, with_citations
+from .methods_text import with_citations
 from .molecule import Molecule
 from .result import Result
 from .stationary import stationary_message
@@ -393,7 +392,7 @@ def _methods(choices: Choices, temperature: float | None, connection: Connection
     return " ".join(parts)
 
 
-def barrier_citations(table: BarrierTable) -> list[Citation]:
-    """The references that the table's methods sentences cite, in the order they cite them."""
-    return citations_in(_methods(table.choices, table.temperature_k, table.connection,
-                                 bool(table.rates)))
+def barrier_sentences(table: BarrierTable) -> str:
+    """The table's methods sentences with their citation tokens, for a text that numbers its
+    references."""
+    return _methods(table.choices, table.temperature_k, table.connection, bool(table.rates))
