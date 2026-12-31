@@ -13,7 +13,7 @@ Quachem Workbench 0.10.0 sets up a Slurm cluster from its address, computes reac
 - You can try the settings with a short test job (1 CPU, 2 minutes). You see its script first, and the workbench submits it only when you press the button.
 - When something is missing, the workbench writes a short text that you can send to the cluster's support. It leaves out your user name, home folder and addresses.
 - On the command line, use `qcw targets discover start hpc --host hpc.example.org --user you`.
-- We ran the whole setup on one university cluster: sign-in, checks, test job, the cluster's own PySCF, and a real water calculation. Other clusters are untested.
+- We ran the whole setup on one university cluster: sign-in, checks, test job, the cluster's own PySCF, and a real water calculation. Other clusters are untested. Evidence: `docs/evidence/2026-12-30-cluster-setup`.
 - Jobs now find the cluster's modules on clusters whose batch jobs start without the `module` command. Before, a job that used the cluster's own Python failed there.
 
 ### Transition states and barriers in the browser

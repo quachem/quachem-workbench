@@ -494,6 +494,7 @@ A researcher gives an address and a user name, signs in, and accepts settings th
 - **Agents** can read a setup, its proposal and its test script. A request with an actor label cannot start, connect, check, test, accept or cancel one, and nobody can add a target with the name of an open setup, which would take over its login.
 - **The support report** (`remote/support_report.py`) replaces the user name, the host, the home folder and IP addresses.
 - **Provisional values:** a folder needs 5 GB free, and a job asks for at most 90% of a node's memory.
+- **Evidence:** one run on a university cluster, from the login to a finished job (`docs/evidence/2026-12-30-cluster-setup`).
 
 ### Executor layer built on asyncssh
 
