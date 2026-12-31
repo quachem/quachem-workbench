@@ -2,7 +2,8 @@
 // state, its concurrency limit and run windows, and its queue, which the researcher reorders
 // with buttons or with Alt+Up and Alt+Down. Each target is one TargetPanel; an SSH or Slurm target
 // (Plan 3) adds its connection, automation host and engine image as a section of that panel
-// (RemoteTargets.tsx), and the form after the list adds a new one.
+// (RemoteTargets.tsx). The form that adds a target opens above the list, and the setup of a new
+// cluster takes the form's place, so the researcher finds its login prompt without scrolling.
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
@@ -155,10 +156,14 @@ export function TargetsScreen() {
   const targets = useQuery({ queryKey: ["targets"], queryFn: () => api.targets() });
   const service = useQuery({ queryKey: ["service"], queryFn: () => api.service() });
   const setups = useQuery({ queryKey: ["cluster-setups"], queryFn: () => api.clusterSetups() });
+  const [adding, setAdding] = useState(false);
   return (
     <>
       <Panel aria-labelledby="service-title">
-        <h1 id="service-title">Targets and queues</h1>
+        <PanelHead>
+          <h1 id="service-title">Targets and queues</h1>
+          <Button type="button" variant="outline" aria-expanded={adding} onClick={() => setAdding(!adding)}>{adding ? "Close the form" : "Add a target"}</Button>
+        </PanelHead>
         {service.data && (
           <Facts>
             <dt>Workbench service</dt><dd>version {service.data.version}, at {service.data.url}, started {formatLocal(service.data.started_at)}</dd>
@@ -169,10 +174,9 @@ export function TargetsScreen() {
         )}
         <ErrorNote error={targets.error ?? service.error} />
       </Panel>
-      {/* First, because its login prompt waits here for the researcher and expires. */}
       {(setups.data ?? []).map((s) => <ClusterSetupPanel key={s.name} name={s.name} />)}
+      {adding && <AddTarget onStarted={() => setAdding(false)} />}
       {(targets.data ?? []).map((t) => <TargetPanel key={t.name} t={t} />)}
-      <AddTarget />
     </>
   );
 }

@@ -100,7 +100,9 @@ def _print_target(t: dict) -> None:
             else:
                 outcome = f"the automation host {host} did not answer: {check['error']}"
             typer.echo(f"  last check of the automation host: {outcome}")
-    if t.get("image"):
+    # A target that runs the cluster's own software needs no engine image.
+    environment = t.get("environment")
+    if t.get("image") and not environment:
         state = IMAGE_STATE_WORDS.get(t["image"]["state"], t["image"]["state"])
         typer.echo(f"  engine image {state}: {t['image']['message']}")
         facts = (connection or {}).get("facts") or {}
@@ -110,7 +112,6 @@ def _print_target(t: dict) -> None:
                        f"variant {variant}")
         if t["image"].get("variant_note"):
             typer.echo(f"  {t['image']['variant_note']}")
-    environment = t.get("environment")
     if environment:
         typer.echo(f"  cluster software: {environment['message']}")
         for limit in environment.get("limits", []):

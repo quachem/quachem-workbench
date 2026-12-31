@@ -201,6 +201,12 @@ def test_settings_slurm_would_refuse_submit_no_job_and_offer_the_next_account(
     assert test.alternative.changes == {"account": "rrg-lee"}
 
 
+def test_a_refused_change_is_answered_with_the_proposed_partition_first(ready, cluster):
+    cluster.test_only_error = "sbatch: error: invalid partition specified: nosuch\n"
+    test = submit(ready, ClusterSettings(partition="nosuch"))
+    assert (test.state, test.alternative.changes["partition"]) == ("refused", "compute")
+
+
 def test_an_alternative_that_was_refused_is_not_offered_again(service, hub, cluster):
     cluster.discovery = discovery_answers("several-accounts")
     service.create(slurm_target(cluster, remote_fields={"runtime": "cluster"}))

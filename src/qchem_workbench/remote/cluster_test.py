@@ -21,7 +21,7 @@ from .discovery import memory_mb, parse_minutes, time_text
 from .environment import EnvironmentFacts, check_lines, parse_check
 from .gpu_models import gpu_support
 from .jobscript import MODULE_INIT, resource_directives
-from .proposal import CAPABILITY, Proposal
+from .proposal import CAPABILITY, Option, Proposal
 
 JOB_NAME = "qcw-setup-test"
 TEST_FOLDER = "setup-test"  # under the workbench's folder on the cluster
@@ -130,7 +130,11 @@ def next_alternative(kind: str, proposal: Proposal, values: dict[str, Any],
 
     def others(key: str, words: Callable[[Any], str]) -> Alternative | None:
         setting = next((s for s in proposal.settings if s.key == key), None)
-        for option in setting.options if setting else ():
+        if setting is None:
+            return None
+        # The proposed value comes first, for a researcher who changed it.
+        proposed = () if setting.needs_choice else (Option(setting.value, ""),)
+        for option in (*proposed, *setting.options):
             changes = {key: option.value, **option.also}
             if new(changes):
                 return Alternative(words(option.value), changes)

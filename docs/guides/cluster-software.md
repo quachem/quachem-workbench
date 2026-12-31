@@ -9,7 +9,7 @@ Quachem Workbench runs jobs on a Slurm cluster with the cluster's own Python and
 
 ## Set up a cluster from its address
 
-On the Targets page, choose **Slurm cluster: find the settings for me**, then enter a name, the cluster's address and your user name. After you sign in, the workbench looks at the login node with commands that only read, and proposes the settings with a reason for each. Change what you like, then choose **Save this cluster**. If you have several accounts, the workbench asks which one to charge.
+On the Targets page, press **Add a target** and choose **Slurm cluster: find the settings for me**, then enter a name, the cluster's address and your user name. After you sign in, the workbench looks at the login node with commands that only read, and proposes the settings with a reason for each. Change what you like, then choose **Save this cluster**. If you have several accounts, the workbench asks which one to charge.
 
 **Show the test job** shows the script of a short job (1 CPU, 2 minutes). The workbench submits it only when you choose **Submit the test job**. It shows whether a job runs with these settings, which Python and PySCF the compute node has, whether the node reaches the internet, and its GPU. If Slurm refuses the job, you see Slurm's message and the next settings to try.
 

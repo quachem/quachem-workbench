@@ -82,6 +82,7 @@ for (const theme of ["light", "dark"]) {
       await page.setViewportSize({ width: 1440, height: 900 });
     };
     await page.goto("/#/targets");
+    await page.getByRole("button", { name: "Add a target" }).click();
     const address = page.getByRole("form", { name: "Set up a cluster from its address" });
     await address.getByRole("textbox", { name: "Name", exact: true }).fill("node3");
     await address.getByRole("textbox", { name: "Address", exact: true }).fill("node3.example.org");
@@ -103,6 +104,7 @@ for (const theme of ["light", "dark"]) {
     await shot("targets-cluster-setup");
     await setup.getByRole("button", { name: "Stop setting up this cluster" }).click();
 
+    await page.getByRole("button", { name: "Add a target" }).click();
     await page.getByRole("radio", { name: /enter the settings myself/ }).check();
     const form = page.getByRole("form", { name: "Add a remote target" });
     await form.getByRole("textbox", { name: "Name", exact: true }).fill("node2");
