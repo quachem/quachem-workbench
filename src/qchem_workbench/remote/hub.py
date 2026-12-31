@@ -46,6 +46,7 @@ from .commands import (
     to_command,
 )
 from .hostkeys import DEFAULT_USER_KNOWN_HOSTS, HostKeys, UnsafeKnownHosts
+from .local_session import LocalSession
 from .loginflow import login_pod_state
 from .loop import LoopThread
 from .polling import PollGate
@@ -70,7 +71,8 @@ def _login(config: TargetConfig) -> tuple:
     """The settings the interactive session depends on; other changes (polling, image, Slurm
     options, the automation host) keep it open."""
     r = config.remote
-    return (r.host, r.port, r.username, r.identity_file, r.use_agent, r.use_ssh_config)
+    return (r.connection, r.host, r.port, r.username, r.identity_file, r.use_agent,
+            r.use_ssh_config)
 
 
 def _duration(seconds: float) -> str:
@@ -195,6 +197,9 @@ class ConnectionHub:
             # Only the automation host changed (for example a new automation key): only its
             # session closes, and the researcher's login and any upload over it go on.
             self._close_automation(config.name, link)
+        if config.remote.connection == "local" and not link.manual_close:
+            # There is nothing to sign in to, so the connection opens by itself.
+            self.connect(config.name, requested_by="service")
         self._announce(config.name)
 
     def poll_gate(self, name: str) -> PollGate:
@@ -290,8 +295,15 @@ class ConnectionHub:
                         use_ssh_config=remote.use_ssh_config, unattended=unattended,
                         load_default_keys=self._load_default_keys)
 
-    def _new_session(self, name: str, role: str, endpoint: Endpoint) -> SshSession:
-        made: list[SshSession] = []
+    def _new_session(self, name: str, role: str,
+                     endpoint: Endpoint) -> SshSession | LocalSession:
+        made: list[SshSession | LocalSession] = []
+        if self.config(name).remote.connection == "local":
+            session = LocalSession(name, endpoint,
+                                   on_change=lambda: self._session_changed(name, made[0]),
+                                   clock=self._clock)
+            made.append(session)
+            return session
         session = SshSession(name, role, endpoint, self.broker, self.hostkeys,
                              on_change=lambda: self._session_changed(name, made[0]),
                              clock=self._clock)
@@ -838,8 +850,10 @@ class ConnectionHub:
             summary = "connected"
             since = format_local(inter.connected_since, self._tz) if inter.connected_since \
                 else "now"
-            message = (f"Connected to {host} as {remote.username} since {since}. The workbench "
-                       "checks this target's jobs no more often than every "
+            how = (f"The workbench runs on {host} and uses its Slurm directly."
+                   if remote.connection == "local"
+                   else f"Connected to {host} as {remote.username} since {since}.")
+            message = (f"{how} The workbench checks this target's jobs no more often than every "
                        f"{_duration(remote.poll_seconds)}.")
         elif interactive == "waiting_for_answer":
             summary = "waiting_for_you"

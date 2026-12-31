@@ -175,6 +175,12 @@ class AutomationConfig(BaseModel):
 class RemoteConfig(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
+    # "local": the workbench runs on the cluster itself, for example started from Open OnDemand,
+    # and calls Slurm without SSH (remote/local_session.py). host then only names the cluster in
+    # messages, and the login settings below are not used.
+    connection: Literal["ssh", "local"] = Field(default="ssh", description=(
+        "How the workbench reaches the target: ssh, or local when the workbench itself runs on "
+        "the cluster and calls Slurm directly."))
     host: str = Field(pattern=HOST_PATTERN)
     port: int = Field(default=22, ge=1, le=65535)
     username: str = Field(pattern=USERNAME_PATTERN)
@@ -326,6 +332,13 @@ class TargetConfig(BaseModel):
             return self
         if self.remote is None:
             raise ValueError(f"a {self.kind} target needs its remote settings")
+        if self.remote.connection == "local":
+            if self.kind != "slurm":
+                raise ValueError("only a slurm target can use a local connection; this "
+                                 "computer's own target is kind local-docker")
+            if self.remote.automation is not None:
+                raise ValueError("a target with a local connection needs no automation host, "
+                                 "because it never logs in")
         if self.kind == "ssh":
             if self.remote.slurm is not None:
                 raise ValueError("an ssh target has no Slurm settings; use kind slurm")
