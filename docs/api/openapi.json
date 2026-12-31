@@ -6294,7 +6294,7 @@
             "title": "Unconfirmed Reason"
           },
           "unvalidated": {
-            "description": "The capabilities the job uses that the validation suite has not yet shown correct, each with the note the job carries, such as \"UV-Vis spectra are unvalidated. Please check your work.\" The list is recorded when the job is submitted; docs/validation-status.md lists every capability. The result's summary repeats the notes among its warnings.",
+            "description": "The capabilities the job uses that the validation suite has not yet shown correct, each with the note the job carries, such as \"NMR shifts are unvalidated. Please check your work.\" The list is recorded when the job is submitted; docs/validation-status.md lists every capability. The result's summary repeats the notes among its warnings.",
             "items": {
               "$ref": "#/components/schemas/UnvalidatedCapability"
             },
@@ -18996,7 +18996,7 @@
   "info": {
     "description": "The local API of the workbench service. It listens on 127.0.0.1 only and accepts only the Host values `127.0.0.1:<port>` and `localhost:<port>`.\n\nEvery route except `GET /api/v1/health` needs a credential: the command line sends the service's token as `Authorization: Bearer <token>`, and the browser sends the `qcw_session` session cookie together with the `X-QCW-Session-Key` header, which it gets by redeeming a one-time code from `qcw open`. The credential decides the route recorded with every change: the token gives `cli` and a browser session gives `interface`. The optional `X-QCW-Actor` header names the caller, such as an agent, and is recorded with every change. A browser request that changes something must carry an Origin header of this service's own address.\n\nRequest bodies are limited to 16777216 bytes; a larger body is refused with 413 before any field is read. Each request model also declares the limits of its fields.\n\nEvery error response is a JSON document `{\"detail\": \"<message>\"}` (the ErrorOut schema).\n",
     "title": "Quachem Workbench local API",
-    "version": "0.11.0"
+    "version": "0.12.0"
   },
   "openapi": "3.1.0",
   "paths": {

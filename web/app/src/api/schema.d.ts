@@ -5036,7 +5036,7 @@ export interface components {
             unconfirmed_reason: string | null;
             /**
              * Unvalidated
-             * @description The capabilities the job uses that the validation suite has not yet shown correct, each with the note the job carries, such as "UV-Vis spectra are unvalidated. Please check your work." The list is recorded when the job is submitted; docs/validation-status.md lists every capability. The result's summary repeats the notes among its warnings.
+             * @description The capabilities the job uses that the validation suite has not yet shown correct, each with the note the job carries, such as "NMR shifts are unvalidated. Please check your work." The list is recorded when the job is submitted; docs/validation-status.md lists every capability. The result's summary repeats the notes among its warnings.
              */
             unvalidated: components["schemas"]["UnvalidatedCapability"][];
             /**
