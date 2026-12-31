@@ -57,7 +57,7 @@ if [ "$gpu" = yes ]; then
 fi
 
 echo "Packages, from $index unless an address is given:"
-(cd "$here" && sed -n '/win32/d; s/^\([A-Za-z0-9_.-]*\) *\(==\|@\) *\([^ ;]*\).*/  \1 \3/p' "${locks[@]}")
+(cd "$here" && sed -nE '/win32/d; s/^([A-Za-z0-9_.-]*) *(==|@) *([^ ;]*).*/  \1 \3/p' "${locks[@]}")
 
 # Settings of your own pip and Python stay out of the installation.
 unset PYTHONPATH PYTHONHOME "${!PIP_@}"
