@@ -169,8 +169,9 @@ export function TargetsScreen() {
         )}
         <ErrorNote error={targets.error ?? service.error} />
       </Panel>
-      {(targets.data ?? []).map((t) => <TargetPanel key={t.name} t={t} />)}
+      {/* First, because its login prompt waits here for the researcher and expires. */}
       {(setups.data ?? []).map((s) => <ClusterSetupPanel key={s.name} name={s.name} />)}
+      {(targets.data ?? []).map((t) => <TargetPanel key={t.name} t={t} />)}
       <AddTarget />
     </>
   );
