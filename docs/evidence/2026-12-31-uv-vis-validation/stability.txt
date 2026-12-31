@@ -1,0 +1,46 @@
+# PySCF 2.15.1, mf.stability(external=True): is the restricted ground state stable toward triplets?
+# With density fitting, except the two wB97X-3c jobs at the end.
+acrolein hf def2-tzvp -190.838978 converged True external stable False
+borole hf def2-tzvp -179.070555 converged True external stable False
+butadiene hf def2-tzvp -154.980063 converged True external stable False
+ccl2 cam-b3lyp def2-tzvp -958.439052 converged True external stable False
+ccl2 hf def2-tzvp -956.792525 converged True external stable False
+ccl2 pbe0 def2-tzvp -958.087387 converged True external stable False
+cf2 hf def2-tzvp -236.76773 converged True external stable False
+criegee_intermediate cam-b3lyp def2-tzvp -189.588562 converged True external stable False
+criegee_intermediate hf def2-tzvp -188.633741 converged True external stable False
+criegee_intermediate pbe0 def2-tzvp -189.451636 converged True external stable False
+cyanoformaldehyde hf def2-tzvp -205.669548 converged True external stable False
+cyclopentadiene hf def2-tzvp -192.86141 converged True external stable False
+cyclopentadienethione hf def2-tzvp -589.216386 converged True external stable False
+cyclopentadienone hf def2-tzvp -266.581389 converged True external stable False
+diazete hf def2-tzvp -185.724166 converged True external stable False
+diazirine hf def2-tzvp -147.88958 converged True external stable False
+diazomethane hf def2-tzvp -147.903841 converged True external stable False
+difluorodiazirine hf def2-tzvp -345.690538 converged True external stable False
+furan hf def2-tzvp -228.7137 converged True external stable False
+glyoxal hf def2-tzvp -226.684867 converged True external stable False
+hexatriene hf def2-tzvp -231.895595 converged True external stable False
+methanimine hf def2-tzvp -94.069516 converged True external stable False
+nitrosomethane hf def2-tzvp -168.898301 converged True external stable False
+nitrous_acid hf def2-tzvp -204.728266 converged True external stable False
+nitroxyl b3lyp def2-tzvp -130.529672 converged True external stable False
+nitroxyl cam-b3lyp def2-tzvp -130.481281 converged True external stable False
+nitroxyl hf def2-tzvp -129.841831 converged True external stable False
+nitroxyl pbe0 def2-tzvp -130.385059 converged True external stable False
+propynal hf def2-tzvp -189.615868 converged True external stable False
+pyrazine hf def2-tzvp -262.775879 converged True external stable False
+pyridazine hf def2-tzvp -262.742759 converged True external stable False
+pyridine hf def2-tzvp -246.782774 converged True external stable False
+pyrimidine hf def2-tzvp -262.786782 converged True external stable False
+sicl2 hf def2-tzvp -1208.034731 converged True external stable False
+tetrazine hf def2-tzvp -294.698731 converged True external stable False
+thioacetone hf def2-tzvp -514.66578 converged True external stable False
+thioacrolein hf def2-tzvp -513.472768 converged True external stable False
+thioformaldehyde hf def2-tzvp -436.551555 converged True external stable False
+thioformaldehyde_s_oxide hf def2-tzvp -511.416095 converged True external stable False
+thiophene hf def2-tzvp -551.378121 converged True external stable False
+thiopropynal hf def2-tzvp -512.251659 converged True external stable False
+formaldehyde (control) wb97x-3c external stable True
+nitroxyl wb97x-3c external stable False
+criegee_intermediate wb97x-3c external stable False

@@ -2,7 +2,7 @@
 // (src/qchem_workbench/core/validation_status.py, unvalidated_capabilities), for the mock's jobs
 // and its New job form check.
 import type { Task, UnvalidatedCapability } from "../types";
-import { methodDisplay } from "./methodDisplay";
+import { methodDisplay, unvalidatedUvVis, type UvVisStep } from "./methodDisplay";
 
 const END = "Please check your work.";
 const VALIDATED_LEVELS = new Set(["r2scan-3c/def2-mtzvpp", "wb97x-3c/grimme vdzp", "b3lyp-d3bj/def2-tzvp",
@@ -19,7 +19,7 @@ const PERIODIC = ["H", "He", "Li", "Be", "B", "C", "N", "O", "F", "Ne", "Na", "M
 export const DEFAULT_BASIS: Record<string, string> = { "r2scan-3c": "def2-mtzvpp", "wb97x-3c": "grimme vdzp" };
 
 export interface UnvalidatedQuery {
-  task: Task; method: string | null; basis: string | null; uvVis: boolean; solvent: string | null; nmr?: boolean;
+  task: Task; method: string | null; basis: string | null; uvVis: UvVisStep | null; nmr?: boolean;
   elements: Iterable<string>; charges: Iterable<number>; atomCounts?: Iterable<number>;
 }
 
@@ -50,8 +50,8 @@ export function mockUnvalidated(q: UnvalidatedQuery): UnvalidatedCapability[] {
   if (q.task === "ts") found.push(flag("job-type:transition-state", "Transition-state searches", true));
   if (q.task === "scan") found.push(flag("job-type:relaxed-scan", "Relaxed scans", true));
   if (q.uvVis) {
-    found.push(flag("spectrum:uv-vis", "UV-Vis spectra", true));
-    if (q.solvent) found.push(flag("solvent:pcm", "Solvent models", true));
+    const level = unvalidatedUvVis(q.uvVis);
+    if (level !== null) found.push(flag("spectrum:uv-vis-other", `UV-Vis spectra with ${level}`, true));
   }
   if (q.nmr) found.push(flag("spectrum:nmr", "NMR shifts", true));
   return found;

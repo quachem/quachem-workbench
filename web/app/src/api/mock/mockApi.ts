@@ -283,7 +283,7 @@ function slug(text: string): string {
 export interface SubmittedMolecule { name: string; smiles: string | null; xyz: string | null; charge: number | null; atoms: number }
 
 export function readSubmittedInput(text: string, script = false): { task: Task; method: string | null;
-  basis: string | null; uvVis: boolean; uvVisDisplay: string | null; solvent: string | null; nmr: boolean;
+  basis: string | null; uvVis: boolean; uvVisStep: UvVisStep | null; uvVisDisplay: string | null; nmr: boolean;
   molecules: SubmittedMolecule[] } {
   const value = (line: string) => JSON.parse(line.slice(line.indexOf("=") + 1).trim()) as unknown;
   let task: Task = "single-point";
@@ -305,7 +305,7 @@ export function readSubmittedInput(text: string, script = false): { task: Task; 
     const current = molecules[molecules.length - 1];
     const ground = section === "[calculation]" || section === "";
     if (section === "[calculation.uv_vis]") {
-      for (const key of ["method", "basis", "states", "spin", "solvent", "min_wavelength_nm"] as const) {
+      for (const key of ["method", "basis", "approximation", "states", "spin", "solvent", "min_wavelength_nm"] as const) {
         if (line.startsWith(`${key} =`)) Object.assign(step, { [key]: value(line) });
       }
     }
@@ -323,15 +323,14 @@ export function readSubmittedInput(text: string, script = false): { task: Task; 
   if (molecules.length === 0 && !script) {
     throw new ApiError(422, "the job input needs at least one [[molecule]] entry");
   }
-  return { task, method, basis, uvVis, uvVisDisplay: uvVis ? uvVisDisplay(step) : null, solvent: step.solvent ?? null, nmr,
+  return { task, method, basis, uvVis, uvVisStep: uvVis ? step : null, uvVisDisplay: uvVis ? uvVisDisplay(step) : null, nmr,
     molecules };
 }
 
 /** The notes a molecule of a submitted input would carry (mockUnvalidated). */
 function inputNotes(input: ReturnType<typeof readSubmittedInput>, molecules: readonly SubmittedMolecule[]): UnvalidatedCapability[] {
   const read = molecules.map((m) => roughElements(m));
-  return mockUnvalidated({ task: input.task, method: input.method, basis: input.basis, uvVis: input.uvVis, solvent: input.solvent,
-    nmr: input.nmr,
+  return mockUnvalidated({ task: input.task, method: input.method, basis: input.basis, uvVis: input.uvVisStep, nmr: input.nmr,
     elements: read.flatMap((r) => r.elements), charges: read.map((r, i) => molecules[i]!.charge ?? r.charge),
     atomCounts: read.map((r) => r.elements.length) });
 }
@@ -2436,7 +2435,7 @@ export class MockWorkbench implements WorkbenchApi {
         bundle_dir: `/home/researcher/qchem-workbench/jobs/${spec.project_id}`, begin_at: null, unconfirmed_reason: null, result_available: false,
         is_minimum: null, imaginary_count: null, progress: null,
         unvalidated: m.unvalidated ?? mockUnvalidated({ task: spec.task ?? "single-point", method, basis: spec.basis ?? null,
-          uvVis: spec.uvVis ?? false, solvent: null, elements: [], charges: [] }),
+          uvVis: spec.uvVis ? {} : null, elements: [], charges: [] }),
       };
       if (spec.script) Object.assign(out, scriptFields(spec.script), { approval_skipped: spec.approval_skipped ?? null });
       const job: MockJob = { out, result: m.result, atoms: m.atoms, phaseSince: now,
@@ -2497,9 +2496,8 @@ export class MockWorkbench implements WorkbenchApi {
         begin_at: null, unconfirmed_reason: null, result_available: seed.state === "finished",
         ...(seed.state === "finished" ? minimumMarking(stored) : { is_minimum: null, imaginary_count: null }),
         progress: null,
-        unvalidated: mockUnvalidated({ task: seed.task, method: "r2scan-3c", basis: null, uvVis: !!seed.uv_vis_display,
-          nmr: !!seed.nmr,
-          solvent: seed.uv_vis_display?.includes(" in ") ? "solvent" : null, elements: [], charges: [] }),
+        unvalidated: mockUnvalidated({ task: seed.task, method: "r2scan-3c", basis: null, uvVis: seed.uv_vis_display ? {} : null, nmr: !!seed.nmr,
+          elements: [], charges: [] }),
       };
       this.jobsById.set(seed.job_id, { out, result: seed.result, atoms: seed.atoms,
         phaseSince: Date.parse(history[history.length - 1]!.at), uvVis: false });

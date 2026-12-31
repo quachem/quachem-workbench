@@ -77,7 +77,7 @@ The project has verified these steps on Windows 11 with Docker Desktop and an RT
 
 - Molecule input from SMILES, structure files, PubChem names and a 2D sketcher, with a 3D editor that runs in the app and from `qcw edit`.
 - Optimisations, harmonic frequencies, IR spectra compared with measured peaks, single points, and isomer ranking across a job set, for closed-shell organic molecules in the gas phase.
-- UV-Vis spectra from TDDFT, TDA, TDHF or CIS, in the gas phase or an implicit solvent, compared with measured bands or a measured spectrum. These results are not yet validated against published reference data.
+- UV-Vis spectra from TDDFT, TDA, TDHF or CIS, in the gas phase or an implicit solvent, compared with measured bands or a measured spectrum. Full TDDFT is validated against published reference data (docs/evidence/2026-12-31-uv-vis-validation).
 - 1H and 13C NMR chemical shifts from GIAO shieldings, against TMS computed at the same level, for one structure or for candidate structures with an RDKit conformer search, compared with your measured shifts on the job's NMR tab, the set page or the command line (`qcw jobs nmr-shifts`, `qcw sets nmr-submit`). At four levels the shieldings are converted with a line fitted to the measured shifts of the DELTA50 set (leave-one-out RMSD 0.12 to 0.14 ppm for 1H and 1.8 to 2.1 ppm for 13C, on the molecules it was fitted to); elsewhere they are taken against TMS, which was 5 to 9 ppm off on average for 13C (docs/evidence/2026-12-24-nmr-delta50). NMR shifts are not yet validated on an independent set.
 - Transition-state searches from a guess structure, checked for one imaginary frequency and followed along the reaction path (IRC) to both ends, relaxed scans of one or two coordinates, and reaction sets with barriers, rates and an energy diagram, in the app and from the command line (`qcw sets reaction-submit examples/ts-hcn-isomerisation.toml`, or `qcw sets reaction-create` for jobs that have finished). These results are not yet validated against published reference data, and open-shell transition states are not supported.
 - Six methods (r2SCAN-3c, B3LYP-D3(BJ), PBE0-D3(BJ), ωB97X-3c, ωB97X-V and Hartree-Fock), with every chemistry default marked provisional until a chemist reviews it.
@@ -91,7 +91,7 @@ The project has verified these steps on Windows 11 with Docker Desktop and an RT
 
 ## Roadmap
 
-- **Planned:** published validation of UV-Vis spectra, NMR shifts, transition states, QM/MM and periodic DFT, crystals with more metals on the GPU, and a chemist's review of every default.
+- **Planned:** published validation of NMR shifts, transition states, QM/MM and periodic DFT, crystals with more metals on the GPU, and a chemist's review of every default.
 - **Later:** molecular dynamics, docking, other protein calculations and larger molecules, in an order that chemists' feedback will set.
 
 The [roadmap](https://quachem.org/roadmap/) has the details and what has changed on the main branch since the latest release.
@@ -102,7 +102,7 @@ The wall time and peak GPU memory of the UV-Vis step for molecules of 10, 21 and
 
 ## Validation and chemistry review
 
-The validation suite compares the workbench with the Psi4 test suite, published GMTKN55 results and reference values, and the NIST Shimanouchi and CCCBDB data. Its first full run, made on 27 and 28 November 2026 on one RTX 3070, is published in docs/evidence/2026-11-28-validation-workstation with its open findings. The UV-Vis tiers have run on the engines that preceded the current one, and docs/evidence/2026-11-28-uv-vis-validation gives the result of each and what still has to run. If you are a chemist, you can help by checking one or more chemistry defaults on the [chemistry review page](https://quachem.org/docs/chemistry-review/), and docs/chemist-review.md lists every check with its details.
+The validation suite compares the workbench with the Psi4 test suite, published GMTKN55 results and reference values, and the NIST Shimanouchi and CCCBDB data. Its first full run, made on 27 and 28 November 2026 on one RTX 3070, is published in docs/evidence/2026-11-28-validation-workstation with its open findings. UV-Vis spectra are compared with published TDDFT values, best theoretical estimates and measured dye spectra in docs/evidence/2026-12-31-uv-vis-validation. If you are a chemist, you can help by checking one or more chemistry defaults on the [chemistry review page](https://quachem.org/docs/chemistry-review/), and docs/chemist-review.md lists every check with its details.
 
 ## Development
 

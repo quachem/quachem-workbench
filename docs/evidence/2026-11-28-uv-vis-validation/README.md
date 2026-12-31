@@ -1,4 +1,6 @@
-# UV-Vis validation
+# UV-Vis validation: work up to December 2026
+
+**The published report is `../2026-12-31-uv-vis-validation`.** This page records the runs that led to it, as they stood before the report.
 
 This page gives the result of each UV-Vis validation tier (`validation/uvvis.py`, plan `docs/superpowers/plans/2026-11-28-uv-vis.md`, Tasks 17 to 19) and what still has to run. Every tier has run, on engines that preceded the current one. No single report covers all four tiers yet, so UV-Vis spectra stay marked as unvalidated.
 

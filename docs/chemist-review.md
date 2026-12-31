@@ -607,7 +607,7 @@ The classical energy runs on OpenMM's double-precision Reference platform, with 
 
 ## UV-Vis spectra
 
-These items cover the UV-Vis step (`[calculation.uv_vis]`) and its validation tiers. The deviations quoted here come from docs/evidence/2026-12-08-cluster-uv-vis.
+These items cover the UV-Vis step (`[calculation.uv_vis]`) and its validation tiers. The deviations quoted here come from docs/evidence/2026-12-31-uv-vis-validation.
 
 ### G1. Default UV-Vis method
 - Priority: yes
@@ -690,6 +690,8 @@ Most UV-Vis spectra are measured in solution, but the workbench cannot know in w
 - Source: `docs/decisions.md`, "UV-Vis references and their programs"
 - Set in: `validation/uvvis.py` (`C_BRIGHT_F`)
 - Checked by: nobody yet
+
+For three of the 30 dyes a weaker state, with f between 0.047 and 0.095, lies closer to the measured band. A limit of 0.04 would lower the mean absolute deviation in solution from 0.374 to 0.279 eV.
 
 ### G11. UV-Vis validation tolerances
 - Now: tier A0 1e-4 eV and 1e-4 in f; tier A1 0.02 eV and 0.005 in f
