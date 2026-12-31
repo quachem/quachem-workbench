@@ -1,0 +1,134 @@
+Packages, from https://pypi.org/simple unless an address is given:
+  hatchling 1.33.0
+  packaging 26.4
+  pathspec 1.1.1
+  pluggy 1.7.0
+  setuptools 84.2.1
+  tomlkit 0.15.3
+  trove-classifiers 2026.9.21.13
+  annotated-types 0.8.0
+  argcomplete 3.8.0
+  attrs 26.1.0
+  basis-set-exchange 0.12
+  geometric 1.1.1
+  h5py 3.16.0
+  jsonschema 4.26.0
+  jsonschema-specifications 2025.9.1
+  networkx 3.7
+  numpy 2.2.6
+  pydantic 2.14.4
+  pydantic-core 2.50.5
+  pyscf 2.15.1
+  pyscf-dispersion 1.7.0
+  pyscf-properties https://github.com/pyscf/properties/archive/4eee5a430fb47eca5962f36fdcaf75c2b87e7ede.tar.gz
+  referencing 0.37.0
+  regex 2026.11.19
+  rpds-py 2026.9.1
+  scipy 1.18.1
+  setuptools 84.2.1
+  six 1.17.0
+  typing-extensions 4.16.0
+  typing-inspection 0.4.5
+  unidecode 1.4.0
++ mkdir -p /home/user/scratch/cm/apps/0.10.1 /home/user/scratch/cm/apps/modulefiles/quachem-engine
++ /home/user/quachem/python/cpython-3.12-linux-x86_64-gnu/bin/python3.12 -m venv /home/user/scratch/cm/apps/0.10.1
++ /home/user/scratch/cm/apps/0.10.1/bin/python -m pip install --no-cache-dir --no-deps --require-hashes --index-url https://pypi.org/simple --only-binary :all: -r /home/user/scratch/cm/quachem-engine-module-0.10.1/build.lock
+Collecting hatchling==1.33.0 (from -r /home/user/scratch/cm/quachem-engine-module-0.10.1/build.lock (line 1))
+  Downloading hatchling-1.33.0-py3-none-any.whl (78 kB)
+Collecting packaging==26.4 (from -r /home/user/scratch/cm/quachem-engine-module-0.10.1/build.lock (line 5))
+  Downloading packaging-26.4-py3-none-any.whl (140 kB)
+Collecting pathspec==1.1.1 (from -r /home/user/scratch/cm/quachem-engine-module-0.10.1/build.lock (line 9))
+  Downloading pathspec-1.1.1-py3-none-any.whl (57 kB)
+Collecting pluggy==1.7.0 (from -r /home/user/scratch/cm/quachem-engine-module-0.10.1/build.lock (line 13))
+  Downloading pluggy-1.7.0-py3-none-any.whl (27 kB)
+Collecting setuptools==84.2.1 (from -r /home/user/scratch/cm/quachem-engine-module-0.10.1/build.lock (line 17))
+  Downloading setuptools-84.2.1-py3-none-any.whl (876 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 876.3/876.3 kB 27.6 MB/s  0:00:00
+Collecting tomlkit==0.15.3 (from -r /home/user/scratch/cm/quachem-engine-module-0.10.1/build.lock (line 21))
+  Downloading tomlkit-0.15.3-py3-none-any.whl (55 kB)
+Collecting trove-classifiers==2026.9.21.13 (from -r /home/user/scratch/cm/quachem-engine-module-0.10.1/build.lock (line 25))
+  Downloading trove_classifiers-2026.9.21.13-py3-none-any.whl (14 kB)
+Installing collected packages: trove-classifiers, tomlkit, setuptools, pluggy, pathspec, packaging, hatchling
+
+Successfully installed hatchling-1.33.0 packaging-26.4 pathspec-1.1.1 pluggy-1.7.0 setuptools-84.2.1 tomlkit-0.15.3 trove-classifiers-2026.9.21.13
++ /home/user/scratch/cm/apps/0.10.1/bin/python -m pip install --no-cache-dir --no-deps --require-hashes --index-url https://pypi.org/simple --only-binary :all: --no-binary geometric,pyscf-properties --no-build-isolation -r /home/user/scratch/cm/quachem-engine-module-0.10.1/requirements.lock
+Ignoring psutil: markers 'sys_platform == "win32"' don't match your environment
+Collecting pyscf-properties @ https://github.com/pyscf/properties/archive/4eee5a430fb47eca5962f36fdcaf75c2b87e7ede.tar.gz (from -r /home/user/scratch/cm/quachem-engine-module-0.10.1/requirements.lock (line 329))
+  Downloading 4eee5a430fb47eca5962f36fdcaf75c2b87e7ede.tar.gz
+     \ 87.0 kB 68.5 MB/s 0:00:00
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Collecting annotated-types==0.8.0 (from -r /home/user/scratch/cm/quachem-engine-module-0.10.1/requirements.lock (line 1))
+  Downloading annotated_types-0.8.0-py3-none-any.whl (13 kB)
+Collecting argcomplete==3.8.0 (from -r /home/user/scratch/cm/quachem-engine-module-0.10.1/requirements.lock (line 5))
+  Downloading argcomplete-3.8.0-py3-none-any.whl (45 kB)
+Collecting attrs==26.1.0 (from -r /home/user/scratch/cm/quachem-engine-module-0.10.1/requirements.lock (line 9))
+  Downloading attrs-26.1.0-py3-none-any.whl (67 kB)
+Collecting basis-set-exchange==0.12 (from -r /home/user/scratch/cm/quachem-engine-module-0.10.1/requirements.lock (line 15))
+  Downloading basis_set_exchange-0.12-py3-none-any.whl (40.1 MB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 40.1/40.1 MB 11.4 MB/s  0:00:03
+Collecting geometric==1.1.1 (from -r /home/user/scratch/cm/quachem-engine-module-0.10.1/requirements.lock (line 19))
+  Downloading geometric-1.1.1.tar.gz (392 kB)
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Collecting h5py==3.16.0 (from -r /home/user/scratch/cm/quachem-engine-module-0.10.1/requirements.lock (line 22))
+  Downloading h5py-3.16.0-cp312-cp312-manylinux_2_28_x86_64.whl (5.4 MB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 5.4/5.4 MB 209.3 MB/s  0:00:00
+Collecting jsonschema==4.26.0 (from -r /home/user/scratch/cm/quachem-engine-module-0.10.1/requirements.lock (line 72))
+  Downloading jsonschema-4.26.0-py3-none-any.whl (90 kB)
+Collecting jsonschema-specifications==2025.9.1 (from -r /home/user/scratch/cm/quachem-engine-module-0.10.1/requirements.lock (line 76))
+  Downloading jsonschema_specifications-2025.9.1-py3-none-any.whl (18 kB)
+Collecting networkx==3.7 (from -r /home/user/scratch/cm/quachem-engine-module-0.10.1/requirements.lock (line 80))
+  Downloading networkx-3.7-py3-none-any.whl (2.1 MB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.1/2.1 MB 6.0 MB/s  0:00:00
+Collecting numpy==2.2.6 (from -r /home/user/scratch/cm/quachem-engine-module-0.10.1/requirements.lock (line 84))
+  Downloading numpy-2.2.6-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (16.5 MB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 16.5/16.5 MB 239.7 MB/s  0:00:00
+Collecting pydantic==2.14.4 (from -r /home/user/scratch/cm/quachem-engine-module-0.10.1/requirements.lock (line 169))
+  Downloading pydantic-2.14.4-py3-none-any.whl (494 kB)
+Collecting pydantic-core==2.50.5 (from -r /home/user/scratch/cm/quachem-engine-module-0.10.1/requirements.lock (line 173))
+  Downloading pydantic_core-2.50.5-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (2.3 MB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.3/2.3 MB 235.0 MB/s  0:00:00
+Collecting pyscf==2.15.1 (from -r /home/user/scratch/cm/quachem-engine-module-0.10.1/requirements.lock (line 315))
+  Downloading pyscf-2.15.1-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (40.6 MB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 40.6/40.6 MB 20.8 MB/s  0:00:01
+Collecting pyscf-dispersion==1.7.0 (from -r /home/user/scratch/cm/quachem-engine-module-0.10.1/requirements.lock (line 325))
+  Downloading pyscf_dispersion-1.7.0-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (13.2 MB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 13.2/13.2 MB 19.1 MB/s  0:00:00
+Collecting referencing==0.37.0 (from -r /home/user/scratch/cm/quachem-engine-module-0.10.1/requirements.lock (line 332))
+  Downloading referencing-0.37.0-py3-none-any.whl (26 kB)
+Collecting regex==2026.11.19 (from -r /home/user/scratch/cm/quachem-engine-module-0.10.1/requirements.lock (line 338))
+  Downloading regex-2026.11.19-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (809 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 809.2/809.2 kB 302.5 MB/s  0:00:00
+Collecting rpds-py==2026.9.1 (from -r /home/user/scratch/cm/quachem-engine-module-0.10.1/requirements.lock (line 454))
+  Downloading rpds_py-2026.9.1-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (371 kB)
+Collecting scipy==1.18.1 (from -r /home/user/scratch/cm/quachem-engine-module-0.10.1/requirements.lock (line 586))
+  Downloading scipy-1.18.1-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl (35.3 MB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 35.3/35.3 MB 236.0 MB/s  0:00:00
+Requirement already satisfied: setuptools==84.2.1 in /home/user/scratch/cm/apps/0.10.1/lib/python3.12/site-packages (from -r /home/user/scratch/cm/quachem-engine-module-0.10.1/requirements.lock (line 651)) (84.2.1)
+Collecting six==1.17.0 (from -r /home/user/scratch/cm/quachem-engine-module-0.10.1/requirements.lock (line 655))
+  Downloading six-1.17.0-py2.py3-none-any.whl (11 kB)
+Collecting typing-extensions==4.16.0 (from -r /home/user/scratch/cm/quachem-engine-module-0.10.1/requirements.lock (line 659))
+  Downloading typing_extensions-4.16.0-py3-none-any.whl (45 kB)
+Collecting typing-inspection==0.4.5 (from -r /home/user/scratch/cm/quachem-engine-module-0.10.1/requirements.lock (line 667))
+  Downloading typing_inspection-0.4.5-py3-none-any.whl (14 kB)
+Collecting unidecode==1.4.0 (from -r /home/user/scratch/cm/quachem-engine-module-0.10.1/requirements.lock (line 671))
+  Downloading Unidecode-1.4.0-py3-none-any.whl (235 kB)
+Building wheels for collected packages: pyscf-properties, geometric
+  Building wheel for pyscf-properties (pyproject.toml): started
+  Building wheel for pyscf-properties (pyproject.toml): finished with status 'done'
+  Created wheel for pyscf-properties: filename=pyscf_properties-0.1.0-py3-none-any.whl size=166156 sha256=bb211396974f8cb0227eaa97eb8aa6171f429fb3d2c1f96d86b4c3d94adc659d
+  Stored in directory: /tmp/pip-ephem-wheel-cache-2l_u535k/wheels/1f/f2/f3/32daf62ecb44162d8b982dc8b551c1fb9b573ac0335d36567b
+  Building wheel for geometric (pyproject.toml): started
+  Building wheel for geometric (pyproject.toml): finished with status 'done'
+  Created wheel for geometric: filename=geometric-1.1.1-py3-none-any.whl size=408350 sha256=06f0629972e0b18b202c2876c51e46a0075e16f4a1eae626ea41200326ce6585
+  Stored in directory: /tmp/pip-ephem-wheel-cache-2l_u535k/wheels/e0/e4/26/f31cf16c0d7fa238c59215d5394d405c9749edf805e22232cf
+Successfully built pyscf-properties geometric
+Installing collected packages: pyscf-properties, pyscf-dispersion, geometric, unidecode, typing-inspection, typing-extensions, six, scipy, rpds-py, regex, referencing, pyscf, pydantic-core, pydantic, numpy, networkx, jsonschema-specifications, jsonschema, h5py, basis-set-exchange, attrs, argcomplete, annotated-types
+
+Successfully installed annotated-types-0.8.0 argcomplete-3.8.0 attrs-26.1.0 basis-set-exchange-0.12 geometric-1.1.1 h5py-3.16.0 jsonschema-4.26.0 jsonschema-specifications-2025.9.1 networkx-3.7 numpy-2.2.6 pydantic-2.14.4 pydantic-core-2.50.5 pyscf-2.15.1 pyscf-dispersion-1.7.0 pyscf-properties-0.1.0 referencing-0.37.0 regex-2026.11.19 rpds-py-2026.9.1 scipy-1.18.1 six-1.17.0 typing-extensions-4.16.0 typing-inspection-0.4.5 unidecode-1.4.0
++ env OMP_NUM_THREADS=1 /home/user/scratch/cm/apps/0.10.1/bin/python -c 'import pyscf; print("H2 energy:", pyscf.M(atom="H 0 0 0; H 0 0 0.74").RHF().run().e_tot)'
+converged SCF energy = -1.11675930739643
+H2 energy: -1.1167593073964255
++ write /home/user/scratch/cm/apps/modulefiles/quachem-engine/0.10.1
+Installed. Add /home/user/scratch/cm/apps/modulefiles to the cluster's MODULEPATH, then: module load quachem-engine/0.10.1

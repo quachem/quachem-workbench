@@ -25,6 +25,10 @@ install the engine image's core locks (build.lock, requirements.lock, sent with 
 into ~/quachem/env with every hash checked, so the cluster runs the image's PySCF and its
 versions. No module is loaded. The setup needs the login node to reach github.com and
 pypi.org, which the environment check tries, and installs the CPU packages only.
+
+A target whose setting setup is "module" loads a module that the cluster's operators installed
+for every user (cluster-module/README.md), and the workbench sets up nothing. The check lists
+the quachem-engine modules and loads the newest, so a cluster's setup can propose it.
 """
 
 import json
@@ -88,6 +92,9 @@ UV_GLIBC_FLOOR = (2, 17)  # uv's Linux builds, and the manylinux_2_17 wheels of 
 REACH_URLS = {"github": "https://github.com/astral-sh/uv/releases",
               "pypi": "https://pypi.org/simple/pyscf/"}
 REACH_SECONDS = 8  # provisional
+# The module that a cluster's operators can install for every user (cluster-module/README.md).
+ENGINE_MODULE = "quachem-engine"
+ENGINE_MODULE_SED = r"s#^\(quachem-engine/[0-9A-Za-z._-]*[0-9A-Za-z]\).*#\1#p"
 _PYTHON_MODULE = re.compile(r"^python/(\d+(?:\.\d+)*)$")
 _WORD = re.compile(r"^[A-Za-z0-9_@%+=:,./-]+$")
 
@@ -122,6 +129,14 @@ class EnvironmentFacts:
     # The environment's base Python (sys.base_prefix), which shows how ~/quachem/env was made:
     # under ~/quachem/python by the uv setup, elsewhere from a module or the system's python3.
     python_base: str | None = None
+    # The quachem-engine modules the cluster lists, oldest first, and what the newest holds. The
+    # check loads the newest only for a target that does not use one already.
+    engine_modules: tuple[str, ...] = ()
+    newest_engine_python: str | None = None
+    newest_engine_packages: dict[str, str] = field(default_factory=dict)
+    # The shared module whose Python and packages the fields above report (setup "module");
+    # None when they report an environment.
+    loaded_module: str | None = None
 
     def to_json(self) -> dict:
         data = asdict(self)
@@ -132,7 +147,7 @@ class EnvironmentFacts:
     def from_json(cls, data: dict) -> "EnvironmentFacts":
         data = dict(data)
         data["checked_at"] = datetime.fromisoformat(data["checked_at"])
-        for key in ("python_modules", "stack_modules"):
+        for key in ("python_modules", "stack_modules", "engine_modules"):
             data[key] = tuple(data.get(key, ()))
         data["wheels"] = tuple(tuple(w) for w in data.get("wheels", ()))
         return cls(**data)
@@ -143,11 +158,19 @@ def managed_environment(home: str) -> str:
 
 
 def environment_path(config: TargetConfig, home: str | None) -> str | None:
-    """The environment a target's jobs activate: its setting, or ~/quachem/env."""
+    """The environment a target's jobs activate: its setting, or ~/quachem/env. A target that
+    loads a shared module activates none; the check reports that module's folder."""
     remote = config.remote
     if remote.environment is not None:
         return remote.environment
     return managed_environment(home) if home else None
+
+
+def used_module(config: TargetConfig) -> str | None:
+    """The shared module a target's jobs load in place of an environment, or None."""
+    remote = config.remote
+    return remote.engine_module if remote.setup == "module" and remote.environment is None \
+        else None
 
 
 def _plain(value: str, what: str) -> str:
@@ -182,6 +205,28 @@ def check_command(config: TargetConfig, home_hint: str | None = None) -> str:
     return "bash -lc " + shlex.quote("\n".join(check_lines(config)))
 
 
+def _probe(python_key: str, package_key: str, *more: str) -> str:
+    """A Python program that prints the Python version and the versions of PACKAGES."""
+    return "\n".join(["import platform, sys",
+                      "from importlib.metadata import PackageNotFoundError, version",
+                      f"print('{python_key}=' + platform.python_version())", *more,
+                      f"for n in '{' '.join(PACKAGES)}'.split():",
+                      "    try:",
+                      f"        print('{package_key}=' + n + '=' + version(n))",
+                      "    except PackageNotFoundError:",
+                      "        pass"])
+
+
+def _newest_engine_lines() -> list[str]:
+    """The lines that load the newest quachem-engine module and report what it holds, so the
+    workbench proposes the module only when it works."""
+    return ["if [ -n \"${qcw_engine:-}\" ]; then (",
+            '  module load "$(printf \'%s\\n\' "$qcw_engine" | tail -n 1)" >/dev/null 2>&1 || '
+            "exit 0",
+            "  python - <<'QCW_PROBE'", _probe("engine_python", "engine_package"),
+            "QCW_PROBE", ") 2>/dev/null; fi"]
+
+
 def check_lines(config: TargetConfig, *, wheels: bool = True) -> list[str]:
     """The bash lines of the environment check. The environment is the target's setting, or
     ~/quachem/env under the home folder the lines find. A cluster's test job runs the same
@@ -193,16 +238,11 @@ def check_lines(config: TargetConfig, *, wheels: bool = True) -> list[str]:
     env_expr = env if env else f'"$HOME/{MANAGED_ENV}"'
     activate = (f'. {env_expr}/bin/activate' if remote.environment_kind == "venv" else
                 f'eval "$(conda shell.posix hook)" && conda activate {env_expr}')
-    names = " ".join(PACKAGES)
-    probe = ("import platform, sys\n"
-             "from importlib.metadata import PackageNotFoundError, version\n"
-             "print('env_python=' + platform.python_version())\n"
-             "print('env_base=' + sys.base_prefix)\n"
-             f"for n in '{names}'.split():\n"
-             "    try:\n"
-             "        print('package=' + n + '=' + version(n))\n"
-             "    except PackageNotFoundError:\n"
-             "        pass\n")
+    shared = used_module(config)
+    if shared is not None:
+        modules = [_plain(shared, "module")]
+    probe = _probe("env_python", "package", "print('env_base=' + sys.base_prefix)",
+                   *(["print('environment=' + sys.prefix)"] if shared else []))
     lines = [
         "# qcw-environment 1",
         "printf 'home=%s\\n' \"$HOME\"",
@@ -211,6 +251,9 @@ def check_lines(config: TargetConfig, *, wheels: bool = True) -> list[str]:
         "else echo module_system=environment-modules; fi",
         f"  module -t avail python 2>&1 | sed -n '{PYTHON_MODULE_SED}'",
         f"  module -t avail scipy-stack 2>&1 | sed -n '{STACK_MODULE_SED}'",
+        "  qcw_engine=$(module -t avail " + ENGINE_MODULE + " 2>&1 | "
+        f"sed -n '{ENGINE_MODULE_SED}' | sort -uV)",
+        "  if [ -n \"$qcw_engine\" ]; then printf 'engine_module=%s\\n' $qcw_engine; fi",
         "fi",
         "if command -v python3 >/dev/null 2>&1; then printf 'system_python=%s\\n' "
         "\"$(python3 -c 'import platform; print(platform.python_version())' 2>/dev/null)\"; fi",
@@ -222,7 +265,8 @@ def check_lines(config: TargetConfig, *, wheels: bool = True) -> list[str]:
         "printf 'machine=%s\\n' \"$(uname -m)\"",
         "printf 'glibc=%s\\n' \"$(getconf GNU_LIBC_VERSION 2>/dev/null | awk '{print $2}')\"",
         *_reach_lines(),
-        f"printf 'environment=%s\\n' {env_expr}",
+        *([f"echo loaded_module={shared}"] if shared else
+          [*_newest_engine_lines(), f"printf 'environment=%s\\n' {env_expr}"]),
         "(",
     ]
     if modules:
@@ -232,11 +276,17 @@ def check_lines(config: TargetConfig, *, wheels: bool = True) -> list[str]:
         lines.append(f"  module load {module} >/dev/null 2>&1 || "
                      f"{{ echo 'problem=module {module} could not be loaded'; exit 0; }}")
     lines += [
+        "  command -v python >/dev/null 2>&1 || "
+        f"{{ echo 'problem=module {shared} has no python command'; exit 0; }}",
+        "  echo environment_exists=1",
+    ] if shared else [
         f"  if [ -d {env_expr} ]; then echo environment_exists=1; else exit 0; fi",
         f"  {activate} >/dev/null 2>&1 || "
         "{ echo 'problem=the environment could not be activated'; exit 0; }",
+    ]
+    lines += [
         "  python - <<'QCW_PROBE'",
-        probe.rstrip("\n"),
+        probe,
         "QCW_PROBE",
         ")",
     ]
@@ -250,11 +300,11 @@ def parse_check(stdout: str, checked_at: datetime) -> EnvironmentFacts:
         if sep:
             values.setdefault(key.strip(), []).append(value.strip())
     first = lambda key: values.get(key, [None])[0] or None  # noqa: E731
-    packages = {}
-    for item in values.get("package", []):
-        name, _, version = item.partition("=")
-        if name and version:
-            packages[name] = version
+
+    def packages(key: str) -> dict[str, str]:
+        found = (item.partition("=") for item in values.get(key, []))
+        return {name: version for name, _, version in found if name and version}
+
     wheels = []
     for item in values.get("wheel", []):
         parts = item.split("=")
@@ -275,7 +325,11 @@ def parse_check(stdout: str, checked_at: datetime) -> EnvironmentFacts:
         wheelhouse=bool(values.get("wheelhouse")), wheels=tuple(wheels),
         environment=first("environment"),
         environment_exists=first("environment_exists") == "1",
-        python_version=first("env_python"), packages=packages, problem=first("problem"))
+        python_version=first("env_python"), packages=packages("package"),
+        problem=first("problem"), loaded_module=first("loaded_module"),
+        engine_modules=tuple(dict.fromkeys(values.get("engine_module", []))),
+        newest_engine_python=first("engine_python"),
+        newest_engine_packages=packages("engine_package"))
 
 
 def _version_of(module: str) -> tuple[int, ...]:
@@ -328,7 +382,7 @@ class SetupPlan:
     gpu: bool
     # Why no commands can be proposed (no Python 3.12 or later); None otherwise.
     problem: str | None = None
-    setup: Literal["cluster", "uv"] = "cluster"
+    setup: Literal["cluster", "uv", "module"] = "cluster"
 
     @property
     def text(self) -> str:
@@ -346,6 +400,10 @@ def propose_setup(facts: EnvironmentFacts, config: TargetConfig,
                   gpus: tuple[str, ...] = ()) -> SetupPlan:
     """The setup commands for the target, from the environment check."""
     gpu = wants_gpu(config, gpus)
+    if used_module(config) is not None:
+        return SetupPlan((), "", (), False, gpu, problem=(
+            f"Jobs load the cluster's module {used_module(config)}, so there is nothing to set "
+            "up."), setup="module")
     if config.remote.setup == "uv":
         return propose_uv_setup(facts, gpu)
     home = facts.home or "$HOME"
@@ -486,14 +544,25 @@ def status(config: TargetConfig, facts: EnvironmentFacts | None,
     if facts is None:
         return EnvironmentStatus("unchecked", "The workbench checks the cluster's Python and "
                                  "PySCF when you connect.", None, None)
-    plan = propose_setup(facts, config, gpus) if config.remote.environment is None else None
+    shared = used_module(config)
+    if facts.loaded_module != shared:
+        # The last check looked at the other kind of setup.
+        what = f"the module {shared}" if shared else "the environment"
+        return EnvironmentStatus("unchecked", f"The workbench has not checked {what} yet.",
+                                 facts, None)
+    plan = (propose_setup(facts, config, gpus)
+            if config.remote.environment is None and shared is None else None)
     env = facts.environment or environment_path(config, facts.home) or "the environment"
     if facts.problem is not None:
         return EnvironmentStatus("problem", f"The cluster's PySCF could not be loaded: "
                                  f"{facts.problem}.", facts, plan)
     if not facts.environment_exists:
         return EnvironmentStatus("not_set_up", f"{env} does not exist yet.", facts, plan)
-    managed = config.remote.environment is None
+    if shared and not (facts.environment and _WORD.fullmatch(facts.environment)):
+        return EnvironmentStatus("problem", f"The Python of module {shared} is in a folder "
+                                 "whose name has characters a job script cannot use.", facts,
+                                 None)
+    managed = config.remote.environment is None and shared is None
     uv = managed and config.remote.setup == "uv"
     if managed and facts.python_base and made_by_uv(facts) != uv:
         made, wanted = (("with uv", "the cluster's packages") if not uv else
@@ -507,11 +576,22 @@ def status(config: TargetConfig, facts: EnvironmentFacts | None,
         return EnvironmentStatus("problem", message, facts, plan)
     gpu4pyscf = lookup("gpu4pyscf") or lookup("gpu4pyscf-cuda12x")
     text = (f"Ready: uv environment, Python {facts.python_version}, PySCF {lookup('pyscf')}"
-            if uv else f"Ready: cluster software, PySCF {lookup('pyscf')}")
+            if uv else
+            f"Ready: {shared}, Python {facts.python_version}, PySCF {lookup('pyscf')}"
+            if shared else f"Ready: cluster software, PySCF {lookup('pyscf')}")
     if gpu4pyscf:
         text += f", GPU4PySCF {gpu4pyscf}"
     return EnvironmentStatus("ready", text + ".", facts, plan,
                              limits=environment_limits(facts.packages, wants_gpu(config, gpus)))
+
+
+def newest_engine_problem(facts: EnvironmentFacts, *, gpu: bool) -> str | None:
+    """Why the cluster's newest quachem-engine module cannot run jobs; None when it can."""
+    module = facts.engine_modules[-1]
+    if facts.newest_engine_python is None:
+        return f"The module {module} could not be loaded."
+    return problems(python=version_tuple(facts.newest_engine_python),
+                    lookup=facts.newest_engine_packages.get, gpu=gpu)[1] or None
 
 
 def environment_limits(packages: dict[str, str], gpu: bool) -> tuple[str, ...]:
@@ -578,6 +658,10 @@ def environment_reference(hub, name: str) -> EngineEnvironment:
                 " Connect so the workbench can check it." if current.state == "unchecked"
                 else "")
         raise EngineUnavailable(current.message + hint)
+    shared = used_module(config)
+    if shared is not None:
+        return EngineEnvironment(modules=(shared,), path=facts.environment, kind="module",
+                                 setup="module")
     return EngineEnvironment(modules=config.remote.modules,
                              path=environment_path(config, facts.home),
                              kind=config.remote.environment_kind,

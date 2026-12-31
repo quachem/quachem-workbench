@@ -117,9 +117,9 @@ const MOCK_CHECKS: Record<string, CheckOut> = {
     fix: "Look the name up, or type the SMILES string; water is O.", position: 0 }] },
 };
 
-const VERSION = "0.10.1";
+const VERSION = "0.11.0";
 // The engine image's own version (ENGINE_VERSION in src/qchem_workbench/__init__.py).
-const ENGINE_VERSION = "0.10.1";
+const ENGINE_VERSION = "0.11.0";
 /** The service's own wording for each start mode, as it gives it on Linux (api/admin.py). */
 const START_MODE_HELP: Record<string, string> = {
   none: "The service starts when a command or the workbench window needs it, and stops when the computer restarts.",
@@ -222,7 +222,7 @@ export function slurmSettings(): SlurmConfig {
 export function remoteSettings(host: string, username: string, slurm: SlurmConfig | null): RemoteConfig {
   return { host, port: 22, username, identity_file: null, use_agent: true, use_ssh_config: true,
     remote_root: `/home/${username}/scratch/qcw`, runtime: slurm ? "cluster" : "docker",
-    image: null, image_variant: "auto", modules: [], environment: null, environment_kind: "venv", setup: "cluster", isolate_network: true, auto_reconnect: false, poll_seconds: 120,
+    image: null, image_variant: "auto", modules: [], environment: null, environment_kind: "venv", setup: "cluster", engine_module: null, isolate_network: true, auto_reconnect: false, poll_seconds: 120,
     max_poll_seconds: 600, command_timeout_seconds: 60, max_output_mb: 512, slurm, automation: null };
 }
 
@@ -2641,6 +2641,9 @@ export class MockWorkbench implements WorkbenchApi {
         finished_at: null, exit_status: null, message: "" } } };
   }
 
+  /** The quachem-engine modules of the demonstration's clusters, oldest first. A test sets them. */
+  engineModules: string[] = [];
+
   private environmentOut(name: string): EnvironmentOut | null {
     const config = this.config(name);
     const r = this.remotes.get(name);
@@ -2649,6 +2652,18 @@ export class MockWorkbench implements WorkbenchApi {
     const environment = config.remote.environment ?? `${home}/quachem/env`;
     const own = config.remote.environment !== null;
     const uv = !own && config.remote.setup === "uv";
+    const modules = r.env.checked ? this.engineModules : [];
+    if (!own && config.remote.setup === "module") {
+      const module = config.remote.engine_module!;
+      return { state: r.env.checked ? "ready" : "unchecked",
+        message: r.env.checked ? `Ready: ${module}, Python 3.12.16, PySCF 2.15.1.` : `The workbench has not checked the module ${module} yet.`,
+        checked_at: r.env.checked ? iso(this.clock.now()) : null, home: r.env.checked ? home : null,
+        environment: r.env.checked ? `/apps/${module}` : null, engine_modules: modules, module_system: r.env.checked ? "lmod" : null,
+        python_modules: [], wheelhouse: false, python_version: r.env.checked ? "3.12.16" : null,
+        packages: r.env.checked ? { pyscf: "2.15.1", geometric: "1.1.1", pydantic: "2.14.4" } : {}, made_with: null,
+        machine: r.env.checked ? "x86_64" : null, reaches_github: null, reaches_pypi: null, setup_commands: [], setup_modules: [],
+        setup_problem: null, limits: [], setup: structuredClone(r.env.setup) };
+    }
     const mismatch = !own && r.env.ready && r.env.madeWith !== null && r.env.madeWith !== config.remote.setup;
     const state = !r.env.checked ? "unchecked" : r.env.ready && !mismatch ? "ready" : "not_set_up";
     const message = state === "unchecked" ? "The workbench checks the cluster's Python and PySCF when you connect."
@@ -2657,7 +2672,7 @@ export class MockWorkbench implements WorkbenchApi {
       : `${environment} does not exist yet.`;
     const ready = state === "ready";
     return { state, message, checked_at: r.env.checked ? iso(this.clock.now()) : null, home: r.env.checked ? home : null,
-      environment: r.env.checked || own ? environment : null, module_system: r.env.checked ? "lmod" : null,
+      environment: r.env.checked || own ? environment : null, engine_modules: modules, module_system: r.env.checked ? "lmod" : null,
       python_modules: r.env.checked ? ["python/3.10.13", "python/3.11.5", "python/3.12.4"] : [],
       wheelhouse: r.env.checked, python_version: r.env.ready ? (r.env.madeWith === "uv" ? "3.12.16" : "3.12.4") : null,
       packages: r.env.ready ? (r.env.madeWith === "uv" ? { pyscf: "2.15.1", geometric: "1.1.1", pydantic: "2.14.4" }

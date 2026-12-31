@@ -55,6 +55,16 @@ The command line does the same: `qcw targets setup-env hpc --show` prints the co
 
 When the check passes, the target reads, for example, "Ready: cluster software, PySCF 2.14.0, GPU4PySCF 1.8.0."
 
+## Use the cluster's Quachem module
+
+Some clusters may have a module named `quachem-engine`, which their operators installed for every user. It holds PySCF 2.15 and the other packages the engine needs, so you install nothing yourself. The workbench looks for it when you connect and proposes it first when you set up a cluster from its address. On an existing target, choose **Use the cluster's Quachem module**, or run:
+
+`qcw targets set hpc --setup module`
+
+This takes the newest version the last check found; `--engine-module quachem-engine/0.11.0` names another one. The target then reads, for example, "Ready: quachem-engine/0.11.0, Python 3.12.16, PySCF 2.15.1." The workbench still copies its job runner to `~/quachem/runner`.
+
+If your cluster has no such module, you can send its support the [instructions for operators](../../cluster-module/README.md).
+
 ## Set up with uv instead
 
 Many clusters provide PySCF 2.14, which cannot run r2SCAN-3c, ωB97X-3c or UV-Vis (see below). If the login node can reach github.com and pypi.org, you can choose the uv setup instead: `qcw targets setup-env hpc --with uv --show` saves the choice and prints the commands. The setup downloads uv, checks it against a pinned SHA-256, and uv then installs its own Python 3.12 and the engine image's exact package versions, each checked against the hash in the image's lock files. Everything goes into `~/quachem`, and no module is loaded. The commands look like this, shortened:
@@ -96,6 +106,7 @@ Each problem stops the job before the calculation and names its cause:
 Quachem Workbench is an open-source quantum-chemistry workbench. A researcher runs it on their own computer, and it reaches your cluster over SSH as that researcher.
 
 - **What it installs.** Nothing system-wide. It writes only to the researcher's home directory: `~/quachem/env` (a venv made from your Python and PySCF modules, or one the researcher names; with the uv setup, a venv made by uv from its own Python in `~/quachem/python` and hash-checked packages from PyPI), and `~/quachem/runner/<version>/`, the workbench's job runner as plain Python files with a `SHA256SUMS` file. Job folders go under the folder the researcher chooses, for example `/home/you/scratch/qcw/jobs/<job id>`, and the workbench never deletes them.
+- **One copy for everyone, if you want it.** You can install the engine's packages once as a module, and researchers then need no environment of their own. [cluster-module](../../cluster-module/README.md) has the package list, a module file and an optional script.
 - **How jobs run.** Each job is an ordinary sbatch script, with no container. It loads the modules, activates the environment, checks the runner's files against `SHA256SUMS`, and runs `python -m qchem_workbench.runner` on the job folder.
 - **How the queue is polled.** One process on the researcher's computer checks all their jobs with one `squeue -u <user>`, then `sacct` for the jobs that left the queue, no more often than every two minutes, and less often while nothing changes. A dropped connection never resubmits a job.
 
@@ -132,6 +143,7 @@ The full script also records when the job started and ended, and stops with its 
 ## Documented limits
 
 - A cluster whose newest Python is 3.11 or older gets no setup commands, and the target says why.
-- The workbench installs nothing system-wide and writes no Spack or EasyBuild recipes.
+- The workbench installs nothing system-wide, and there are no Spack or EasyBuild recipes.
+- The `quachem-engine` module has no OpenMM, ASE or spglib, so QM/MM jobs and crystals need the engine image or an environment of your own. Its GPU packages are untested.
 - A conda environment needs the module that provides `conda` in the target's modules.
 - The design is in `docs/superpowers/specs/2026-12-11-cluster-software-design.md`, and the decisions are in `docs/decisions.md`, "Cluster software on Slurm".

@@ -33,7 +33,13 @@ from .discovery import (
     parse_minutes,
     time_text,
 )
-from .environment import EnvironmentFacts, SetupPlan, propose_setup, status
+from .environment import (
+    EnvironmentFacts,
+    SetupPlan,
+    newest_engine_problem,
+    propose_setup,
+    status,
+)
 from .gpu_models import gpu_support
 
 DEFAULT_CPUS = 8  # provisional: the default of qcw targets add-slurm
@@ -63,7 +69,7 @@ class ClusterSettings(BaseModel):
     mem_per_job: str | None = Field(default=None, pattern=MEMORY_PATTERN)
     gpus_per_job: int | None = Field(default=None, ge=0, le=8)
     gpu_type: str | None = Field(default=None, pattern=SLURM_NAME_PATTERN)
-    setup: str | None = Field(default=None, pattern="^(cluster|uv)$")
+    setup: str | None = Field(default=None, pattern="^(cluster|uv|module)$")
     max_concurrent: int | None = Field(default=None, ge=1, le=64)
 
 
@@ -110,6 +116,8 @@ class Proposal:
     missing: tuple[str, ...] = ()
     notes: tuple[str, ...] = ()
     plan: SetupPlan | None = None
+    # The cluster's newest quachem-engine module, when it can run jobs.
+    engine_module: str | None = None
 
     def get(self, key: str) -> Setting:
         return next(s for s in self.settings if s.key == key)
@@ -388,6 +396,32 @@ def _software(facts: EnvironmentFacts | None, full: bool, gpus: int
             no_gpu)
 
 
+def _engine_module(facts: EnvironmentFacts | None, full: bool, gpus: int, setup: Setting,
+                   lacking: str | None, no_gpu: str | None
+                   ) -> tuple[str | None, Setting, str | None, str | None]:
+    """(the module, setting, what is missing, why GPU jobs cannot be set up), with the module
+    that the cluster's operators installed for every user proposed first when it can run the
+    jobs. A module without GPU packages is proposed for a GPU partition only when nothing else
+    can be set up."""
+    if facts is None or not full or not facts.engine_modules:
+        return None, setup, lacking, no_gpu
+    module = facts.engine_modules[-1]
+    problem = newest_engine_problem(facts, gpu=False)
+    if problem is not None:
+        return None, replace(setup, reason=f"{setup.reason} The cluster also has the module "
+                             f"{module}, which cannot run jobs: {problem}"), lacking, no_gpu
+    options = (Option("module", f"The cluster's module {module}"), *setup.options)
+    no_gpu_packages = newest_engine_problem(facts, gpu=True) if gpus else None
+    if no_gpu_packages is not None and lacking is None:
+        return module, replace(setup, options=options, reason=(
+            f"{setup.reason} The cluster's module {module} is for CPU jobs only.")
+            ), lacking, no_gpu
+    return module, Setting("setup", "module", (
+        f"The cluster's operators installed {module} for every user, with PySCF "
+        f"{facts.newest_engine_packages['pyscf']}. Jobs load it, and the workbench installs "
+        "nothing but its job runner in your home folder."), options), None, no_gpu_packages
+
+
 # The proposal ------------------------------------------------------------------------------
 
 def _value(checks: Mapping[str, CheckResult], key: str) -> Any:
@@ -419,6 +453,8 @@ def propose(checks: Mapping[str, CheckResult], chosen: Mapping[str, Any] | None 
     environment = _value(checks, "software")
     full = software is not None and software.source == "environment check"
     setup, plan, lacking, no_gpu = _software(environment, full, gpus.value)
+    engine_module, setup, lacking, no_gpu = _engine_module(environment, full, gpus.value, setup,
+                                                           lacking, no_gpu)
     if no_gpu:
         gpus = replace(gpus, value=0, reason=f"The partition has supported GPUs, but the GPU "
                        f"packages cannot be installed: {no_gpu} Jobs use CPUs.")
@@ -447,7 +483,7 @@ def propose(checks: Mapping[str, CheckResult], chosen: Mapping[str, Any] | None 
     if partition is not None and partition.nodes and not partition.up_nodes:
         notes = (*notes, f"No node of partition {partition.name} is running now, so jobs wait "
                          "until one is.")
-    return Proposal(tuple(settings), tuple(missing), notes, plan)
+    return Proposal(tuple(settings), tuple(missing), notes, plan, engine_module)
 
 
 def settings_values(proposal: Proposal, changes: ClusterSettings) -> dict[str, Any]:
@@ -474,12 +510,16 @@ def settings_config(base: TargetConfig, proposal: Proposal, changes: ClusterSett
     plan = proposal.plan
     modules = (plan.modules if plan is not None and plan.problem is None
                and plan.setup == "cluster" and v["setup"] == "cluster" else ())
+    if v["setup"] == "module" and proposal.engine_module is None:
+        raise ChoiceNeeded("This cluster has no quachem-engine module that can run jobs. Choose "
+                           "another way to get Python and PySCF.")
     directives = (f"--qos={v['qos']}",) if v.get("qos") else ()
     return TargetConfig.model_validate({
         **base.model_dump(), "max_concurrent": v["max_concurrent"],
         "cpus_per_job": v["cpus_per_job"],
         "remote": {**base.remote.model_dump(), "remote_root": v["remote_root"],
                    "runtime": "cluster", "setup": v["setup"], "modules": modules,
+                   "engine_module": proposal.engine_module if v["setup"] == "module" else None,
                    "slurm": {"partition": v["partition"], "account": v["account"],
                              "time_limit": v["time_limit"], "mem_per_job": v["mem_per_job"],
                              "gpus_per_job": v["gpus_per_job"], "gpu_type": v["gpu_type"],

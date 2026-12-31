@@ -119,7 +119,7 @@ from ..remote.automation import (
     public_key_line,
 )
 from ..remote.commands import GUARD_VERSION, JOB_SCRIPT
-from ..remote.environment import SetupRunning, environment_path, made_by_uv
+from ..remote.environment import SetupRunning, environment_path, made_by_uv, used_module
 from ..remote.images import (
     BuildNotRunning,
     BuildRunning,
@@ -491,18 +491,22 @@ def _environment_out(ctx: ApiContext, config: TargetConfig) -> EnvironmentOut | 
         return None
     service = ctx.remote.environments
     current = service.status(config.name)
+    shared = used_module(config)
     facts, plan, run = current.facts, current.plan, service.run_state(config.name)
     return EnvironmentOut(
         state=current.state, message=current.message,
         checked_at=facts.checked_at if facts else None, home=facts.home if facts else None,
-        environment=environment_path(config, facts.home if facts else None),
+        environment=((facts.environment if facts and facts.loaded_module == shared else None)
+                     if shared else environment_path(config, facts.home if facts else None)),
+        engine_modules=list(facts.engine_modules) if facts else [],
         module_system=facts.module_system if facts else None,
         python_modules=list(facts.python_modules) if facts else [],
         wheelhouse=facts.wheelhouse if facts else False,
         python_version=facts.python_version if facts else None,
         packages=dict(facts.packages) if facts else {},
         made_with=(("uv" if made_by_uv(facts) else "cluster")
-                   if facts and facts.python_base and remote.environment is None else None),
+                   if facts and facts.python_base and remote.environment is None
+                   and facts.loaded_module is None else None),
         machine=facts.machine if facts else None,
         reaches_github=facts.reaches_github if facts else None,
         reaches_pypi=facts.reaches_pypi if facts else None,

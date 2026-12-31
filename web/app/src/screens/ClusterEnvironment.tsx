@@ -7,6 +7,7 @@ import { useState } from "react";
 import { Field, Fieldset, Hint } from "@/components/app/layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SelectBox, SelectBoxItem } from "@/components/ui/select";
 import type { TargetOut } from "../api/types";
 import { useApi } from "../app/api-context";
 import { formatLocal } from "../format/time";
@@ -23,6 +24,10 @@ export const SETUP_CHOICES = [
   { value: "uv", label: "Use uv and the engine's packages.",
     hint: "This downloads uv, its own Python and the engine's PySCF 2.15.1 from github.com and pypi.org into ~/quachem. You need it for r²SCAN-3c, ωB97X-3c, UV-Vis and NMR shifts when the cluster has PySCF 2.14." },
 ] as const;
+
+/** The module that the cluster's operators installed for every user (cluster-module/README.md). */
+export const moduleHint = (module: string) =>
+  `The cluster's operators installed ${module} for every user. Quachem adds only its job runner to your home folder.`;
 
 /** The four steps of "How Quachem runs on your cluster", as the docs page states them. */
 export const HOW_IT_RUNS = [
@@ -43,8 +48,17 @@ export function ClusterEnvironment({ t }: { t: TargetOut }) {
   const [path, setPath] = useState(remote.environment ?? "");
   const [kind, setKind] = useState<"venv" | "conda">(remote.environment_kind);
   const check = useMutation({ mutationFn: () => api.checkEnvironment(t.name), onSettled: refresh });
+  // The modules to offer: those the cluster lists, and the one this target already uses.
+  const listed = [...env.engine_modules].reverse();
+  const engineModules = remote.setup === "module" && remote.engine_module && !listed.includes(remote.engine_module)
+    ? [remote.engine_module, ...listed] : listed;
+  const engineModule = remote.engine_module ?? engineModules[0];
   const choose = useMutation({
-    mutationFn: (setup: "cluster" | "uv") => api.patchTarget(t.name, { remote: { ...remote, setup } }),
+    mutationFn: async (to: { setup: "cluster" | "uv" } | { setup: "module"; engine_module: string }) => {
+      const saved = await api.patchTarget(t.name, { remote: { ...remote, ...to } });
+      // The last check looked at the module or at ~/quachem/env, whichever was used before.
+      return open && (to.setup === "module" || remote.setup === "module") ? api.checkEnvironment(t.name) : saved;
+    },
     onSettled: refresh,
   });
   const setup = useMutation({ mutationFn: () => api.setupEnvironment(t.name), onSettled: refresh });
@@ -68,11 +82,26 @@ export function ClusterEnvironment({ t }: { t: TargetOut }) {
       {env.checked_at && <Hint>Last checked {formatLocal(env.checked_at)}{env.environment && <>; environment {env.environment}</>}.</Hint>}
       {env.limits.map((limit) => <Hint key={limit}>{limit}</Hint>)}
       {remote.environment === null && (
-        <Fieldset legend="How to set up ~/quachem/env">
+        <Fieldset legend={engineModule ? "Where Python and PySCF come from" : "How to set up ~/quachem/env"}>
+          {engineModule && (
+            <label className="my-1 flex items-start gap-2">
+              <input type="radio" name={`env-setup-${t.name}`} className="mt-1" checked={remote.setup === "module"}
+                disabled={running || choose.isPending} onChange={() => choose.mutate({ setup: "module", engine_module: engineModule })} />
+              <span><span className="font-medium">Use the cluster&apos;s Quachem module.</span> {moduleHint(engineModule)}</span>
+            </label>
+          )}
+          {remote.setup === "module" && engineModules.length > 1 && (
+            <Field label="Version">
+              <SelectBox className="max-w-md" value={engineModule!} disabled={choose.isPending}
+                onValueChange={(v) => choose.mutate({ setup: "module", engine_module: v })}>
+                {engineModules.map((m) => <SelectBoxItem key={m} value={m}>{m}</SelectBoxItem>)}
+              </SelectBox>
+            </Field>
+          )}
           {SETUP_CHOICES.map((choice) => (
             <label key={choice.value} className="my-1 flex items-start gap-2">
               <input type="radio" name={`env-setup-${t.name}`} className="mt-1" checked={remote.setup === choice.value}
-                disabled={running || choose.isPending} onChange={() => choose.mutate(choice.value)} />
+                disabled={running || choose.isPending} onChange={() => choose.mutate({ setup: choice.value })} />
               <span><span className="font-medium">{choice.label}</span> {choice.hint}</span>
             </label>
           ))}

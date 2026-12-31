@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { DEMO_SETUP_COMMANDS, DEMO_UV_SETUP_COMMANDS, MockWorkbench, remoteSettings, slurmSettings } from "../api/mock/mockApi";
 import type { TargetOut } from "../api/types";
 import { ApiProvider } from "../app/api-context";
-import { ClusterEnvironment, HOW_IT_RUNS, SETUP_CHOICES, SETUP_QUESTION } from "./ClusterEnvironment";
+import { ClusterEnvironment, HOW_IT_RUNS, moduleHint, SETUP_CHOICES, SETUP_QUESTION } from "./ClusterEnvironment";
 
 /** A connected real-engine Slurm target with runtime cluster on the mock, checked once. */
 async function connected(): Promise<{ api: MockWorkbench; target: TargetOut }> {
@@ -113,6 +113,39 @@ describe("the cluster software of a target", () => {
     expect(screen.getAllByRole("status")[0]!.textContent).toBe(
       "/home/clg_demo/quachem/env was made from the cluster's packages. Set it up again to use uv.");
     expect(screen.getByText(SETUP_QUESTION)).toBeTruthy();
+  });
+
+  it("offers the cluster's Quachem module first where the cluster has one, and checks it when it is chosen", async () => {
+    const { api } = await connected();
+    api.engineModules = ["quachem-engine/0.10.1", "quachem-engine/0.11.0"];
+    show(api, await api.checkEnvironment("cluster"));
+    const [first] = screen.getAllByRole("radio");
+    expect(first!.closest("label")!.textContent).toBe("Use the cluster's Quachem module. " + moduleHint("quachem-engine/0.11.0"));
+    const check = vi.spyOn(api, "checkEnvironment");
+    await userEvent.setup().click(first!);
+    await waitFor(() => expect(check).toHaveBeenCalledWith("cluster"));
+    const saved = (await api.targets()).find((t) => t.name === "cluster")!;
+    expect([saved.config.remote!.setup, saved.config.remote!.engine_module]).toEqual(["module", "quachem-engine/0.11.0"]);
+    expect(saved.environment!.message).toBe("Ready: quachem-engine/0.11.0, Python 3.12.16, PySCF 2.15.1.");
+  });
+
+  it("offers no module on a cluster that lists none", async () => {
+    const { api, target } = await connected();
+    show(api, target);
+    expect(screen.queryByText(/Quachem module/)).toBeNull();
+  });
+
+  it("changes to an older installed version of the module", async () => {
+    const { api, target } = await connected();
+    api.engineModules = ["quachem-engine/0.10.1", "quachem-engine/0.11.0"];
+    await api.patchTarget("cluster", { remote: { ...target.config.remote!, setup: "module", engine_module: "quachem-engine/0.11.0" } });
+    show(api, await api.checkEnvironment("cluster"));
+    expect(screen.queryByText(SETUP_QUESTION)).toBeNull();
+    const patch = vi.spyOn(api, "patchTarget");
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("combobox", { name: "Version" }));
+    await user.click(screen.getByRole("option", { name: "quachem-engine/0.10.1" }));
+    await waitFor(() => expect(patch.mock.calls[0]?.[1].remote!.engine_module).toBe("quachem-engine/0.10.1"));
   });
 
   it("states the four steps of how it runs on the cluster", () => {

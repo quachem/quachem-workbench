@@ -116,13 +116,14 @@ class EngineEnvironment(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     modules: tuple[str, ...] = ()
-    path: str = Field(min_length=1, description="The venv or conda environment, an absolute "
-                      "path on the host.")
-    kind: Literal["venv", "conda"] = "venv"
-    setup: Literal["cluster", "uv", "own"] | None = Field(default=None, description=(
+    path: str = Field(min_length=1, description="The venv or conda environment, or the folder "
+                      "of the shared module's Python, an absolute path on the host.")
+    kind: Literal["venv", "conda", "module"] = "venv"
+    setup: Literal["cluster", "uv", "module", "own"] | None = Field(default=None, description=(
         "How the environment was made: cluster (the workbench's setup from the cluster's "
         "python module and packages), uv (the workbench's setup with uv, its own Python and "
-        "the engine image's locked packages) or own (an environment the researcher named). "
+        "the engine image's locked packages), module (a module the cluster's operators "
+        "installed for every user) or own (an environment the researcher named). "
         "None for results from before the workbench recorded it."))
     python: str | None = Field(default=None, description="The interpreter that ran the job.")
     python_version: str | None = None
@@ -136,6 +137,9 @@ class EngineEnvironment(BaseModel):
     def describe(self) -> str:
         """The environment in one phrase, for messages and the methods paragraph."""
         modules = f" after module load {' '.join(self.modules)}" if self.modules else ""
+        if self.kind == "module":
+            python = f", Python {self.python_version}" if self.python_version else ""
+            return f"the cluster's module {' '.join(self.modules)}{python}"
         made = " made with uv" if self.setup == "uv" else ""
         python = f", Python {self.python_version}" if self.python_version else ""
         return f"the {self.kind} {self.path}{made}{modules}{python}"

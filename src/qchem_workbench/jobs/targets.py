@@ -209,8 +209,14 @@ class RemoteConfig(BaseModel):
     # "cluster" loads the site's python module and installs from its wheel collection or PyPI;
     # "uv" installs a pinned uv, uv's own Python and the engine image's locked packages, with
     # their hashes checked, and loads no module. An environment of your own (environment) is
-    # used as it is, whatever this says.
-    setup: Literal["cluster", "uv"] = "cluster"
+    # used as it is, whatever this says. "module" sets up nothing: jobs load engine_module, which
+    # the cluster's operators installed for every user (cluster-module/README.md), and modules
+    # is left alone for the other setups.
+    setup: Literal["cluster", "uv", "module"] = "cluster"
+    engine_module: str | None = Field(default=None, pattern=MODULE_PATTERN, max_length=256,
+                                      description=(
+        "With setup module: the module that holds PySCF for every user of the cluster, for "
+        "example quachem-engine/0.11.0."))
     # apptainer --net --network none, or srun --container-unshare=net with enroot
     isolate_network: bool = True
     # Reconnect by itself after a drop, never answering a prompt. Off by default: spec section
@@ -253,6 +259,13 @@ class RemoteConfig(BaseModel):
         if value is not None and any(part in (".", "..") for part in value.split("/")):
             raise ValueError("environment must not contain '.' or '..' parts")
         return value
+
+    @model_validator(mode="after")
+    def _shared_module(self) -> "RemoteConfig":
+        if self.setup == "module" and self.engine_module is None:
+            raise ValueError("setup module needs engine_module, the name of the cluster's "
+                             "module, for example quachem-engine/0.11.0")
+        return self
 
     @model_validator(mode="after")
     def _backoff(self) -> "RemoteConfig":

@@ -332,6 +332,14 @@
           ],
           "title": "Checked At"
         },
+        "engine_modules": {
+          "description": "The quachem-engine modules the cluster lists, oldest first, which its operators installed for every user. A target uses one with remote.setup module and remote.engine_module.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Engine Modules",
+          "type": "array"
+        },
         "environment": {
           "anyOf": [
             {
@@ -510,6 +518,7 @@
         "checked_at",
         "home",
         "environment",
+        "engine_modules",
         "module_system",
         "python_modules",
         "wheelhouse",
@@ -787,6 +796,21 @@
           "title": "Command Timeout Seconds",
           "type": "number"
         },
+        "engine_module": {
+          "anyOf": [
+            {
+              "maxLength": 256,
+              "pattern": "^[A-Za-z0-9_.+/-]{1,100}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "With setup module: the module that holds PySCF for every user of the cluster, for example quachem-engine/0.11.0.",
+          "title": "Engine Module"
+        },
         "environment": {
           "anyOf": [
             {
@@ -918,7 +942,8 @@
           "default": "cluster",
           "enum": [
             "cluster",
-            "uv"
+            "uv",
+            "module"
           ],
           "title": "Setup",
           "type": "string"

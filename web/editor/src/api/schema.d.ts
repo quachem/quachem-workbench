@@ -3827,7 +3827,7 @@ export interface components {
              * @default venv
              * @enum {string}
              */
-            kind: "venv" | "conda";
+            kind: "venv" | "conda" | "module";
             /**
              * Modules
              * @default []
@@ -3839,7 +3839,7 @@ export interface components {
             };
             /**
              * Path
-             * @description The venv or conda environment, an absolute path on the host.
+             * @description The venv or conda environment, or the folder of the shared module's Python, an absolute path on the host.
              */
             path: string;
             /**
@@ -3851,9 +3851,9 @@ export interface components {
             python_version?: string | null;
             /**
              * Setup
-             * @description How the environment was made: cluster (the workbench's setup from the cluster's python module and packages), uv (the workbench's setup with uv, its own Python and the engine image's locked packages) or own (an environment the researcher named). None for results from before the workbench recorded it.
+             * @description How the environment was made: cluster (the workbench's setup from the cluster's python module and packages), uv (the workbench's setup with uv, its own Python and the engine image's locked packages), module (a module the cluster's operators installed for every user) or own (an environment the researcher named). None for results from before the workbench recorded it.
              */
-            setup?: ("cluster" | "uv" | "own") | null;
+            setup?: ("cluster" | "uv" | "module" | "own") | null;
         };
         /** EngineImage */
         EngineImage: {
@@ -3937,6 +3937,11 @@ export interface components {
         EnvironmentOut: {
             /** Checked At */
             checked_at: string | null;
+            /**
+             * Engine Modules
+             * @description The quachem-engine modules the cluster lists, oldest first, which its operators installed for every user. A target uses one with remote.setup module and remote.engine_module.
+             */
+            engine_modules: string[];
             /**
              * Environment
              * @description The environment jobs activate, an absolute path; null before the first check.
@@ -7567,6 +7572,11 @@ export interface components {
              * @default 60
              */
             command_timeout_seconds: number;
+            /**
+             * Engine Module
+             * @description With setup module: the module that holds PySCF for every user of the cluster, for example quachem-engine/0.11.0.
+             */
+            engine_module?: string | null;
             /** Environment */
             environment?: string | null;
             /**
@@ -7631,7 +7641,7 @@ export interface components {
              * @default cluster
              * @enum {string}
              */
-            setup: "cluster" | "uv";
+            setup: "cluster" | "uv" | "module";
             slurm?: components["schemas"]["SlurmConfig"] | null;
             /**
              * Use Agent
@@ -8730,7 +8740,7 @@ export interface components {
             approval: components["schemas"]["ApprovalLimits"];
             /**
              * Engine Image
-             * @default qcw-engine:0.10.1
+             * @default qcw-engine:0.11.0
              */
             engine_image: string;
             /**

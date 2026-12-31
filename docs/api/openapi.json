@@ -1547,7 +1547,7 @@
           "setup": {
             "anyOf": [
               {
-                "pattern": "^(cluster|uv)$",
+                "pattern": "^(cluster|uv|module)$",
                 "type": "string"
               },
               {
@@ -3169,7 +3169,8 @@
             "default": "venv",
             "enum": [
               "venv",
-              "conda"
+              "conda",
+              "module"
             ],
             "title": "Kind",
             "type": "string"
@@ -3190,7 +3191,7 @@
             "type": "object"
           },
           "path": {
-            "description": "The venv or conda environment, an absolute path on the host.",
+            "description": "The venv or conda environment, or the folder of the shared module's Python, an absolute path on the host.",
             "minLength": 1,
             "title": "Path",
             "type": "string"
@@ -3224,6 +3225,7 @@
                 "enum": [
                   "cluster",
                   "uv",
+                  "module",
                   "own"
                 ],
                 "type": "string"
@@ -3232,7 +3234,7 @@
                 "type": "null"
               }
             ],
-            "description": "How the environment was made: cluster (the workbench's setup from the cluster's python module and packages), uv (the workbench's setup with uv, its own Python and the engine image's locked packages) or own (an environment the researcher named). None for results from before the workbench recorded it.",
+            "description": "How the environment was made: cluster (the workbench's setup from the cluster's python module and packages), uv (the workbench's setup with uv, its own Python and the engine image's locked packages), module (a module the cluster's operators installed for every user) or own (an environment the researcher named). None for results from before the workbench recorded it.",
             "title": "Setup"
           }
         },
@@ -3381,6 +3383,14 @@
               }
             ],
             "title": "Checked At"
+          },
+          "engine_modules": {
+            "description": "The quachem-engine modules the cluster lists, oldest first, which its operators installed for every user. A target uses one with remote.setup module and remote.engine_module.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Engine Modules",
+            "type": "array"
           },
           "environment": {
             "anyOf": [
@@ -3560,6 +3570,7 @@
           "checked_at",
           "home",
           "environment",
+          "engine_modules",
           "module_system",
           "python_modules",
           "wheelhouse",
@@ -12682,6 +12693,20 @@
             "title": "Command Timeout Seconds",
             "type": "number"
           },
+          "engine_module": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "pattern": "^[A-Za-z0-9_.+/-]{1,100}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With setup module: the module that holds PySCF for every user of the cluster, for example quachem-engine/0.11.0.",
+            "title": "Engine Module"
+          },
           "environment": {
             "anyOf": [
               {
@@ -12810,7 +12835,8 @@
             "default": "cluster",
             "enum": [
               "cluster",
-              "uv"
+              "uv",
+              "module"
             ],
             "title": "Setup",
             "type": "string"
@@ -15508,7 +15534,7 @@
             }
           },
           "engine_image": {
-            "default": "qcw-engine:0.10.1",
+            "default": "qcw-engine:0.11.0",
             "title": "Engine Image",
             "type": "string"
           },
@@ -18970,7 +18996,7 @@
   "info": {
     "description": "The local API of the workbench service. It listens on 127.0.0.1 only and accepts only the Host values `127.0.0.1:<port>` and `localhost:<port>`.\n\nEvery route except `GET /api/v1/health` needs a credential: the command line sends the service's token as `Authorization: Bearer <token>`, and the browser sends the `qcw_session` session cookie together with the `X-QCW-Session-Key` header, which it gets by redeeming a one-time code from `qcw open`. The credential decides the route recorded with every change: the token gives `cli` and a browser session gives `interface`. The optional `X-QCW-Actor` header names the caller, such as an agent, and is recorded with every change. A browser request that changes something must carry an Origin header of this service's own address.\n\nRequest bodies are limited to 16777216 bytes; a larger body is refused with 413 before any field is read. Each request model also declares the limits of its fields.\n\nEvery error response is a JSON document `{\"detail\": \"<message>\"}` (the ErrorOut schema).\n",
     "title": "Quachem Workbench local API",
-    "version": "0.10.1"
+    "version": "0.11.0"
   },
   "openapi": "3.1.0",
   "paths": {
