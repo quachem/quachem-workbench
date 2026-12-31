@@ -188,10 +188,12 @@ class PortalSession:
         mark = secrets.token_hex(8)
         await self._terminal.send(setup_lines(mark))
         shown = ""
-        ready = re.compile(rf"^QCW-READY-{mark}:([^:]*):(/.*)$", re.M)
+        # The whole line, wherever the piece of text that brought it ends: bash may already have
+        # written the control codes of its next prompt.
+        ready = re.compile(rf"^QCW-READY-{mark}:([^:]*):(/.*)\n", re.M)
         try:
             async with asyncio.timeout(READY_SECONDS):
-                while (found := ready.search(plain(shown))) is None or not shown.endswith("\n"):
+                while (found := ready.search(plain(shown))) is None:
                     shown += await self._next(READY_SECONDS, shown)
         except TimeoutError:
             await self._drop_terminal()
