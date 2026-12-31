@@ -10,7 +10,21 @@ const UV_VIS = methodsJson as unknown as {
 
 /** The UV-Vis step's settings as a job input gives them; each unset setting takes the step's default. */
 export interface UvVisStep { method?: string; basis?: string; states?: number; spin?: string; solvent?: string;
-  min_wavelength_nm?: number }
+  approximation?: string; min_wavelength_nm?: number }
+
+const VALIDATED_UV_VIS_LEVELS = new Set(["cam-b3lyp/def2-tzvp", "pbe0/def2-tzvp", "b3lyp/def2-tzvp", "hf/def2-tzvp",
+  "cam-b3lyp/aug-cc-pvtz", "pbe0/aug-cc-pvtz", "b3lyp/aug-cc-pvtz", "wb97x-3c/grimme vdzp"]);
+
+/** What the note of a UV-Vis step names when no validation tier tested its level, else null (_uv_vis_flag in
+ *  src/qchem_workbench/core/validation_status.py). */
+export function unvalidatedUvVis(step: UvVisStep): string | null {
+  if (step.approximation?.toLowerCase() === "tda") return "TDA";
+  const wanted = (step.method ?? "cam-b3lyp").toLowerCase();
+  const spec = UV_VIS.uv_vis_methods.find((m) => m.name === wanted || m.display.toLowerCase() === wanted)
+    ?? UV_VIS.uv_vis_methods[0]!;
+  const basis = spec.basis_fixed ? spec.default_basis : step.basis ?? spec.default_basis;
+  return VALIDATED_UV_VIS_LEVELS.has(`${spec.name}/${basis.toLowerCase()}`) ? null : `${spec.display}/${basisShown(basis)}`;
+}
 
 /** A short description of a job's UV-Vis step, as the service writes uv_vis_display
  *  (uv_vis_description in src/qchem_workbench/core/spectrum_files.py). */

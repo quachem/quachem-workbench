@@ -24,9 +24,10 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from .basis import display_name
 from .calculation import ResolvedCalculation, Task
 from .elements import ELEMENTS, METALS
-from .methods import METHODS, method_display
+from .methods import BASIS_DISPLAY, METHODS, UV_VIS_METHODS, method_display
 
 # validated: a published validation report compares the capability with reference data.
 # queued: a tier and its reference data are named and waiting to run. running: a run has
@@ -41,6 +42,13 @@ _A1_RESCORED = "docs/evidence/2026-11-28-validation-workstation/a1-rescored-2026
 _GROUND_STATE_DATA = ("GMTKN55 isomer and conformer subsets (Goerigk et al. 2017); Shimanouchi "
                       "NSRDS-NBS 39 fundamentals; NIST CCCBDB geometries and dipoles; Psi4 test "
                       "suite")
+_UV_VIS = "docs/evidence/2026-12-31-uv-vis-validation/README.md"
+# The UV-Vis methods and basis sets that tiers A1 and B compared with reference data, all with
+# full TDDFT.
+VALIDATED_UV_VIS_LEVELS: frozenset[tuple[str, str]] = frozenset(
+    {(m, "def2-tzvp") for m in ("cam-b3lyp", "pbe0", "b3lyp", "hf")}
+    | {(m, "aug-cc-pvtz") for m in ("cam-b3lyp", "pbe0", "b3lyp")}
+    | {("wb97x-3c", "grimme vdzp")})
 _ALL_TASKS = frozenset(Task)
 _HESSIAN_TASKS = frozenset({Task.FREQ, Task.OPT_FREQ, Task.TS})
 
@@ -145,13 +153,19 @@ _REGISTRY: tuple[Capability, ...] = (
         plan="Compare computed intensities in tier C"),
     Capability(
         key="spectrum:uv-vis", kind="spectrum", subject="UV-Vis spectra", plural=True,
-        status="running", tier="A0, A1, B and C",
+        status="validated", tier="A0, A1, B and C",
         reference="GPU against CPU spectra; Sarkar et al. 2021 TD-DFT excitation energies on "
                   "QUESTDB geometries; QUESTDB theoretical best estimates; Jacquemin et al. "
                   "2009 measured band maxima",
-        plan="Every tier has run on engines before the current one "
-             "(docs/evidence/2026-11-28-uv-vis-validation). Tiers A0 and A1 run again on the "
-             "current engine, and one report then covers all four tiers"),
+        evidence=_UV_VIS),
+    Capability(
+        key="spectrum:uv-vis-other", kind="spectrum",
+        subject="UV-Vis spectra with this method", plural=True, status="queued", tier="B",
+        reference="QUESTDB theoretical best estimates",
+        plan="Run tier B with the Tamm-Dancoff approximation and with the other basis sets the "
+             "UV-Vis step offers. The published report covers full TDDFT with CAM-B3LYP, PBE0, "
+             "B3LYP and HF in def2-TZVP, with ωB97X-3c, and with the three functionals in "
+             "aug-cc-pVTZ"),
     Capability(
         key="spectrum:nmr", kind="spectrum", subject="NMR shifts", plural=True,
         status="queued", tier="A0 and C",
@@ -165,10 +179,9 @@ _REGISTRY: tuple[Capability, ...] = (
              "chemist's review"),
     Capability(
         key="solvent:pcm", kind="solvent", subject="Solvent models", plural=True,
-        status="running", tier="C",
+        status="validated", tier="C",
         reference="Jacquemin et al. 2009 band maxima measured in solution",
-        plan="UV-Vis tier C has run on engines before the current one "
-             "(docs/evidence/2026-12-08-cluster-uv-vis), and its report is not published yet"),
+        evidence=_UV_VIS),
     Capability(
         key="job-type:qmmm", kind="job type", subject="QM/MM", plural=False, status="queued",
         tier="Q0, Q1 and Q2",
@@ -239,6 +252,18 @@ def method_capability(method: str, basis: str, task: Task) -> Capability:
     return REGISTRY["method:other"]
 
 
+def _uv_vis_flag(uv_vis) -> UnvalidatedCapability:
+    """The entry of a UV-Vis step, by the approximation, method and basis set it uses."""
+    name, basis = uv_vis["method"].value, uv_vis["basis"].value
+    if uv_vis["approximation"].value != "tddft":
+        return _flag("spectrum:uv-vis-other", "UV-Vis spectra with TDA")
+    if (name, basis.lower()) not in VALIDATED_UV_VIS_LEVELS:
+        shown = BASIS_DISPLAY.get(basis) or display_name(basis)
+        return _flag("spectrum:uv-vis-other",
+                     f"UV-Vis spectra with {UV_VIS_METHODS[name].display}/{shown}")
+    return _flag("spectrum:uv-vis")
+
+
 def unvalidated_capabilities(calculation: ResolvedCalculation, elements: Iterable[str],
                              charges: Iterable[int] = (), atom_counts: Iterable[int] = ()
                              ) -> tuple[UnvalidatedCapability, ...]:
@@ -268,7 +293,7 @@ def unvalidated_capabilities(calculation: ResolvedCalculation, elements: Iterabl
     if calculation.task is Task.SCAN:
         found.append(_flag("job-type:relaxed-scan"))
     if calculation.uv_vis is not None:
-        found.append(_flag("spectrum:uv-vis"))
+        found.append(_uv_vis_flag(calculation.uv_vis))
         if calculation.uv_vis["solvent"].value is not None:
             found.append(_flag("solvent:pcm"))
     if calculation.nmr is not None:
@@ -342,8 +367,9 @@ def render_page() -> str:
         "reference data. A job that uses any other capability carries the note "
         f"\"<Feature> is unvalidated. {NOTE_END}\" on the New job form, the approval screen, "
         "the job page, the result's warnings and the command line (`docs/principles.md`, "
-        "\"Claims and evidence\"). The validated entries cover gas-phase closed-shell molecules "
-        "computed with the default numerical settings. So far, they cover molecules of up to "
+        "\"Claims and evidence\"). The validated entries cover closed-shell molecules "
+        "computed with the default numerical settings, in the gas phase except for UV-Vis "
+        "spectra. So far, they cover molecules of up to "
         f"{LARGEST_VALIDATED_ATOMS} atoms.",
         "",
         "| Capability | Status | Tier | Reference data | Evidence or plan "

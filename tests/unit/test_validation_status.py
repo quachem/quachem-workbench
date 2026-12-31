@@ -29,10 +29,12 @@ def test_the_default_method_is_validated_with_its_published_report():
                               "a1-rescored-2026-11-30/README.md")
 
 
-def test_uv_vis_stays_unvalidated_until_its_report_is_published():
+def test_uv_vis_and_its_solvent_model_are_validated_by_their_published_report():
     entry = lookup("spectrum:uv-vis")
-    assert (entry.status, entry.validated) == ("running", False)
-    assert entry.evidence is None
+    report = "docs/evidence/2026-12-31-uv-vis-validation/README.md"
+    assert (entry.status, entry.evidence) == ("validated", report)
+    assert (lookup("solvent:pcm").status, lookup("solvent:pcm").evidence) == ("validated", report)
+    assert (PAGE.parents[1] / report).is_file()
     assert "Sarkar et al. 2021" in entry.reference
 
 
@@ -46,15 +48,22 @@ def test_a_single_point_with_a_validated_method_on_an_organic_molecule_has_no_no
     assert _notes(CalculationRequest(task=Task.OPT, method="b3lyp-d3bj")) == []
 
 
-def test_a_uv_vis_step_carries_the_exact_uv_vis_note():
-    request = CalculationRequest(task=Task.SINGLE_POINT, uv_vis=UvVisRequest())
-    assert _notes(request) == ["UV-Vis spectra are unvalidated. Please check your work."]
+@pytest.mark.parametrize("step", [
+    {}, {"solvent": "ethanol"}, {"method": "pbe0"}, {"method": "b3lyp", "basis": "aug-cc-pVTZ"},
+    {"method": "wb97x-3c"}, {"method": "hf"}])
+def test_a_uv_vis_step_at_a_level_the_tiers_tested_carries_no_note(step):
+    request = CalculationRequest(task=Task.SINGLE_POINT, uv_vis=UvVisRequest(**step))
+    assert _notes(request) == []
 
 
-def test_a_solvated_uv_vis_step_also_carries_the_solvent_note():
-    request = CalculationRequest(task=Task.SINGLE_POINT, uv_vis=UvVisRequest(solvent="ethanol"))
-    assert _notes(request) == ["UV-Vis spectra are unvalidated. Please check your work.",
-                               "Solvent models are unvalidated. Please check your work."]
+@pytest.mark.parametrize(("step", "level"), [
+    ({"approximation": "tda"}, "TDA"),
+    ({"method": "pbe0", "basis": "def2-svp"}, "PBE0/def2-SVP"),
+    ({"method": "hf", "basis": "aug-cc-pvtz"}, "Hartree-Fock/aug-cc-pVTZ")])
+def test_a_uv_vis_step_at_an_untested_level_names_it_in_its_note(step, level):
+    request = CalculationRequest(task=Task.SINGLE_POINT, uv_vis=UvVisRequest(**step))
+    assert _notes(request) == [
+        f"UV-Vis spectra with {level} are unvalidated. Please check your work."]
 
 
 def test_a_metal_carries_the_exact_metals_note():
@@ -121,6 +130,7 @@ def test_the_published_validation_status_page_matches_the_registry():
 # Jobs, results and the API ------------------------------------------------------------------
 
 UV_VIS_INPUT = ('[calculation]\ntask = "single-point"\ndevice = "cpu"\n[calculation.uv_vis]\n'
+                'approximation = "tda"\n'
                 '[[molecule]]\nname = "water"\nxyz_file = "water.xyz"\n')
 VALIDATED_INPUT = ('[calculation]\ntask = "single-point"\ndevice = "cpu"\n'
                    '[[molecule]]\nname = "water"\nxyz_file = "water.xyz"\n')
@@ -137,8 +147,8 @@ def _submit(env, text: str) -> dict:
 
 def test_a_job_with_a_uv_vis_step_records_its_note_and_the_api_returns_it(api_env):
     job = _submit(api_env, UV_VIS_INPUT)
-    expected = [{"key": "spectrum:uv-vis",
-                 "note": "UV-Vis spectra are unvalidated. Please check your work."}]
+    expected = [{"key": "spectrum:uv-vis-other",
+                 "note": "UV-Vis spectra with TDA are unvalidated. Please check your work."}]
     assert job["unvalidated"] == expected
     spec = api_env.ctx.storage.spec(job["job_id"])
     assert [u.note for u in spec.unvalidated] == [expected[0]["note"]]
@@ -169,7 +179,7 @@ def test_a_job_that_uses_only_validated_capabilities_has_no_notes(api_env, compl
 
 def test_the_form_check_returns_the_notes_of_an_input_before_it_is_submitted(api_env):
     text = ('[calculation]\ntask = "single-point"\n[calculation.uv_vis]\n'
-            '[[molecule]]\nname = "a"\nsmiles = "[NH4+]"\n'
+            'approximation = "tda"\n[[molecule]]\nname = "a"\nsmiles = "[NH4+]"\n'
             '[[molecule]]\nname = "b"\nxyz = "Zn 0 0 0\\nBr 2.2 0 0\\nBr -2.2 0 0"\n')
     r = api_env.client.post("/api/v1/validation-status/check", headers=api_env.auth(),
                             json={"input_toml": text})
@@ -178,7 +188,7 @@ def test_the_form_check_returns_the_notes_of_an_input_before_it_is_submitted(api
         "Metals are unvalidated. Please check your work.",
         "Molecules with Br are unvalidated. Please check your work.",
         "Charged molecules are unvalidated. Please check your work.",
-        "UV-Vis spectra are unvalidated. Please check your work."]
+        "UV-Vis spectra with TDA are unvalidated. Please check your work."]
 
 
 def test_a_job_recorded_before_notes_were_recorded_works_its_notes_out(job_spec):
@@ -198,12 +208,13 @@ def test_qcw_unvalidated_prints_the_notes_of_a_job_input_without_submitting_it(c
 
     path = tmp_path / "uvvis.toml"
     path.write_text('[calculation]\ntask = "single-point"\n[calculation.uv_vis]\n'
-                    '[[molecule]]\nname = "water"\nsmiles = "O"\n', encoding="utf-8")
+                    'approximation = "tda"\n[[molecule]]\nname = "water"\nsmiles = "O"\n',
+                    encoding="utf-8")
     result = runner.invoke(cli.app, ["unvalidated", str(path), "--json"])
     assert result.exit_code == 0, result.output
     assert json.loads(result.stdout) == {"schema": "qcw.unvalidated.v1", "unvalidated": [
-        {"key": "spectrum:uv-vis",
-         "note": "UV-Vis spectra are unvalidated. Please check your work."}]}
+        {"key": "spectrum:uv-vis-other",
+         "note": "UV-Vis spectra with TDA are unvalidated. Please check your work."}]}
 
 
 def test_the_form_check_of_a_script_input_returns_the_custom_script_note(api_env):

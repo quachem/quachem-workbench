@@ -23,9 +23,13 @@ describe("the New job form's unvalidated notes", () => {
     expect(await notes(draft())).toEqual([]);
   });
 
-  it("name UV-Vis in the exact wording when the UV-Vis step is ticked", async () => {
-    expect(await notes(draft({ uvVis: { ...NO_UV_VIS, enabled: true } })))
-      .toEqual(["UV-Vis spectra are unvalidated. Please check your work."]);
+  it("are none for the UV-Vis step's defaults, and name TDA or a basis set no tier tested", async () => {
+    const step = { ...NO_UV_VIS, enabled: true };
+    expect(await notes(draft({ uvVis: { ...step, solvent: "ethanol" } }))).toEqual([]);
+    expect(await notes(draft({ uvVis: { ...step, approximation: "tda" } })))
+      .toEqual(["UV-Vis spectra with TDA are unvalidated. Please check your work."]);
+    expect(await notes(draft({ uvVis: { ...step, method: "pbe0", basis: "def2-svp" } })))
+      .toEqual(["UV-Vis spectra with PBE0/def2-SVP are unvalidated. Please check your work."]);
   });
 
   it("name metals in the exact wording for a molecule with zinc", async () => {
@@ -45,14 +49,14 @@ const DRAFT_FOR: Record<string, Partial<Draft>> = {
   "Molecules of more than 36 atoms": { molecules: xyz(chain) },
   Thermochemistry: { task: "opt-freq" },
   "IR intensities": { task: "opt-freq" },
-  "UV-Vis spectra": { uvVis: { ...NO_UV_VIS, enabled: true } },
-  "Solvent models": { uvVis: { ...NO_UV_VIS, enabled: true, solvent: "ethanol" } },
+  "UV-Vis spectra with this method": { uvVis: { ...NO_UV_VIS, enabled: true, approximation: "tda" } },
   "NMR shifts": { nmr: { ...NO_NMR, enabled: true } },
   "Transition-state searches": { task: "ts" },
   "Relaxed scans": { task: "scan" },
   "Your own scripts": { mode: "script" },
 };
-const SUBJECT: Record<string, string> = { "This method and basis set": "B3LYP-D3(BJ)/def2-SVP is", "Molecules with other elements": "Molecules with Br are" };
+const SUBJECT: Record<string, string> = { "This method and basis set": "B3LYP-D3(BJ)/def2-SVP is", "Molecules with other elements": "Molecules with Br are",
+  "UV-Vis spectra with this method": "UV-Vis spectra with TDA are" };
 
 describe("every capability the validation suite has not checked", () => {
   // The page is written from the registry (core/validation_status.py), so a new capability fails here until the form shows its note.
@@ -81,7 +85,7 @@ describe("every capability the validation suite has not checked", () => {
   it("keeps its note while a number of the step is half typed", async () => {
     const scan = { coordinates: [{ kind: "distance" as const, atoms: [1], start: Number.NaN, stop: 2, points: 5 }] };
     expect(await notes(draft({ task: "scan", scan }))).toEqual(["Relaxed scans are unvalidated. Please check your work."]);
-    expect(await notes(draft({ uvVis: { ...NO_UV_VIS, enabled: true, states: Number.NaN } })))
-      .toEqual(["UV-Vis spectra are unvalidated. Please check your work."]);
+    expect(await notes(draft({ uvVis: { ...NO_UV_VIS, enabled: true, approximation: "tda", states: Number.NaN } })))
+      .toEqual(["UV-Vis spectra with TDA are unvalidated. Please check your work."]);
   });
 });
