@@ -22,7 +22,7 @@ Check your cluster's rules first. Some sites do not allow programs to use their 
 
 ## Versions
 
-Quachem's tests submit a job, follow it and copy its results back through Open OnDemand 3.1 and 4.2, and they sign in, move files and submit a job through 4.0 and 4.1. To try your own cluster's website:
+Quachem's tests submit a job, follow it and copy its results back through Open OnDemand 3.1, 4.0, 4.1 and 4.2, installed in front of a small test cluster. No university's website has been tried yet. To try your own cluster's website:
 
 `qcw portal check https://ondemand.example.edu`
 

@@ -508,7 +508,7 @@ Quachem on the researcher's computer can use a cluster's Open OnDemand website i
 - **One session, same executor.** `remote/portal_session.py` has the methods of an SSH session, so the Slurm executor, the polling limits and the approval rules are unchanged. Commands run one at a time in the website's terminal, with their output between marks that carry a random number. Files are sent through the website's upload page into `~/.quachem-portal`, and each command deletes its own.
 - **Only a person signs in.** The service never opens the sign-in by itself, and a request with an actor label cannot. If the terminal asks for a password of its own, the workbench types nothing and says so.
 - **Versions are data.** `remote/portals/*.toml` hold page names and search patterns for each group of versions, and no code. Their paths can only name pages of the website the researcher gave. `qcw portal check` tries a website, and `qcw portal share` offers a checked description as a pull request without naming the cluster.
-- **Evidence.** `tests/slurm_cluster/test_portal.py` ran against Open OnDemand 3.1.16 and 4.2.6 in front of the Slurm test cluster on 2026-12-31. On 4.0.11 and 4.1.7 a script signed in, moved files and submitted a job. No real cluster's website has been tried yet.
+- **Evidence.** `tests/slurm_cluster/test_portal.py` ran a stand-in job through Open OnDemand 3.1.16, 4.0.11, 4.1.7 and 4.2.6 in front of the Slurm test cluster on 2026-12-31. No real cluster's website has been tried yet.
 - **Rejected:** running the workbench inside the portal, because it would listen on the cluster's network.
 
 ### Executor layer built on asyncssh
