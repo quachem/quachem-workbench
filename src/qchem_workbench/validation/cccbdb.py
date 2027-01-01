@@ -1,4 +1,4 @@
-"""Experimental geometries and dipole moments from NIST CCCBDB.
+"""Experimental geometries, dipole moments, entropies and IR intensities from NIST CCCBDB.
 
 Source: NIST Computational Chemistry Comparison and Benchmark Database, NIST Standard Reference
 Database 101 (https://cccbdb.nist.gov/, DOI 10.18434/T47C7Z). The suite reads one molecule's
@@ -49,6 +49,36 @@ class ExperimentalDipole:
     total_debye: float
     reference: str
     comment: str
+
+
+@dataclass(frozen=True)
+class ExperimentalEntropy:
+    """The ideal-gas standard entropy at 298.15 K and 1 bar."""
+
+    release: str
+    joule_per_mol_kelvin: float
+    reference: str
+
+
+@dataclass(frozen=True)
+class ExperimentalBand:
+    """A fundamental of the page's vibration table, with its IR intensity when it has one."""
+
+    symmetry: str
+    cm1: float
+    intensity_km_per_mol: float | None
+    reference: str
+
+    @property
+    def degeneracy(self) -> int:
+        """2 for E, Π and Δ species, 3 for T and F species, otherwise 1."""
+        return {"E": 2, "Π": 2, "Δ": 2, "T": 3, "F": 3}.get(self.symmetry[:1], 1)
+
+    @property
+    def ir_forbidden(self) -> bool:
+        """Whether the label alone says the band has no IR intensity: a g species of a molecule
+        with an inversion centre, or Au of D2h (ethylene, the only such molecule here)."""
+        return self.symmetry.endswith("g") or self.symmetry == "Au"
 
 
 def _release(html: str, source: str) -> str:
@@ -123,10 +153,40 @@ def parse_properties_page(html: str,
     return None
 
 
-def record_checksum(record: ExperimentalGeometry | ExperimentalDipole | None) -> str:
+def parse_entropy(html: str, source: str = "the CCCBDB properties page"
+                  ) -> ExperimentalEntropy | None:
+    """The entropy at 298.15 K, or None when the page has none."""
+    for table in read_tables(html):
+        for number, row in enumerate(table.rows, start=1):
+            if row and row[0] == "Entropy (298.15K)" and len(row) >= 5 and row[1]:
+                if row[3] != "J K-1 mol-1":
+                    raise ValueError(f"{source}, table row {number}: the entropy's unit is "
+                                     f"{row[3]!r}")
+                value = _number(row[1], float, source, number, "entropy")
+                return ExperimentalEntropy(_release(html, source), value, row[4])
+    return None
+
+
+def parse_bands(html: str, source: str = "the CCCBDB properties page"
+                ) -> tuple[ExperimentalBand, ...]:
+    """Every fundamental of the vibration table, with the IR intensities it lists."""
+    for table in read_tables(html):
+        if not (table.title or "").startswith("Vibrational symmetries"):
+            continue
+        return tuple(ExperimentalBand(
+            row[1], _number(row[2], float, source, number, "fundamental"),
+            _number(row[5], float, source, number, "intensity") if row[5] else None, row[7])
+            for number, row in enumerate(table.rows[2:], start=3) if len(row) >= 8 and row[2])
+    return ()
+
+
+def record_checksum(record: ExperimentalGeometry | ExperimentalDipole | ExperimentalEntropy
+                    | tuple[ExperimentalBand, ...] | None) -> str:
     """The SHA-256 of a parsed record. CCCBDB pages carry per-request scripts, so the suite
     checksums what it reads from a page and not the page's bytes."""
-    payload = json.dumps(asdict(record) if record is not None else None, sort_keys=True,
+    plain = ([asdict(r) for r in record] if isinstance(record, tuple)
+             else None if record is None else asdict(record))
+    payload = json.dumps(plain, sort_keys=True,
                          ensure_ascii=True, separators=(",", ":"))
     return "sha256:" + hashlib.sha256(payload.encode()).hexdigest()
 

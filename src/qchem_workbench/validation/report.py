@@ -9,7 +9,7 @@ import tomllib
 from pathlib import Path
 
 from .gmtkn55 import ERRATA_FILE, KCAL_TO_KJ, REFERENCE_COLUMN_METHOD_RESULTS
-from .tier_c import CHEMIST_FLAGS
+from .tier_c import BAND_GROUP_GAP_CM1, CHEMIST_FLAGS, INTERNAL_ROTORS
 from .tier_gmtkn import A1_SCORING
 
 SCALE_FACTORS_SCHEMA = "qcw.frequency-scale-factors.v1"
@@ -740,7 +740,8 @@ def _c(section: dict) -> list[str]:
                                      if not m.get("run_failed")])
     lines = ["## Tier C: comparison with experiment", "",
              "Harmonic frequencies are compared with Shimanouchi's gas-phase fundamentals "
-             "(NSRDS-NBS 39); geometries and dipole moments with CCCBDB "
+             "(NSRDS-NBS 39); geometries, dipole moments, entropies and IR intensities with "
+             "CCCBDB "
              f"({', '.join(section['cccbdb_release'])}).", "",
              "### Frequency scale factors", ""]
     rows = []
@@ -767,6 +768,7 @@ def _c(section: dict) -> list[str]:
     lines += _table(["Method", "n", "MD", "MAD", "RMSD", "Max"],
                     [_stats_row([m["method"]], m["dipole_stats_debye"], ".3f")
                      for m in section["methods"]])
+    lines += _entropies_and_intensities(section["methods"])
     lines += ["### Geometries", ""]
     rows = []
     for m in section["methods"]:
@@ -786,6 +788,31 @@ def _c(section: dict) -> list[str]:
     return lines
 
 
+def _entropies_and_intensities(methods: list[dict]) -> list[str]:
+    """Results written before these comparisons were added have neither."""
+    lines = []
+    if any("entropy_stats" in m for m in methods):
+        rows = [_stats_row([m["method"], label], m["entropy_stats"][key], ".2f")
+                for m in methods if "entropy_stats" in m
+                for key, label in (("all", "all"), ("without_rotors", "no internal rotor"))]
+        lines += ["### Entropies at 298.15 K and 1 bar (J/(mol K))", ""]
+        lines += _table(["Method", "Molecules", "n", "MD", "MAD", "RMSD", "Max"], rows)
+        lines += ["The workbench treats every vibration as a harmonic oscillator and the "
+                  "molecule as a rigid rotor, with unscaled frequencies. "
+                  f"{', '.join(sorted(INTERNAL_ROTORS))} have a methyl or hydroxyl rotor, which "
+                  "that model describes poorly. The workbench's values are at 1 atm and are "
+                  "converted to 1 bar here.", ""]
+    if any("ir_stats_km_mol" in m for m in methods):
+        rows = [_stats_row([m["method"]], m.get("ir_stats_km_mol"), ".1f") for m in methods]
+        lines += ["### IR intensities (km/mol)", ""]
+        lines += _table(["Method", "n", "MD", "MAD", "RMSD", "Max"], rows)
+        lines += ["Each comparison is the summed intensity of a group of fundamentals that lie "
+                  f"within {BAND_GROUP_GAP_CM1:g} cm-1 of their neighbour, because calculation "
+                  "and experiment can order close bands differently. A group counts when every "
+                  "band that symmetry allows has a measured intensity.", ""]
+    return lines
+
+
 def _c_references(method: dict) -> list[str]:
     """Each molecule's dipole moment and geometry values beside their CCCBDB references."""
     lines = []
@@ -796,6 +823,21 @@ def _c_references(method: dict) -> list[str]:
     if dipoles:
         lines += [f"### Dipole moments by molecule, {method['method']} (debye)", ""]
         lines += _table(["Molecule", "Reference", "Workbench", "Deviation", "Source"], dipoles)
+    entropies = [[r["molecule"], f"{r['entropy']['reference']:.2f}",
+                  f"{r['entropy']['computed']:.2f}", f"{r['entropy']['deviation']:.2f}",
+                  str(r["entropy"]["symmetry_number"]), r["entropy"]["reference_source"]]
+                 for r in method["molecules"] if "entropy" in r]
+    if entropies:
+        lines += [f"### Entropies by molecule, {method['method']} (J/(mol K))", ""]
+        lines += _table(["Molecule", "Reference", "Workbench", "Deviation", "Symmetry number",
+                         "Source"], entropies)
+    bands = [[r["molecule"], ", ".join(b["bands"]), f"{b['reference']:.1f}",
+              f"{b['computed']:.1f}", f"{b['deviation']:.1f}", b["reference_source"]]
+             for r in method["molecules"] for b in r.get("ir_intensities", [])]
+    if bands:
+        lines += [f"### IR intensities by band, {method['method']} (km/mol)", ""]
+        lines += _table(["Molecule", "Bands (cm-1)", "Reference", "Workbench", "Deviation",
+                         "Source"], bands)
     geometry = [[r["molecule"], f"{c['label']} ({c['kind']})", c["structure_type"],
                  f"{c['reference']:.4f}", f"{c['computed']:.4f}", f"{c['deviation']:.4f}",
                  c["reference_source"]]

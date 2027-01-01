@@ -1,24 +1,36 @@
-"""Tier C: harmonic frequencies, geometries and dipole moments against experiment.
+"""Tier C: harmonic frequencies, geometries, dipole moments, entropies and IR intensities
+against experiment.
 
 Each molecule is optimised and its frequencies computed (opt-freq) with each method, starting
 from CCCBDB's experimental Cartesian coordinates, or from the workbench's SMILES embedding when
 CCCBDB gives none. The fitted scale factor uses only results that are minima.
+
+Entropies are the workbench's rigid-rotor harmonic-oscillator values, with unscaled frequencies,
+converted from its 1 atm to the 1 bar of the reference values. IR intensities are harmonic.
+Experiment and calculation can order close bands differently, so intensities are compared as
+sums over groups of neighbouring fundamentals (BAND_GROUP_GAP_CM1).
 """
 
 import math
 import tomllib
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from ..core.methods import METHODS
 from ..core.molecule import Molecule
+from ..core.result import Thermochemistry
 from ..core.scale_factors import PUBLISHED_FACTORS_FILE as CORE_PUBLISHED_FACTORS_FILE
+from ..core.units import HARTREE_TO_KJ_PER_MOL
 from .cccbdb import (
     GEOMETRY_URL,
     PROPERTIES_URL,
+    ExperimentalBand,
     ExperimentalDipole,
+    ExperimentalEntropy,
     ExperimentalGeometry,
+    parse_bands,
+    parse_entropy,
     parse_geometry_page,
     parse_properties_page,
     record_checksum,
@@ -33,6 +45,15 @@ from .stats import deviation_stats, fit_scale_factor
 # with the table, row and URL it was checked against on 2026-11-24; the job page reads the same
 # file (core/scale_factors.py).
 PUBLISHED_FACTORS_FILE = CORE_PUBLISHED_FACTORS_FILE
+# Fundamentals closer than this to their neighbour share a group, whose summed IR intensity is
+# compared. Workbench choice, provisional.
+BAND_GROUP_GAP_CM1 = 80.0
+GAS_CONSTANT_J = 8.31446261815324  # exact in the SI since 2019
+BAR_PA = 100000.0
+# Molecules with a methyl or hydroxyl rotor, which the rigid-rotor harmonic-oscillator model
+# treats as a vibration. The report gives the entropy errors with and without them.
+INTERNAL_ROTORS = frozenset({"methanol", "methylamine", "acetaldehyde", "ethane",
+                             "dimethyl-ether"})
 # Flags for the chemist from the Shimanouchi transcription (docs/decisions.md). Both values stay
 # in the fit as the table prints them, and the report shows the flag beside each mode.
 CHEMIST_FLAGS = {
@@ -48,6 +69,8 @@ class CccbdbData:
     geometries: dict[str, ExperimentalGeometry]
     dipoles: dict[str, ExperimentalDipole | None]
     checksums: dict[str, str]
+    entropies: dict[str, ExperimentalEntropy | None] = field(default_factory=dict)
+    bands: dict[str, tuple[ExperimentalBand, ...]] = field(default_factory=dict)
 
 
 def load_cccbdb(fetcher: Fetcher, molecules: list[FrequencyMolecule], lock: dict[str, str],
@@ -55,15 +78,21 @@ def load_cccbdb(fetcher: Fetcher, molecules: list[FrequencyMolecule], lock: dict
     """Read each molecule's CCCBDB pages and check what the suite reads from them against the
     lock, unless ``update_lock`` asks for new checksums."""
     geometries, dipoles, checksums = {}, {}, {}
+    entropies, bands = {}, {}
     for molecule in molecules:
         casno = molecule.cccbdb_casno
         geometry = parse_geometry_page(fetcher.page(
             GEOMETRY_URL.format(casno=casno), f"cccbdb/expgeom2x-{casno}.html").read_text(
             encoding="utf-8"))
-        dipole = parse_properties_page(fetcher.page(
+        properties = fetcher.page(
             PROPERTIES_URL.format(casno=casno), f"cccbdb/exp2x-{casno}.html").read_text(
-            encoding="utf-8"))
-        for key, record in ((f"geometry-{casno}", geometry), (f"dipole-{casno}", dipole)):
+            encoding="utf-8")
+        dipole = parse_properties_page(properties)
+        entropies[molecule.id] = parse_entropy(properties)
+        bands[molecule.id] = parse_bands(properties)
+        for key, record in ((f"geometry-{casno}", geometry), (f"dipole-{casno}", dipole),
+                            (f"entropy-{casno}", entropies[molecule.id]),
+                            (f"bands-{casno}", bands[molecule.id])):
             checksums[key] = record_checksum(record)
             if not update_lock and lock.get(key) != checksums[key]:
                 raise ChecksumMismatch(
@@ -81,7 +110,7 @@ def load_cccbdb(fetcher: Fetcher, molecules: list[FrequencyMolecule], lock: dict
             raise ValueError(f"{molecule.id}: CCCBDB gives no coordinates and the selection "
                              "names no SMILES string to start from")
         geometries[molecule.id], dipoles[molecule.id] = geometry, dipole
-    return CccbdbData(geometries, dipoles, checksums)
+    return CccbdbData(geometries, dipoles, checksums, entropies, bands)
 
 
 def load_published_factors(path: Path = PUBLISHED_FACTORS_FILE) -> list[dict]:
@@ -95,8 +124,51 @@ def _start(molecule: FrequencyMolecule, geometry: ExperimentalGeometry) -> Molec
     return molecule.smiles
 
 
+def entropy_at_1_bar(thermochemistry: Thermochemistry) -> float:
+    """The result's entropy in J/(mol K), moved from its pressure to 1 bar."""
+    return (thermochemistry.entropy_hartree_per_k * HARTREE_TO_KJ_PER_MOL * 1000
+            + GAS_CONSTANT_J * math.log(thermochemistry.pressure_pa / BAR_PA))
+
+
+def compare_bands(bands: tuple[ExperimentalBand, ...], frequencies_cm1: list[float],
+                  intensities: list[float]) -> list[dict]:
+    """The measured and computed IR intensity of each group of neighbouring fundamentals.
+
+    The computed modes are taken in order of frequency, each fundamental taking as many as its
+    degeneracy. A group is compared when at least one of its bands has a measured intensity and
+    every other is forbidden by symmetry. A page whose bands do not add up to the computed
+    modes gives no comparison.
+    """
+    if sum(b.degeneracy for b in bands) != len(frequencies_cm1):
+        return []
+    computed = [i for _, i in sorted(zip(frequencies_cm1, intensities, strict=True))]
+    groups: list[list[ExperimentalBand]] = []
+    for band in sorted(bands, key=lambda b: b.cm1):
+        if groups and band.cm1 - groups[-1][-1].cm1 <= BAND_GROUP_GAP_CM1:
+            groups[-1].append(band)
+        else:
+            groups.append([band])
+    rows, taken = [], 0
+    for group in groups:
+        count = sum(b.degeneracy for b in group)
+        value = sum(computed[taken:taken + count])
+        taken += count
+        measured = [b for b in group if b.intensity_km_per_mol is not None]
+        if not measured or any(b.intensity_km_per_mol is None and not b.ir_forbidden
+                               for b in group):
+            continue
+        reference = sum(b.intensity_km_per_mol for b in measured)
+        rows.append({"bands": [f"{b.symmetry} {b.cm1:g}" for b in measured],
+                     "reference": reference, "computed": value, "deviation": value - reference,
+                     "reference_source": "; ".join(sorted({b.reference for b in measured}
+                                                          - {""})) or "none given"})
+    return rows
+
+
 def _molecule_record(molecule: FrequencyMolecule, method: str, outcome: JobOutcome,
-                     geometry: ExperimentalGeometry, dipole: ExperimentalDipole | None) -> dict:
+                     geometry: ExperimentalGeometry, dipole: ExperimentalDipole | None,
+                     entropy: ExperimentalEntropy | None = None,
+                     bands: tuple[ExperimentalBand, ...] = ()) -> dict:
     record = {"molecule": molecule.id, "status": outcome.status,
               "started_from": "CCCBDB coordinates" if geometry.elements else "SMILES"}
     result = outcome.result
@@ -135,6 +207,15 @@ def _molecule_record(molecule: FrequencyMolecule, method: str, outcome: JobOutco
         record["dipole"] = {"reference": dipole.total_debye, "computed": computed,
                             "deviation": computed - dipole.total_debye,
                             "reference_source": dipole.reference, "comment": dipole.comment}
+    if entropy is not None and result.thermochemistry is not None:
+        computed = entropy_at_1_bar(result.thermochemistry)
+        record["entropy"] = {"reference": entropy.joule_per_mol_kelvin, "computed": computed,
+                             "deviation": computed - entropy.joule_per_mol_kelvin,
+                             "internal_rotor": molecule.id in INTERNAL_ROTORS,
+                             "symmetry_number": result.thermochemistry.symmetry_number,
+                             "reference_source": entropy.reference}
+    record["ir_intensities"] = compare_bands(bands, list(vibrations.frequencies_cm1),
+                                             list(vibrations.ir_intensities_km_mol))
     if geometry.elements and result.final_molecule is not None:
         record["geometry"] = [vars(c) | {"deviation": c.deviation}
                               for c in compare_geometry(geometry, result.final_molecule)]
@@ -151,7 +232,9 @@ def run_method(run: Callable[[JobSpec], JobOutcome], method: str,
         outcome = run(JobSpec.make("c", f"{molecule.id} {method}", _start(molecule, geometry),
                                    task="opt-freq", method=method, device="auto"))
         records.append(_molecule_record(molecule, method, outcome, geometry,
-                                        cccbdb.dipoles[molecule.id]))
+                                        cccbdb.dipoles[molecule.id],
+                                        cccbdb.entropies.get(molecule.id),
+                                        cccbdb.bands.get(molecule.id, ())))
     pairs = [(m["harmonic"], m["fundamental"]) for r in records if r.get("is_minimum")
              for m in r.get("modes", []) if m["included"]]
     section = {"method": method, "basis": basis, "molecules": records,
@@ -174,7 +257,18 @@ def run_method(run: Callable[[JobSpec], JobOutcome], method: str,
     section["nonpolar_dipoles_debye"] = {r["molecule"]: r["dipole"]["computed"] for r in records
                                          if "dipole" in r and r["dipole"]["reference"] == 0}
     section["geometry_stats"] = _geometry_stats(records)
+    entropies = [r["entropy"] for r in records if "entropy" in r]
+    section["entropy_stats"] = {
+        "all": _stats([e["deviation"] for e in entropies]),
+        "without_rotors": _stats([e["deviation"] for e in entropies
+                                  if not e["internal_rotor"]])}
+    section["ir_stats_km_mol"] = _stats([b["deviation"] for r in records
+                                         for b in r.get("ir_intensities", [])])
     return section
+
+
+def _stats(deviations: list[float]) -> dict | None:
+    return vars(deviation_stats(deviations)) if deviations else None
 
 
 def _geometry_stats(records: list[dict]) -> dict:

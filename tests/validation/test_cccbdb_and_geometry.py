@@ -6,6 +6,8 @@ from qchem_workbench.core.molecule import Molecule
 from qchem_workbench.validation.cccbdb import (
     ExperimentalGeometry,
     InternalCoordinate,
+    parse_bands,
+    parse_entropy,
     parse_geometry_page,
     parse_properties_page,
     record_checksum,
@@ -248,3 +250,30 @@ def test_compare_geometry_refuses_an_atom_index_beyond_the_structure():
 
 
 GEOMETRY_COORDINATES = ((0.0, 0.0, 0.12), (0.0, 0.76, -0.48), (0.0, -0.76, -0.48))
+
+
+THERMO_HTML = """<html>Release 22 (May 2022)
+<div title="Enthalpy and Entropy and more"></div><table>
+<tr><th>Property</th><th>Value</th><th>Uncertainty</th><th>units</th><th>Reference</th>
+<th>Comment</th></tr>
+<tr><td>Entropy (298.15K)</td><td>188.84</td><td>0.01</td><td>J K-1 mol-1</td><td>CODATA</td>
+<td></td></tr></table>
+<div title="Vibrational symmetries, frequencies, and intensities"></div><table>
+<tr><th>Mode Number</th></tr><tr><th>Fundamental(cm-1)</th></tr>
+<tr><td>1</td><td>A1</td><td>3657</td><td></td><td>Shim</td><td>2.9</td><td></td><td>1992Cul</td>
+<td></td><td></td></tr>
+<tr><td>4</td><td>E</td><td>1627</td><td></td><td>Shim</td><td></td><td></td><td></td><td></td>
+<td></td></tr></table></html>"""
+
+
+def test_the_entropy_and_the_measured_band_intensities_are_read_from_the_properties_page():
+    entropy = parse_entropy(THERMO_HTML)
+    assert (entropy.joule_per_mol_kelvin, entropy.reference) == (188.84, "CODATA")
+    bands = parse_bands(THERMO_HTML)
+    assert [(b.symmetry, b.cm1, b.intensity_km_per_mol, b.degeneracy) for b in bands] == [
+        ("A1", 3657.0, 2.9, 1), ("E", 1627.0, None, 2)]
+
+
+def test_an_entropy_in_another_unit_is_rejected():
+    with pytest.raises(ValueError, match="unit is 'cal"):
+        parse_entropy(THERMO_HTML.replace("J K-1 mol-1", "cal K-1 mol-1"))

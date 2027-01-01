@@ -2,7 +2,9 @@ import pytest
 
 from qchem_workbench.core.calculation import Task
 from qchem_workbench.core.molecule import Molecule
+from qchem_workbench.core.result import Thermochemistry
 from qchem_workbench.validation.cccbdb import (
+    ExperimentalBand,
     ExperimentalDipole,
     ExperimentalGeometry,
     InternalCoordinate,
@@ -11,6 +13,8 @@ from qchem_workbench.validation.fetch import ChecksumMismatch
 from qchem_workbench.validation.shimanouchi import FrequencyMolecule, Fundamental
 from qchem_workbench.validation.tier_c import (
     CccbdbData,
+    compare_bands,
+    entropy_at_1_bar,
     load_cccbdb,
     load_published_factors,
     run_method,
@@ -94,7 +98,8 @@ class FakePages:
 
 def test_load_cccbdb_records_checksums_and_then_holds_the_pages_to_them(tmp_path):
     data = load_cccbdb(FakePages(tmp_path), [WATER], {}, update_lock=True)
-    assert sorted(data.checksums) == ["dipole-7732185", "geometry-7732185"]
+    assert sorted(data.checksums) == [
+        "bands-7732185", "dipole-7732185", "entropy-7732185", "geometry-7732185"]
     again = load_cccbdb(FakePages(tmp_path), [WATER], data.checksums, update_lock=False)
     assert again.dipoles["water"].total_debye == 1.9
     changed = FakePages(tmp_path, GEOMETRY_HTML.replace("0.96", "0.97"))
@@ -204,3 +209,44 @@ def test_the_flagged_allene_mode_stays_in_the_fit(make_result, fake_runner):
     mode4 = next(m for m in section["molecules"][0]["modes"] if m["n"] == 4)
     assert mode4["included"] is True and mode4["flag"]
     assert section["fit"]["n"] == 4
+
+
+def test_an_entropy_at_1_atm_is_converted_to_1_bar():
+    # 7.19e-5 hartree/K is 188.7734 J/(mol K); moving from 101325 Pa to 1 bar adds
+    # 8.314462618 ln(1.01325) = 0.1094 J/(mol K).
+    thermo = Thermochemistry(temperature_k=298.15, pressure_pa=101325.0, zpe_hartree=0.02,
+                             enthalpy_hartree=-76.0, gibbs_hartree=-76.02,
+                             entropy_hartree_per_k=7.19e-5, point_group="C2v", symmetry_number=2)
+    assert entropy_at_1_bar(thermo) == pytest.approx(188.8829, abs=1e-4)
+
+
+def _band(symmetry, cm1, intensity):
+    return ExperimentalBand(symmetry, cm1, intensity, "1982vibint")
+
+
+def test_a_degenerate_bands_intensity_is_the_sum_over_its_computed_modes():
+    # Methane: the T2 modes are three computed modes each, and A1 and E have no intensity.
+    bands = (_band("A1", 2917.0, None), _band("E", 1534.0, None), _band("T2", 3019.0, 69.7),
+             _band("T2", 1306.0, 33.4))
+    rows = compare_bands(bands, [1350.0] * 3 + [1580.0] * 2 + [3040.0] + [3160.0] * 3,
+                         [10.0] * 3 + [0.0] * 3 + [20.0] * 3)
+    assert [(r["bands"], r["reference"], r["computed"]) for r in rows] == [
+        (["T2 1306"], 33.4, 30.0), (["T2 3019"], 69.7, 60.0)]
+
+
+def test_close_bands_are_compared_as_one_sum_so_their_order_does_not_matter():
+    bands = (_band("A1", 1464.0, 3.4), _band("E", 1467.0, 6.0))
+    [row] = compare_bands(bands, [1500.0, 1500.0, 1510.0], [3.0, 3.0, 4.0])
+    assert (row["reference"], row["computed"]) == (pytest.approx(9.4), pytest.approx(10.0))
+
+
+def test_a_group_with_an_allowed_band_that_was_not_measured_is_not_compared():
+    assert compare_bands((_band("A1", 1464.0, 3.4), _band("B1", 1467.0, None)),
+                         [1500.0, 1510.0], [3.0, 4.0]) == []
+    # A g species is forbidden, so its missing intensity does not matter.
+    assert len(compare_bands((_band("B2u", 3105.0, 24.9), _band("B1g", 3103.0, None)),
+                             [3200.0, 3210.0], [0.0, 22.0])) == 1
+
+
+def test_a_page_whose_bands_do_not_add_up_to_the_computed_modes_gives_no_comparison():
+    assert compare_bands((_band("A1", 1464.0, 3.4),), [1500.0, 1510.0], [3.0, 4.0]) == []
