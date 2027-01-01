@@ -282,6 +282,8 @@ Every default here is provisional until the chemist collaborator reviews it. The
 
 PySCF builds an ECP only when `mol.ecp` is set, so HI in def2-SVP once ran without one and with no error. `runner/ecp.py` assigns `ecp=<basis name>` to each element for which basis-set-exchange or PySCF's file defines one, or whose basis has fewer s functions than its occupied s shells (`lacks_valence_s`). A pair with no known ECP is refused, and no ECP is guessed for it. r2SCAN-3c's def2-mTZVPP beyond Kr is an ECP basis, but PySCF's setup sets none, so the runner assigns the def2 ECP (Gasevic et al., J. Phys. Chem. A 2022, 126, 3826). def2-mTZVPP-RIJ covers 19 elements, and the others get def2-universal-jfit. The chemist should check both choices against the r2SCAN-3c paper.
 
+The molecule given to PySCF's `dft3c` is built in the 3c method's own basis (`_composite_mole` in `runner/engine.py`). Without a basis PySCF builds it in STO-3G, which ends at xenon, so until engine 0.13.0 every 3c job with an element from Cs to Rn failed.
+
 ### Frequencies, thermochemistry and dipoles
 
 - **Residual gradient.** A structure optimised at grid level 3 and analysed at level 5 meets a different surface, so each frequency task records its gradient. The structure is stationary only below the `opt_convergence` thresholds, with per-atom norms as geomeTRIC's `calcGradNorm` defines them.
