@@ -69,6 +69,9 @@ NEEDS_PYSCF_2_15 = {
         "test_a_cpu_single_point_records_a_non_zero_dispersion_term_for_each_dispersion_method"
         "[r2scan-3c]",
         "test_r2scan_3c_runs_bromine_whose_def2_mtzvpp_rij_fitting_basis_does_not_exist",
+        "test_a_3c_method_builds_every_element_from_hydrogen_to_radon",
+        "test_bismuthine_gets_the_potential_of_its_3c_method",
+        "test_a_saved_script_names_the_basis_that_dft3c_sets_for_each_3c_method",
         "test_r2scan_3c_hydrogen_iodide_has_26_electrons_with_the_def2_ecp_on_iodine",
         "test_r2scan_3c_energy_of_hydrogen_iodide_equals_dft3c_with_the_def2_ecp_set_by_hand",
         "test_ecp_names_records_the_potential_of_a_plain_basis_and_of_wb97x_3c",

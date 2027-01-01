@@ -47,7 +47,7 @@ def _step_scf(script: Script, function: str, what: str, method, step: dict[str, 
              f'    """The {_level(method, basis.value)} calculation that the {what} start from, '
              f'on the {device.upper()}."""']
     if method.kind == "composite-3c":
-        lines += molecule_lines(script, molecule, None, {})
+        lines += molecule_lines(script, molecule, None, {}, method.name)
         lines += composite_lines(method.pyscf_xc, method.name, device, molecule.elements, script)
     else:
         lines += molecule_lines(script, molecule, basis,

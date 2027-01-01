@@ -48,11 +48,11 @@ def make_scf(atoms):
         atom=atoms, unit="Angstrom",
         charge=0,
         spin=0,  # unpaired electrons
+        basis="def2mtzvpp",  # the 3c method's own basis set, in PySCF's spelling
         verbose=4,  # print each SCF cycle, as the job's log does
         dump_input=False,  # leave this file's own text out of the log
     )
-    # dft3c sets the basis set, the effective core potentials and the corrections that r2SCAN-3c is
-    # defined with.
+    # dft3c sets the effective core potentials and the corrections that r2SCAN-3c is defined with.
     mf = dft.RKS(mol).dft3c("r2scan-3c")
     # GPU4PySCF takes the corrections from the name of the functional and the molecule from PySCF.
     mf = gpu_rks.RKS(mf.mol, xc="r2scan-3c")
