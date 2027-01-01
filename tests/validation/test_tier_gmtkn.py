@@ -336,8 +336,8 @@ def test_a_reaction_named_by_a_page_erratum_is_left_out_of_a1_and_kept_in_tier_b
     assert a1["passed"] is True
     results = {"tiers": {"gmtkn": {"a1_scoring": 2, "plans": [plan]}}}
     assert report_problems(results) == ([], [
-        "Tier A1/B r2scan-3c/own basis, SUB: reaction 1 is left out of the A1 comparison by a "
-        "recorded page erratum"])
+        "Tier A1/B r2scan-3c/own basis, SUB: reaction 1 is left out of the A1 comparison. "
+        "The summary rows contradict the cell."])
 
 
 def test_a_page_erratum_for_a_page_with_another_checksum_fails_its_subset(tmp_path):
