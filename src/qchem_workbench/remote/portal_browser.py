@@ -50,6 +50,21 @@ class SignedOut(PortalError):
     """The portal asks for a sign-in again."""
 
 
+def cannot_open(origin: str, error: str) -> str:
+    """Why the browser did not open the portal. The workbench never ignores a certificate
+    problem, because the researcher is about to type a password into the page."""
+    if "ERR_CERT_DATE_INVALID" in error:
+        return (f"The security certificate of {origin} is out of date, so the browser did not "
+                "open the page and nobody should sign in there yet. Ask the cluster's support "
+                "to renew it. If other websites give the same warning, check this computer's "
+                "clock.")
+    if "ERR_CERT_" in error:
+        return (f"The browser does not trust the security certificate of {origin}, so it did "
+                "not open the page. Check the address, or ask the cluster's support about the "
+                f"certificate. The browser's error: {error.splitlines()[0]}")
+    return f"The portal {origin} could not be opened: {error.splitlines()[0]}"
+
+
 class PortalBrowser:
     def __init__(self, url: str, *, own_description=None, headless_sign_in: bool = False):
         self.origin = origin_of(url)
@@ -107,8 +122,7 @@ class PortalBrowser:
             if "closed" in str(exc):
                 raise PortalError("The sign-in window was closed before you had signed in."
                                   ) from None
-            raise PortalError(f"The portal {self.origin} could not be opened: "
-                              f"{str(exc).splitlines()[0]}") from None
+            raise PortalError(cannot_open(self.origin, str(exc))) from None
         finally:
             await window.close()
         self.version = find_value(self.description.find.version, html)
