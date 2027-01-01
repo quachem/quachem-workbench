@@ -151,6 +151,13 @@ def assign_ecp(basis: str, elements) -> dict:
     return assigned
 
 
+def composite_basis(method: str) -> str:
+    """The orbital basis that PySCF's dft3c sets for a composite method, in PySCF's spelling."""
+    from pyscf.dft.dft3c import _DFT3C_METHODS
+
+    return _DFT3C_METHODS[method][0]
+
+
 def composite_ecp_name(method: str) -> str | None:
     """The ECP that a composite method's molecule gets: the one PySCF's dft3c sets, else the one
     METHOD_ECP adds."""
