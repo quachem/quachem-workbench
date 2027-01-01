@@ -15619,7 +15619,7 @@
             }
           },
           "engine_image": {
-            "default": "qcw-engine:0.11.0",
+            "default": "qcw-engine:0.13.0",
             "title": "Engine Image",
             "type": "string"
           },
