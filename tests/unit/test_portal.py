@@ -332,3 +332,15 @@ def test_an_unchecked_description_and_an_agent_cannot_share(tmp_path, monkeypatc
     described = CHECKED if more else CHECKED.model_copy(update={"checked": None})
     result, opened = _share(tmp_path, monkeypatch, write_description(described), "--yes", *more)
     assert (result.exit_code, opened) == (EXIT_INPUT, [])
+
+
+@pytest.mark.parametrize(("error", "says"), [
+    ("Page.goto: net::ERR_CERT_DATE_INVALID at https://x.example.edu/pun", "is out of date"),
+    ("Page.goto: net::ERR_CERT_AUTHORITY_INVALID at https://x.example.edu/pun",
+     "does not trust the security certificate"),
+    ("Page.goto: net::ERR_NAME_NOT_RESOLVED at https://x.example.edu/pun",
+     "could not be opened: Page.goto: net::ERR_NAME_NOT_RESOLVED")])
+def test_a_portal_page_that_does_not_open_says_why(error, says):
+    from qchem_workbench.remote.portal_browser import cannot_open
+
+    assert says in cannot_open("https://x.example.edu", error)
