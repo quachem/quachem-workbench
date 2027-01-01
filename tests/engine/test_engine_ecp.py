@@ -9,9 +9,10 @@ from qchem_workbench.core.calculation import CalculationRequest, Task, resolve
 from qchem_workbench.core.elements import ELEMENTS
 from qchem_workbench.core.methods_text import citations_for, methods_paragraph
 from qchem_workbench.core.molecule import Molecule
-from qchem_workbench.runner.ecp import assign_ecp, check_ecp_applied
-from qchem_workbench.runner.engine import build_scf, ecp_names, run_scf
+from qchem_workbench.runner.ecp import assign_ecp, check_ecp_applied, composite_basis
+from qchem_workbench.runner.engine import QmAtoms, build_scf, ecp_names, run_scf
 from qchem_workbench.runner.frequencies import harmonic_analysis_with_ir
+from qchem_workbench.saved_script.ground import COMPOSITE_BASIS
 
 from .test_engine_run_bundle import run_new_bundle
 
@@ -101,6 +102,27 @@ def test_r2scan_3c_energy_of_hydrogen_iodide_equals_dft3c_with_the_def2_ecp_set_
     direct.conv_tol, direct.max_cycle, direct.grids.level = 1e-9, 100, 3
     assert abs(energy - direct.kernel()) < 1e-8
     assert energy == pytest.approx(R2SCAN_HI, abs=1e-6)
+
+
+@pytest.mark.parametrize("method", ["r2scan-3c", "wb97x-3c"])
+def test_a_3c_method_builds_every_element_from_hydrogen_to_radon(method):
+    # PySCF's default STO-3G, which the engine started from before, ends at xenon.
+    for number, symbol in enumerate(ELEMENTS[:86], 1):
+        atom = QmAtoms((symbol,), ((0.0, 0.0, 0.0),), multiplicity=1 + number % 2)
+        assert build_scf(atom, calc(method=method), "cpu").mol.nao > 0, symbol
+
+
+@pytest.mark.parametrize(("method", "electrons", "ecp"), [
+    ("r2scan-3c", 26, {"Bi": "def2-tzvpp"}), ("wb97x-3c", 8, {"Bi": "Grimme vDZP"})])
+def test_bismuthine_gets_the_potential_of_its_3c_method(method, electrons, ecp):
+    bih3 = Molecule.from_xyz("Bi 0 0 0\nH 1.28 0 -1.24\nH -0.64 1.11 -1.24\n"
+                             "H -0.64 -1.11 -1.24", name="bismuthine")
+    mol = build_scf(bih3, calc(method=method), "cpu").mol
+    assert (mol.nelectron, mol.ecp) == (electrons, ecp)
+
+
+def test_a_saved_script_names_the_basis_that_dft3c_sets_for_each_3c_method():
+    assert {m: composite_basis(m) for m in COMPOSITE_BASIS} == COMPOSITE_BASIS
 
 
 def test_ecp_names_records_the_potential_of_a_plain_basis_and_of_wb97x_3c(water):

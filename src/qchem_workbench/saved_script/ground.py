@@ -59,13 +59,20 @@ def basis_ecp(basis: str, elements: Iterable[str]) -> dict[str, str]:
     return {symbol: basis for symbol in needed}
 
 
+# runner/ecp.py, composite_basis: the basis that PySCF's dft3c sets for each 3c method.
+COMPOSITE_BASIS = {"r2scan-3c": "def2mtzvpp", "wb97x-3c": "Grimme vDZP"}
+
+
 def molecule_lines(script: Script, molecule: Molecule, basis: ResolvedSetting | None,
-                   ecp: dict[str, str]) -> list[str]:
-    """The gto.M call of runner/engine.py, _mole; no basis for a 3c method, which sets its
-    own."""
+                   ecp: dict[str, str], composite: str | None = None) -> list[str]:
+    """The gto.M call of runner/engine.py: _mole's, or _composite_mole's when ``composite``
+    names a 3c method."""
     lines = ["    mol = gto.M(", '        atom=atoms, unit="Angstrom",',
              f"        charge={molecule.charge},",
              f"        spin={molecule.multiplicity - 1},  # unpaired electrons"]
+    if composite is not None:
+        lines += explained(f"basis={literal(COMPOSITE_BASIS[composite])},",
+                           "the 3c method's own basis set, in PySCF's spelling", 8)
     if basis is not None:
         key = pyscf_key(basis.value)
         if key not in _shipped()["pyscf"] and not is_pople(key):
@@ -103,7 +110,7 @@ def composite_lines(xc: str, method: str, device: str, elements: Iterable[str],
     script.imports.add("from pyscf import dft")
     script.need("basis-set-exchange", "pyscf-dispersion")
     spec = METHODS[method]
-    lines = comment(f"dft3c sets the basis set, the effective core potentials and the "
+    lines = comment(f"dft3c sets the effective core potentials and the "
                     f"corrections that {spec.display} is defined with.", 4)
     lines.append(f"    mf = dft.RKS(mol).dft3c({literal(xc)})")
     if method == "r2scan-3c":
@@ -160,7 +167,7 @@ def write_scf(script: Script, molecule: Molecule, result: Result) -> None:
     lines = ["def make_scf(atoms):", f'    """The job\'s {level} calculation at these atoms, on '
              f'the {where}."""']
     if spec.kind == "composite-3c":
-        lines += molecule_lines(script, molecule, None, {})
+        lines += molecule_lines(script, molecule, None, {}, spec.name)
         lines += composite_lines(spec.pyscf_xc, spec.name, device, molecule.elements, script)
     else:
         ecp = basis_ecp(settings["basis"].value, molecule.elements)

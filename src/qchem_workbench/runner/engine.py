@@ -10,6 +10,7 @@ from .ecp import (
     apply_method_ecp,
     assign_ecp,
     check_ecp_applied,
+    composite_basis,
     composite_ecp_name,
     engine_basis_name,
     needed_elements,
@@ -40,37 +41,49 @@ def to_numpy(x) -> np.ndarray:
     return np.asarray(x.get() if hasattr(x, "get") else x)
 
 
-def _mole(molecule: "Molecule | QmAtoms", basis: str | None, symmetry: bool = False):
+def _mole_arguments(molecule: "Molecule | QmAtoms", symmetry: bool) -> dict:
+    """What every gto.M call of the engine has in common."""
+    arguments = dict(
+        atom=[(s, xyz) for s, xyz in zip(molecule.elements, molecule.coordinates_angstrom,
+                                          strict=True)],
+        unit="Angstrom", charge=molecule.charge, spin=molecule.multiplicity - 1, verbose=4,
+    )
+    if symmetry:
+        arguments["symmetry"] = True
+    # PySCF plans for 4000 MB unless told the job's own memory (runner/memory.py).
+    if (memory := job_engine_memory()) is not None:
+        arguments["max_memory"] = memory.max_memory_mb
+    return arguments
+
+
+def _mole(molecule: "Molecule | QmAtoms", basis: str, symmetry: bool = False):
     """The PySCF molecule in the input coordinates. With ``symmetry``, PySCF 2.15.1 also finds
     the point group and builds symmetry-adapted orbitals in the same coordinates
     (gto/mole.py, _build_symmetry); only a validation job asks for it
     (validation/symmetry_labels.py)."""
     from pyscf import gto
 
-    kwargs = dict(
-        atom=[(s, xyz) for s, xyz in zip(molecule.elements, molecule.coordinates_angstrom,
-                                          strict=True)],
-        unit="Angstrom", charge=molecule.charge, spin=molecule.multiplicity - 1, verbose=4,
-    )
-    if symmetry:
-        kwargs["symmetry"] = True
-    # PySCF plans for 4000 MB unless told the job's own memory (runner/memory.py).
-    if (memory := job_engine_memory()) is not None:
-        kwargs["max_memory"] = memory.max_memory_mb
-    if basis is not None:
-        kwargs["basis"] = engine_basis_name(basis)
-        # A basis set defined together with an ECP for an element is built for that ECP
-        # (docs/decisions.md, "Effective core potentials are assigned from the basis set's
-        # own definition"). Elements without one stay all-electron.
-        ecp = assign_ecp(basis, molecule.elements)
-        if ecp:
-            kwargs["ecp"] = ecp
-        mol = gto.M(**kwargs)
-        # What the basis needs is worked out again here, so an element that was never assigned
-        # an ECP is caught instead of being taken as not needing one.
-        check_ecp_applied(mol, needed_elements(basis, molecule.elements)[1])
-        return mol
-    return gto.M(**kwargs)
+    # A basis set defined together with an ECP for an element is built for that ECP
+    # (docs/decisions.md, "Effective core potentials are assigned from the basis set's
+    # own definition"). Elements without one stay all-electron.
+    kwargs = _mole_arguments(molecule, symmetry) | {"basis": engine_basis_name(basis)}
+    ecp = assign_ecp(basis, molecule.elements)
+    if ecp:
+        kwargs["ecp"] = ecp
+    mol = gto.M(**kwargs)
+    # What the basis needs is worked out again here, so an element that was never assigned
+    # an ECP is caught instead of being taken as not needing one.
+    check_ecp_applied(mol, needed_elements(basis, molecule.elements)[1])
+    return mol
+
+
+def _composite_mole(molecule: "Molecule | QmAtoms", method: str, symmetry: bool):
+    """The PySCF molecule that dft3c starts from. It is built in the method's own basis, one of
+    the starting bases dft3c accepts, because PySCF's default STO-3G has no data beyond xenon.
+    It has no ECP yet, which dft3c requires."""
+    from pyscf import gto
+
+    return gto.M(**_mole_arguments(molecule, symmetry), basis=composite_basis(method))
 
 
 def ecp_names(molecule: Molecule, calc: ResolvedCalculation) -> dict[str, str]:
@@ -103,7 +116,8 @@ def composite_3c_scf(molecule: "Molecule | QmAtoms", xc: str, method: str, devic
     from pyscf import dft
 
     open_shell = molecule.multiplicity != 1
-    base = (dft.UKS if open_shell else dft.RKS)(_mole(molecule, None, symmetry)).dft3c(xc)
+    base = (dft.UKS if open_shell else dft.RKS)(
+        _composite_mole(molecule, method, symmetry)).dft3c(xc)
     _finish_composite_ecp(base.mol, method)
     if device == "cpu":
         return base
