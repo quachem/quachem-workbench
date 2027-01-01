@@ -9,6 +9,7 @@ Every parser takes a ``source`` name, which its error messages put before the li
 a bad line can be found in the file it came from.
 """
 
+import re
 import tarfile
 import tomllib
 from dataclasses import dataclass, field, replace
@@ -32,6 +33,9 @@ REFERENCE_COLUMN_METHOD_RESULTS = "method-results"
 REFERENCE_ROUNDING_KCAL = 0.005
 DEVIATION_ROUNDING_KCAL = 0.01
 _FLOAT_SLACK = 1e-9
+UNFILLED_CELL = "X.XX"
+_COMMENT = re.compile(r"\s#.*$")
+_INTEGER = re.compile(r"[+-]?\d+")
 
 
 @dataclass(frozen=True)
@@ -98,8 +102,9 @@ def parse_res(text: str, source: str = "the .res file") -> list[Reaction]:
     A reaction line starts with ``tmer2_GMTKN`` (``tmer2_GMTKN2`` in TAUT15), names the
     systems, then ``x``, then one stoichiometric count per system, a weight (``$w`` or ``$1``)
     and the reference value in kcal/mol. A ``w=`` line defines the weight variable that the
-    reaction lines refer to; it holds no reaction, so it is recognised and not kept. Any other
-    line raises a ValueError.
+    reaction lines refer to; it holds no reaction, so it is recognised and not kept. A reaction
+    line may end in a ``#`` comment (BHDIV10), or in a charge, a multiplicity and a description
+    (BHPERI, "0  1 furan + ethylene"); both are skipped. Any other line raises a ValueError.
     """
     reactions: list[Reaction] = []
     for number, line in enumerate(text.splitlines(), start=1):
@@ -107,7 +112,7 @@ def parse_res(text: str, source: str = "the .res file") -> list[Reaction]:
         if _is_skipped(stripped) or stripped.startswith("w="):
             continue
         where = f"{source}, line {number}"
-        parts = stripped.split()
+        parts = _COMMENT.sub("", stripped).split()
         if not parts[0].startswith("tmer2_GMTKN"):
             raise ValueError(f"{where}: unrecognised line {line!r}")
         if "x" not in parts:
@@ -116,6 +121,8 @@ def parse_res(text: str, source: str = "the .res file") -> list[Reaction]:
         systems = tuple(parts[1:x])
         counts = parts[x + 1:x + 1 + len(systems)]
         rest = parts[x + 1 + len(systems):]
+        if len(rest) > 4 and all(_INTEGER.fullmatch(p) for p in rest[2:4]):
+            rest = rest[:2]
         if not systems or len(counts) != len(systems) or len(rest) != 2:
             raise ValueError(f"{where}: cannot read the reaction line {line!r}")
         try:
@@ -161,7 +168,8 @@ def parse_charges(text: str, source: str = "the charge file") -> dict[str, tuple
 
 
 def parse_results_page(html: str, column: str, reactions: list[Reaction],
-                       source: str = "the results page") -> PublishedResults:
+                       source: str = "the results page",
+                       only: set[int] | None = None) -> PublishedResults:
     """Read one functional's results page for a subset, matching its rows to the .res file.
 
     The k-th data row belongs to the k-th reaction of the .res file, and each system name on
@@ -170,6 +178,10 @@ def parse_results_page(html: str, column: str, reactions: list[Reaction],
     labels a row "i12" (TAUT15). Error messages give the table row, counting the header as
     row 1, and its first cell. The page's "Ref." column is checked against the .res values by
     check_reference_column, which raises a ValueError for a pattern the suite does not know.
+
+    ``only`` names the reactions to read; the other rows are counted and not read. A value the
+    page prints as "X.XX" (HEAVY28 r2SCAN-3c, reaction 19) was never filled in, so its reaction
+    has no deviation and is listed in ``excluded``.
     """
     tables = [t for t in read_tables(html) if t.rows and "Ref." in t.rows[0]]
     if len(tables) != 1:
@@ -182,6 +194,7 @@ def parse_results_page(html: str, column: str, reactions: list[Reaction],
     references: dict[int, float] = {}
     deviations: dict[int, float] = {}
     summary: dict[str, float] = {}
+    unfilled: dict[int, str] = {}
     data_rows = 0
     for table_row, row in enumerate(rows[1:], start=2):
         if not row:
@@ -195,30 +208,51 @@ def parse_results_page(html: str, column: str, reactions: list[Reaction],
             raise ValueError(f"{where}: the results page has more rows than the "
                              f"{len(reactions)} reactions of the .res file")
         reaction = reactions[data_rows - 1]
-        n = len(reaction.systems)
-        # A row holds its number, n systems, n counts, "Ref." and one cell per method column.
-        # The MCONF PBE0 page has a stray line of empty cells after its last reaction, which the
-        # HTML reader appends to that row; empty cells past the row's width are dropped, and a
-        # missing value inside it still raises.
-        width = 2 + 2 * n + len(labels)
-        if len(row) > width and not any(cell.strip() for cell in row[width:]):
-            row = row[:width]
-        shown = row[1:1 + n]
-        if len(shown) != n or not all(
-                name and full.startswith(name)
-                for name, full in zip(shown, reaction.systems, strict=True)):
-            raise ValueError(f"{where}: lists {shown}, which does not match reaction "
-                             f"{reaction.index} of the .res file ({list(reaction.systems)})")
-        references[reaction.index] = _number(row, 1 + 2 * n, where, "the reference value")
-        deviations[reaction.index] = _number(row, -from_end, where, f"the {column!r} value")
+        if only is not None and reaction.index not in only:
+            continue
+        references[reaction.index], values = _read_row(row, reaction, len(labels), where)
+        if values[-from_end] == UNFILLED_CELL:
+            unfilled[reaction.index] = (f"The results page prints {UNFILLED_CELL} in place of "
+                                        "a value.")
+            continue
+        deviations[reaction.index] = _number(values, -from_end, where, f"the {column!r} value")
     if data_rows != len(reactions):
         raise ValueError(f"{source}: has {data_rows} reaction rows but the .res file has "
                          f"{len(reactions)} reactions")
     if set(summary) != {"MD", "MAD", "RMSD"}:
         raise ValueError(f"{source} lacks its MD, MAD or RMSD row")
-    pattern = check_reference_column(references, deviations, reactions, source)
+    pattern = check_reference_column(
+        references, deviations, [r for r in reactions if r.index in deviations], source)
     return PublishedResults(column, references, deviations, summary["MD"], summary["MAD"],
-                            summary["RMSD"], reference_column=pattern)
+                            summary["RMSD"], reference_column=pattern, excluded=unfilled)
+
+
+def _read_row(row: list[str], reaction: Reaction, n_labels: int, where: str
+              ) -> tuple[float, list[str]]:
+    """The "Ref." value and the method cells of one results-page row.
+
+    A row holds its number, the systems, their counts, "Ref." and one cell per method column.
+    The pages lay the systems out in several ways: a subset that mixes two-system and
+    three-system reactions pads the shorter rows with blank cells (WCPT18), some rows hold two
+    names in one cell (BHPERI), one has a stray letter after a name (HEAVY28, "bih3_2 i"), and
+    the MCONF PBE0 page has a stray line of blank cells after its last reaction. So the row is
+    read as its words from the right: the method values, "Ref.", one count per system, and the
+    names. Extra words among the names are accepted only when every system's full name is
+    there, in order. A missing value leaves too few words, which raises.
+    """
+    n = len(reaction.systems)
+    words = " ".join(row[1:]).split()
+    tail = n + 1 + n_labels
+    names, values = words[:-tail], words[-tail:]
+    matches = (all(full.startswith(shown) for shown, full in zip(names, reaction.systems,
+                                                                strict=True))
+               if len(names) == n else
+               len(names) > n and [w for w in names if w in reaction.systems]
+               == list(reaction.systems))
+    if not matches:
+        raise ValueError(f"{where}: lists {names}, which does not match reaction "
+                         f"{reaction.index} of the .res file ({list(reaction.systems)})")
+    return _number(values, n, where, "the reference value"), values
 
 
 def check_reference_column(page_references: dict[int, float], deviations: dict[int, float],
@@ -282,7 +316,7 @@ def apply_errata(published: PublishedResults, errata: list[PageErratum], subset:
     page prints; otherwise the page has changed since the erratum was recorded, and a
     ValueError asks for the entry to be reviewed.
     """
-    excluded: dict[int, str] = {}
+    excluded = dict(published.excluded)
     for erratum in errata:
         if (erratum.subset, erratum.page, erratum.column) != (subset, page, published.column):
             continue

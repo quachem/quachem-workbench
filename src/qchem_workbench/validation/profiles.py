@@ -13,6 +13,10 @@ default basis (validation/uvvis.py B_METHODS and B_BASES). The optional profile
 ``uv-vis-b-all-bases`` runs only UV-Vis tier B, every method in def2-TZVP and def2-TZVPD, the
 wider plan of the UV-Vis design; run it with ``--tiers uv-vis``. Workbench choices, provisional.
 
+``barriers`` runs tiers A1 and B on the closed-shell reactions of the seven GMTKN55 barrier
+subsets, and ``coverage`` on proton affinities (PA26, cations) and heavier main-group elements
+(HEAVY28); run both with ``--tiers gmtkn``.
+
 ``QUEUED_LARGE`` defines tier B on larger molecules (validation/large.py): the GMTKN55 subsets
 PCONF21 and MCONF, L7 and S30L. No profile runs it yet; it is sized for a data-centre GPU.
 """
@@ -24,6 +28,12 @@ from .uvvis import B_ALL_BASES
 ALL_METHODS = ("r2scan-3c", "wb97x-3c", "b3lyp-d3bj", "pbe0-d3bj", "wb97x-v", "hf")
 SMALL_SUBSETS = ("ISO34", "TAUT15", "ACONF", "SCONF", "BUT14DIOL")
 ALL_SUBSETS = SMALL_SUBSETS + ("Amino20x4",)
+# The barrier subsets. INV24 reaches 42 atoms, so only the 3c methods run on it; the others have
+# systems of up to 23 atoms.
+SMALL_BARRIER_SUBSETS = ("BHPERI", "BH76", "BHDIV10", "BHROT27", "PX13", "WCPT18")
+BARRIER_SUBSETS = SMALL_BARRIER_SUBSETS + ("INV24",)
+COVERAGE_SUBSETS = ("PA26", "HEAVY28")
+TZVP_METHODS = ("b3lyp-d3bj", "pbe0-d3bj", "wb97x-v", "hf")
 A0_DEVICE_METHODS = ("b3lyp-d3bj", "pbe0-d3bj", "wb97x-3c", "wb97x-v", "hf", "r2scan-3c")
 
 
@@ -80,7 +90,31 @@ NMR_C_LEVELS = (("b3lyp", "pcsseg-2"), ("b3lyp", "pcsseg-1"), ("pbe0", "pcsseg-2
 _R2SCAN_A1 = dict(published_page="r2SCAN-3c", published_column="r2SCAN-3c")
 _PBE0_A1 = dict(published_page="PBE0", published_column="D3(BJ)")
 
+
+def _gmtkn_profile(name: str, gmtkn: tuple[GmtknPlan, ...]) -> Profile:
+    """A profile that runs only tiers A1 and B on GMTKN55 subsets."""
+    return Profile(name=name, a0_molecules=(), a0_methods=(), psi4_cases=(), gmtkn=gmtkn,
+                   c_molecules=(), c_methods=(), nmr_a0_molecules=(), nmr_a0_methods=())
+
+
 PROFILES: dict[str, Profile] = {
+    "barriers": _gmtkn_profile("barriers", (
+        GmtknPlan("r2scan-3c", None, BARRIER_SUBSETS, **_R2SCAN_A1),
+        GmtknPlan("wb97x-3c", None, BARRIER_SUBSETS),
+        GmtknPlan("pbe0-d3bj", "def2-qzvp", SMALL_BARRIER_SUBSETS, **_PBE0_A1),
+        *(GmtknPlan(m, "def2-tzvp", SMALL_BARRIER_SUBSETS) for m in TZVP_METHODS),
+        # BH76's nucleophilic substitutions start from small anions, which need diffuse
+        # functions: PBE0-D3(BJ) in def2-QZVPD beside def2-QZVP shows which of the two the
+        # published page used, and def2-TZVPD beside def2-TZVP shows the effect.
+        GmtknPlan("pbe0-d3bj", "def2-qzvpd", ("BH76",), **_PBE0_A1),
+        *(GmtknPlan(m, "def2-tzvpd", ("BH76",)) for m in TZVP_METHODS),
+    )),
+    "coverage": _gmtkn_profile("coverage", (
+        GmtknPlan("r2scan-3c", None, COVERAGE_SUBSETS, **_R2SCAN_A1),
+        GmtknPlan("wb97x-3c", None, COVERAGE_SUBSETS),
+        GmtknPlan("pbe0-d3bj", "def2-qzvp", COVERAGE_SUBSETS, **_PBE0_A1),
+        *(GmtknPlan(m, "def2-tzvp", COVERAGE_SUBSETS) for m in TZVP_METHODS),
+    )),
     "smoke": Profile(
         name="smoke",
         a0_molecules=("water",),

@@ -5,6 +5,7 @@ labels every tolerance and chemistry choice as provisional where the spec does.
 """
 
 import json
+import tomllib
 from pathlib import Path
 
 from .gmtkn55 import ERRATA_FILE, KCAL_TO_KJ, REFERENCE_COLUMN_METHOD_RESULTS
@@ -12,6 +13,7 @@ from .tier_c import CHEMIST_FLAGS
 from .tier_gmtkn import A1_SCORING
 
 SCALE_FACTORS_SCHEMA = "qcw.frequency-scale-factors.v1"
+SUBSET_REFERENCES_FILE = Path(__file__).parent / "data" / "gmtkn55_subsets.toml"
 RESULTS_SCHEMA = "qcw.validation.v1"
 # Only a run of the full reference sets fits factors the app may use.
 SCALE_FACTOR_PROFILES = ("workstation", "full")
@@ -187,7 +189,7 @@ def report_problems(results: dict) -> tuple[list[str], list[str]]:
                         findings.append(f"{where}, {s['name']}: outside the A1 tolerance")
                     for x in (a1 or {}).get("reactions_excluded", []):
                         findings.append(f"{where}, {s['name']}: reaction {x['index']} is left "
-                                        "out of the A1 comparison by a recorded page erratum")
+                                        f"out of the A1 comparison. {x['reason']}")
         elif key == "uv-vis":
             _uvvis_problems(tier, section, errors, findings)
         elif key == "c":
@@ -632,8 +634,29 @@ def _uvvis_b_appendix(b: dict) -> list[str]:
     return lines
 
 
+def _gmtkn_subsets(section: dict) -> list[str]:
+    """The subsets that have sources of their own, with what they hold and how many of their
+    reactions the workbench computes."""
+    cited = tomllib.loads(SUBSET_REFERENCES_FILE.read_text(encoding="utf-8"))
+    found = {s["name"]: s for p in section["plans"] for s in p["subsets"]
+             if s["name"] in cited and not s.get("load_error")}
+    if not found:
+        return []
+    rows = []
+    for name, s in found.items():
+        left_out = s.get("reactions_open_shell", 0)
+        rows.append([name, cited[name]["what"],
+                     f"{s['reactions_total']} of {s['reactions_total'] + left_out}",
+                     cited[name]["level"], cited[name]["reference"]])
+    return (["## GMTKN55 subsets", "",
+             "The workbench computes closed-shell molecules, so a reaction with an open-shell "
+             "system is left out.", ""]
+            + _table(["Subset", "What it holds", "Reactions computed", "Reference level",
+                      "Source"], rows))
+
+
 def _gmtkn(section: dict) -> list[str]:
-    lines = ["## Tier A1: reproduction of published GMTKN55 results", "",
+    lines = _gmtkn_subsets(section) + ["## Tier A1: reproduction of published GMTKN55 results", "",
              f"Tolerances ({section['tolerance_source']}): "
              f"{section['a1_reaction_tolerance_kcal']:g} kcal/mol per reaction, and each "
              f"subset's MAD within {section['a1_mad_tolerance_kcal']:g} kcal/mol of the "
@@ -658,7 +681,15 @@ def _gmtkn(section: dict) -> list[str]:
                     "within 0.01 kcal/mol. The column therefore holds the "
                     f"{plan['published_column']} results rounded to 0.01 kcal/mol, and the "
                     "suite does not use it.")
+            if "mad_note" in a1:
+                notes.append(f"- {where}: {s['reactions_open_shell']} of the subset's "
+                             f"{s['reactions_open_shell'] + s['reactions_total']} reactions "
+                             f"have an open-shell system. {a1['mad_note']}")
             for x in excluded:
+                if x["page_deviation"] is None:
+                    notes.append(f"- {where}: reaction {x['index']} is left out of tier A1 and "
+                                 f"stays in tier B. {x['reason']}")
+                    continue
                 notes.append(
                     f"- {where}: reaction {x['index']} (page deviation {x['page_deviation']:g} "
                     "kcal/mol) is left out of the per-reaction comparison and stays in tier B "

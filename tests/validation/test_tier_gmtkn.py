@@ -2,6 +2,8 @@ import hashlib
 import io
 import math
 import tarfile
+import tomllib
+from dataclasses import replace
 
 import pytest
 
@@ -14,10 +16,11 @@ from qchem_workbench.validation.gmtkn55 import (
     load_page_errata,
 )
 from qchem_workbench.validation.profiles import PROFILES, GmtknPlan
-from qchem_workbench.validation.report import report_problems
+from qchem_workbench.validation.report import SUBSET_REFERENCES_FILE, report_problems
 from qchem_workbench.validation.sources import Source
 from qchem_workbench.validation.tier_gmtkn import (
     SubsetData,
+    closed_shell_reactions,
     load_subset,
     load_subsets,
     rescore_a1,
@@ -529,3 +532,42 @@ def test_a_parser_error_in_one_subset_fails_that_subset_and_not_the_run(tmp_path
 def test_a_missing_source_fails_its_subset_with_the_missing_key(tmp_path):
     subsets = load_subsets(FakeFetcher({}), {}, ("SUB",), set())
     assert "gmtkn55/SUB.tar" in subsets["SUB"].error
+
+
+def test_reactions_with_an_open_shell_system_are_left_out_and_the_others_keep_their_indices():
+    charges = {"hcn": (0, 1), "hcnts": (0, 1), "h": (0, 2), "h2": (0, 1), "h3ts": (0, 2),
+               "f-": (-1, 1), "ch3f": (0, 1), "fch3fts": (-1, 1)}
+    reactions = [Reaction(1, ("hcn", "hcnts"), (-1, 1), 48.1),
+                 Reaction(2, ("h", "h2", "h3ts"), (-1, -1, 1), 9.7),
+                 Reaction(3, ("f-", "ch3f", "fch3fts"), (-1, -1, 1), -0.6)]
+    assert [r.index for r in closed_shell_reactions(reactions, charges)] == [1, 3]
+
+
+def test_the_published_mad_is_not_compared_for_a_subset_with_open_shell_reactions(
+        make_result, fake_runner):
+    subsets = {"SUB": replace(_subset()["SUB"], open_shell_reactions=3)}
+    subset = run_plan(fake_runner(_answer(make_result)).run, PLAN, subsets)["subsets"][0]
+    assert subset["reactions_open_shell"] == 3
+    assert "mad_difference" not in subset["a1"]
+    assert "covers open-shell reactions" in subset["a1"]["mad_note"]
+    assert subset["a1"]["passed"] is True  # both reactions are within 0.10 kcal/mol
+
+
+def test_a_reaction_without_a_published_value_stays_in_tier_b_and_out_of_tier_a1(
+        make_result, fake_runner):
+    published = PublishedResults("r2SCAN-3c", {1: 0.60, 2: -0.30}, {1: 0.03}, md=0.03, mad=0.03,
+                                 rmsd=0.03, excluded={2: "No value."})
+    subset = _tier_a1_run(fake_runner, REACTIONS, published, _answer(make_result))
+    assert subset["b_stats"]["n"] == 2
+    assert subset["a1"]["reactions_compared"] == 1
+    assert subset["a1"]["reactions_excluded"] == [
+        {"index": 2, "page_deviation": None, "reason": "No value."}]
+    assert subset["a1"]["computed_mad"] == pytest.approx(0.0275094740630558, abs=1e-9)
+
+
+def test_every_barrier_and_coverage_subset_names_the_source_of_its_reference_values():
+    cited = tomllib.loads(SUBSET_REFERENCES_FILE.read_text(encoding="utf-8"))
+    used = {s for name in ("barriers", "coverage") for p in PROFILES[name].gmtkn
+            for s in p.subsets}
+    assert set(cited) == used
+    assert all("https://doi.org/" in c["reference"] for c in cited.values())

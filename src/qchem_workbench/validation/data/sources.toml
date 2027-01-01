@@ -1116,3 +1116,221 @@ terms_source = "https://doi.org/10.1063/1.4773016"
 citation = "R. D. Cohen, J. S. Wood, Y.-H. Lam, A. V. Buevich, E. C. Sherer, M. Reibarkh, R. T. Williamson and G. E. Martin, DELTA50: A Highly Accurate Database of Experimental 1H and 13C NMR Chemical Shifts Applied to DFT Benchmarking, Molecules 2023, 28, 2449, https://doi.org/10.3390/molecules28062449 (experimental shifts only)"
 terms = "CC BY 4.0 (MDPI). The measured shifts and their assignments are transcribed into validation/data/nmr_delta50.toml with this citation; the suite downloads the supporting information at run time to check the transcription. The paper's computed values are not used."
 terms_source = "https://www.mdpi.com/1420-3049/28/6/2449"
+
+# The barrier subsets and the subsets of ions and heavier elements (profiles "barriers" and
+# "coverage"). Checksums were measured on 2026-12-31.
+[[file]]
+key = "gmtkn55/BHPERI.tar"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/BHPERI.tar"
+sha256 = "14a2f899ba71bf8e7702b21eeaa3324699410efe066dae313f39071523042dcc"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/CHARGE_MULTIPLICITY_BHPERI.txt"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/CHARGE_MULTIPLICITY_BHPERI.txt"
+sha256 = "fce73dfe13c1e646eae73ff72f482cd960b9c1404194fdbb9369fb2501f2203f"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/results/BHPERI/r2SCAN-3c.html"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/results/BHPERI/r2SCAN-3c/result.html"
+sha256 = "de955adbbfb604febab2f8af10b5832c1491e8f8390047113db3c12e325ac277"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/results/BHPERI/PBE0.html"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/results/BHPERI/PBE0/result.html"
+sha256 = "f57fc2f7c6ee3a717bad6789d195377b4ed947bdc9be1382b432c8504c9006a3"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/BH76.tar"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/BH76.tar"
+sha256 = "46af9ee9130308af58b29c4426383fd954d280f330ce911c4b089c0b0588fa20"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/CHARGE_MULTIPLICITY_BH76.txt"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/CHARGE_MULTIPLICITY_BH76.txt"
+sha256 = "1c4b33d963c2ef67b68ee1be26b7d2d8dd9f18c643883ba04cd8e4d6e1384d59"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/results/BH76/r2SCAN-3c.html"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/results/BH76/r2SCAN-3c/result.html"
+sha256 = "02f3684c096737e7c5cb9df3a6ba07f08b8b85ab5a39186928b90cc4e5948a0b"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/results/BH76/PBE0.html"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/results/BH76/PBE0/result.html"
+sha256 = "be0b5770905b57851f558954b11b7168b04534775de9f4ba0e81530ae384091a"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/BHDIV10.tar"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/BHDIV10.tar"
+sha256 = "fcc9a5a5e0ecf9f3436c5c11d40679cf1d2d005b5620cf8f1a790bc35da7d459"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/CHARGE_MULTIPLICITY_BHDIV10.txt"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/CHARGE_MULTIPLICITY_BHDIV10.txt"
+sha256 = "3341e4a75be3b69675425db5aa916dbef8a67f876e57aca96e3a23cfe67cc70e"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/results/BHDIV10/r2SCAN-3c.html"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/results/BHDIV10/r2SCAN-3c/result.html"
+sha256 = "85185ab919f46b034267604dfc06d3b09484df07d3faf74c4a8489acd866be55"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/results/BHDIV10/PBE0.html"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/results/BHDIV10/PBE0/result.html"
+sha256 = "f73d17bae74c98138db8967ef0872f50f8b8c5531d3f1818697aec468721e128"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/BHROT27.tar"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/BHROT27.tar"
+sha256 = "a081525b02493d941171e477363a9776a13b5133237338ab10ceeb3bd6413ae5"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/CHARGE_MULTIPLICITY_BHROT27.txt"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/CHARGE_MULTIPLICITY_BHROT27.txt"
+sha256 = "b1abba950e7edd401d66227bf3789e836709b9312938d01db84a23d3f4cca65c"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/results/BHROT27/r2SCAN-3c.html"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/results/BHROT27/r2SCAN-3c/result.html"
+sha256 = "d65045f1aafacbe22fef4def682b00cc2946b910495c5e8ae4f06b4b4d7501cd"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/results/BHROT27/PBE0.html"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/results/BHROT27/PBE0/result.html"
+sha256 = "544d381f3019b069b10775fa095c6ef104a904743c7d12e04343e0877a106edc"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/INV24.tar"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/INV24.tar"
+sha256 = "c0a46a333e132aa13366f132c7971adfd88d389207847331a2547630f2502e65"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/CHARGE_MULTIPLICITY_INV24.txt"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/CHARGE_MULTIPLICITY_INV24.txt"
+sha256 = "708b62b698ae51340013f6cede4f97117a01264e363c768724c18354a6ac254a"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/results/INV24/r2SCAN-3c.html"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/results/INV24/r2SCAN-3c/result.html"
+sha256 = "c1c4be1378ba0fc3fa174e604a0403c2f71c513c3375afe0241b69df2a3b4931"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/results/INV24/PBE0.html"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/results/INV24/PBE0/result.html"
+sha256 = "62b50fa5f37b0fefd6775cae01582e1a6e36e814a49b999deed982cf6195a2f1"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/PX13.tar"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/PX13.tar"
+sha256 = "7391beda03f63d505d49582fff61d3c442ef2cdbd7186a2636d46b839d92a41a"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/CHARGE_MULTIPLICITY_PX13.txt"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/CHARGE_MULTIPLICITY_PX13.txt"
+sha256 = "9072fd6f9a34686b7458cc167f6c374cc32ecdb28454d63f15389c411d41e9c6"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/results/PX13/r2SCAN-3c.html"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/results/PX13/r2SCAN-3c/result.html"
+sha256 = "9d85cd1f10d63f76f349ea1fb1500fbd3493640ca107593bfea045d3c94c18df"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/results/PX13/PBE0.html"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/results/PX13/PBE0/result.html"
+sha256 = "7c15e405177fe4892265f5ea2d0d936f04d7cf908d38a30df9c94fecaf87a837"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/WCPT18.tar"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/WCPT18.tar"
+sha256 = "315f236e2c14907580a2327ddcc3e58f52f63e3dda65f75fc3578ea6e401b7a5"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/CHARGE_MULTIPLICITY_WCPT18.txt"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/CHARGE_MULTIPLICITY_WCPT18.txt"
+sha256 = "869d47ffe08b0addd2efa0f5d44f8ec46ad703039981c2b874ad52b662179f00"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/results/WCPT18/r2SCAN-3c.html"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/results/WCPT18/r2SCAN-3c/result.html"
+sha256 = "4f5739d8fb8e040b64367fd8049e4dea881004420123f234a8c8340860e61989"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/results/WCPT18/PBE0.html"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/results/WCPT18/PBE0/result.html"
+sha256 = "1d54c3f58c76c4e168f313339190c1bc1d375bb217391d2a7b2540c91e2fa549"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/PA26.tar"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/PA26.tar"
+sha256 = "dc862eee6723910108f2313b9820771011fc1fb1f85f9eb07230ce70e91f08f3"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/CHARGE_MULTIPLICITY_PA26.txt"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/CHARGE_MULTIPLICITY_PA26.txt"
+sha256 = "0529c367af7e374e4bea37184fff8d68d459f45a8b27c4d9b3375670a72f7b71"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/results/PA26/r2SCAN-3c.html"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/results/PA26/r2SCAN-3c/result.html"
+sha256 = "a5bc5ff41dd1ee91237705d864baef896636e14ce384b16330bcb4ed54f35df2"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/results/PA26/PBE0.html"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/results/PA26/PBE0/result.html"
+sha256 = "c852fbe8395714a58b454ff45ff555a9b62fe6cc80a48fceeb7fd39e5240bc8e"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/HEAVY28.tar"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/HEAVY28.tar"
+sha256 = "c2eef24c4b409967f61529ef9320995ae4b65109e1666bdcf45a900d25ba5988"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/CHARGE_MULTIPLICITY_HEAVY28.txt"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/CHARGE_MULTIPLICITY_HEAVY28.txt"
+sha256 = "9bfdcde1d7be4afb38a6d12135d4df47fadacd945d5c7d6e15b27604a782d4b7"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/results/HEAVY28/r2SCAN-3c.html"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/results/HEAVY28/r2SCAN-3c/result.html"
+sha256 = "78b0f88f20f690ddcd023cd86b1e42ca88713df2d5f6f0b185ee89f6eaf9d026"
+dataset = "gmtkn55"
+
+[[file]]
+key = "gmtkn55/results/HEAVY28/PBE0.html"
+url = "http://www.thch.uni-bonn.de/tc.old/downloads/GMTKN/GMTKN55/results/HEAVY28/PBE0/result.html"
+sha256 = "d393daf121b4f484cac3fefacc7100d45d4da84151a2fb406a867136dcc26685"
+dataset = "gmtkn55"

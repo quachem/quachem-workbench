@@ -1,0 +1,49 @@
+# The source of the reference values of the GMTKN55 barrier, ion and heavier-element subsets,
+# which the report cites beside GMTKN55 itself. "level" is what the subset's .res file states in
+# its comments, or "not stated in the .res file". "reference" is the paper the values or the set
+# come from. Bibliographic data were checked against Crossref on 2026-12-31.
+
+[BHPERI]
+what = "barriers of pericyclic reactions"
+level = "W1-F12 or W2-F12"
+reference = "A. Karton and L. Goerigk, J. Comput. Chem. 2015, 36, 622, https://doi.org/10.1002/jcc.23837"
+
+[BH76]
+what = "barriers of hydrogen transfer, heavy-atom transfer, nucleophilic substitution, unimolecular and association reactions"
+level = "not stated in the .res file"
+reference = "Y. Zhao, B. J. Lynch and D. G. Truhlar, J. Phys. Chem. A 2004, 108, 2715, https://doi.org/10.1021/jp049908s; Y. Zhao, N. González-García and D. G. Truhlar, J. Phys. Chem. A 2005, 109, 2012, https://doi.org/10.1021/jp045141s"
+
+[BHDIV10]
+what = "diverse reaction barriers"
+level = "W2-F12, and W1-F12 for reactions 3 and 7"
+reference = "L. Goerigk et al., Phys. Chem. Chem. Phys. 2017, 19, 32184, https://doi.org/10.1039/C7CP04913G"
+
+[BHROT27]
+what = "barriers of rotation around single bonds"
+level = "W2-F12 or W1-F12"
+reference = "L. Goerigk et al., Phys. Chem. Chem. Phys. 2017, 19, 32184, https://doi.org/10.1039/C7CP04913G"
+
+[INV24]
+what = "inversion and racemisation barriers"
+level = "W2-F12, W1-F12 or DLPNO-CCSD(T)/CBS"
+reference = "L. Goerigk and R. Sharma, Can. J. Chem. 2016, 94, 1133, https://doi.org/10.1139/cjc-2016-0290"
+
+[PX13]
+what = "barriers of proton exchange in water, ammonia and hydrogen fluoride clusters"
+level = "not stated in the .res file"
+reference = "A. Karton, R. J. O'Reilly, B. Chan and L. Radom, J. Chem. Theory Comput. 2012, 8, 3128, https://doi.org/10.1021/ct3004723"
+
+[WCPT18]
+what = "barriers of uncatalysed and water-catalysed proton transfer"
+level = "W2.2"
+reference = "A. Karton, R. J. O'Reilly and L. Radom, J. Phys. Chem. A 2012, 116, 4211, https://doi.org/10.1021/jp301499y"
+
+[PA26]
+what = "adiabatic proton affinities"
+level = "W1-F12, W2-F12 or CCSD(T)/CBS"
+reference = "L. Goerigk et al., Phys. Chem. Chem. Phys. 2017, 19, 32184, https://doi.org/10.1039/C7CP04913G"
+
+[HEAVY28]
+what = "non-covalent interaction energies between heavy-element hydrides"
+level = "CCSD(T)/CBS"
+reference = "S. Grimme, J. Antony, S. Ehrlich and H. Krieg, J. Chem. Phys. 2010, 132, 154104, https://doi.org/10.1063/1.3382344"

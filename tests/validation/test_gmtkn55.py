@@ -211,3 +211,54 @@ def test_a_reaction_energy_with_three_systems_and_counts_other_than_one_weights_
     reaction = Reaction(1, ("A", "B", "C"), (-2, 1, 1), 0.0)
     energy = reaction_energy_kcal_per_mol(reaction, {"A": -1.0, "B": -0.5, "C": -0.25})
     assert energy == pytest.approx(HARTREE_TO_KCAL_PER_MOL * (2.0 - 0.5 - 0.25), abs=1e-9)
+
+
+def test_parse_res_skips_a_trailing_comment_and_a_charge_multiplicity_and_description():
+    # BHDIV10 and BHPERI write their reaction lines this way.
+    text = ("tmer2_GMTKN ed1 ts1 x -1 1 $1 25.65      # org. h2o split from Marek\n"
+            "tmer2_GMTKN 04r 00r 04ts x -1 -1 1  $w 22.9  0  1 furan + ethylene\n")
+    assert parse_res(text) == [Reaction(1, ("ed1", "ts1"), (-1, 1), 25.65),
+                               Reaction(2, ("04r", "00r", "04ts"), (-1, -1, 1), 22.9)]
+
+
+def _page(*rows):
+    def cells(row):
+        return "".join(f"<td>{c}</td>" for c in row)
+    return ("<table><tr><th>#</th><th>Systems</th><th>Stoichiometry</th><th>Ref.</th>"
+            "<th>r2SCAN-3c</th></tr>" + "".join(f"<tr>{cells(r)}</tr>" for r in rows)
+            + "<tr><td>MD</td><td>0.1</td></tr><tr><td>MAD</td><td>0.1</td></tr>"
+            "<tr><td>RMSD</td><td>0.1</td></tr></table>")
+
+
+TWO_SYSTEMS = [Reaction(1, ("bih3_2", "bih3"), (-1, 2), 1.16)]
+
+
+@pytest.mark.parametrize("row", [
+    ("1", "bih3_2", "bih3", "", "-1", "2", "", "1.16", "-0.43"),    # blank cells (WCPT18)
+    ("1", "bih3_2 bih3", "", "-1", "2", "1.16", "-0.43"),           # one cell (BHPERI)
+    ("1", "bih3_2 i", "bih3", "", "-1", "2", "", "1.16", "-0.43"),  # a stray letter (HEAVY28)
+])
+def test_a_results_row_is_read_however_the_page_spreads_its_cells(row):
+    published = parse_results_page(_page(row), "r2SCAN-3c", TWO_SYSTEMS)
+    assert published.page_references_kcal_per_mol == {1: 1.16}
+    assert published.deviations_kcal_per_mol == {1: -0.43}
+
+
+def test_a_page_value_that_was_never_filled_in_leaves_its_reaction_without_a_published_value():
+    reactions = [*TWO_SYSTEMS, Reaction(2, ("a", "b"), (-1, 1), 1.89)]
+    published = parse_results_page(
+        _page(("1", "bih3_2", "bih3", "-1", "2", "1.16", "-0.43"),
+              ("2", "a", "b", "-1", "1", "1.89", "X.XX")), "r2SCAN-3c", reactions)
+    assert published.deviations_kcal_per_mol == {1: -0.43}
+    assert published.excluded == {2: "The results page prints X.XX in place of a value."}
+
+
+def test_rows_of_reactions_that_are_not_asked_for_are_counted_and_not_read():
+    # BH76 prints "h", "h cl" for the systems h and hcl of an open-shell reaction.
+    reactions = [Reaction(1, ("h", "hcl", "ts"), (-1, -1, 1), 6.1), Reaction(2, *(
+        ("hcn", "hcnts"), (-1, 1), 48.1))]
+    published = parse_results_page(
+        _page(("1", "h", "h cl", "ts", "-1", "-1", "1", "6.1", "-6.34"),
+              ("2", "hcn", "hcnts", "-1", "1", "48.1", "-0.99")), "r2SCAN-3c", reactions,
+        only={2})
+    assert published.deviations_kcal_per_mol == {2: -0.99}
