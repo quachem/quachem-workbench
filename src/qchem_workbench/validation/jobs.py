@@ -75,10 +75,11 @@ class JobSpec:
     label: str
     molecule: Molecule | str
     calculation: tuple[tuple[str, object], ...]  # sorted (key, value) pairs of [calculation]
-    # Sorted (key, value) pairs of [calculation.uv_vis] and of [calculation.nmr], each None for a
-    # job without that step.
+    # Sorted (key, value) pairs of [calculation.uv_vis], [calculation.nmr] and [calculation.ts],
+    # each None for a job without that table.
     uv_vis: tuple[tuple[str, object], ...] | None = None
     nmr: tuple[tuple[str, object], ...] | None = None
+    ts: tuple[tuple[str, object], ...] | None = None
 
     @property
     def device(self) -> str | None:
@@ -88,15 +89,16 @@ class JobSpec:
 
     @staticmethod
     def make(tier: str, label: str, molecule: Molecule | str, uv_vis: dict | None = None,
-             nmr: dict | None = None, **calculation) -> "JobSpec":
+             nmr: dict | None = None, ts: dict | None = None, **calculation) -> "JobSpec":
         return JobSpec(tier, label, molecule, tuple(sorted(calculation.items())),
                        None if uv_vis is None else tuple(sorted(uv_vis.items())),
-                       None if nmr is None else tuple(sorted(nmr.items())))
+                       None if nmr is None else tuple(sorted(nmr.items())),
+                       None if ts is None else tuple(sorted(ts.items())))
 
     def input_toml(self) -> str:
         lines = ["# Written by the qchem-workbench validation suite.", "[calculation]"]
         lines += [f"{key} = {_toml_value(value, key)}" for key, value in self.calculation]
-        for step, settings in (("uv_vis", self.uv_vis), ("nmr", self.nmr)):
+        for step, settings in (("uv_vis", self.uv_vis), ("nmr", self.nmr), ("ts", self.ts)):
             if settings is not None:
                 lines += ["", f"[calculation.{step}]"]
                 lines += [f"{key} = {_toml_value(value, key)}" for key, value in settings]
@@ -445,7 +447,7 @@ class QcwRunner:
                 recorded = record["task"] if key == "task" else settings[key]["value"]
                 if recorded != value:
                     return False
-            for step, given in (("uv_vis", spec.uv_vis), ("nmr", spec.nmr)):
+            for step, given in (("uv_vis", spec.uv_vis), ("nmr", spec.nmr), ("ts", spec.ts)):
                 for key, value in given or ():
                     if record[step][key]["value"] != value:
                         return False

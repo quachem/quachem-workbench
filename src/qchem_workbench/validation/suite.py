@@ -25,6 +25,7 @@ from .tier_gmtkn import (
     run_plan,
 )
 from .tier_gmtkn import TOLERANCE_SOURCE as A1_SOURCE
+from .ts_search import run_ts_search
 from .uvvis import (
     B_BASES,
     B_METHODS,
@@ -45,7 +46,7 @@ from .uvvis import (
 )
 from .uvvis import TOLERANCE_SOURCE as UV_VIS_SOURCE
 
-TIERS = ("a0", "gmtkn", "c", "uv-vis", "nmr")
+TIERS = ("a0", "gmtkn", "c", "uv-vis", "nmr", "ts-search")
 RESULTS_SCHEMA = "qcw.validation.v1"
 
 
@@ -132,6 +133,10 @@ def _gmtkn_names(profile: Profile) -> list[str]:
     return sorted({s for plan in profile.gmtkn for s in plan.subsets})
 
 
+def _ts_search_names(profile: Profile) -> list[str]:
+    return sorted({s for plan in profile.ts_search for s in plan.subsets})
+
+
 def fetch_profile(profile: Profile, fetcher: Fetcher, tiers: tuple[str, ...],
                   update_cccbdb_lock: bool) -> dict[str, str] | None:
     """Download and verify every file the profile needs. Returns the new CCCBDB checksums when
@@ -145,6 +150,8 @@ def fetch_profile(profile: Profile, fetcher: Fetcher, tiers: tuple[str, ...],
     if "gmtkn" in tiers:
         for name in _gmtkn_names(profile):
             load_subsets(fetcher, sources, [name], _gmtkn_pages(profile, name))
+    if "ts-search" in tiers:
+        load_subsets(fetcher, sources, _ts_search_names(profile), set())
     if "uv-vis" in tiers:
         read_xyz(_uvvis_a0_entries(profile), sources, fetcher.file)
         entries = _uvvis_a1_entries(profile)
@@ -374,6 +381,10 @@ def run_profile(profile: Profile, fetcher: Fetcher, runner: QcwRunner,
         if "nmr" in tiers:
             sections["nmr"] = _guarded(
                 lambda: _run_nmr(profile, runner, nmr_molecules), _failed)
+        if "ts-search" in tiers and profile.ts_search:
+            sections["ts-search"] = _guarded(
+                lambda: run_ts_search(runner.run, profile.ts_search, load_subsets(
+                    fetcher, sources, _ts_search_names(profile), set())), _failed)
         return sections
 
     results["tiers"] = run_in_waves(compute, runner, parallel, log=log)

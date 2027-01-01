@@ -141,7 +141,7 @@ def report_problems(results: dict) -> tuple[list[str], list[str]]:
     errors: list[str] = []
     findings: list[str] = []
     names = {"a0": "Tier A0", "gmtkn": "Tier A1/B", "c": "Tier C", "nmr": "NMR tiers",
-             "uv-vis": "UV-Vis"}
+             "uv-vis": "UV-Vis", "ts-search": "Transition-state searches"}
     for key, section in results["tiers"].items():
         tier = names.get(key, f"Tier {key}")
         if section.get("failed"):
@@ -212,6 +212,12 @@ def report_problems(results: dict) -> tuple[list[str], list[str]]:
                 if m.get("count_mismatch"):
                     findings.append(f"{where}, mode count differs from Shimanouchi: "
                                     f"{', '.join(m['count_mismatch'])}")
+        elif key == "ts-search":
+            from .ts_search import problems
+
+            found = problems(section)
+            errors += found[0]
+            findings += found[1]
         elif key == "nmr":
             for r in (section.get("a0") or {}).get("rows", []):
                 where = f"{tier} A0 {r['molecule']} {r['method']}"
@@ -940,6 +946,10 @@ def render_report(results: dict) -> str:
         from .nmr import render_nmr
 
         lines += render_nmr(tiers["nmr"])
+    if "ts-search" in tiers:
+        from .ts_search import render
+
+        lines += render(tiers["ts-search"])
     lines += _appendix(tiers)
     return "\n".join(lines).rstrip("\n") + "\n"
 

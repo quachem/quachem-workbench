@@ -17,12 +17,15 @@ wider plan of the UV-Vis design; run it with ``--tiers uv-vis``. Workbench choic
 subsets, and ``coverage`` on proton affinities (PA26, cations) and heavier main-group elements
 (HEAVY28); run both with ``--tiers gmtkn``.
 
+``ts-search`` measures how often a transition-state search from an imperfect guess finds the
+saddle point (validation/ts_search.py); run it with ``--tiers ts-search``.
+
 ``QUEUED_LARGE`` defines tier B on larger molecules (validation/large.py): the GMTKN55 subsets
 PCONF21 and MCONF, which the profile ``conformers`` runs with the two 3c methods, and L7 and
 S30L, which no profile runs yet because they are sized for a data-centre GPU.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from .uvvis import B_ALL_BASES
 
@@ -48,6 +51,15 @@ class GmtknPlan:
     published_page: str | None = None
     published_column: str | None = None
     first_reactions: int | None = None  # only the first n reactions of each subset (smoke)
+
+
+@dataclass(frozen=True)
+class TsSearchPlan:
+    """The transition states a profile searches for, with one method in its default basis."""
+
+    method: str
+    subsets: tuple[str, ...]
+    max_atoms: int
 
 
 @dataclass(frozen=True)
@@ -80,6 +92,8 @@ class Profile:
     # none; and the (NMR method, basis) levels at r2SCAN-3c structures, the first the default.
     nmr_c_compounds: tuple[str, ...] | None = ()
     nmr_c_levels: tuple[tuple[str, str], ...] = (("b3lyp", "pcsseg-2"),)
+    # The transition-state search tier (validation/ts_search.py, tier "ts-search").
+    ts_search: tuple[TsSearchPlan, ...] = ()
 
 
 # NMR tier C levels: the default (B3LYP/pcSseg-2) first, then B3LYP/pcSseg-1, PBE0/pcSseg-2
@@ -99,6 +113,9 @@ def _gmtkn_profile(name: str, gmtkn: tuple[GmtknPlan, ...]) -> Profile:
 
 
 PROFILES: dict[str, Profile] = {
+    # Run with --tiers ts-search. The systems of up to 12 atoms of the barrier subsets.
+    "ts-search": replace(_gmtkn_profile("ts-search", ()), ts_search=(
+        TsSearchPlan("r2scan-3c", BARRIER_SUBSETS, max_atoms=12),)),
     "barriers": _gmtkn_profile("barriers", (
         GmtknPlan("r2scan-3c", None, BARRIER_SUBSETS, **_R2SCAN_A1),
         GmtknPlan("wb97x-3c", None, BARRIER_SUBSETS),

@@ -236,8 +236,9 @@ def read_spec(folder: Path) -> JobSpec:
     calculation = dict(data["calculation"])
     uv_vis = calculation.pop("uv_vis", None)
     nmr = calculation.pop("nmr", None)
+    ts = calculation.pop("ts", None)
     return JobSpec.make(described["tier"], described["label"], molecule, uv_vis=uv_vis, nmr=nmr,
-                        **calculation)
+                        ts=ts, **calculation)
 
 
 def plan(profile, fetcher, tiers: tuple[str, ...], runs_dir: Path,

@@ -1,0 +1,36 @@
+# The search tier's perturbations and success rule (validation/ts_search.py). Every perturbed
+# search starts from the baseline: the saddle point the workbench finds at the tier's level from
+# the GMTKN55 transition-state structure. Workbench choices, provisional.
+
+# Noise: one normal random number per Cartesian component, without the net translation, scaled
+# to this root-mean-square displacement over all components.
+[[perturbation]]
+name = "noise-0.05"
+kind = "noise"
+rms_angstrom = 0.05
+seed = 20261128
+
+[[perturbation]]
+name = "noise-0.10"
+kind = "noise"
+rms_angstrom = 0.10
+seed = 20261129
+
+# Mode: along the baseline's imaginary mode, scaled so that its largest atom moves this far.
+[[perturbation]]
+name = "mode-plus"
+kind = "mode"
+max_displacement_angstrom = 0.15
+sign = 1
+
+[[perturbation]]
+name = "mode-minus"
+kind = "mode"
+max_displacement_angstrom = 0.15
+sign = -1
+
+# A perturbed search succeeds when it ends at a first-order saddle point whose energy and
+# imaginary frequency match the baseline's within these limits.
+[success]
+same_saddle_kcal_mol = 0.1
+same_imaginary_cm1 = 20.0
