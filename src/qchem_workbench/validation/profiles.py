@@ -18,7 +18,8 @@ subsets, and ``coverage`` on proton affinities (PA26, cations) and heavier main-
 (HEAVY28); run both with ``--tiers gmtkn``.
 
 ``QUEUED_LARGE`` defines tier B on larger molecules (validation/large.py): the GMTKN55 subsets
-PCONF21 and MCONF, L7 and S30L. No profile runs it yet; it is sized for a data-centre GPU.
+PCONF21 and MCONF, which the profile ``conformers`` runs with the two 3c methods, and L7 and
+S30L, which no profile runs yet because they are sized for a data-centre GPU.
 """
 
 from dataclasses import dataclass
@@ -199,9 +200,9 @@ PROFILES: dict[str, Profile] = {
 }
 
 
-# Tier B on larger molecules, defined and queued. The suite can fetch and read these sets
-# (validation/large.py), and the validation-status registry lists them for "size:large"; no
-# profile runs them until a data-centre GPU run is approved. Workbench choices, provisional.
+# Tier B on larger molecules. The suite can fetch and read these sets (validation/large.py), and
+# the validation-status registry lists them for "size:large". The profile "conformers" runs the
+# GMTKN55 subsets; L7 and S30L wait for a data-centre GPU run. Workbench choices, provisional.
 LARGE_GMTKN_SUBSETS = ("PCONF21", "MCONF")
 LARGE_SETS = ("L7", "S30L")
 LARGE_METHODS = ("r2scan-3c", "wb97x-3c")
@@ -209,3 +210,4 @@ QUEUED_LARGE: tuple[GmtknPlan, ...] = (
     GmtknPlan("r2scan-3c", None, LARGE_GMTKN_SUBSETS, **_R2SCAN_A1),
     GmtknPlan("wb97x-3c", None, LARGE_GMTKN_SUBSETS),
 )
+PROFILES["conformers"] = _gmtkn_profile("conformers", QUEUED_LARGE)

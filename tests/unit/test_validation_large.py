@@ -157,8 +157,9 @@ def test_the_queued_sets_span_33_to_205_atoms():
     assert max(s.largest_atoms for s in QUEUED_SETS) == 205
 
 
-def test_no_profile_runs_the_queued_large_molecule_subsets_yet():
-    for profile in PROFILES.values():
-        for plan in profile.gmtkn:
-            assert not set(plan.subsets) & set(LARGE_GMTKN_SUBSETS), profile.name
+def test_only_the_conformers_profile_runs_the_large_conformer_subsets():
+    running = {name for name, profile in PROFILES.items() for plan in profile.gmtkn
+               if set(plan.subsets) & set(LARGE_GMTKN_SUBSETS)}
+    assert running == {"conformers"}
+    assert PROFILES["conformers"].gmtkn == QUEUED_LARGE
     assert {p.subsets for p in QUEUED_LARGE} == {LARGE_GMTKN_SUBSETS}
