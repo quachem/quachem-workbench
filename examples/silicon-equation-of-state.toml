@@ -1,0 +1,19 @@
+# Silicon's equation of state: the equilibrium volume, the lattice constant and the bulk modulus.
+# Check it first with: qcw periodic check examples/silicon-equation-of-state.toml
+# It makes 7 jobs. A single point of silicon at the default settings took 6 minutes on 8 CPU
+# threads (docs/evidence/2026-12-30-periodic-time).
+
+[periodic]
+method = "pbe"             # the default is pbe-d3bj
+# task is left out: [equation_of_state] chooses it
+
+[equation_of_state]
+points = 7                 # the default; 5 to 15 volumes
+range_percent = 6          # the default: from 94% to 106% of the volume below
+# relax_atoms = true       # by default the atoms relax only when symmetry leaves them free
+
+[[crystal]]                # one crystal, whose cell you have normally relaxed first
+name = "silicon"
+lattice = [[0, 2.7155, 2.7155], [2.7155, 0, 2.7155], [2.7155, 2.7155, 0]]   # Å
+atoms = [["Si", 0, 0, 0], ["Si", 0.25, 0.25, 0.25]]
+fractional = true

@@ -23,6 +23,7 @@ from .edit_history import (
     MIN_CHARGE,
     EditHistory,
 )
+from .eos_sets import EquationOfStateRequest
 from .errors import InputError
 from .molecule import MAX_RECORD_ATOMS, Lattice, StructureRecord, record_problem
 from .periodic import PeriodicRequest
@@ -176,6 +177,8 @@ class JobInput(BaseModel):
     qmmm: QmmmTable | None = None
     prepare: PrepareRequest | None = None
     periodic: PeriodicRequest | None = None
+    # With this table, the periodic job runs its one crystal at several volumes.
+    equation_of_state: EquationOfStateRequest | None = None
     # The crystals of a periodic job file; several make a job set.
     crystals: list[CrystalSpec] = Field(default_factory=list)
     # A calculation needs at least one molecule; a script may have none.
@@ -193,6 +196,8 @@ class JobInput(BaseModel):
         if (self.periodic is None) != (not self.crystals):
             raise ValueError("a [periodic] table needs at least one [[crystal]] entry, and a "
                              "[[crystal]] entry needs a [periodic] table")
+        if self.equation_of_state is not None:
+            self._check_equation_of_state()
         if self.periodic is not None:
             if len(self.crystals) > 1 and any(c.adsorbate_atoms is not None
                                               for c in self.crystals):
@@ -208,6 +213,20 @@ class JobInput(BaseModel):
         if self.calculation is not None and not self.molecules:
             raise ValueError("a calculation needs at least one [[molecule]] entry")
         return self
+
+    def _check_equation_of_state(self) -> None:
+        if self.periodic is None:
+            raise ValueError("an [equation_of_state] table needs a [periodic] table")
+        if len(self.crystals) != 1:
+            raise ValueError("an equation of state starts from one [[crystal]] entry")
+        if self.crystals[0].adsorbate_atoms is not None:
+            raise ValueError("an equation of state takes no adsorbate_atoms")
+        if "task" in self.periodic.model_fields_set:
+            raise ValueError("leave task out of [periodic] for an equation of state; relax_atoms "
+                             "in [equation_of_state] says whether the atoms relax at each volume")
+        if self.periodic.bands or self.periodic.band_gap is not None:
+            raise ValueError("leave out bands and [periodic.band_gap] for an equation of state, "
+                             "which uses only the energies; run them on the crystal by itself")
 
 
 ROLE_REFUSAL = ("A molecule with a role belongs to a reaction set. Submit this file with qcw "
@@ -244,7 +263,7 @@ def parse_job_input(text: str, source: Path, *, base_dir: Path | None = None,
         raise InputError(f"{source} is not valid TOML: {exc}") from exc
     for key in data:
         if key not in ("calculation", "script", "molecule", "qmmm", "prepare", "periodic",
-                       "crystal"):
+                       "equation_of_state", "crystal"):
             raise InputError(
                 f"{source} has an unknown section [{key}]; a job input has [calculation], "
                 "[script], [qmmm], [prepare] or [periodic], and [[molecule]] or [[crystal]]"
@@ -253,6 +272,8 @@ def parse_job_input(text: str, source: Path, *, base_dir: Path | None = None,
         raise InputError(f"{source} has more than one of [calculation], [script], [qmmm], "
                          "[prepare] and [periodic]; a job input has one of them")
     is_periodic = "periodic" in data
+    if "equation_of_state" in data and not is_periodic:
+        raise InputError(f"{source}: an [equation_of_state] table needs a [periodic] table")
     if "crystal" in data and not is_periodic:
         raise InputError(f"{source}: a [[crystal]] entry needs a [periodic] table")
     if is_periodic and data.get("molecule"):
@@ -273,6 +294,7 @@ def parse_job_input(text: str, source: Path, *, base_dir: Path | None = None,
             qmmm=data.get("qmmm"),
             prepare=data.get("prepare"),
             periodic=data.get("periodic"),
+            equation_of_state=data.get("equation_of_state"),
             crystals=data.get("crystal", []),
             molecules=data.get("molecule", []),
             base_dir=base_dir,

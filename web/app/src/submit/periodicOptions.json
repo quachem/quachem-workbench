@@ -18,5 +18,5 @@
     { "name": "gth-tzv2p", "display": "TZV2P-GTH" },
     { "name": "gth-szv", "display": "SZV-GTH" }
   ],
-  "defaults": { "method": "pbe-d3bj", "basis": "gth-dzvp-molopt-sr", "kpointDensity": 25, "bandGapDensity": 12.5 }
+  "defaults": { "method": "pbe-d3bj", "basis": "gth-dzvp-molopt-sr", "kpointDensity": 25, "bandGapDensity": 12.5, "eosPoints": 7, "eosRangePercent": 6 }
 }

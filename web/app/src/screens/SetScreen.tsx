@@ -20,12 +20,14 @@ import { SideBySide } from "../sets/SideBySide";
 import { ScriptSetTable } from "../sets/ScriptSetTable";
 import { QmmmComparisonPanel } from "../sets/QmmmComparison";
 import { PeriodicComparisonPanel } from "../sets/PeriodicComparison";
+import { EquationOfStateExport, EquationOfStatePanel } from "../sets/EquationOfState";
+import { SetMethods } from "../sets/SetMethods";
+import { UnvalidatedNotes } from "../ui/UnvalidatedNotes";
 import { TrustLabel } from "../results/ScriptResultView";
 import { GAS_PHASE } from "../format/labels";
 import { ErrorNote, StateBadge, StubNotice } from "../ui/Badges";
 import { ConfirmDialog } from "../ui/Dialog";
 import { resultSummaryText, setEnergiesCsv, structuresXyz } from "../chem/export";
-import { CopyBlock } from "../ui/CopyBlock";
 import { PaperDownload } from "../ui/PaperDownload";
 
 // The barrier view loads with the page of a reaction set, so other sets do not carry it.
@@ -47,6 +49,7 @@ export function SetScreen({ setId }: { setId: string }) {
   const comparison = useQuery({ queryKey: ["set", setId, "comparison"], queryFn: () => api.setComparison(setId),
     enabled: set.data?.kind === "calculation" || set.data?.kind === "qmmm" || set.data?.kind === "periodic" });
   const isPeriodic = set.data?.kind === "periodic";
+  const isEos = set.data?.set_kind === "equation-of-state";
   const isQmmm = set.data?.kind === "qmmm";
   const scriptOuts = useQueries({ queries: jobs.map((j) => ({ queryKey: ["result", j.job_id, "script"],
     queryFn: () => api.scriptResult(j.job_id), enabled: j.state === "finished" && j.result_available && j.kind === "script" })) });
@@ -73,13 +76,14 @@ export function SetScreen({ setId }: { setId: string }) {
       <PanelHead>
         <h1 id="set-title">{set.data?.name ?? "Job set"}</h1>
         <PanelActions>
-          {!isScripts && <label className="flex items-center gap-2">Units <span className="w-32"><SelectBox value={unit} onValueChange={(value) => setUnit(value as EnergyUnit)}>
+          {!isScripts && !isEos && <label className="flex items-center gap-2">Units <span className="w-32"><SelectBox value={unit} onValueChange={(value) => setUnit(value as EnergyUnit)}>
             <SelectBoxItem value="kJ/mol">kJ/mol</SelectBoxItem><SelectBoxItem value="kcal/mol">kcal/mol</SelectBoxItem><SelectBoxItem value="eV">eV</SelectBoxItem></SelectBox></span></label>}
           {projectId && <Button asChild variant="outline"><Link to="/submit" search={{ project: projectId }}><Plus />New job in this project</Link></Button>}
         </PanelActions>
       </PanelHead>
       {standIn && <StubNotice />}
       <ErrorNote error={comparison.error} />
+      {isPeriodic && <UnvalidatedNotes notes={[...new Map(jobs.flatMap((j) => j.unvalidated).map((n) => [n.key, n])).values()]} />}
       {isScripts ? <>
         <TrustLabel notes={[...new Set(scriptOuts.flatMap((q) => q.data?.unvalidated_notes ?? []))]} />
         {scriptOuts.some((q) => q.data?.stand_in) && <StubNotice />}
@@ -87,7 +91,8 @@ export function SetScreen({ setId }: { setId: string }) {
       </> : isQmmm || isPeriodic ? null : <Hint>{GAS_PHASE} Relative energies of tautomers can change between the gas phase and solution.</Hint>}
     </Panel>
     {isQmmm && <QmmmComparisonPanel comparison={comparison.data?.qmmm} />}
-    {isPeriodic && <PeriodicComparisonPanel comparison={comparison.data?.periodic} unit={unit} />}
+    {isEos && <><EquationOfStatePanel comparison={comparison.data} /><EquationOfStateExport setId={setId} name={name} comparison={comparison.data} /></>}
+    {isPeriodic && !isEos && <PeriodicComparisonPanel comparison={comparison.data?.periodic} unit={unit} />}
     {set.data?.set_kind === "reaction" && <Suspense fallback={<p>Loading the barrier...</p>}>
       <ReactionSetView setId={setId} name={name} jobs={jobs} standIn={standIn} /></Suspense>}
     {!isScripts && !isQmmm && !isPeriodic && <>
@@ -103,20 +108,7 @@ export function SetScreen({ setId }: { setId: string }) {
       <div className="my-2 flex flex-wrap gap-2">
         <PaperDownload fetchLink={() => api.setPaper(setId)}>Download for a paper (ZIP)</PaperDownload>
       </div>
-      {comparison.data?.methods_paragraph && (
-        <>
-          <h3 className="mt-5 mb-2">Methods paragraph</h3>
-          <CopyBlock label="methods paragraph" text={comparison.data.methods_paragraph} testId="set-methods-paragraph"
-            className="methods rounded-md bg-head px-3 py-2 leading-relaxed whitespace-pre-line">{comparison.data.methods_paragraph}</CopyBlock>
-          {!standIn && comparison.data.citations.length > 0 && (
-            <>
-              <h3 className="mt-5 mb-2">References</h3>
-              <CopyBlock as="ol" label="references" text={comparison.data.citations.map((c, i) => `${i + 1}. ${c.full}`).join("\n")}
-                className="list-decimal pl-5">{comparison.data.citations.map((c) => <li key={c.key}>{c.full}</li>)}</CopyBlock>
-            </>
-          )}
-        </>
-      )}
+      <SetMethods comparison={comparison.data} />
       <h3 className="mt-5 mb-2">Other downloads</h3>
       <div className="my-2 flex flex-wrap gap-2">
         <Button type="button" variant="outline" disabled={results.length === 0} onClick={() => downloadText(`${name}-structures.xyz`,

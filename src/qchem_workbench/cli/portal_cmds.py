@@ -78,6 +78,8 @@ def check(url: Annotated[str, typer.Argument(help="The website's address")],
             typer.echo(f"The workbench works with this portal. Open OnDemand {version} is not in "
                        "its list yet. To add it for everyone, save the description with --save "
                        "and send it with qcw portal share.")
+        elif found.version is None:
+            typer.echo("The check stopped before it could read the portal's version.")
         else:
             typer.echo(f"The workbench cannot use this portal, Open OnDemand {version}. If its "
                        "pages have changed, correct the description that --save writes and try "

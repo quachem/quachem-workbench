@@ -1,9 +1,10 @@
 """The download for a paper of one finished periodic job: the structure as CIF and POSCAR, a
 summary, the band structure and the density of states (CSV), the full result (JSON), METHODS.md
-and README.txt."""
+and README.txt; and the download of an equation of state, with a folder for each volume."""
 
 from collections.abc import Sequence
 
+from ..core.eos_sets import EquationOfState, eos_csv, fit_lines
 from ..core.periodic_exports import bands_csv, dos_csv
 from ..core.periodic_methods import periodic_citations, periodic_methods_paragraph
 from ..core.periodic_result import PeriodicResult
@@ -12,8 +13,9 @@ from ..structio.crystals import SUFFIXES, write_crystal
 from .paper import PaperArchive, _file_name, _references, _write
 
 
-def periodic_paper_zip(job_id: str, name: str, result: PeriodicResult,
-                       notes: Sequence[str]) -> PaperArchive:
+def _job_contents(job_id: str, name: str, result: PeriodicResult,
+                  notes: Sequence[str]) -> dict[str, tuple[str, str]]:
+    """The files of one job: the text of each and what it holds, by file name."""
     stem = _file_name(name)
     structure = result.final_structure
     contents: dict[str, tuple[str, str]] = {
@@ -31,6 +33,12 @@ def periodic_paper_zip(job_id: str, name: str, result: PeriodicResult,
                                          "the band energies along the standard path")
     contents[f"{stem}-result.json"] = (result.model_dump_json(indent=1) + "\n",
                                        "the full result with its settings and provenance")
+    return contents
+
+
+def periodic_paper_zip(job_id: str, name: str, result: PeriodicResult,
+                       notes: Sequence[str]) -> PaperArchive:
+    contents = _job_contents(job_id, name, result, notes)
     references = _references(periodic_citations(result))
     contents["METHODS.md"] = (
         f"# Methods\n\n{periodic_methods_paragraph(result)}\n\nReferences:\n\n{references}\n",
@@ -39,3 +47,27 @@ def periodic_paper_zip(job_id: str, name: str, result: PeriodicResult,
               *notes, "", *(f"{file}: {text}" for file, (_, text) in contents.items())]
     contents["README.txt"] = ("\n".join(readme) + "\n", "this description")
     return _write({file: (lambda text=text: text) for file, (text, _) in contents.items()})
+
+
+def eos_paper_zip(name: str, done: Sequence[tuple[str, str, PeriodicResult]],
+                  eos: EquationOfState, reason: str | None, methods: str,
+                  references: Sequence[str], notes: Sequence[str]) -> PaperArchive:
+    """An equation of state: its energies and fit (CSV), one METHODS.md, README.txt and a folder
+    for each finished volume, given as (job ID, job name, result). `reason` says why there is no
+    fit."""
+    numbered = "\n".join(f"{i}. {full}" for i, full in enumerate(references, 1))
+    files = {"equation-of-state.csv": eos_csv(name, eos, notes),
+             "METHODS.md": f"# Methods: {name}\n\n{methods}\n\nReferences:\n\n{numbered}\n"}
+    for job_id, job_name, result in done:
+        for file, (text, _) in _job_contents(job_id, job_name, result, notes).items():
+            files[f"{_file_name(job_name)}/{file}"] = text
+    about = fit_lines(eos) if eos.fit is not None else [f"No fit: {reason}"]
+    readme = [f"{name}: an equation of state from Quachem Workbench", "", *notes, "", *about,
+              *(f"warning: {w}" for w in eos.warnings),
+              *([eos.shape_note] if eos.shape_note else []), "",
+              "equation-of-state.csv: the energy at each volume, the fit and its residuals",
+              "METHODS.md: the methods paragraph and its numbered references",
+              "One folder for each volume: the structure (CIF and POSCAR), a summary, the density "
+              "of states and the full result"]
+    files["README.txt"] = "\n".join(readme) + "\n"
+    return _write({file: (lambda text=text: text) for file, text in files.items()})

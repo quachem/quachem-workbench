@@ -5,6 +5,7 @@ from typing import Annotated
 
 import typer
 
+from ..core.eos_sets import percent_text
 from . import common
 from .common import EXIT_FAILED, JsonOption, api, emit
 from .documents import document
@@ -29,6 +30,14 @@ def check(input_file: Annotated[Path, typer.Argument(help="The job file")],
     def lines() -> None:
         if out["problem"]:
             typer.echo(f"problem: {out['problem']}")
+        if plan := out["equation_of_state"]:
+            volumes = plan["volume_fractions"]
+            typer.echo(f"equation of state: {len(volumes)} volumes from "
+                       f"{percent_text(volumes[0])} to {percent_text(volumes[-1])}, all with the "
+                       "same k-mesh")
+            typer.echo("  atoms " + ("relax" if plan["settings"]["relax_atoms"]["value"]
+                                     else "stay in place")
+                       + f" at each volume: {plan['settings']['relax_atoms']['source']}")
         for job in out["jobs"]:
             cell = job["lattice"]
             what = "slab" if job["slab"] else "crystal"

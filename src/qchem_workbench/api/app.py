@@ -139,8 +139,8 @@ from ..service.settings import Settings, SettingsError
 from ..storage.annotations import RecordTooLarge, StaleRecord, UvVisAnnotationStore
 from ..storage.base import CorruptRecord, NotFound, ProjectExists, StorageFull
 from ..storage.paper import NothingToDownload, PaperTooLarge
-from ..storage.records import JobSetRecord
-from ..structio.crystals import periodic_jobs
+from ..storage.records import EquationOfStateInfo, JobSetRecord, VolumeMember
+from ..structio.crystals import periodic_plan
 from .context import ApiContext
 from .events import stream
 from .models import (
@@ -674,6 +674,7 @@ def _submit(ctx: ApiContext, who: Caller, *, project_id: str,
             prepare_jobs: Sequence[PrepareJob] = (),
             periodic: Sequence[PeriodicJob] = (),
             nmr_set: Any = None, reaction_set: Any = None,
+            equation_of_state: EquationOfStateInfo | None = None,
             calculations: Sequence[ResolvedCalculation] = ()) -> SubmissionOut:
     """edits: each molecule's history in the 3D editor, in molecule order, or none. names: each
     job's name, in molecule order; by default the molecule's name. A script submission gives
@@ -681,7 +682,8 @@ def _submit(ctx: ApiContext, who: Caller, *, project_id: str,
     script rules (approval and the switch) to it, so a re-run gets them again. nmr_set: the
     candidates and conformers of an NMR set, one member per molecule (storage/records.py,
     NmrSetInfo). reaction_set: the roles of a reaction set's members, one per molecule, and
-    calculations: each molecule's own calculation, in molecule order."""
+    calculations: each molecule's own calculation, in molecule order. equation_of_state: the
+    volume of each of the periodic jobs, in order."""
     config = _target_config(ctx, target)
     if (qmmm_jobs or prepare_jobs or periodic) and (config.kind == "stub"
                                                     or config.engine == "stub"):
@@ -720,7 +722,8 @@ def _submit(ctx: ApiContext, who: Caller, *, project_id: str,
             not_before=_aware(not_before), priority=priority, after=tuple(after),
             submission_reasons=submission_reasons(len(molecules), limits) if held else (),
             rerun_of=rerun_of, script=script, script_inputs=dict(script_inputs or {}),
-            nmr_set=nmr_set, reaction_set=reaction_set))
+            nmr_set=nmr_set, reaction_set=reaction_set,
+            equation_of_state=equation_of_state))
     except ValidationError as exc:  # a job record built from the request's values
         raise _invalid(exc) from exc
     waiting = [v for v in views if v.status.approval == "pending"]
@@ -906,13 +909,21 @@ def submit(body: SubmissionIn, ctx: Ctx, who: Who) -> SubmissionOut:
     if job.qmmm is not None:
         return _submit_qmmm(ctx, who, body, project.record.project_id, job)
     if job.periodic is not None:
-        jobs = periodic_jobs(job, body.device)
+        jobs, eos = periodic_plan(job, body.device)
+        default_name = None
+        if eos is not None:
+            default_name = f"{jobs[0].structure.name.rsplit(',', 1)[0]} equation of state"
+        elif jobs[0].role is not None:
+            slab = jobs[0].structure.name.removesuffix(" with adsorbate")
+            default_name = f"{slab} adsorption"
         return _submit(ctx, who, project_id=project.record.project_id, calculation=None,
                        molecules=[None] * len(jobs), target=body.target,
                        not_before=body.not_before, after=body.after, priority=body.priority,
-                       set_name=body.set_name or (
-                           f"{jobs[0].structure.name.removesuffix(' with adsorbate')} adsorption"
-                           if jobs[0].role is not None else None), periodic=jobs,
+                       set_name=body.set_name or default_name, periodic=jobs,
+                       equation_of_state=None if eos is None else EquationOfStateInfo(
+                           settings=eos.settings, members=tuple(
+                               VolumeMember(job_id="", volume_fraction=f)
+                               for f in eos.fractions)),
                        names=[p.structure.name or p.structure.reduced_formula for p in jobs])
     if job.prepare is not None:
         data = prepare_payload(job)

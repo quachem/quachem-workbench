@@ -1,8 +1,11 @@
 """The methods paragraph and citations of a periodic result, built from its provenance."""
 
+from collections.abc import Sequence
+
 from .citations import CITATIONS, Citation
+from .eos_sets import EOS_DEFAULTS, EquationOfState, percent_text
 from .gth import BASIS_DISPLAY
-from .methods_text import _RUN, _TOKEN, _engine, _group, _sci
+from .methods_text import _RUN, _TOKEN, _engine, _group, _sci, citations_in, with_citations
 from .periodic import PERIODIC_METHODS, PeriodicTask
 from .periodic_result import PeriodicResult
 
@@ -95,3 +98,26 @@ def periodic_methods_paragraph(result: PeriodicResult) -> str:
 
 def periodic_citations(result: PeriodicResult) -> list[Citation]:
     return [CITATIONS[k] for k in dict.fromkeys(_TOKEN.findall(_template(result)))]
+
+
+def _eos_template(result: PeriodicResult, eos: EquationOfState,
+                  fractions: Sequence[float]) -> str:
+    low, high = min(fractions), max(fractions)
+    default = (len(fractions) == EOS_DEFAULTS["points"].value
+               and round((high - 1) * 100, 6) == EOS_DEFAULTS["range_percent"].value)
+    text = (f"{_template(result)} The energy was computed at {len(eos.points)} volumes between "
+            f"{percent_text(low)} and {percent_text(high)} of the starting crystal's"
+            + (" {cite:acwf}" if default else "") + ", with the cell scaled evenly in every "
+            "direction and the same k-point mesh at every volume.")
+    if eos.fit is not None:
+        text += (" A third-order Birch-Murnaghan equation of state {cite:birch} was fitted to "
+                 "the energies.")
+    return text
+
+
+def eos_methods(result: PeriodicResult, eos: EquationOfState,
+                fractions: Sequence[float]) -> tuple[str, list[Citation]]:
+    """The methods paragraph and the citations of an equation of state, from one of its results;
+    `fractions` are the volumes the set was submitted with."""
+    text = _eos_template(result, eos, fractions)
+    return with_citations(text), citations_in(text)

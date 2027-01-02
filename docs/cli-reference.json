@@ -690,6 +690,15 @@
         "--no-input"
       ]
     },
+    "qcw sets equation-of-state": {
+      "options": [
+        "--actor",
+        "--force",
+        "--json",
+        "--no-input",
+        "--out"
+      ]
+    },
     "qcw sets export": {
       "options": [
         "--actor",

@@ -247,6 +247,14 @@ _ALL = [
     Citation("spglib", "Togo et al., 2024",
              "A. Togo, K. Shinohara, I. Tanaka, Spglib: a software library for crystal "
              "symmetry search, Sci. Technol. Adv. Mater.: Methods 4, 2384822 (2024)."),
+    # The equation of state of a crystal. Crossref confirmed both DOIs on 2027-01-01
+    # (10.1103/PhysRev.71.809 and 10.1038/s42254-023-00655-3).
+    Citation("birch", "Birch, 1947",
+             "F. Birch, Finite elastic strain of cubic crystals, Phys. Rev. 71, 809 (1947)."),
+    Citation("acwf", "Bosoni et al., 2024",
+             "E. Bosoni et al., How to verify the precision of density-functional-theory "
+             "implementations via reproducible and universal workflows, Nat. Rev. Phys. 6, 45 "
+             "(2024)."),
     Citation("sun2017", "Sun et al., 2017",
              "Q. Sun, T. C. Berkelbach, J. D. McClain, G. K.-L. Chan, Gaussian and plane-wave "
              "mixed density fitting for periodic systems, J. Chem. Phys. 147, 164119 (2017)."),

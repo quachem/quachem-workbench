@@ -38,7 +38,7 @@ function responseSchema(op: Operation): object | null | "binary" | "text" {
   const response = document.paths[path]?.[method]?.responses[String(status)];
   if (!response) throw new Error(`docs/api/openapi.json has no ${status} response for ${method} ${path}`);
   if (!response.content) return null;
-  if (op === "jobCrystal" || op === "jobCurve") return "text";
+  if (op === "jobCrystal" || op === "jobCurve" || op === "setEquationOfState") return "text";
   if (response.content["application/octet-stream"] && !response.content["application/json"]) return "binary";
   if (response.content["text/csv"] && !response.content["application/json"]) return "binary";
   const schema = response.content["application/json"]?.schema;
@@ -134,6 +134,19 @@ async function finishedPeriodicJob(): Promise<[MockWorkbench, string]> {
   return [fresh, out.jobs[0]!.job_id];
 }
 
+/** A fresh demonstration service with a finished equation of state of five volumes, and the set's ID. */
+async function finishedEquationOfState(): Promise<[MockWorkbench, string]> {
+  const own = { t: Date.parse("2026-11-24T09:00:00Z"), now() { return this.t; } };
+  const fresh = new MockWorkbench({ clock: own });
+  const out = await fresh.submit({ project: "prj-thesis", target: "local", priority: 0, script_files: PERIODIC_INPUT.script_files,
+    input_toml: '[periodic]\n\n[equation_of_state]\npoints = 5\n\n[[crystal]]\nname = "silicon"\nfile = "crystal-1.cif"\n' });
+  for (let i = 0; i < 60; i++) {
+    own.t += 600_000;
+    fresh.tick();
+  }
+  return [fresh, out.set_id!];
+}
+
 describe("the mock API answers as the contract says", () => {
   const clock = { t: Date.parse("2026-11-24T09:00:00Z"), now() { return this.t; } };
   const api = new MockWorkbench({ clock });
@@ -161,6 +174,7 @@ describe("the mock API answers as the contract says", () => {
     setStartMode: () => api.setStartMode("login"),
     projectArchive: () => api.projectArchive("prj-thesis"),
     jobPaper: () => api.jobPaper("job-water"),
+    setEquationOfState: async () => { const [m, id] = await finishedEquationOfState(); return m.setEquationOfState(id); },
     setPaper: () => api.setPaper("set-c2h4o"),
     project: () => api.project("prj-thesis"),
     renameProject: () => api.renameProject("prj-teaching", { name: "Teaching, renamed" }),
@@ -413,5 +427,15 @@ describe("the mock API answers as the contract says", () => {
 
   it("answers a search and a queue-order listing as a JobPage", async () => {
     expectValid(responseSchema("jobs"), await api.jobs({ q: "C2H4O", order: "queue", limit: 2 }), "jobs with q and order");
+  });
+});
+
+describe("the demonstration's equation of state", () => {
+  it("answers with the fitted curve and a table of every volume in the service's shape", async () => {
+    const [mock, id] = await finishedEquationOfState();
+    const out = await mock.setComparison(id);
+    expect((await mock.set(id)).set_kind).toBe("equation-of-state");
+    expect(out.periodic!.equation_of_state!.points.map((p) => p.volume_fraction)).toEqual([0.94, 0.97, 1, 1.03, 1.06]);
+    expect(out.periodic!.equation_of_state!.fit!.v0_angstrom3).toBe(40.9);
   });
 });

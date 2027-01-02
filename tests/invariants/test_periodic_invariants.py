@@ -1,14 +1,18 @@
 """The guarantees of periodic results (periodic DFT design, section 12), named in plain
 English."""
 
+from pathlib import Path
+
 import pytest
 from periodic_cases import BN_LAYER, SILICON, periodic_result
 
+from qchem_workbench.core.inputfile import parse_job_input
 from qchem_workbench.core.periodic_exports import bands_csv, dos_csv
 from qchem_workbench.core.periodic_labels import labels
 from qchem_workbench.core.periodic_methods import periodic_methods_paragraph
 from qchem_workbench.core.periodic_sets import compare_periodic
 from qchem_workbench.core.periodic_summary import periodic_summary_lines
+from qchem_workbench.structio.crystals import periodic_jobs
 
 FULL = {"task": "relax-cell", "bands": True, "band_gap": {}}
 
@@ -44,6 +48,15 @@ def test_a_periodic_set_never_compares_different_methods_basis_sets_or_k_point_d
                               ("b", None, periodic_result(SILICON, other))])
     assert found.polymorphs is None and found.adsorption is None
     assert "are not compared" in found.reason
+
+
+@pytest.mark.parametrize("periodic", ["", "kpoint_density = 23", "kmesh = [4, 4, 4]"])
+def test_every_volume_of_an_equation_of_state_has_the_same_settings_and_k_mesh(periodic):
+    jobs = periodic_jobs(parse_job_input(
+        f"[periodic]\n{periodic}\n[equation_of_state]\n[[crystal]]\n"
+        'lattice = [[0, 2.7155, 2.7155], [2.7155, 0, 2.7155], [2.7155, 2.7155, 0]]\n'
+        'atoms = [["Si", 0, 0, 0], ["Si", 1.35775, 1.35775, 1.35775]]\n', Path("job.toml")))
+    assert len(jobs) == 7 and all(j.resolved == jobs[0].resolved for j in jobs)
 
 
 def test_a_periodic_set_never_compares_different_pseudopotentials():

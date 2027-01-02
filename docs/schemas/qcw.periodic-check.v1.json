@@ -1,5 +1,32 @@
 {
   "$defs": {
+    "EquationOfStatePlanOut": {
+      "description": "What the [equation_of_state] table of a job input gives.",
+      "properties": {
+        "settings": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ResolvedSetting"
+          },
+          "description": "points, range_percent and relax_atoms, each with its source. The source of relax_atoms says what the crystal's symmetry leaves free.",
+          "title": "Settings",
+          "type": "object"
+        },
+        "volume_fractions": {
+          "description": "The volume of each job over the crystal's own, in the order of jobs.",
+          "items": {
+            "type": "number"
+          },
+          "title": "Volume Fractions",
+          "type": "array"
+        }
+      },
+      "required": [
+        "volume_fractions",
+        "settings"
+      ],
+      "title": "EquationOfStatePlanOut",
+      "type": "object"
+    },
     "LatticeParameters": {
       "additionalProperties": false,
       "properties": {
@@ -320,6 +347,17 @@
   },
   "additionalProperties": false,
   "properties": {
+    "equation_of_state": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EquationOfStatePlanOut"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
     "jobs": {
       "items": {
         "$ref": "#/$defs/PeriodicSummaryOut"

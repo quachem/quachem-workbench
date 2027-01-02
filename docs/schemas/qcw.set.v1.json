@@ -109,7 +109,7 @@
             }
           ],
           "default": null,
-          "description": "A periodic set's comparison: polymorph energies per formula unit, or an adsorption energy, or the reason there is none; null for other sets."
+          "description": "A periodic set's comparison: polymorph energies per formula unit, an adsorption energy, or an equation of state, or the reason there is none; null for other sets."
         },
         "qmmm": {
           "anyOf": [
@@ -155,6 +155,202 @@
         "pressure_pa"
       ],
       "title": "Conditions",
+      "type": "object"
+    },
+    "EosFitOut": {
+      "description": "The fitted third-order Birch-Murnaghan equation of state.",
+      "properties": {
+        "b0_gpa": {
+          "description": "The bulk modulus at V0.",
+          "title": "B0 Gpa",
+          "type": "number"
+        },
+        "b0_pressure_derivative": {
+          "description": "B0', which has no unit.",
+          "title": "B0 Pressure Derivative",
+          "type": "number"
+        },
+        "cubic_lattice_constant_angstrom": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The side of the conventional cubic cell at V0; null for a crystal that is not cubic.",
+          "title": "Cubic Lattice Constant Angstrom"
+        },
+        "curve": {
+          "description": "The fitted curve as pairs of volume (\u00c5\u00b3 per cell) and energy above the minimum (meV per atom), over the computed volumes.",
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "title": "Curve",
+          "type": "array"
+        },
+        "e0_hartree": {
+          "description": "The energy of the cell at V0.",
+          "title": "E0 Hartree",
+          "type": "number"
+        },
+        "lattice": {
+          "$ref": "#/$defs/LatticeParameters",
+          "description": "The cell at V0, with the starting crystal's shape."
+        },
+        "rms_residual_mev_per_atom": {
+          "title": "Rms Residual Mev Per Atom",
+          "type": "number"
+        },
+        "v0_angstrom3": {
+          "description": "The equilibrium volume of the cell.",
+          "title": "V0 Angstrom3",
+          "type": "number"
+        },
+        "v0_per_atom_angstrom3": {
+          "title": "V0 Per Atom Angstrom3",
+          "type": "number"
+        }
+      },
+      "required": [
+        "v0_angstrom3",
+        "v0_per_atom_angstrom3",
+        "e0_hartree",
+        "b0_gpa",
+        "b0_pressure_derivative",
+        "rms_residual_mev_per_atom",
+        "lattice",
+        "cubic_lattice_constant_angstrom",
+        "curve"
+      ],
+      "title": "EosFitOut",
+      "type": "object"
+    },
+    "EosPoint": {
+      "description": "One finished volume.",
+      "properties": {
+        "energy_hartree": {
+          "description": "The energy of the cell.",
+          "title": "Energy Hartree",
+          "type": "number"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "relative_mev_per_atom": {
+          "description": "The energy above the fit's minimum, or above the lowest energy without a fit.",
+          "title": "Relative Mev Per Atom",
+          "type": "number"
+        },
+        "residual_mev_per_atom": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The energy less the fitted curve's; null without a fit.",
+          "title": "Residual Mev Per Atom"
+        },
+        "volume_angstrom3": {
+          "description": "The volume of the cell.",
+          "title": "Volume Angstrom3",
+          "type": "number"
+        },
+        "volume_fraction": {
+          "description": "The volume over the starting crystal's.",
+          "title": "Volume Fraction",
+          "type": "number"
+        }
+      },
+      "required": [
+        "name",
+        "volume_fraction",
+        "volume_angstrom3",
+        "energy_hartree",
+        "relative_mev_per_atom",
+        "residual_mev_per_atom"
+      ],
+      "title": "EosPoint",
+      "type": "object"
+    },
+    "EquationOfState": {
+      "description": "The energies of a crystal at several volumes and, when they allow one, the fit.",
+      "properties": {
+        "atoms": {
+          "title": "Atoms",
+          "type": "integer"
+        },
+        "fit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EosFitOut"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "formula": {
+          "title": "Formula",
+          "type": "string"
+        },
+        "planned": {
+          "description": "How many volumes the set has.",
+          "title": "Planned",
+          "type": "integer"
+        },
+        "points": {
+          "items": {
+            "$ref": "#/$defs/EosPoint"
+          },
+          "title": "Points",
+          "type": "array"
+        },
+        "shape_note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "What holding the shape of the cell means for a crystal that is not cubic; null for a cubic one.",
+          "title": "Shape Note"
+        },
+        "warnings": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "formula",
+        "atoms",
+        "planned",
+        "points",
+        "fit"
+      ],
+      "title": "EquationOfState",
       "type": "object"
     },
     "HoldOut": {
@@ -1205,12 +1401,23 @@
       "type": "object"
     },
     "PeriodicComparison": {
-      "description": "The comparison of a periodic set: one of polymorphs and adsorption, or the reason there\nis none yet.",
+      "description": "The comparison of a periodic set: one of polymorphs, adsorption and equation_of_state,\nor the reason there is none yet. An equation of state without a fit has both.",
       "properties": {
         "adsorption": {
           "anyOf": [
             {
               "$ref": "#/$defs/AdsorptionEnergy"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "equation_of_state": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EquationOfState"
             },
             {
               "type": "null"
@@ -1966,11 +2173,12 @@
         },
         "set_kind": {
           "default": "plain",
-          "description": "nmr for an NMR set of candidates and conformers, reaction for a reaction set whose barrier table GET /sets/{set_id}/reaction serves, plain otherwise.",
+          "description": "nmr for an NMR set of candidates and conformers, reaction for a reaction set whose barrier table GET /sets/{set_id}/reaction serves, equation-of-state for one crystal at several volumes, plain otherwise.",
           "enum": [
             "plain",
             "nmr",
-            "reaction"
+            "reaction",
+            "equation-of-state"
           ],
           "title": "Set Kind",
           "type": "string"
