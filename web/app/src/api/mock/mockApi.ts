@@ -21,7 +21,7 @@ import type { ClusterSettings, ClusterSetupIn, ClusterSetupOut, ClusterTestIn, C
 import { CUSTOM_SCRIPT_NOTE, demoFinishedScript, demoRunningScript, type MockScript, readScriptTable, SCRIPT_TEMPLATES,
   scriptFromSubmission, scriptProgress, sha256Hex, standInScriptResult } from "./scripts";
 import { mockUnvalidated, roughElements } from "./unvalidated";
-import { checkPeriodic, periodicComparison, periodicNotes, readPeriodicTable, standInCrystal, standInPeriodicResult, type PeriodicTable } from "./periodic";
+import { checkPeriodic, eosComparison, periodicComparison, periodicNotes, readPeriodicTable, standInCrystal, standInPeriodicResult, type PeriodicTable } from "./periodic";
 import { checkSetup, METAL_NOTE, QMMM_NOTE, qmmmComparison, readProteinTable, standInPreparationResult, standInQmmmResult, standInSystem,
   type ProteinTable } from "./protein";
 import { nextOpening, parseWindow, windowOpen } from "../../schedule/windows";
@@ -261,7 +261,7 @@ interface MockSet {
   route: "cli" | "interface";
   actor: string | null;
   job_ids: string[];
-  set_kind?: "plain" | "nmr" | "reaction";
+  set_kind?: "plain" | "nmr" | "reaction" | "equation-of-state";
   /** A reaction set's saved choices, and its jobs with their roles. */
   reaction?: ReactionAnnotationsOut;
   members?: MockMember[];
@@ -788,7 +788,8 @@ export class MockWorkbench implements WorkbenchApi {
     const out = this.create({ project_id: projectId, task: null, route: "interface", actor: null, approval_reasons: [],
       molecules: table.jobs.map((p) => ({ name: p.name ?? p.reduced_formula, result: "", atoms: p.atoms, unvalidated: periodicNotes })),
       target: body.target ?? "local", not_before: body.not_before ?? null, after: body.after ?? [], priority: body.priority ?? 0, set_name: body.set_name
-        ?? (table.jobs[0]!.role ? `${table.jobs[0]!.name!.replace(/ with adsorbate$/, "")} adsorption` : table.jobs.length > 1 ? table.jobs[0]!.name : null) });
+        ?? (table.equationOfState ? `${table.jobs[0]!.name!.replace(/, [^,]*$/, "")} equation of state` : table.jobs[0]!.role ? `${table.jobs[0]!.name!.replace(/ with adsorbate$/, "")} adsorption` : table.jobs.length > 1 ? table.jobs[0]!.name : null) });
+    if (table.equationOfState) this.setsById.get(out.set_id!)!.set_kind = "equation-of-state";
     out.jobs.forEach((j, i) => {
       const job = this.jobsById.get(j.job_id)!;
       const p = table.jobs[i]!;
@@ -1510,6 +1511,8 @@ export class MockWorkbench implements WorkbenchApi {
       throw new ApiError(409, `the job set ${set.name} holds script jobs, whose results have no energy comparison`);
     }
     const proteins = set.job_ids.map((id) => this.jobsById.get(id)!);
+    if (set.set_kind === "equation-of-state") return eosComparison(proteins.map((j) => ({ name: j.out.name,
+      volume: j.periodic!.summary.lattice.volume_angstrom3, finished: j.periodic!.result !== null })));
     if (proteins.some((j) => j.periodic)) return periodicComparison(proteins.map((j) => ({ name: j.out.name,
       role: j.periodic?.summary.role ?? null, result: j.periodic?.result ?? null })));
     if (proteins.some((j) => j.out.kind === "qmmm")) return qmmmComparison(proteins.map((j) => ({ name: j.out.name,
@@ -1580,8 +1583,23 @@ export class MockWorkbench implements WorkbenchApi {
     return paperLink(`${stem}-for-paper`, files);
   }
 
+  async setEquationOfState(setId: string): Promise<string> {
+    const set = this.findSet(setId);
+    if (set.set_kind !== "equation-of-state") throw new ApiError(409, `the job set ${set.name} is not an equation of state`);
+    const eos = (await this.setComparison(setId)).periodic!.equation_of_state;
+    if (!eos) throw new ApiError(409, `the equation of state ${set.name} has no energies to give`);
+    return ["# stand-in values: the demonstration target runs no calculation", "job,volume_percent,volume_angstrom3,energy_hartree,energy_mev_per_atom,residual_mev_per_atom",
+      ...eos.points.map((p) => [JSON.stringify(p.name), (p.volume_fraction * 100).toFixed(2), p.volume_angstrom3.toFixed(6), p.energy_hartree.toFixed(10),
+        p.relative_mev_per_atom.toFixed(6), p.residual_mev_per_atom?.toFixed(6) ?? ""].join(","))].join("\n") + "\n";
+  }
+
   async setPaper(setId: string): Promise<PaperLinkOut> {
     const set = this.findSet(setId);
+    if (set.set_kind === "equation-of-state") {
+      const files: Record<string, string> = { "equation-of-state.csv": await this.setEquationOfState(setId) };
+      files["README.txt"] = readme(`the equation of state ${set.name}`, files);
+      return paperLink(`${set.name}-for-paper`, files);
+    }
     if (set.job_ids.some((id) => this.findJob(id).script)) {
       throw new ApiError(409, `the job set ${set.name} holds script jobs, which have no download for a paper as a set`);
     }

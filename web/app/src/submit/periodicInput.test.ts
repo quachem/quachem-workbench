@@ -18,6 +18,20 @@ describe("the job input for crystals", () => {
     expect(out.input_toml).toBe('[periodic]\ntask = "single-point"\nmethod = "pbesol"\nkpoint_density = 30\nsmearing = true\nbands = true\n\n' +
       '[periodic.band_gap]\nmethod = "pbe0"\nkpoint_density = 15\n\n[[crystal]]\nname = "POSCAR"\nfile = "crystal-1.vasp"\n');
   });
+  it("writes the equation-of-state table without a task, a band structure or a band-gap step", () => {
+    const silicon = [crystalFromFile("Si.cif", "data_si\n")];
+    const crystal = '\n[[crystal]]\nname = "Si"\nfile = "crystal-1.cif"\n';
+    expect(periodicSubmission({ ...EMPTY_PERIODIC, task: "equation-of-state", bands: true, bandGap: "hse06", crystals: silicon }).input_toml)
+      .toBe(`[periodic]\n\n[equation_of_state]\n${crystal}`);
+    expect(periodicSubmission({ ...EMPTY_PERIODIC, task: "equation-of-state", eosPoints: "9", eosRange: "4.5", eosAtoms: "hold", crystals: silicon }).input_toml)
+      .toBe(`[periodic]\n\n[equation_of_state]\npoints = 9\nrange_percent = 4.5\nrelax_atoms = false\n${crystal}`);
+  });
+  it("refuses an equation of state with too few volumes, too wide a range or two crystals", () => {
+    const silicon = crystalFromFile("Si.cif", "data_si\n");
+    expect(periodicProblems({ ...EMPTY_PERIODIC, task: "equation-of-state", eosPoints: "4", eosRange: "20", crystals: [silicon, silicon] })).toEqual([
+      "The number of volumes must be a whole number from 5 to 15.", "The volume range must be a number from 1 to 15%.",
+      "An equation of state takes one crystal. Remove the others, or submit each one on its own."]);
+  });
   it("takes the slab, the fixed atoms and the adsorbate from the editor's structure and its groups", () => {
     const crystal = crystalFromRecord(SLAB, null);
     expect(crystal).toMatchObject({ name: "slab", slab: true, fixed: "1-2", adsorbate: "3" });
