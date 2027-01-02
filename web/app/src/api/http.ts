@@ -479,6 +479,9 @@ export class HttpWorkbench implements WorkbenchApi {
       "/api/v1/jobs/{job_id}/paper-link", { params: { path: { job_id: jobId } } }));
     return { ...link, url: new URL(link.url, `${this.baseUrl}/`).href };
   }
+  setEquationOfState(set_id: string): Promise<string> {
+    return this.call(() => this.client.GET("/api/v1/sets/{set_id}/equation-of-state", { params: { path: { set_id } }, parseAs: "text" }));
+  }
   async setPaper(setId: string): Promise<PaperLinkOut> {
     const link = await this.call<PaperLinkOut>(() => this.client.POST(
       "/api/v1/sets/{set_id}/paper-link", { params: { path: { set_id: setId } } }));

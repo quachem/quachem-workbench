@@ -760,7 +760,13 @@ Rydberg states need diffuse functions, so their deviations in def2-TZVP are larg
 - Set in: `core/periodic_cost.py` (`TESTED_SHARES`); `runner/periodic/run.py` (`MAX_NET_FORCE_EV_PER_ANGSTROM`)
 - Checked by: nobody yet
 
-### H7. Crystal validation settings
+### H7. Equation of state
+- Now: seven volumes from 94% to 106% of the starting crystal's, one k-mesh for all of them, the cell's shape held fixed, and a warning when the fit's residual is above 1% of the spread of the energies
+- Check: Is the range right for soft molecular crystals as well as hard solids? Is 1% a sensible limit?
+- Source: Bosoni et al., Nat. Rev. Phys. 2024, 6, 45 for the volumes; the limit is a workbench choice
+- Set in: `core/eos_sets.py` (`EOS_DEFAULTS`, `MAX_RESIDUAL_SHARE`)
+
+### H8. Crystal validation settings
 - Now: equations of state at seven volumes, within 6% of the all-electron volume for tier A1, and from 0.90 to 1.08 of the paper's volume for lattice constants; a volume within 1.5% passes tier A1; X23 lattice energies have no correction for basis-set superposition; a molecule's box has a gap of 12 Å in the cheap route and a side of at least 20 Å in the full one
 - Check: Are the volume ranges and the 1.5% sensible? Is a lattice energy in the measured cell a fair comparison with the X23b values, which belong to relaxed cells? Should the lattice energies have a counterpoise correction?
 - Source: Bosoni et al., Nat. Rev. Phys. 2024, 6, 45, for the range of tier A1; Makov and Payne, Phys. Rev. B 1995, 51, 4014, for the error of a box; the rest is a workbench choice

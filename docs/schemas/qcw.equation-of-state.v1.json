@@ -1,0 +1,49 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "bytes": {
+      "title": "Bytes",
+      "type": "integer"
+    },
+    "path": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Path"
+    },
+    "schema": {
+      "const": "qcw.equation-of-state.v1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "set_id": {
+      "title": "Set Id",
+      "type": "string"
+    },
+    "text": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Text"
+    }
+  },
+  "required": [
+    "schema",
+    "set_id",
+    "path",
+    "bytes",
+    "text"
+  ],
+  "title": "EquationOfStateDocument",
+  "type": "object"
+}

@@ -1,6 +1,7 @@
-"""Comparing the energies of a periodic job set: polymorphs of one compound per formula unit, or
-an adsorption energy from a slab with its adsorbate, the slab alone and the adsorbate alone
-(docs/superpowers/specs/2026-12-08-periodic-dft-design.md, section 6.3).
+"""Comparing the energies of a periodic job set: polymorphs of one compound per formula unit, an
+adsorption energy from a slab with its adsorbate, the slab alone and the adsorbate alone
+(docs/superpowers/specs/2026-12-08-periodic-dft-design.md, section 6.3), or the equation of state
+of one crystal (core/eos_sets.py).
 
 Two periodic energies are compared only when they come from the same method, basis set,
 pseudopotential, k-point density, plane-wave cutoff and smearing. A gas-phase molecular result never
@@ -11,6 +12,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from .eos_sets import EquationOfState, equation_of_state
 from .periodic_result import PeriodicResult
 from .units import HARTREE_TO_EV, HARTREE_TO_KJ_PER_MOL
 
@@ -52,13 +54,14 @@ class AdsorptionEnergy(BaseModel):
 
 
 class PeriodicComparison(BaseModel):
-    """The comparison of a periodic set: one of polymorphs and adsorption, or the reason there
-    is none yet."""
+    """The comparison of a periodic set: one of polymorphs, adsorption and equation_of_state,
+    or the reason there is none yet. An equation of state without a fit has both."""
 
     model_config = ConfigDict(frozen=True)
 
     polymorphs: PolymorphTable | None = None
     adsorption: AdsorptionEnergy | None = None
+    equation_of_state: EquationOfState | None = None
     reason: str | None = None
     # The jobs without a completed periodic result.
     left_out: tuple[str, ...] = ()
@@ -69,17 +72,26 @@ def _value(result: PeriodicResult, key: str):
     return None if setting is None else setting.value
 
 
-def comparable(results: Sequence[object]) -> str | None:
-    """Why these results are not compared, or None."""
+def _differ(label: str) -> str:
+    return f"These jobs differ in their {label}, so their energies are not compared."
+
+
+def _not_shared(results: Sequence[object]) -> str | None:
     if any(not isinstance(r, PeriodicResult) for r in results):
         return NOT_PERIODIC
     for key, label in SHARED:
         if len({_value(r, key) for r in results}) > 1:
-            return f"These jobs differ in their {label}, so their energies are not compared."
+            return _differ(label)
+    return None
+
+
+def comparable(results: Sequence[object]) -> str | None:
+    """Why these results are not compared, or None."""
+    if (reason := _not_shared(results)) is not None:
+        return reason
     densities = {_value(r, "kpoint_density_angstrom") for r in results}
     if len(densities) > 1:
-        return ("These jobs differ in their k-point density, so their energies are not "
-                "compared.")
+        return _differ("k-point density")
     if densities == {None}:
         # Meshes from the job input: the same mesh means the same density only in equal cells.
         cells = {tuple(round(c, 6) for row in r.final_structure.lattice_vectors_angstrom
@@ -149,3 +161,27 @@ def compare_periodic(jobs: Sequence[tuple[str, Role | None, object]]) -> Periodi
             by_role["combined"], by_role["slab"], by_role["adsorbate"]))
     return PeriodicComparison(polymorphs=polymorph_table([(n, r) for n, _, r in done]),
                               left_out=left_out)
+
+
+def compare_equation_of_state(
+        jobs: Sequence[tuple[str, float, object]]) -> PeriodicComparison:
+    """The equation of state of (job name, volume fraction, result) triples; a result is None
+    before the job has one. Every volume must share its settings, its k-mesh and its device: a
+    job on the GPU can use a denser plane-wave mesh (runner/periodic/scf.py)."""
+    done = [job for job in jobs if getattr(job[2], "status", None) == "completed"]
+    left_out = tuple(name for name, _, r in jobs if getattr(r, "status", None) != "completed")
+    if not done:
+        return PeriodicComparison(reason="No volume has a completed result yet.",
+                                  left_out=left_out)
+    results = [r for _, _, r in done]
+    reason = _not_shared(results)
+    if reason is None:
+        for label, values in (("k-mesh", {r.provenance.kmesh for r in results}),
+                              ("device", {r.provenance.device for r in results})):
+            if len(values) > 1:
+                reason = _differ(label)
+                break
+    if reason is not None:
+        return PeriodicComparison(reason=reason, left_out=left_out)
+    found, reason = equation_of_state(done, len(jobs))
+    return PeriodicComparison(equation_of_state=found, reason=reason, left_out=left_out)

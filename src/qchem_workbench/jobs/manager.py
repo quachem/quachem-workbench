@@ -65,7 +65,12 @@ from ..executors.base import (
 from ..storage.base import NotFound, StorageFull
 from ..storage.files import replace_text
 from ..storage.folders import FolderStorage, utc_now
-from ..storage.records import JobSetRecord, NmrSetInfo, ReactionSetInfo
+from ..storage.records import (
+    EquationOfStateInfo,
+    JobSetRecord,
+    NmrSetInfo,
+    ReactionSetInfo,
+)
 from .approval import ScriptRules, held_reasons, script_reasons
 from .model import ACTIVE_STATES, EventRoute, JobSpec, JobState, JobStatus, Route
 from .notices import NoticeKind
@@ -149,6 +154,9 @@ class SubmissionRequest:
     # For a reaction set: each job's role, one member per molecule in order; the manager fills in
     # each member's job ID (storage/records.py, ReactionSetInfo).
     reaction_set: ReactionSetInfo | None = None
+    # For an equation of state: each job's volume, one member per job in order; the manager fills
+    # in each member's job ID (storage/records.py, EquationOfStateInfo).
+    equation_of_state: EquationOfStateInfo | None = None
 
 
 # Whether a job's state is confirmed: "current"; "checking" while the manager has not yet
@@ -720,6 +728,9 @@ class JobManager:
             if request.reaction_set is not None and len(request.reaction_set.members) != len(
                     request.molecules):
                 raise InvalidOperation("a reaction set names one role per job")
+            if request.equation_of_state is not None and len(
+                    request.equation_of_state.members) != len(request.molecules):
+                raise InvalidOperation("an equation of state names one volume per job")
             grouped = (request.set_name is not None or len(request.molecules) > 1
                        or request.nmr_set is not None or request.reaction_set is not None)
             set_id = new_id() if grouped else None
@@ -766,12 +777,19 @@ class JobManager:
                     reaction = request.reaction_set.model_copy(update={"members": tuple(
                         m.model_copy(update={"job_id": s.job_id})
                         for m, s in zip(request.reaction_set.members, specs, strict=True))})
-                kind = "nmr" if nmr is not None else "reaction" if reaction else "plain"
+                eos = None
+                if request.equation_of_state is not None:
+                    eos = request.equation_of_state.model_copy(update={"members": tuple(
+                        m.model_copy(update={"job_id": s.job_id})
+                        for m, s in zip(request.equation_of_state.members, specs, strict=True))})
+                kind = ("nmr" if nmr is not None else "reaction" if reaction
+                        else "equation-of-state" if eos else "plain")
                 job_set = JobSetRecord(set_id=set_id, project_id=request.project_id,
                                        name=request.set_name or specs[0].name, created_at=now,
                                        route=request.route, actor=request.actor,
                                        job_ids=tuple(s.job_id for s in specs),
-                                       kind=kind, nmr=nmr, reaction=reaction)
+                                       kind=kind, nmr=nmr, reaction=reaction,
+                                       equation_of_state=eos)
             statuses = self.storage.create_jobs(specs, job_set, request.script_inputs)
             for spec, status in zip(specs, statuses, strict=True):
                 self._emit(spec, status)

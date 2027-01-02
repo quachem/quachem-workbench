@@ -18,6 +18,7 @@ from ..api.models import MAX_FILE_PATH_CHARS, MAX_TRACE_POINTS, RELATIVE_PATH_PA
 from ..chem.materialise import build_molecules
 from ..core.basis import check_basis_covers, check_method_basis_covers
 from ..core.calculation import resolve
+from ..core.eos_sets import EquationOfState, fit_lines, percent_text
 from ..core.errors import InputError, SettingError
 from ..core.inputfile import (
     JobInput,
@@ -1769,8 +1770,8 @@ def print_methods(comparison: dict) -> None:
 
 
 def periodic_comparison_lines(comparison: dict, unit: EnergyUnit = "kJ/mol") -> list[str]:
-    """A periodic set's comparison: the polymorph table, the adsorption energy or the reason
-    there is neither."""
+    """A periodic set's comparison: the polymorph table, the adsorption energy, the equation of
+    state or the reason there is none."""
     lines = [comparison["reason"]] if comparison["reason"] else []
     if table := comparison["polymorphs"]:
         lines.append(f"{table['formula']}: energy per formula unit relative to the lowest")
@@ -1781,6 +1782,16 @@ def periodic_comparison_lines(comparison: dict, unit: EnergyUnit = "kJ/mol") -> 
     if energy := comparison["adsorption"]:
         lines.append(f"adsorption energy: {_energy(energy['kj_per_mol'], unit)} {unit} "
                      f"({energy['ev']:.3f} eV); negative when the adsorbate binds")
+    if found := comparison["equation_of_state"]:
+        eos = EquationOfState.model_validate(found)
+        lines.append(f"equation of state of {eos.formula}: {len(eos.points)} of {eos.planned} "
+                     "volumes" + (", third-order Birch-Murnaghan" if eos.fit else ""))
+        lines += [f"  {line}" for line in fit_lines(eos)]
+        lines += [f"  {percent_text(p.volume_fraction):>6}  {p.volume_angstrom3:.3f} Å³  "
+                  f"{p.energy_hartree:.8f} hartree  {p.relative_mev_per_atom:.3f} meV per atom"
+                  for p in eos.points]
+        lines += [f"  warning: {w}" for w in eos.warnings]
+        lines += [f"  {eos.shape_note}"] if eos.shape_note else []
     lines += [f"  left out: {name} has no completed result" for name in comparison["left_out"]]
     return lines
 
@@ -1850,8 +1861,32 @@ def show_set(set_id: Annotated[str, typer.Argument(help="Job-set ID")],
     def text() -> None:
         _print_set(body)
         typer.echo("")
+        if body["kind"] == "periodic":
+            for note in dict.fromkeys(u["note"] for j in body["jobs"] for u in j["unvalidated"]):
+                typer.echo(note)
         print_comparison(comparison, unit)
     emit(document("qcw.set.v1", set=body, comparison=comparison), as_json, text)
+
+
+@sets_app.command("equation-of-state", help="Write a crystal's equation of state as CSV: the "
+                  "equilibrium volume, the lattice and the bulk modulus as comment lines, then "
+                  "the energy at each volume. Without --out the file is printed. Example: qcw "
+                  "sets equation-of-state SET --out silicon-eos.csv")
+def equation_of_state_csv(set_id: Annotated[str, typer.Argument(help="Job-set ID")],
+                          out: OutFileOption = None, force: ForceOption = False,
+                          as_json: JsonOption = False) -> None:
+    client = common.service(None, as_json)
+    route = _url("sets", set_id, "equation-of-state")
+    if out is not None:
+        out = out.resolve()
+        size, _ = common.write_download(client, route, out, force, as_json)
+        emit(document("qcw.equation-of-state.v1", set_id=set_id, path=str(out), bytes=size,
+                      text=None), as_json, lambda: typer.echo(f"wrote {out} ({size} bytes)"))
+        return
+    response = api(as_json, lambda: client.request("GET", route, raw=True))
+    emit(document("qcw.equation-of-state.v1", set_id=set_id, path=None,
+                  bytes=len(response.content), text=response.text), as_json,
+         lambda: typer.echo(response.text, nl=False))
 
 
 @sets_app.command("match", help="Rank a set's molecules by how well each predicted IR spectrum "

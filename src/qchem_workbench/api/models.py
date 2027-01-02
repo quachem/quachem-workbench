@@ -790,9 +790,11 @@ class SetOut(BaseModel):
     kind: JobKind = Field(description=(
         "script when the set's jobs run a script, which has no energy comparison; calculation "
         "otherwise."))
-    set_kind: Literal["plain", "nmr", "reaction"] = Field(default="plain", description=(
-        "nmr for an NMR set of candidates and conformers, reaction for a reaction set whose "
-        "barrier table GET /sets/{set_id}/reaction serves, plain otherwise."))
+    set_kind: Literal["plain", "nmr", "reaction", "equation-of-state"] = Field(
+        default="plain", description=(
+            "nmr for an NMR set of candidates and conformers, reaction for a reaction set whose "
+            "barrier table GET /sets/{set_id}/reaction serves, equation-of-state for one crystal "
+            "at several volumes, plain otherwise."))
     jobs: list[JobOut]
 
 
@@ -1016,10 +1018,22 @@ class PeriodicCheckIn(BaseModel):
         "memory it gives a job."))
 
 
+class EquationOfStatePlanOut(BaseModel):
+    """What the [equation_of_state] table of a job input gives."""
+
+    volume_fractions: list[float] = Field(description=(
+        "The volume of each job over the crystal's own, in the order of jobs."))
+    settings: dict[str, ResolvedSetting] = Field(description=(
+        "points, range_percent and relax_atoms, each with its source. The source of relax_atoms "
+        "says what the crystal's symmetry leaves free."))
+
+
 class PeriodicCheckOut(BaseModel):
     problem: str | None = Field(description="Why a submission would be refused, or null.")
     jobs: list[PeriodicSummaryOut] = Field(description=(
         "The jobs a submission would create, in order; empty when it would be refused."))
+    equation_of_state: EquationOfStatePlanOut | None = Field(default=None, description=(
+        "The volumes of an equation of state; null for other job inputs."))
 
 
 AnyResultOut = Annotated[ResultOut | ScriptResultOut | QmmmResultOut | PreparationResultOut
@@ -1737,8 +1751,8 @@ class ComparisonOut(BaseModel):
         "relative to the lowest of its group in kJ/mol, labelled one structure each; null for "
         "other sets."))
     periodic: PeriodicComparison | None = Field(default=None, description=(
-        "A periodic set's comparison: polymorph energies per formula unit, or an adsorption "
-        "energy, or the reason there is none; null for other sets."))
+        "A periodic set's comparison: polymorph energies per formula unit, an adsorption "
+        "energy, or an equation of state, or the reason there is none; null for other sets."))
     stand_in: bool = Field(description="True when the stub engine wrote any of the results: "
                                        "their values are stand-ins and no calculation was run.")
     methods_paragraph: str | None = Field(description=(

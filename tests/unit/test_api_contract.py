@@ -137,6 +137,7 @@ ROUTES = {
     "GET /api/v1/sets": BASE | {404},
     "GET /api/v1/sets/{set_id}": NO_INPUT | {404},
     "GET /api/v1/sets/{set_id}/comparison": NO_INPUT | {404, 409},
+    "GET /api/v1/sets/{set_id}/equation-of-state": NO_INPUT | {404, 409},
     "POST /api/v1/sets/{set_id}/spectrum-match": WITH_BODY | {404, 409},
     "POST /api/v1/sets/{set_id}/cancel": NO_INPUT_CHANGE | {404, 409, 507},
     "POST /api/v1/sets/{set_id}/reschedule": WITH_BODY | {404, 409, 507},

@@ -7,6 +7,9 @@ import OPTIONS from "./periodicOptions.json";
 
 export { OPTIONS };
 export type PeriodicTask = "single-point" | "relax-atoms" | "relax-cell";
+/** What the form offers as a task: one of a job's tasks, or an equation of state, which makes one job per volume. */
+export type DraftTask = PeriodicTask | "equation-of-state";
+export type EosAtoms = "auto" | "relax" | "hold";
 export type BandGapMethod = "none" | "hse06" | "pbe0";
 
 export interface DraftCrystal {
@@ -24,7 +27,7 @@ export interface DraftCrystal {
 
 export interface PeriodicDraft {
   crystals: DraftCrystal[];
-  task: PeriodicTask;
+  task: DraftTask;
   method: string;
   basis: string;
   /** The k-point density in Å as typed. */
@@ -34,12 +37,17 @@ export interface PeriodicDraft {
   bandGap: BandGapMethod;
   bandGapDensity: string;
   device: "auto" | "cpu" | "gpu";
+  /** An equation of state's number of volumes and its range in percent, as typed, and what its atoms do. */
+  eosPoints: string;
+  eosRange: string;
+  eosAtoms: EosAtoms;
 }
 
 export const EMPTY_PERIODIC: PeriodicDraft = {
   crystals: [], task: "single-point", method: OPTIONS.defaults.method, basis: OPTIONS.defaults.basis,
   density: String(OPTIONS.defaults.kpointDensity), smearing: false, bands: false, bandGap: "none",
   bandGapDensity: String(OPTIONS.defaults.bandGapDensity), device: "auto",
+  eosPoints: String(OPTIONS.defaults.eosPoints), eosRange: String(OPTIONS.defaults.eosRangePercent), eosAtoms: "auto",
 };
 
 /** 0-based atoms from 1-based numbers and ranges, such as "1-4, 9"; null when the text is not a list of them. */
@@ -95,7 +103,13 @@ export function periodicProblems(d: PeriodicDraft): string[] {
   if (d.crystals.length === 0) out.push("Add a crystal: choose a CIF, POSCAR or extended XYZ file, or open the 3D editor.");
   const density = (text: string) => Number(text) > 0 && Number(text) <= 200;
   if (!density(d.density)) out.push("The k-point density must be a number above 0 and at most 200 Å.");
-  if (d.bandGap !== "none" && !density(d.bandGapDensity)) out.push("The band-gap step's k-point density must be a number above 0 and at most 200 Å.");
+  if (d.task === "equation-of-state") {
+    const points = Number(d.eosPoints), range = Number(d.eosRange);
+    if (!Number.isInteger(points) || points < 5 || points > 15) out.push("The number of volumes must be a whole number from 5 to 15.");
+    if (d.eosRange.trim() === "" || !(range >= 1 && range <= 15)) out.push("The volume range must be a number from 1 to 15%.");
+    if (d.crystals.length > 1) out.push("An equation of state takes one crystal. Remove the others, or submit each one on its own.");
+  }
+  if (d.task !== "equation-of-state" && d.bandGap !== "none" && !density(d.bandGapDensity)) out.push("The band-gap step's k-point density must be a number above 0 and at most 200 Å.");
   d.crystals.forEach((c, i) => {
     const which = d.crystals.length > 1 ? `Crystal ${i + 1}: ` : "";
     if (atomList(c.fixed) === null) out.push(`${which}the fixed atoms must be numbers or ranges, such as 1-4, 9.`);
@@ -104,20 +118,27 @@ export function periodicProblems(d: PeriodicDraft): string[] {
   return out;
 }
 
-/** An adsorption energy needs one slab, so the form asks for the adsorbate only then. */
-export const adsorbateShown = (d: PeriodicDraft, c: DraftCrystal) => d.crystals.length === 1 && c.slab;
+/** An adsorption energy needs one slab and a task of its own, so the form asks for the adsorbate only then. */
+export const adsorbateShown = (d: PeriodicDraft, c: DraftCrystal) => d.task !== "equation-of-state" && d.crystals.length === 1 && c.slab;
 
 /** The job input and the files it names. */
 export function periodicSubmission(d: PeriodicDraft): { input_toml: string; script_files: Record<string, string> } {
-  const lines = ["[periodic]", `task = "${d.task}"`, `method = "${d.method}"`, `basis = "${d.basis}"`];
+  const eos = d.task === "equation-of-state";
+  // The [equation_of_state] table chooses the task itself and takes no band structure or band gap.
+  const lines = ["[periodic]", ...(eos ? [] : [`task = "${d.task}"`]), `method = "${d.method}"`, `basis = "${d.basis}"`];
   // A default left alone is left out, so the result records it as the workbench's default.
   const left = { [`method = "${OPTIONS.defaults.method}"`]: 1, [`basis = "${OPTIONS.defaults.basis}"`]: 1 };
   const kept = lines.filter((l) => !(l in left));
   if (Number(d.density) !== OPTIONS.defaults.kpointDensity) kept.push(`kpoint_density = ${Number(d.density)}`);
   if (d.smearing) kept.push("smearing = true");
-  if (d.bands) kept.push("bands = true");
+  if (d.bands && !eos) kept.push("bands = true");
   if (d.device !== "auto") kept.push(`device = "${d.device}"`);
-  if (d.bandGap !== "none") {
+  if (eos) {
+    kept.push("", "[equation_of_state]");
+    if (Number(d.eosPoints) !== OPTIONS.defaults.eosPoints) kept.push(`points = ${Number(d.eosPoints)}`);
+    if (Number(d.eosRange) !== OPTIONS.defaults.eosRangePercent) kept.push(`range_percent = ${Number(d.eosRange)}`);
+    if (d.eosAtoms !== "auto") kept.push(`relax_atoms = ${d.eosAtoms === "relax"}`);
+  } else if (d.bandGap !== "none") {
     kept.push("", "[periodic.band_gap]", `method = "${d.bandGap}"`);
     if (Number(d.bandGapDensity) !== OPTIONS.defaults.bandGapDensity) kept.push(`kpoint_density = ${Number(d.bandGapDensity)}`);
   }
