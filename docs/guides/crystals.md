@@ -92,7 +92,7 @@ file = "relaxed.cif"
 - Stresses are positive when the cell wants to shrink. A shear strain of 1% has ε_yz = ε_zy = 0.01, which is 2% in Voigt's notation.
 - There are no constants when a strained component has fewer than 3 finished jobs, when jobs differ in a setting, the k-mesh or the device, or when the starting crystal has a stress above 0.1 GPa. The page gives the reason.
 - A warning says when the stresses do not follow the strains closely, when the smaller and the larger strains give different constants, or when the crystal is not stable.
-- The default force threshold was chosen for structures. Shear constants can need a lower one, which you can set as `force_threshold_ev_per_angstrom` in the `[periodic]` table.
+- The atoms relax to a force of 0.002 eV/Å in these jobs, tighter than the 0.023 eV/Å of an ordinary relaxation, because the force left on the atoms goes into the shear constants. `force_threshold_ev_per_angstrom` in the `[periodic]` table changes it.
 - Soft crystals can need a higher `pw_cutoff_hartree`, because a small error in the stress is large beside a small constant.
 - An equation of state of the same crystal with the same settings is a check. Its bulk modulus appears beside Voigt's average, which also scales the cell evenly.
 - Slabs, fixed atoms and hybrid functionals are refused.

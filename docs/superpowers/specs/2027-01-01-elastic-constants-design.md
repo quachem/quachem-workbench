@@ -49,7 +49,7 @@ Sources: [`krks_stress.py`](https://github.com/pyscf/pyscf/blob/v2.15.1/pyscf/pb
 
 - **The plane-wave mesh.** The workbench accepted each element's lower cutoff when it changed the stress by at most 0.01 GPa. At a strain of 0.5% that is up to 2 GPa in a constant, which is small for silicon and large for a soft molecular crystal. Soft crystals may need a higher `pw_cutoff_hartree`.
 - **The k-mesh.** One set of subdivisions for every strained cell, as in the equation of state. De Jong et al. used far denser meshes for metals than for oxides.
-- **The atoms.** A strain can free the atoms even in a cubic crystal: a shear along the cube axes moves the two silicon atoms against each other, while the atoms of rock salt stay at their inversion centres. The default force threshold of 0.023 eV/Å was chosen for structures. A convergence test should show whether the constants need a tighter one.
+- **The atoms.** A strain can free the atoms even in a cubic crystal: a shear along the cube axes moves the two silicon atoms against each other, while the atoms of rock salt stay at their inversion centres. The default force threshold of 0.023 eV/Å was chosen for structures. A convergence test showed that the constants need a tighter one, 0.002 eV/Å (`docs/evidence/2027-01-01-elastic-force-threshold`).
 - **Dispersion.** The D3(BJ) cutoff puts an error of about 0.0035 GPa in the stress (`docs/decisions.md`, "Periodic dispersion"), below the error of the mesh.
 
 ## Cost
@@ -76,7 +76,7 @@ The workbench refuses a slab, a hybrid functional, a crystal whose starting stre
 ## Questions for the developer and a chemist
 
 1. Are −1% to 1% in four steps right for both hard solids and molecular crystals?
-2. Should the force threshold be tighter than the default for these jobs?
+2. Is a force threshold of 0.002 eV/Å tight enough for soft crystals? It was measured on silicon, diamond and silicon carbide.
 3. Should a smaller set of mixed strains be offered for expensive crystals?
 4. Which published values should the validation use? Silicon, diamond and magnesium oxide are cubic and have measured constants.
 

@@ -39,6 +39,10 @@ ELASTIC_DEFAULTS: dict[str, Default] = {
     "max_strain_percent": Default(1.0, (
         "Strains of -1%, -0.5%, 0.5% and 1%, four magnitudes between -1% and 1% as in de Jong et "
         "al., Sci. Data 2015, 2, 150009")),
+    "force_threshold_ev_per_angstrom": Default(0.002, (
+        "Below the default of a relaxation, because the force left on the atoms goes into the "
+        "shear constants: at 0.023 eV/Å silicon's C44 could be 5.5 GPa too high, and at 0.002 "
+        "eV/Å 0.5 GPa (docs/evidence/2027-01-01-elastic-force-threshold)")),
 }
 # The strains of each component, as fractions of the largest.
 STEPS = (-1.0, -0.5, 0.5, 1.0)
@@ -70,12 +74,22 @@ class ElasticConstantsRequest(BaseModel):
     max_strain_percent: float | None = Field(default=None, ge=0.2, le=3)
 
 
+def _default(key: str) -> ResolvedSetting:
+    default = ELASTIC_DEFAULTS[key]
+    return ResolvedSetting(value=default.value, origin="default", source=default.source,
+                           provisional=default.provisional)
+
+
 def elastic_settings(request: ElasticConstantsRequest) -> dict[str, ResolvedSetting]:
-    default, value = ELASTIC_DEFAULTS["max_strain_percent"], request.max_strain_percent
-    return {"max_strain_percent": ResolvedSetting(
-        value=default.value, origin="default", source=default.source,
-        provisional=default.provisional) if value is None else ResolvedSetting(
-            value=value, origin="user", source="Set in the job input", provisional=False)}
+    value = request.max_strain_percent
+    return {"max_strain_percent": _default("max_strain_percent") if value is None else (
+        ResolvedSetting(value=value, origin="user", source="Set in the job input",
+                        provisional=False))}
+
+
+def elastic_force_threshold() -> ResolvedSetting:
+    """The force threshold of every strained cell when the [periodic] table sets none."""
+    return _default("force_threshold_ev_per_angstrom")
 
 
 def strain_values(max_strain_percent: float) -> tuple[float, ...]:

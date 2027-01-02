@@ -7,7 +7,7 @@
 [periodic]
 method = "pbe"             # the default is pbe-d3bj
 # task is left out: the atoms relax in every strained cell
-# force_threshold_ev_per_angstrom = 0.005   # below the default, for shear constants
+# force_threshold_ev_per_angstrom = 0.002   # the default for elastic constants
 
 [elastic_constants]
 max_strain_percent = 1     # the default: strains of -1%, -0.5%, 0.5% and 1%

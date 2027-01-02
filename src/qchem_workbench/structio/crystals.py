@@ -16,6 +16,7 @@ from ..core.elastic import strain_components, strain_tensor
 from ..core.elastic_sets import (
     ElasticConstantsRequest,
     ElasticSymmetry,
+    elastic_force_threshold,
     elastic_settings,
     elastic_symmetry,
     strain_text,
@@ -186,9 +187,15 @@ class EquationOfStatePlan:
     settings: dict[str, ResolvedSetting]
 
 
-def _with_mesh(job: PeriodicJob, mesh: ResolvedSetting, capped: bool) -> PeriodicJob:
+def _with_settings(job: PeriodicJob, **settings: ResolvedSetting) -> PeriodicJob:
     return job.model_copy(update={"resolved": job.resolved.model_copy(update={
-        "settings": {**job.resolved.settings, "kmesh": mesh}, "kmesh_capped": capped})})
+        "settings": {**job.resolved.settings, **settings}})})
+
+
+def _with_mesh(job: PeriodicJob, mesh: ResolvedSetting, capped: bool) -> PeriodicJob:
+    job = _with_settings(job, kmesh=mesh)
+    return job.model_copy(update={"resolved": job.resolved.model_copy(update={
+        "kmesh_capped": capped})})
 
 
 def _scaled(structure: PeriodicStructure, fraction: float, name: str) -> PeriodicStructure:
@@ -271,6 +278,7 @@ def elastic_constants_plan(structure: PeriodicStructure, elastic: ElasticConstan
         raise InputError(f"{source}: the symmetry that elastic constants need is missing: "
                          f"{exc}") from exc
     settings = elastic_settings(elastic)
+    own_threshold = request.force_threshold_ev_per_angstrom is not None
     request = PeriodicRequest.model_validate({
         **request.model_dump(), "task": PeriodicTask.RELAX_ATOMS})
     strains = tuple((c, e) for c in strain_components(symmetry.constants())
@@ -282,6 +290,9 @@ def elastic_constants_plan(structure: PeriodicStructure, elastic: ElasticConstan
         raise InputError(f"{source}: the crystal cannot run at every strain: "
                          f"{_message(exc)}") from exc
     jobs = [prepare_periodic_job(cell, request) for cell in cells]
+    if not own_threshold:
+        jobs = [_with_settings(job, force_threshold_ev_per_angstrom=elastic_force_threshold())
+                for job in jobs]
     if request.kmesh is None:
         start = prepare_periodic_job(structure, request).resolved
         mesh = start.settings["kmesh"]

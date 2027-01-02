@@ -84,6 +84,15 @@ def test_every_strained_cell_relaxes_its_atoms_in_the_fixed_cell():
     assert {j.resolved.task.value for j in plan().jobs} == {"relax-atoms"}
 
 
+def test_the_atoms_of_a_strained_cell_relax_to_a_force_of_0_002_unless_the_job_file_sets_one():
+    def thresholds(periodic):
+        return {j.resolved.value("force_threshold_ev_per_angstrom")
+                for j in plan(periodic=periodic).jobs}
+
+    assert thresholds("") == {0.002}
+    assert thresholds("force_threshold_ev_per_angstrom = 0.01") == {0.01}
+
+
 def test_every_strained_cell_uses_the_k_mesh_of_the_starting_crystal():
     # At 26.9 Å the crystal needs 8 points (a = 3.840 Å), and a vector 1% longer would need 7.
     found = plan(periodic="kpoint_density = 26.9").jobs
