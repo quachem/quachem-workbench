@@ -1,5 +1,6 @@
-"""Half of the k-points are enough for a closed-shell cell. The orbitals at -k are the complex
-conjugates of those at k, so the two give the same density, forces and stress.
+"""Half of the k-points are enough for a cell without spin-orbit coupling. The orbitals at -k are
+the complex conjugates of those at k, in each spin of a magnetic crystal too, so the two give the
+same density, forces and stress.
 
 PySCF can reduce its k-points by time reversal too, but it evaluates the basis functions at all of
 them again to build the density, which is most of the work
@@ -60,32 +61,48 @@ def half_mesh_of(mf) -> HalfMesh:
 
 
 def _half_object(mf, half: HalfMesh):
-    """A KRKS object like mf on the kept k-points."""
-    from pyscf.pbc.dft import krks
+    """An object like mf on the kept k-points."""
+    from .magnetism import is_unrestricted
 
-    class HalfKRKS(krks.KRKS):
+    unrestricted = is_unrestricted(mf)
+
+    class HalfMeshSCF(type(mf)):
         def make_rdm1(self, mo_coeff_kpts=None, mo_occ_kpts=None, **kwargs):
             occupations = self.mo_occ if mo_occ_kpts is None else mo_occ_kpts
-            return super().make_rdm1(mo_coeff_kpts, [w * np.asarray(o) for w, o in zip(
-                half.weights, occupations, strict=True)], **kwargs)
+            weighted = (np.asarray(occupations) * half.weights[:, None] if unrestricted else
+                        [w * np.asarray(o) for w, o in zip(half.weights, occupations,
+                                                           strict=True)])
+            return super().make_rdm1(mo_coeff_kpts, weighted, **kwargs)
 
-    small = HalfKRKS(mf.cell, np.asarray(mf.kpts)[list(half.kept)], xc=mf.xc)
+    small = HalfMeshSCF(mf.cell, np.asarray(mf.kpts)[list(half.kept)], xc=mf.xc)
+    if unrestricted:
+        # The engine counts the electrons of each spin over the k-points of the object.
+        small.nelec = tuple(n * len(half.kept) // len(mf.kpts) for n in mf.nelec)
     small.conv_tol, small.max_cycle = mf.conv_tol, mf.max_cycle
     return small
 
 
 def solve_on_half(mf, dm0=None) -> float:
-    """Converge the CPU KRKS object mf on half of its k-points, and leave it as its own kernel
-    would, with the orbitals of the whole mesh. dm0: a density matrix for each k-point of the
-    whole mesh."""
+    """Converge the CPU KRKS or KUKS object mf on half of its k-points, and leave it as its own
+    kernel would, with the orbitals of the whole mesh. dm0: a density matrix for each k-point of
+    the whole mesh, and for each spin of an unrestricted object."""
+    from .magnetism import is_unrestricted
+
     half = half_mesh_of(mf)
     small = _half_object(mf, half)
     if dm0 is not None:
-        dm0 = np.array([w * np.asarray(dm0[i]) for w, i in zip(half.weights, half.kept,
-                                                               strict=True)])
+        dm0 = np.asarray(dm0)[..., list(half.kept), :, :] * half.weights[:, None, None]
     energy = float(small.kernel(dm0=dm0))
     mf.converged, mf.e_tot, mf.cycles = small.converged, small.e_tot, small.cycles
     mf.scf_summary = small.scf_summary
+    if is_unrestricted(mf):
+        kept = [s for s, _ in half.source]
+        mf.mo_energy, mf.mo_occ = (np.asarray(a)[:, kept] for a in (small.mo_energy, small.mo_occ))
+        orbitals = np.asarray(small.mo_coeff)[:, kept].astype(complex)
+        conjugate = [c for _, c in half.source]
+        orbitals[:, conjugate] = orbitals[:, conjugate].conj()
+        mf.mo_coeff = orbitals
+        return energy
     mf.mo_energy = [np.array(small.mo_energy[s]) for s, _ in half.source]
     mf.mo_occ = [np.array(small.mo_occ[s]) for s, _ in half.source]
     mf.mo_coeff = [np.conj(small.mo_coeff[s]) if conjugate else np.array(small.mo_coeff[s])

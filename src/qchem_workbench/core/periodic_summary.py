@@ -1,5 +1,6 @@
 """A periodic result as plain lines, for the command line and the summary file."""
 
+from .magnetic_sets import moments_text
 from .periodic import PERIODIC_METHODS
 from .periodic_labels import labels
 from .periodic_result import BandEdges, PeriodicResult
@@ -48,6 +49,17 @@ def periodic_summary_lines(result: PeriodicResult) -> list[str]:
     if result.band_edges is not None:
         method = PERIODIC_METHODS[p.settings["method"].value].display.split("-D3")[0]
         lines.append(f"{method} band gap on the k-mesh: {gap_text(result.band_edges)}")
+    if (found := result.magnetism) is not None:
+        for spin, edges in (("up", found.spin_up_edges), ("down", found.spin_down_edges)):
+            if edges is not None:
+                lines.append(f"gap of the spin-{spin} bands: {gap_text(edges)}")
+        elements = result.final_structure.elements
+        if found.order is not None:
+            lines.append(f"started as: {found.order}")
+        lines += [f"total moment: {found.total_moment:.3f} Bohr magnetons per cell, "
+                  + ("fixed" if found.total_moment_rule == "fixed" else "free"),
+                  f"starting moments: {moments_text(elements, found.starting_moments)}",
+                  f"atom moments: {moments_text(elements, found.atom_moments)}"]
     if result.fermi_level_ev is not None:
         lines.append(f"Fermi level: {result.fermi_level_ev:.3f} eV")
     if (step := result.band_gap_step) is not None:

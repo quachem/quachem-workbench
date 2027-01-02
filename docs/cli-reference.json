@@ -728,6 +728,15 @@
         "--project"
       ]
     },
+    "qcw sets magnetic-orders": {
+      "options": [
+        "--actor",
+        "--force",
+        "--json",
+        "--no-input",
+        "--out"
+      ]
+    },
     "qcw sets match": {
       "options": [
         "--actor",

@@ -68,6 +68,18 @@ def test_every_strained_cell_of_elastic_constants_has_the_same_settings_and_k_me
     assert len(jobs) == 8 and all(j.resolved == jobs[0].resolved for j in jobs)
 
 
+@pytest.mark.parametrize("periodic", ["", "kpoint_density = 10", "kmesh = [4, 4, 4]"])
+def test_every_magnetic_order_of_a_comparison_has_the_same_cell_settings_and_k_mesh(periodic):
+    jobs = periodic_jobs(parse_job_input(
+        f"[periodic]\n{periodic}\n[magnetism]\nmoments = {{ Si = 1 }}\ncompare_orders = true\n"
+        '[[magnetism.pattern]]\nname = "up and down"\natom_moments = [1, -1]\n[[crystal]]\n'
+        'lattice = [[0, 2.7155, 2.7155], [2.7155, 0, 2.7155], [2.7155, 2.7155, 0]]\n'
+        'atoms = [["Si", 0, 0, 0], ["Si", 1.35775, 1.35775, 1.35775]]\n', Path("job.toml")))
+    assert len(jobs) == 3
+    assert all(j.resolved.settings == jobs[0].resolved.settings for j in jobs)
+    assert all(j.structure.content_hash == jobs[0].structure.content_hash for j in jobs)
+
+
 def test_a_periodic_set_never_compares_different_pseudopotentials():
     a, b = periodic_result(), periodic_result()
     settings = dict(b.provenance.settings)

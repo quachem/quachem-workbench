@@ -30,25 +30,33 @@ def bands_csv(name: str, result: PeriodicResult) -> str:
         nearest = min(range(len(bands.distances)),
                       key=lambda i: abs(bands.distances[i] - position))
         marks.setdefault(nearest, []).append(label)
+    down = bands.energies_down_ev
+    both = bands.energies_ev if down is None else [
+        (*up, *other) for up, other in zip(bands.energies_ev, down, strict=True)]
     rows = [[f"{d:.6f}", "|".join(marks.get(i, [])), *(f"{e - zero:.6f}" for e in energies)]
-            for i, (d, energies) in enumerate(zip(bands.distances, bands.energies_ev,
-                                                  strict=True))]
+            for i, (d, energies) in enumerate(zip(bands.distances, both, strict=True))]
     about = ["Energies in eV relative to the valence-band maximum on the k-mesh "
              f"({zero:.6f} eV); distances in 1/Å along the path"]
-    count = len(bands.energies_ev[0])
-    return _text(name, result, about,
-                 ["distance", "label", *(f"band_{n + 1}" for n in range(count))], rows)
+    names = [f"band_{n + 1}" for n in range(len(bands.energies_ev[0]))]
+    if down is not None:
+        names = [f"up_{n}" for n in names] + [f"down_band_{n + 1}" for n in range(len(down[0]))]
+    return _text(name, result, about, ["distance", "label", *names], rows)
 
 
 def dos_csv(name: str, result: PeriodicResult) -> str:
-    """One row per energy: the total density of states and each element's share."""
+    """One row per energy: the total density of states and each element's share, and the same for
+    each spin of a magnetic crystal."""
     if result.dos is None:
         raise NoSpectrum("this result has no density of states")
     dos, zero = result.dos, result.band_edges.vbm_ev
     about = ["States per eV and cell, both spins, Gaussian broadening of "
              f"{dos.broadening_ev:g} eV; energies relative to the valence-band maximum "
              f"({zero:.6f} eV); element shares by Mulliken projection"]
-    rows = [[f"{e - zero:.4f}", f"{t:.6f}", *(f"{v:.6f}" for v in shares)]
-            for e, t, *shares in zip(dos.energies_ev, dos.total, *dos.per_element.values(),
-                                     strict=True)]
-    return _text(name, result, about, ["energy_ev", "total", *dos.per_element], rows)
+    columns = {"total": dos.total, **dos.per_element}
+    for spin, part in (("up", dos.spin_up), ("down", dos.spin_down)):
+        if part is not None:
+            columns |= {f"{spin}_total": part.total,
+                        **{f"{spin}_{e}": curve for e, curve in part.per_element.items()}}
+    rows = [[f"{e - zero:.4f}", *(f"{v:.6f}" for v in values)]
+            for e, *values in zip(dos.energies_ev, *columns.values(), strict=True)]
+    return _text(name, result, about, ["energy_ev", *columns], rows)

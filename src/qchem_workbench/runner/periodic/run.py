@@ -24,11 +24,13 @@ from ...core.bundle import (
 )
 from ...core.crystal import PeriodicStructure
 from ...core.ids import new_id
+from ...core.magnetism import StartingMoments, moment_warning
 from ...core.periodic import PeriodicJob, PeriodicMethod, PeriodicTask, ResolvedPeriodic
 from ...core.periodic_cost import periodic_cost
 from ...core.periodic_gpu import GPU4PYSCF_FLOOR, gpu_untested, periodic_wants_gpu
 from ...core.periodic_result import (
     BandGapStep,
+    Magnetism,
     PeriodicProvenance,
     PeriodicResult,
     RelaxationStep,
@@ -146,7 +148,8 @@ def refuse_without_memory(structure: PeriodicStructure, resolved: ResolvedPeriod
     mesh that its forces and stress need, because the job would otherwise run for hours first."""
     cost = periodic_cost(structure, resolved.value("basis"), resolved.value("kmesh"),
                          resolved.value("pw_cutoff_hartree"),
-                         resolved.value("force_cutoff_hartree"))
+                         resolved.value("force_cutoff_hartree"),
+                         magnetic=resolved.magnetism is not None)
     if available_gb is None or cost.memory_gb <= available_gb:
         return
     mesh = " × ".join(str(n) for n in cost.size.pw_mesh)
@@ -172,6 +175,25 @@ def _tensor(values: np.ndarray) -> tuple[tuple[float, ...], ...]:
     return tuple(tuple(float(x) for x in row) for row in values)
 
 
+def _magnetism(mf, start: StartingMoments, smeared: bool) -> Magnetism:
+    """The moments and each spin's band edges of a converged unrestricted SCF."""
+    from .bands import atom_moments, spin_edges
+    from .magnetism import total_moment
+    from .scf import spin_levels
+
+    up, down = spin_levels(mf)
+    return Magnetism(
+        starting_moments=start.atom_moments, order=start.order,
+        total_moment_rule="free" if smeared else "fixed",
+        total_moment=round(total_moment(mf), 6) + 0.0, atom_moments=atom_moments(mf),
+        spin_up_edges=spin_edges(up), spin_down_edges=spin_edges(down))
+
+
+def _warn(fields: dict, warning: str | None) -> None:
+    if warning is not None:
+        fields["warnings"] = (*fields.get("warnings", ()), warning)
+
+
 def _properties(mf, structure: PeriodicStructure, resolved: ResolvedPeriodic, energy: float,
                 fields: dict, evaluated=None) -> None:
     """Record everything a converged SCF at the final structure gives. evaluated: its energy,
@@ -183,28 +205,34 @@ def _properties(mf, structure: PeriodicStructure, resolved: ResolvedPeriodic, en
         HARTREE_PER_BOHR_TO_EV_PER_ANGSTROM,
         energy_forces_stress,
     )
-    from .scf import levels
+    from .relax import starting_moments
+    from .scf import spin_levels
     from .slab import check_dipole
 
-    found = levels(mf)
-    fields["kpoints"] = _tensor(np.round(found.kpoints, 9) + 0.0)
-    fields["kpoint_weights"] = (1 / len(found.kpoints),) * len(found.kpoints)
+    found = spin_levels(mf)
+    kpoints = found[0].kpoints
+    fields["kpoints"] = _tensor(np.round(kpoints, 9) + 0.0)
+    fields["kpoint_weights"] = (1 / len(kpoints),) * len(kpoints)
     charges = mulliken_charges(mf)
     check_dipole(structure, charges, energy)
     fields["mulliken_charges"] = charges
     fields["band_edges"] = edges = band_edges(mf)
     width = resolved.settings.get("smearing_width_ev")
     if width is not None:
-        fields["fermi_level_ev"] = fermi_level([e * HARTREE_TO_EV for e in found.energies],
-                                               mf.cell.tot_electrons(), width.value)
+        fields["fermi_level_ev"] = fermi_level(
+            [e * HARTREE_TO_EV for spin in found for e in spin.energies],
+            mf.cell.tot_electrons(), width.value)
+    if resolved.magnetism is not None:
+        fields["magnetism"] = moments = _magnetism(mf, resolved.magnetism, width is not None)
+        _warn(fields, moment_warning(moments.starting_moments, moments.atom_moments,
+                                     structure.elements))
     if evaluated is None:
         evaluated = energy_forces_stress(
             mf, energy, resolved.method,
-            force_cutoff_hartree=resolved.value("force_cutoff_hartree"))
-    warning = mesh_warning(evaluated.net_force_hartree_per_bohr
-                           * HARTREE_PER_BOHR_TO_EV_PER_ANGSTROM)
-    if warning is not None:
-        fields["warnings"] = (*fields.get("warnings", ()), warning)
+            force_cutoff_hartree=resolved.value("force_cutoff_hartree"),
+            starting_moments=starting_moments(resolved))
+    _warn(fields, mesh_warning(evaluated.net_force_hartree_per_bohr
+                               * HARTREE_PER_BOHR_TO_EV_PER_ANGSTROM))
     atoms = len(structure.elements)
     fields["energy_hartree"] = evaluated.energy_hartree
     fields["energy_per_atom_ev"] = evaluated.energy_hartree * HARTREE_TO_EV / atoms
@@ -263,7 +291,11 @@ def _execute(structure: PeriodicStructure, resolved: ResolvedPeriodic, devices: 
             evaluated = relaxed.values
     else:
         progress.stage("scf" if relaxed is None else "final_scf")
-        energy = run_kscf(mf, resolved)
+        # A magnetic crystal has several solutions, so the last calculation starts from the one
+        # that the relaxation followed.
+        start = (relaxed.mf.make_rdm1() if relaxed is not None
+                 and resolved.magnetism is not None else None)
+        energy = run_kscf(mf, resolved, start)
     engine["dropped_basis_functions"] = dropped_functions(mf, resolved.value("overlap_threshold"))
     fields["scf_converged"] = True
     fields["final_structure"] = structure
@@ -273,7 +305,10 @@ def _execute(structure: PeriodicStructure, resolved: ResolvedPeriodic, devices: 
         _bands(mf, structure, resolved, fields, progress)
     if resolved.band_gap is not None:
         progress.stage("band_gap_step")
-        fields["band_gap_step"] = _band_gap_step(cell, resolved, devices.step)
+        fields["band_gap_step"] = step = _band_gap_step(cell, resolved, devices.step)
+        if (found := step.magnetism) is not None and (warning := moment_warning(
+                found.starting_moments, found.atom_moments, structure.elements)) is not None:
+            _warn(fields, f"The band-gap step: {warning}")
 
 
 def _bands(mf, structure: PeriodicStructure, resolved: ResolvedPeriodic, fields: dict,
@@ -286,9 +321,8 @@ def _bands(mf, structure: PeriodicStructure, resolved: ResolvedPeriodic, fields:
     try:
         standard_path(structure, density)
     except (RuntimeError, ValueError) as exc:
-        fields["warnings"] = (*fields.get("warnings", ()), (
-            "The job has no band structure, because ASE found no standard path for this cell: "
-            f"{exc}"))
+        _warn(fields, "The job has no band structure, because ASE found no standard path for this "
+                      f"cell: {exc}")
         return
     progress.stage("bands")
     fields["bands"] = band_path(mf, structure, density, resolved.value("overlap_threshold"),
@@ -308,7 +342,9 @@ def _band_gap_step(cell, resolved: ResolvedPeriodic, choice: DeviceChoice) -> Ba
         method=method.name, settings=resolved.band_gap, energy_hartree=energy, band_edges=edges,
         dos=scf_dos(mf, resolved.value("dos_broadening_ev"), edges.vbm_ev),
         density_fitting=density_fitting(mf, method, choice.device), device=choice.device,
-        device_reason=choice.reason)
+        device_reason=choice.reason,
+        magnetism=None if resolved.magnetism is None else _magnetism(
+            mf, resolved.magnetism, resolved.value("smearing") is not None))
 
 
 def _relax(structure: PeriodicStructure, resolved: ResolvedPeriodic, device, fields: dict,

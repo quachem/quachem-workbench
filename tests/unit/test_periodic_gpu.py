@@ -12,6 +12,7 @@ from qchem_workbench.api.models import periodic_summary
 from qchem_workbench.core.crystal import PeriodicStructure
 from qchem_workbench.core.gpu import job_wants_gpu
 from qchem_workbench.core.gth import BASIS_DISPLAY
+from qchem_workbench.core.magnetism import StartingMoments
 from qchem_workbench.core.periodic import (
     PERIODIC_METHODS,
     PeriodicRequest,
@@ -115,6 +116,14 @@ def test_a_job_shows_the_gpus_mesh_only_when_it_may_run_there_and_the_mesh_is_an
     assert size(MGO, device="cpu").gpu_pw_mesh is None
     assert size(SILICON).gpu_pw_mesh is None
     assert size(MGO, basis="gth-dzvp").gpu_pw_mesh is None
+
+
+def test_a_magnetic_crystal_runs_on_the_cpu_until_its_gpu_cases_pass():
+    job = prepare_periodic_job(SILICON, PeriodicRequest(),
+                               StartingMoments(atom_moments=(1.0, 1.0)))
+    found = choose_periodic_devices(job, GPU, (), TESTED).main
+    assert found.device == "cpu" and "covers magnetic crystals yet" in found.reason
+    assert not job_wants_gpu(None, None, periodic=job)
 
 
 def test_a_basis_set_no_gpu_case_covers_runs_on_the_cpu():

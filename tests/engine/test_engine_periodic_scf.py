@@ -27,9 +27,9 @@ from qchem_workbench.runner.periodic.scf import (  # noqa: E402
     build_cell,
     build_kscf,
     dropped_functions,
-    levels,
     overlaps,
     run_kscf,
+    spin_levels,
 )
 
 
@@ -108,7 +108,7 @@ def test_aluminium_with_smearing_converges_and_its_fermi_level_holds_12_electron
     mf, energy, resolved = scf(ALUMINIUM, method="pbe", basis="gth-szv", kmesh=(3, 3, 3),
                                smearing=True)
     assert energy == pytest.approx(float(mf.e_free)) and energy < float(mf.e_tot)
-    found = levels(mf)
+    [found] = spin_levels(mf)
     width = resolved.value("smearing_width_ev") / 27.211386245981
     mu = fermi_level(found.energies, 12, width)
     held = [2 / (1 + np.exp((e - mu) / width)) for e in found.energies]
@@ -131,7 +131,7 @@ def test_one_dropped_function_of_26_is_counted_and_the_scf_converges():
     threshold = threshold_that_drops(1)
     mf, _, _ = scf(DISTORTED_SILICON, overlap_threshold=threshold, **GAMMA_DZVP)
     assert dropped_functions(mf, threshold) == 1
-    assert len(levels(mf).energies[0]) == 25
+    assert len(spin_levels(mf)[0].energies[0]) == 25
 
 
 def test_more_than_5_percent_dropped_functions_fail_with_linear_dependence():

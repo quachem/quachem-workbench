@@ -26,8 +26,9 @@ from .edit_history import (
 from .elastic_sets import ElasticConstantsRequest
 from .eos_sets import EquationOfStateRequest
 from .errors import InputError
+from .magnetism import MagnetismRequest
 from .molecule import MAX_RECORD_ATOMS, Lattice, StructureRecord, record_problem
-from .periodic import PeriodicRequest
+from .periodic import PeriodicRequest, PeriodicTask
 from .prepare import MAX_STRUCTURE_BYTES, PrepareRequest
 from .qmmm import QmmmRequest, QmmmSetup
 from .qmmm_job import MAX_SYSTEM_BYTES, MAX_TOPOLOGY_BYTES
@@ -182,6 +183,8 @@ class JobInput(BaseModel):
     equation_of_state: EquationOfStateRequest | None = None
     # With this table, the periodic job runs its one crystal in several strained cells.
     elastic_constants: ElasticConstantsRequest | None = None
+    # The starting moments of the atoms, or the magnetic orders to compare.
+    magnetism: MagnetismRequest | None = None
     # The crystals of a periodic job file; several make a job set.
     crystals: list[CrystalSpec] = Field(default_factory=list)
     # A calculation needs at least one molecule; a script may have none.
@@ -203,6 +206,8 @@ class JobInput(BaseModel):
             self._check_equation_of_state()
         if self.elastic_constants is not None:
             self._check_elastic_constants()
+        if self.magnetism is not None:
+            self._check_magnetism()
         if self.periodic is not None:
             if len(self.crystals) > 1 and any(c.adsorbate_atoms is not None
                                               for c in self.crystals):
@@ -232,6 +237,30 @@ class JobInput(BaseModel):
         if self.periodic.bands or self.periodic.band_gap is not None:
             raise ValueError("leave out bands and [periodic.band_gap] for an equation of state, "
                              "which uses only the energies; run them on the crystal by itself")
+
+    def _check_magnetism(self) -> None:
+        if self.periodic is None:
+            raise ValueError("a [magnetism] table needs a [periodic] table")
+        if self.elastic_constants is not None:
+            raise ValueError("elastic constants take no [magnetism] table yet, because a strained "
+                             "cell can change the moments and no test covers that")
+        if any(c.adsorbate_atoms is not None for c in self.crystals):
+            raise ValueError("an adsorption energy takes no [magnetism] table yet, because its "
+                             "three cells would each need their own starting moments")
+        if self.magnetism.atom_moments is not None and len(self.crystals) > 1:
+            raise ValueError("atom_moments gives one value for each atom of one [[crystal]] entry; "
+                             "give moments by element for several crystals")
+        if not self.magnetism.compare_orders:
+            return
+        if len(self.crystals) != 1:
+            raise ValueError("compare_orders takes one [[crystal]] entry")
+        if self.equation_of_state is not None:
+            raise ValueError("compare_orders and an [equation_of_state] table make two kinds of "
+                             "job set; compare the orders first, then give the chosen order's "
+                             "moments to the equation of state")
+        if self.periodic.task is PeriodicTask.RELAX_CELL:
+            raise ValueError("compare_orders computes every order in the same cell, so the task is "
+                             "single-point or relax-atoms; relax the cell of one order first")
 
     def _check_elastic_constants(self) -> None:
         if self.periodic is None:
@@ -285,7 +314,7 @@ def parse_job_input(text: str, source: Path, *, base_dir: Path | None = None,
         raise InputError(f"{source} is not valid TOML: {exc}") from exc
     for key in data:
         if key not in ("calculation", "script", "molecule", "qmmm", "prepare", "periodic",
-                       "equation_of_state", "elastic_constants", "crystal"):
+                       "equation_of_state", "elastic_constants", "magnetism", "crystal"):
             raise InputError(
                 f"{source} has an unknown section [{key}]; a job input has [calculation], "
                 "[script], [qmmm], [prepare] or [periodic], and [[molecule]] or [[crystal]]"
@@ -294,9 +323,10 @@ def parse_job_input(text: str, source: Path, *, base_dir: Path | None = None,
         raise InputError(f"{source} has more than one of [calculation], [script], [qmmm], "
                          "[prepare] and [periodic]; a job input has one of them")
     is_periodic = "periodic" in data
-    for key in ("equation_of_state", "elastic_constants"):
+    for key in ("equation_of_state", "elastic_constants", "magnetism"):
         if key in data and not is_periodic:
-            raise InputError(f"{source}: an [{key}] table needs a [periodic] table")
+            article = "a" if key == "magnetism" else "an"
+            raise InputError(f"{source}: {article} [{key}] table needs a [periodic] table")
     if "crystal" in data and not is_periodic:
         raise InputError(f"{source}: a [[crystal]] entry needs a [periodic] table")
     if is_periodic and data.get("molecule"):
@@ -319,6 +349,7 @@ def parse_job_input(text: str, source: Path, *, base_dir: Path | None = None,
             periodic=data.get("periodic"),
             equation_of_state=data.get("equation_of_state"),
             elastic_constants=data.get("elastic_constants"),
+            magnetism=data.get("magnetism"),
             crystals=data.get("crystal", []),
             molecules=data.get("molecule", []),
             base_dir=base_dir,

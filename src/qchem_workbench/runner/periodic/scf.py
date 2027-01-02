@@ -28,6 +28,13 @@ from ...core.units import HARTREE_TO_EV
 from ..engine import to_numpy
 from ..errors import CalculationFailed
 from ..memory import job_engine_memory
+from .magnetism import (
+    first_density,
+    is_unrestricted,
+    spin_electrons,
+    total_moment,
+    without_moments,
+)
 from .time_reversal import solve_on_half
 
 Device = Literal["cpu", "gpu"]
@@ -113,8 +120,9 @@ def build_cell(structure: PeriodicStructure, resolved: ResolvedPeriodic, device:
 
 def build_kscf(cell, resolved: ResolvedPeriodic, device: Device, *, hybrid_step: bool = False,
                integrator: CpuIntegrator | None = None):
-    """The restricted k-point Kohn-Sham object of the job, or of its band-gap step. integrator:
-    the one of a semilocal SCF on the CPU, or None for the one that suits the cell's mesh."""
+    """The k-point Kohn-Sham object of the job, or of its band-gap step: unrestricted for a job
+    with starting moments, and restricted otherwise. integrator: the one of a semilocal SCF on the
+    CPU, or None for the one that suits the cell's mesh."""
     method = resolved.band_gap_method if hybrid_step else resolved.method
     kmesh = (resolved.band_gap if hybrid_step else resolved.settings)["kmesh"].value
     kpts = cell.make_kpts(list(kmesh))
@@ -122,7 +130,8 @@ def build_kscf(cell, resolved: ResolvedPeriodic, device: Device, *, hybrid_step:
         from pyscf.pbc import dft
     else:
         from gpu4pyscf.pbc import dft
-    mf = dft.KRKS(cell, kpts, xc=method.xc)
+    magnetism = resolved.magnetism
+    mf = (dft.KRKS if magnetism is None else dft.KUKS)(cell, kpts, xc=method.xc)
     if method.hybrid:
         mf = mf.density_fit()
         if device == "cpu":
@@ -136,6 +145,10 @@ def build_kscf(cell, resolved: ResolvedPeriodic, device: Device, *, hybrid_step:
     if resolved.value("smearing") is not None:
         mf = mf.smearing(sigma=resolved.value("smearing_width_ev") / HARTREE_TO_EV,
                          method="fermi")
+    if magnetism is not None:
+        mf.nelec = spin_electrons(cell.tot_electrons(), magnetism.total, len(kpts))
+        if not magnetism.magnetic:
+            mf = without_moments(mf)
     mf.conv_tol = resolved.value("scf_conv_tol")
     mf.max_cycle = resolved.value("scf_max_cycle")
     return mf
@@ -175,30 +188,46 @@ def dropped_functions(mf, threshold: float) -> int:
 
 @dataclass(frozen=True)
 class Levels:
-    """The orbital energies (hartree) and occupations (0 to 2) of a finished SCF, one array per
-    k-point without the dropped orbitals, and the k-points in fractional coordinates."""
+    """The orbital energies (hartree) and occupations of a finished SCF, or of one spin of it, one
+    array per k-point without the dropped orbitals, the k-points in fractional coordinates, and
+    the electrons a level can hold: 2, or 1 for one spin."""
 
     energies: tuple[np.ndarray, ...]
     occupations: tuple[np.ndarray, ...]
     kpoints: np.ndarray
+    capacity: int = 2
+
+    def filled(self, k: int) -> np.ndarray:
+        """The energies of the levels at a k-point that are more than half full."""
+        return self.energies[k][self.occupations[k] > self.capacity / 2]
+
+    def empty(self, k: int) -> np.ndarray:
+        return self.energies[k][self.occupations[k] <= self.capacity / 2]
 
 
-def levels(mf) -> Levels:
+def spin_levels(mf) -> tuple[Levels, ...]:
+    """The levels of a restricted SCF, or those of spin up and of spin down."""
+    if not is_unrestricted(mf):
+        return (_levels(mf, mf.mo_energy, mf.mo_occ, 2),)
+    return tuple(_levels(mf, e, o, 1) for e, o in zip(mf.mo_energy, mf.mo_occ, strict=True))
+
+
+def _levels(mf, mo_energy, mo_occ, capacity: int) -> Levels:
     energies, occupations = [], []
-    for e, o in zip(mf.mo_energy, mf.mo_occ, strict=True):
+    for e, o in zip(mo_energy, mo_occ, strict=True):
         e, o = to_numpy(e), to_numpy(o)
         kept = e < DROPPED_ORBITAL_HARTREE
         energies.append(e[kept])
         occupations.append(o[kept])
     return Levels(tuple(energies), tuple(occupations),
-                  np.asarray(mf.cell.get_scaled_kpts(to_numpy(mf.kpts))).reshape(-1, 3))
+                  np.asarray(mf.cell.get_scaled_kpts(to_numpy(mf.kpts))).reshape(-1, 3), capacity)
 
 
-def mesh_gap_ev(found: Levels) -> float | None:
-    """The gap between the highest occupied and the lowest empty level on the mesh, or None when
-    every level is occupied."""
-    occupied = [e[o > 1] for e, o in zip(found.energies, found.occupations, strict=True)]
-    empty = [e[o <= 1] for e, o in zip(found.energies, found.occupations, strict=True)]
+def mesh_gap_ev(*spins: Levels) -> float | None:
+    """The gap between the highest occupied and the lowest empty level on the mesh, of all the
+    spins given, or None when every level is occupied."""
+    occupied = [s.filled(k) for s in spins for k in range(len(s.energies))]
+    empty = [s.empty(k) for s in spins for k in range(len(s.energies))]
     if not any(e.size for e in empty):
         return None
     return (min(e.min() for e in empty if e.size)
@@ -208,16 +237,26 @@ def mesh_gap_ev(found: Levels) -> float | None:
 def halves_its_mesh(mf, smeared: bool) -> bool:
     """True for a semilocal FFTDF SCF on the CPU without smearing
     (runner/periodic/time_reversal.py). The multigrid's time hardly depends on the k-points."""
-    from pyscf.pbc.dft import krks
+    from pyscf.pbc.dft import krks, kuks
     from pyscf.pbc.dft.numint import KNumInt
 
-    return (type(mf) is krks.KRKS and type(mf._numint) is KNumInt and not smeared
+    plain = type(mf) is krks.KRKS or isinstance(mf, kuks.KUKS)
+    return (plain and type(mf._numint) is KNumInt and not smeared
             and not mf._numint.is_hybrid_xc(mf.xc))
+
+
+def _fixed_total(resolved: ResolvedPeriodic) -> str:
+    """What else can close the gap of a cell that started with moments."""
+    if resolved.magnetism is None or not resolved.magnetism.magnetic:
+        return ""
+    return (f" The total moment was fixed at {resolved.magnetism.total:g} Bohr magnetons, and "
+            "another total may have a gap. Smearing leaves the total free.")
 
 
 def run_kscf(mf, resolved: ResolvedPeriodic, dm0: Any = None) -> float:
     """Run the SCF and return its energy per cell in hartree: the total energy, or with smearing
-    the free energy E - TS, whose derivatives the engine's forces and stress are. Raises
+    the free energy E - TS, whose derivatives the engine's forces and stress are. dm0: the density
+    to start from, or None for the engine's guess with the job's starting moments. Raises
     CalculationFailed when the basis is too close to linear dependence, the SCF does not
     converge, or the cell has no gap and no smearing."""
     threshold = resolved.value("overlap_threshold")
@@ -231,18 +270,25 @@ def run_kscf(mf, resolved: ResolvedPeriodic, dm0: Any = None) -> float:
             "at one k-point.",
             suggestions=["Choose a smaller or short-range basis set, such as "
                          "gth-dzvp-molopt-sr or gth-szv-molopt-sr."])
+    if dm0 is None:
+        dm0 = first_density(mf, resolved)
     with overlap_threshold(threshold):
         if halves_its_mesh(mf, smeared):
             energy = solve_on_half(mf, dm0)
         else:
             energy = float(mf.kernel() if dm0 is None else mf.kernel(dm0=dm0))
-    gap = mesh_gap_ev(levels(mf))
+    gap = mesh_gap_ev(*spin_levels(mf))
+    if (not smeared and is_unrestricted(mf)
+            and abs(total_moment(mf) - resolved.magnetism.total) > 1e-6):
+        # The engine fills every level equal to the highest occupied one, so levels that meet at
+        # the Fermi level gave one spin too many electrons.
+        gap = 0.0
     # Tested before convergence, because a metal without smearing often does not converge.
     if not smeared and gap is not None and gap < METALLIC_GAP_EV:
         raise CalculationFailed(
             "looks_metallic",
             f"The gap on the k-mesh is {gap:.3f} eV, so this cell looks metallic, and a metal "
-            "needs smearing.",
+            "needs smearing." + _fixed_total(resolved),
             suggestions=["Set smearing = true in the [periodic] table.",
                          "Use a denser k-mesh (a larger kpoint_density)."],
             last_energy_hartree=energy)

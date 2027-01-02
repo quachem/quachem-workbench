@@ -117,6 +117,13 @@ class StateConflict(InvalidOperation):
         self.reason = reason
 
 
+def _compares_orders(specs: Sequence[JobSpec]) -> bool:
+    """True for the jobs of a comparison of magnetic orders, each of which names its order."""
+    return len(specs) > 1 and all(
+        s.periodic is not None and s.periodic.resolved.magnetism is not None
+        and s.periodic.resolved.magnetism.order is not None for s in specs)
+
+
 @dataclass(frozen=True)
 class NewJob:
     name: str
@@ -795,7 +802,8 @@ class JobManager:
                         for m, s in zip(request.elastic_constants.members, specs, strict=True))})
                 kind = ("nmr" if nmr is not None else "reaction" if reaction
                         else "equation-of-state" if eos
-                        else "elastic-constants" if elastic else "plain")
+                        else "elastic-constants" if elastic
+                        else "magnetic-orders" if _compares_orders(specs) else "plain")
                 job_set = JobSetRecord(set_id=set_id, project_id=request.project_id,
                                        name=request.set_name or specs[0].name, created_at=now,
                                        route=request.route, actor=request.actor,

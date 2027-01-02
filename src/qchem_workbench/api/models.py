@@ -363,6 +363,20 @@ class PeriodicSizeOut(BaseModel):
         "the CPU. Null for a job that fits, and for one that its target gives a GPU."))
 
 
+class StartingMagnetismOut(BaseModel):
+    """What a magnetic crystal starts from."""
+
+    order: str | None = Field(description=(
+        "The job's order in a comparison of magnetic orders; null outside one."))
+    elements: list[str] = Field(description="The element of each atom.")
+    atom_moments: list[float] = Field(description=(
+        "The starting moment of each atom in Bohr magnetons."))
+    total_moment: float
+    total_moment_rule: Literal["fixed", "free"] = Field(description=(
+        "fixed: without smearing the cell keeps the sum of the starting moments. free: with "
+        "smearing the total follows from the calculation."))
+
+
 class PeriodicSummaryOut(BaseModel):
     """What a periodic job computes: its crystal or slab and its resolved settings."""
 
@@ -385,6 +399,8 @@ class PeriodicSummaryOut(BaseModel):
     band_gap_display: str | None = Field(description=(
         "The band-gap step's method and mesh, such as \"HSE06, 4 × 4 × 4 k-mesh\"; null without "
         "the step."))
+    magnetism: StartingMagnetismOut | None = Field(default=None, description=(
+        "The starting moments of a magnetic crystal; null for other jobs."))
     size: PeriodicSizeOut
     settings: dict[str, ResolvedSetting]
     settings_band_gap: dict[str, ResolvedSetting] | None
@@ -411,7 +427,7 @@ def periodic_summary(job: PeriodicJob, target: TargetConfig | None = None) -> Pe
     s, r = job.structure, job.resolved
     step = r.band_gap_method
     cost = periodic_cost(s, r.value("basis"), r.value("kmesh"), r.value("pw_cutoff_hartree"),
-                         r.value("force_cutoff_hartree"))
+                         r.value("force_cutoff_hartree"), magnetic=r.magnetism is not None)
     on_gpu = gpu_mesh(job)
     return PeriodicSummaryOut(
         task=r.task, name=s.name, formula=s.formula, reduced_formula=s.reduced_formula,
@@ -421,6 +437,11 @@ def periodic_summary(job: PeriodicJob, target: TargetConfig | None = None) -> Pe
         kmesh=r.value("kmesh"), kmesh_capped=r.kmesh_capped, bands=r.bands,
         band_gap_display=None if step is None else (
             f"{step.display}, {' × '.join(str(n) for n in r.band_gap['kmesh'].value)} k-mesh"),
+        magnetism=None if r.magnetism is None else StartingMagnetismOut(
+            order=r.magnetism.order, elements=list(s.elements),
+            atom_moments=list(r.magnetism.atom_moments),
+            total_moment=r.magnetism.total,
+            total_moment_rule="fixed" if r.value("smearing") is None else "free"),
         size=PeriodicSizeOut(
             pw_mesh=cost.size.pw_mesh, set_by=cost.size.hardest_element,
             memory_gb=round(cost.memory_gb, 1),
@@ -791,11 +812,12 @@ class SetOut(BaseModel):
         "script when the set's jobs run a script, which has no energy comparison; calculation "
         "otherwise."))
     set_kind: Literal["plain", "nmr", "reaction", "equation-of-state",
-                      "elastic-constants"] = Field(default="plain", description=(
+                      "elastic-constants", "magnetic-orders"] = Field(
+        default="plain", description=(
             "nmr for an NMR set of candidates and conformers, reaction for a reaction set whose "
             "barrier table GET /sets/{set_id}/reaction serves, equation-of-state for one crystal "
             "at several volumes, elastic-constants for one crystal in several strained cells, "
-            "plain otherwise."))
+            "magnetic-orders for one crystal in several magnetic orders, plain otherwise."))
     jobs: list[JobOut]
 
 
@@ -1776,8 +1798,8 @@ class ComparisonOut(BaseModel):
         "other sets."))
     periodic: PeriodicComparison | None = Field(default=None, description=(
         "A periodic set's comparison: polymorph energies per formula unit, an adsorption "
-        "energy, an equation of state, or elastic constants, or the reason there is none; null "
-        "for other sets."))
+        "energy, an equation of state, elastic constants or the energies of magnetic orders, or "
+        "the reason there is none; null for other sets."))
     stand_in: bool = Field(description="True when the stub engine wrote any of the results: "
                                        "their values are stand-ins and no calculation was run.")
     methods_paragraph: str | None = Field(description=(

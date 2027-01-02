@@ -1,7 +1,8 @@
 """Comparing the energies of a periodic job set: polymorphs of one compound per formula unit, an
 adsorption energy from a slab with its adsorbate, the slab alone and the adsorbate alone
 (docs/superpowers/specs/2026-12-08-periodic-dft-design.md, section 6.3), the equation of state of
-one crystal (core/eos_sets.py), or its elastic constants (core/elastic_sets.py).
+one crystal (core/eos_sets.py), its elastic constants (core/elastic_sets.py), or the energies of
+its magnetic orders (core/magnetic_sets.py).
 
 Two periodic energies are compared only when they come from the same method, basis set,
 pseudopotential, k-point density, plane-wave cutoff and smearing. A gas-phase molecular result never
@@ -14,6 +15,7 @@ from pydantic import BaseModel, ConfigDict
 
 from .elastic_sets import ElasticConstants, ElasticSymmetry, elastic_constants
 from .eos_sets import EquationOfState, equation_of_state
+from .magnetic_sets import MagneticOrders, magnetic_orders
 from .periodic_result import PeriodicResult
 from .units import HARTREE_TO_EV, HARTREE_TO_KJ_PER_MOL
 
@@ -55,9 +57,9 @@ class AdsorptionEnergy(BaseModel):
 
 
 class PeriodicComparison(BaseModel):
-    """The comparison of a periodic set: one of polymorphs, adsorption, equation_of_state and
-    elastic_constants, or the reason there is none yet. An equation of state or a set of elastic
-    constants without a fit has both."""
+    """The comparison of a periodic set: one of polymorphs, adsorption, equation_of_state,
+    elastic_constants and magnetic_orders, or the reason there is none yet. An equation of state
+    or a set of elastic constants without a fit has both."""
 
     model_config = ConfigDict(frozen=True)
 
@@ -65,6 +67,7 @@ class PeriodicComparison(BaseModel):
     adsorption: AdsorptionEnergy | None = None
     equation_of_state: EquationOfState | None = None
     elastic_constants: ElasticConstants | None = None
+    magnetic_orders: MagneticOrders | None = None
     reason: str | None = None
     # The jobs without a completed periodic result.
     left_out: tuple[str, ...] = ()
@@ -86,6 +89,9 @@ def _not_shared(results: Sequence[object],
     for key, label in SHARED:
         if len({_value(r, key) for r in results}) > 1:
             return _differ(label, outcome)
+    if len({r.magnetism is None for r in results}) > 1:
+        return ("Some of these jobs have starting moments and others have none, so their "
+                f"{outcome}.")
     return None
 
 
@@ -220,3 +226,24 @@ def compare_elastic_constants(jobs: Sequence[tuple[str, int, float, object]],
     components = sorted({c for _, c, _, _ in jobs})
     found, reason = elastic_constants(done, len(jobs), components, symmetry)
     return PeriodicComparison(elastic_constants=found, reason=reason, left_out=left_out)
+
+
+def compare_magnetic_orders(jobs: Sequence[tuple[str, str, Sequence[float], object]],
+                            ) -> PeriodicComparison:
+    """The energies of (job name, order, starting moments, result) rows; a result is None before
+    the job has one. The orders must form one series (not_one_series) on one plane-wave mesh."""
+    done = [job for job in jobs if getattr(job[3], "status", None) == "completed"]
+    left_out = tuple(name for name, _, _, r in jobs if getattr(r, "status", None) != "completed")
+    if len(done) < 2:
+        return PeriodicComparison(reason="The comparison needs at least two finished orders.",
+                                  left_out=left_out)
+    results = [r for _, _, _, r in done]
+    reason = not_one_series(results)
+    if reason is None and len({r.provenance.pw_mesh for r in results}) > 1:
+        reason = _differ("plane-wave mesh")
+    if reason is not None:
+        return PeriodicComparison(reason=reason, left_out=left_out)
+    return PeriodicComparison(
+        magnetic_orders=magnetic_orders([(name, r) for name, _, _, r in done],
+                                        {order: start for _, order, start, _ in jobs}),
+        left_out=left_out)

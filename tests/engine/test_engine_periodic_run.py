@@ -22,10 +22,11 @@ from qchem_workbench.runner.run import run_bundle  # noqa: E402
 from .conftest import runs_in  # noqa: E402
 
 
-def write_periodic_bundle(parent: Path, structure, **request) -> Path:
+def write_periodic_bundle(parent: Path, structure, magnetism=None, **request) -> Path:
     bundle = JobBundle(
         job_id=new_id(), created_at=datetime.now(UTC), molecule=None, calculation=None,
-        periodic=prepare_periodic_job(structure, PeriodicRequest(**request)), **runs_in())
+        periodic=prepare_periodic_job(structure, PeriodicRequest(**request), magnetism),
+        **runs_in())
     directory = parent / bundle.job_id
     bundle.write(directory)
     return directory

@@ -16,8 +16,8 @@ from qchem_workbench.runner.periodic.bands import band_energies  # noqa: E402
 from qchem_workbench.runner.periodic.scf import (  # noqa: E402
     build_cell,
     build_kscf,
-    levels,
     run_kscf,
+    spin_levels,
 )
 from qchem_workbench.runner.run import run_bundle  # noqa: E402
 
@@ -31,7 +31,7 @@ def test_band_energies_at_the_meshs_own_k_points_equal_the_scf_levels():
                                          scf_conv_tol=1e-10), SILICON)
     mf = build_kscf(build_cell(SILICON, r), r, "cpu")
     run_kscf(mf, r)
-    found = levels(mf)
+    [found] = spin_levels(mf)
     bands = band_energies(mf, found.kpoints, r.value("overlap_threshold"))
     for band, level in zip(bands, found.energies, strict=True):
         assert band / 27.211386245981 == pytest.approx(np.sort(level), abs=1e-6)

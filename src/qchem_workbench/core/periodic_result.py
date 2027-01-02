@@ -47,9 +47,19 @@ class BandEdges(BaseModel):
     direct: bool
 
 
+class SpinDos(BaseModel):
+    """One spin's part of a density of states, on the energies of the whole."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    total: tuple[float, ...]
+    per_element: dict[str, tuple[float, ...]]
+
+
 class Dos(BaseModel):
     """The density of states in states per eV and cell, both spins, on the same energy scale as
-    the band edges."""
+    the band edges. A magnetic crystal has the part of each spin too, and the two add up to the
+    whole."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -57,18 +67,22 @@ class Dos(BaseModel):
     total: tuple[float, ...]
     per_element: dict[str, tuple[float, ...]]
     broadening_ev: float
+    spin_up: SpinDos | None = Field(default=None, exclude_if=lambda v: v is None)
+    spin_down: SpinDos | None = Field(default=None, exclude_if=lambda v: v is None)
 
     @model_validator(mode="after")
     def _aligned(self) -> "Dos":
         n = len(self.energies_ev)
-        if len(self.total) != n or any(len(v) != n for v in self.per_element.values()):
+        parts = [p for p in (self, self.spin_up, self.spin_down) if p is not None]
+        if any(len(v) != n for p in parts for v in (p.total, *p.per_element.values())):
             raise ValueError("every density of states curve has one value per energy")
         return self
 
 
 class BandPath(BaseModel):
     """Band energies along the standard path of the lattice. energies_ev has one row per
-    k-point; label_positions are distances along the path."""
+    k-point, for a magnetic crystal the spin-up bands; label_positions are distances along the
+    path."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -76,13 +90,44 @@ class BandPath(BaseModel):
     label_positions: tuple[float, ...]
     distances: tuple[float, ...]
     energies_ev: tuple[tuple[float, ...], ...]
+    energies_down_ev: tuple[tuple[float, ...], ...] | None = Field(
+        default=None, exclude_if=lambda v: v is None, description=(
+            "The spin-down bands of a magnetic crystal; left out of other results."))
 
     @model_validator(mode="after")
     def _aligned(self) -> "BandPath":
         if len(self.labels) != len(self.label_positions):
             raise ValueError("every label of a band path has a position")
-        if len(self.distances) != len(self.energies_ev):
+        if any(len(self.distances) != len(rows)
+               for rows in (self.energies_ev, self.energies_down_ev) if rows is not None):
             raise ValueError("a band path has one row of energies per k-point")
+        return self
+
+
+class Magnetism(BaseModel):
+    """What a spin-polarised SCF gives. Moments are in Bohr magnetons. An atom's moment is its
+    Mulliken spin population, which depends on the basis set."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    starting_moments: tuple[float, ...]
+    order: str | None = Field(default=None, description=(
+        "The order the job started from in a comparison of magnetic orders; null outside one."))
+    total_moment_rule: Literal["fixed", "free"] = Field(description=(
+        "fixed: without smearing the cell keeps the sum of its starting moments. free: with "
+        "smearing both spins share one Fermi level, and the total follows from it."))
+    total_moment: float = Field(description="The moment of the cell.")
+    atom_moments: tuple[float, ...]
+    spin_up_edges: BandEdges | None = Field(description=(
+        "The band edges of the spin-up bands alone; null when they are all filled or all empty."))
+    spin_down_edges: BandEdges | None = Field(description=(
+        "The band edges of the spin-down bands alone; null when they are all filled or all "
+        "empty."))
+
+    @model_validator(mode="after")
+    def _one_moment_each(self) -> "Magnetism":
+        if len(self.starting_moments) != len(self.atom_moments):
+            raise ValueError("every atom has a starting and a final moment")
         return self
 
 
@@ -99,6 +144,7 @@ class BandGapStep(BaseModel):
     density_fitting: str
     device: Literal["cpu", "gpu"]
     device_reason: str
+    magnetism: Magnetism | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class RelaxationStep(BaseModel):
@@ -194,6 +240,9 @@ class PeriodicResult(BaseModel):
     bands: BandPath | None = None
     band_gap_step: BandGapStep | None = None
     mulliken_charges: tuple[float, ...] | None = None
+    magnetism: Magnetism | None = Field(
+        default=None, exclude_if=lambda v: v is None, description=(
+            "The moments of a job with starting moments; left out of other results."))
     relaxation_trajectory: tuple[RelaxationStep, ...] = ()
     scf_converged: bool | None = None
     relaxation_converged: bool | None = None
@@ -216,6 +265,8 @@ class PeriodicResult(BaseModel):
                 values = getattr(self, name)
                 if values is not None and len(values) != len(s.elements):
                     raise ValueError(f"{name} has one entry per atom")
+            if self.magnetism is not None and len(self.magnetism.atom_moments) != len(s.elements):
+                raise ValueError("every atom has a moment")
         if len(self.kpoints) != len(self.kpoint_weights):
             raise ValueError("every k-point has a weight")
         return self

@@ -111,7 +111,8 @@ def periodic_problems(*, lattice: Sequence[Sequence[float]], periodic: Sequence[
                       fixed_atoms: Sequence[int] = ()) -> list[str]:
     """Every reason a periodic job refuses this structure, in plain words, or an empty list. A
     structure whose lattice or atom list cannot be read gives that reason alone, because the
-    other checks need both."""
+    other checks need both. Whether the electrons fit depends on the job's starting moments
+    (core/periodic.py)."""
     if not elements:
         return ["a periodic structure needs at least one atom"]
     if len(elements) != len(coordinates):
@@ -129,10 +130,8 @@ def periodic_problems(*, lattice: Sequence[Sequence[float]], periodic: Sequence[
     if volume < 0:
         problems.append("the lattice vectors are left-handed; swap two of them, with the "
                         "fractional coordinates of the atoms")
-    known = True
     for symbol in dict.fromkeys(elements):
         if symbol not in ATOMIC_NUMBER:
-            known = False
             problems.append(f"unknown element {symbol!r}")
         elif symbol not in supported_elements():
             problems.append(f"{symbol} has no GTH pseudopotential with a basis set in the "
@@ -162,10 +161,8 @@ def periodic_problems(*, lattice: Sequence[Sequence[float]], periodic: Sequence[
     if charge != 0:
         problems.append("a periodic job needs a neutral cell (charge 0)")
     if multiplicity != 1:
-        problems.append("a periodic job needs a closed-shell cell (multiplicity 1)")
-    elif known and charge == 0 and sum(ATOMIC_NUMBER[e] for e in elements) % 2:
-        problems.append("the cell has an odd number of electrons, and a periodic job pairs "
-                        "them all; a supercell with twice the atoms has an even number")
+        problems.append("a periodic job takes the cell's spin from the [magnetism] table, so "
+                        "the structure needs multiplicity 1")
     outside = [i for i in fixed_atoms if not 0 <= i < len(elements)]
     if outside:
         problems.append(f"fixed_atoms names atom {outside[0]}, outside 0 to "

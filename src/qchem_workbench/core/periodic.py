@@ -16,7 +16,13 @@ from .crystal import BULK, PeriodicStructure, kmesh_for
 from .defaults import PERIODIC_DEFAULTS
 from .errors import InputError
 from .gth import BASIS_DISPLAY, basis_elements
-from .periodic_cost import cutoff_source, default_cutoff, default_force_cutoff
+from .magnetism import StartingMoments, check_moments, electrons_problem, valence_electrons
+from .periodic_cost import (
+    basis_functions,
+    cutoff_source,
+    default_cutoff,
+    default_force_cutoff,
+)
 from .setting import ResolvedSetting
 
 _USER = "Set in the job input"
@@ -170,6 +176,8 @@ class ResolvedPeriodic(BaseModel):
     bands: bool = False
     # True when the default mesh was lowered to 12 points along a direction.
     kmesh_capped: bool = False
+    # The starting moments of a magnetic crystal; left out of a job without them.
+    magnetism: StartingMoments | None = Field(default=None, exclude_if=lambda v: v is None)
 
     def value(self, key: str) -> Any:
         return self.settings[key].value
@@ -227,10 +235,11 @@ def _pseudopotential(method: PeriodicMethod) -> ResolvedSetting:
                            source=method.pseudopotential_source, provisional=True)
 
 
-def resolve_periodic(request: PeriodicRequest,
-                     structure: PeriodicStructure) -> ResolvedPeriodic:
-    """Every setting of a periodic job on this structure. Raises InputError when the basis set
-    does not cover an element or the settings do not fit the task."""
+def resolve_periodic(request: PeriodicRequest, structure: PeriodicStructure,
+                     magnetism: StartingMoments | None = None) -> ResolvedPeriodic:
+    """Every setting of a periodic job on this structure, with its starting moments when it has
+    any. Raises InputError when the basis set does not cover an element, the settings do not fit
+    the task, or the electrons do not fit the moments."""
     settings: dict[str, ResolvedSetting] = {
         key: _setting(key, getattr(request, key)) for key in (
             "method", "basis", "device", "scf_conv_tol", "scf_max_cycle")}
@@ -239,6 +248,12 @@ def resolve_periodic(request: PeriodicRequest,
     if missing:
         raise InputError(f"the basis set {BASIS_DISPLAY[basis]} does not cover "
                          f"{', '.join(missing)}; gth-dzvp-molopt-sr covers the most elements")
+    if magnetism is not None:
+        check_moments(magnetism.atom_moments, structure.elements)
+    if (problem := electrons_problem(
+            valence_electrons(structure.elements), magnetism, bool(request.smearing),
+            basis_functions(basis, structure.elements))) is not None:
+        raise InputError(problem)
     if structure.is_slab and request.task is PeriodicTask.RELAX_CELL:
         raise InputError("relax-cell would shrink a slab's vacuum; choose relax-atoms for a slab")
     if structure.fixed_atoms and request.task is PeriodicTask.RELAX_CELL:
@@ -287,7 +302,7 @@ def resolve_periodic(request: PeriodicRequest,
         step.update(_kmesh(structure, gap.kmesh, gap.kpoint_density,
                            "band_gap_kpoint_density_angstrom")[0])
     return ResolvedPeriodic(task=request.task, settings=settings, band_gap=step,
-                            bands=request.bands, kmesh_capped=capped)
+                            bands=request.bands, kmesh_capped=capped, magnetism=magnetism)
 
 
 class PeriodicJob(BaseModel):
@@ -303,5 +318,7 @@ class PeriodicJob(BaseModel):
         default=None, exclude_if=lambda v: v is None)
 
 
-def prepare_periodic_job(structure: PeriodicStructure, request: PeriodicRequest) -> PeriodicJob:
-    return PeriodicJob(structure=structure, resolved=resolve_periodic(request, structure))
+def prepare_periodic_job(structure: PeriodicStructure, request: PeriodicRequest,
+                         magnetism: StartingMoments | None = None) -> PeriodicJob:
+    return PeriodicJob(structure=structure,
+                       resolved=resolve_periodic(request, structure, magnetism))

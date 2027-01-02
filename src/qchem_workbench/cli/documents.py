@@ -293,6 +293,9 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
     # The CSV file of a crystal's elastic constants, in the same way.
     _document("qcw.elastic-constants.v1", set_id=(str, ...), path=(str | None, ...),
               bytes=(int, ...), text=(str | None, ...)),
+    # The CSV file of a comparison of magnetic orders, in the same way.
+    _document("qcw.magnetic-orders.v1", set_id=(str, ...), path=(str | None, ...),
+              bytes=(int, ...), text=(str | None, ...)),
     _document("qcw.spectrum-match.v1", rows=(list[SpectrumMatchRow], ...),
               kind=(Literal["peaks", "trace"], ...), explanation=(str, ...),
               best_job_id=(str | None, ...), best_note=(str | None, ...), note=(str, ...)),

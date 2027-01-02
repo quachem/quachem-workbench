@@ -1,0 +1,22 @@
+# The magnetic orders of nickel oxide, compared by energy: one job each for the non-magnetic, the
+# ferromagnetic and one antiferromagnetic order.
+# Check it first with: qcw periodic check examples/nickel-oxide-magnetic-orders.toml
+# It prints a rough time. Nickel needs a dense plane-wave mesh, so each job takes hours on the CPU,
+# and magnetic crystals do not use the GPU yet. Lower kpoint_density for a first look.
+
+[periodic]
+# task = "single-point"    # the default; or relax-atoms
+
+[magnetism]
+moments = { Ni = 2 }       # Bohr magnetons, where the SCF starts
+compare_orders = true
+
+[[magnetism.pattern]]
+name = "antiferromagnetic"
+atom_moments = [2, -2, 0, 0]
+
+[[crystal]]                # two formula units, so that nickel planes can point in turn up and down
+name = "nickel oxide"
+lattice = [[4.17, 2.085, 2.085], [2.085, 4.17, 2.085], [2.085, 2.085, 4.17]]   # Å, approximate
+atoms = [["Ni", 0, 0, 0], ["Ni", 0.5, 0.5, 0.5], ["O", 0.25, 0.25, 0.25], ["O", 0.75, 0.75, 0.75]]
+fractional = true

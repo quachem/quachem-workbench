@@ -16,6 +16,7 @@ from .crystal import LatticeParameters, PeriodicStructure, lattice_parameters_of
 from .defaults import Default
 from .elements import ATOMIC_NUMBER
 from .eos import EV_PER_ANGSTROM3_TO_GPA, MIN_POINTS, EosFit, fit_birch_murnaghan
+from .magnetism import moment_changes
 from .periodic_result import PeriodicResult
 from .setting import ResolvedSetting
 from .units import HARTREE_TO_EV
@@ -194,6 +195,16 @@ def _no_minimum(volumes: Sequence[float], energies: Sequence[float]) -> str:
             "Check the energies for a volume that does not follow the others.")
 
 
+def _moments_warning(results: Sequence[PeriodicResult]) -> str | None:
+    """The warning for a magnetic crystal whose pattern is not the same at every volume."""
+    moments = [r.magnetism.atom_moments for r in results if r.magnetism is not None]
+    if not any(moment_changes(a, b) or moment_changes(b, a)
+               for a, b in zip(moments, moments[1:], strict=False)):
+        return None
+    return ("The atoms' moments follow another pattern at some volumes, so the points do not "
+            "belong to one magnetic order. Each job's page has its moments.")
+
+
 def _warnings(done, fit: EosFit, rms: float, spread: float) -> list[str]:
     results = [r for _, _, r in done]
     found = []
@@ -212,6 +223,8 @@ def _warnings(done, fit: EosFit, rms: float, spread: float) -> list[str]:
     if len(groups) > 1:
         found.append(f"The space group differs between volumes ({' and '.join(groups)}), so the "
                      "crystal may have changed its structure along the curve.")
+    if (moments := _moments_warning(results)) is not None:
+        found.append(moments)
     if len({r.provenance.dropped_basis_functions for r in results}) > 1:
         found.append("The engine dropped different numbers of basis functions at different "
                      "volumes, which can put a step in the energies.")

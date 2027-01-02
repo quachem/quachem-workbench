@@ -30,15 +30,22 @@ export function labelRows(ticks: { x: number; label: string }[]): number[] {
   });
 }
 
-/** Each band as its energies along the path in eV relative to the valence-band maximum, and
- *  whether it is occupied. */
-export function bandLines(bands: BandPath, vbm: number): { energies: number[]; occupied: boolean }[] {
-  const count = Math.min(...bands.energies_ev.map((row) => row.length));
+export interface BandLine { energies: number[]; occupied: boolean; spin: "up" | "down" | null }
+
+/** Each band as its energies along the path in eV relative to the valence-band maximum, whether it
+ *  is occupied, and its spin in a magnetic crystal. */
+export function bandLines(bands: BandPath, vbm: number): BandLine[] {
+  const down = bands.energies_down_ev;
+  return down ? [...linesOf(bands.energies_ev, vbm, "up"), ...linesOf(down, vbm, "down")] : linesOf(bands.energies_ev, vbm, null);
+}
+
+function linesOf(rows: readonly (readonly number[])[], vbm: number, spin: BandLine["spin"]): BandLine[] {
+  const count = Math.min(...rows.map((row) => row.length));
   return Array.from({ length: count }, (_, n) => {
-    const energies = bands.energies_ev.map((row) => row[n]! - vbm);
+    const energies = rows.map((row) => row[n]! - vbm);
     // The path can rise a little above the mesh's maximum, so a band counts by its middle.
     const middle = [...energies].sort((a, b) => a - b)[Math.floor(energies.length / 2)]!;
-    return { energies, occupied: middle <= 0 };
+    return { energies, occupied: middle <= 0, spin };
   });
 }
 
@@ -60,6 +67,16 @@ export function gapText(edges: BandEdges): string {
 /** The largest component of the stress in GPa, or null without a stress. */
 export function largestStress(r: PeriodicResult): number | null {
   return r.stress_gpa ? Math.max(...r.stress_gpa.flat().map(Math.abs)) : null;
+}
+
+/** Below this an atom counts as without a moment (core/magnetism.py, NO_MOMENT). */
+const NO_MOMENT = 0.1;
+export const momentText = (m: number, places = 2) => m.toFixed(places).replace(/^-(?=[0.]*$)/, "").replace("-", "−");
+
+/** The moments of the atoms that have one, such as "1 Ni 1.68, 2 Ni −1.68", or "none". */
+export function momentsText(elements: readonly string[], moments: readonly number[]): string {
+  const found = moments.flatMap((m, i) => (Math.abs(m) < NO_MOMENT ? [] : [`${i + 1} ${elements[i]} ${momentText(m)}`]));
+  return found.length > 12 ? `${found.slice(0, 12).join(", ")} and ${found.length - 12} more` : found.join(", ") || "none";
 }
 
 export const meshText = (mesh: readonly number[]) => mesh.join(" × ");

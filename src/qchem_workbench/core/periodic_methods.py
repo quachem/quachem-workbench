@@ -6,9 +6,10 @@ from .citations import CITATIONS, Citation
 from .elastic_sets import ElasticConstants
 from .eos_sets import EOS_DEFAULTS, EquationOfState, percent_text
 from .gth import BASIS_DISPLAY
+from .magnetic_sets import MagneticOrders
 from .methods_text import _RUN, _TOKEN, _engine, _group, _sci, citations_in, with_citations
 from .periodic import PERIODIC_METHODS, PeriodicTask
-from .periodic_result import PeriodicResult
+from .periodic_result import Magnetism, PeriodicResult
 
 _FUNCTIONAL = {"pbe": "the PBE functional {cite:pbe}", "pbesol": "the PBEsol functional "
                "{cite:pbesol}", "hse06": "the HSE06 screened hybrid functional {cite:hse03} "
@@ -28,7 +29,43 @@ def _basis(name: str) -> str:
     return f"the {BASIS_DISPLAY[name]} basis set" + (f" {cite}" if cite else "")
 
 
-def _template(result: PeriodicResult) -> str:
+def _starting_moments(moments: Sequence[float], elements: Sequence[str]) -> str:
+    """The starting moments in words: by element when every atom of an element has the same."""
+    by_element: dict[str, set[float]] = {}
+    for element, moment in zip(elements, moments, strict=True):
+        by_element.setdefault(element, set()).add(moment)
+    if all(len(values) == 1 for values in by_element.values()):
+        each = [f"{next(iter(v)):g} Bohr magnetons on each {e} atom"
+                for e, v in by_element.items() if any(v)]
+        return " and ".join(each)
+    values = ", ".join(f"{m:g}" for m in moments[:24])
+    more = " and so on" if len(moments) > 24 else ""
+    return f"{values}{more} Bohr magnetons on the atoms in their order in the cell"
+
+
+def _spin_text(result: PeriodicResult) -> str | None:
+    found = result.magnetism
+    if found is None:
+        return None
+    if not any(found.starting_moments):
+        return ("The calculation used spin-unrestricted Kohn-Sham equations with both spins kept "
+                "equal, so the crystal has no moments.")
+    start = _starting_moments(found.starting_moments, result.final_structure.elements)
+    return f"{_COLLINEAR} The SCF started from moments of {start}. {_total_text(found)}"
+
+
+_COLLINEAR = "The calculation used spin-unrestricted Kohn-Sham equations with collinear moments."
+
+
+def _total_text(found: Magnetism) -> str:
+    total = ("The total moment kept the sum of the starting moments"
+             if found.total_moment_rule == "fixed" else
+             "Both spins shared one Fermi level, so the total moment was free")
+    return f"{total}. Atom moments are Mulliken spin populations."
+
+
+def _template(result: PeriodicResult, spin_text: str | None = None) -> str:
+    """spin_text: what to say about the spins in place of the result's own starting moments."""
     p = result.provenance
     method = PERIODIC_METHODS[p.settings["method"].value]
 
@@ -57,6 +94,8 @@ def _template(result: PeriodicResult) -> str:
         scf += (f" with Fermi-Dirac smearing of {value('smearing_width_ev'):.3g} eV; the energy "
                 "is the free energy E − TS")
     parts.append(scf + ".")
+    if (spin := spin_text or _spin_text(result)) is not None:
+        parts.append(spin)
     if p.task is not PeriodicTask.SINGLE_POINT:
         cell = p.task is PeriodicTask.RELAX_CELL
         text = ("The atoms and the cell were relaxed at zero pressure" if cell
@@ -145,4 +184,24 @@ def elastic_methods(result: PeriodicResult, found: ElasticConstants,
     """The methods paragraph and the citations of a set of elastic constants, from one of its
     results; `strains` are the strains the set was submitted with."""
     text = _elastic_template(result, found, strains)
+    return with_citations(text), citations_in(text)
+
+
+def magnetic_methods(result: PeriodicResult,
+                     found: MagneticOrders) -> tuple[str, list[Citation]]:
+    """The methods paragraph and the citations of a comparison of magnetic orders, from one of its
+    results."""
+    starts = "; ".join(
+        f"{row.order}, " + (
+            f"from moments of {_starting_moments(row.starting_moments, found.elements)}"
+            if any(row.starting_moments) else "with both spins kept equal")
+        for row in found.rows)
+    spin = f"{_COLLINEAR} {_total_text(result.magnetism)}"
+    text = (f"{_template(result, spin)} The energies of {len(found.rows)} magnetic orders were "
+            "computed in the same starting cell with the same settings and compared per formula "
+            f"unit: {starts}.")
+    if any(row.changed for row in found.rows):
+        text += " " + " ".join(
+            f"The calculation that started as {row.order} converged to {row.ended_as}."
+            for row in found.rows if row.changed)
     return with_citations(text), citations_in(text)

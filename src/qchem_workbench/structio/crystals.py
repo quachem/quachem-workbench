@@ -31,6 +31,13 @@ from ..core.eos_sets import (
 )
 from ..core.errors import InputError
 from ..core.inputfile import CrystalSpec, JobInput, crystal_file
+from ..core.magnetism import (
+    MagnetismRequest,
+    StartingMoments,
+    given_moments,
+    orders_to_compare,
+    symmetry_labels,
+)
 from ..core.molecule import StructureRecord
 from ..core.periodic import (
     PeriodicJob,
@@ -208,15 +215,19 @@ def _scaled(structure: PeriodicStructure, fraction: float, name: str) -> Periodi
 
 
 def equation_of_state_plan(structure: PeriodicStructure, eos: EquationOfStateRequest,
-                           request: PeriodicRequest, source: str) -> EquationOfStatePlan:
-    """One job for each volume, all with the same settings and the same k-mesh: the mesh that
-    the k-point density gives at the smallest volume, which needs the most points."""
+                           request: PeriodicRequest, source: str,
+                           magnetism: StartingMoments | None = None) -> EquationOfStatePlan:
+    """One job for each volume, all with the same settings, the same starting moments and the
+    same k-mesh: the mesh that the k-point density gives at the smallest volume, which needs the
+    most points."""
     if structure.is_slab:
         raise InputError(f"{source}: an equation of state takes no slab, because the vacuum "
                          "would count as part of the volume")
     free = not forces_vanish(structure.lattice_vectors_angstrom,
                              structure.fractional_coordinates(),
-                             [ATOMIC_NUMBER[e] for e in structure.elements])
+                             symmetry_labels(
+                                 [ATOMIC_NUMBER[e] for e in structure.elements],
+                                 None if magnetism is None else magnetism.atom_moments))
     settings = eos_settings(eos, free)
     task = PeriodicTask.RELAX_ATOMS if settings["relax_atoms"].value else PeriodicTask.SINGLE_POINT
     request = PeriodicRequest.model_validate({**request.model_dump(), "task": task})
@@ -227,7 +238,7 @@ def equation_of_state_plan(structure: PeriodicStructure, eos: EquationOfStateReq
     except ValidationError as exc:
         raise InputError(f"{source}: the crystal cannot run at every volume: "
                          f"{_message(exc)}") from exc
-    jobs = [prepare_periodic_job(cell, request) for cell in cells]
+    jobs = [prepare_periodic_job(cell, request, magnetism) for cell in cells]
     if request.kmesh is None:
         smallest = jobs[0].resolved
         mesh = smallest.settings["kmesh"]
@@ -303,11 +314,21 @@ def elastic_constants_plan(structure: PeriodicStructure, elastic: ElasticConstan
                                 settings=settings)
 
 
+def magnetic_order_jobs(structure: PeriodicStructure, magnetism: MagnetismRequest,
+                        request: PeriodicRequest) -> list[PeriodicJob]:
+    """One job for each magnetic order, in the same cell with the same settings."""
+    name = structure.name or structure.reduced_formula
+    return [prepare_periodic_job(structure.model_copy(update={"name": f"{name}, {order.order}"}),
+                                 request, order)
+            for order in orders_to_compare(magnetism, structure.elements)]
+
+
 def periodic_plan(job: JobInput, device: str | None = None
                   ) -> tuple[list[PeriodicJob], EquationOfStatePlan | ElasticConstantsPlan | None]:
     """The jobs of a [periodic] job file: one for each [[crystal]] entry, three for an entry with
-    adsorbate_atoms, or one for each volume of an equation of state or each strained cell of a set
-    of elastic constants, whose plan comes with them. `device` replaces the table's device."""
+    adsorbate_atoms, one for each magnetic order of a comparison, or one for each volume of an
+    equation of state or each strained cell of a set of elastic constants, whose plan comes with
+    them. `device` replaces the table's device."""
     request, source = job.periodic, str(job.source_path)
     if device is not None:
         request = PeriodicRequest.model_validate({**request.model_dump(), "device": device})
@@ -315,17 +336,22 @@ def periodic_plan(job: JobInput, device: str | None = None
     for spec in job.crystals:
         data = crystal_file(job, spec) if spec.file is not None else None
         structure = build_crystal(spec, data, source)
-        if spec.adsorbate_atoms is not None:
-            jobs += adsorption_jobs(structure, spec.adsorbate_atoms, request, source)
-            continue
         try:
+            if spec.adsorbate_atoms is not None:
+                jobs += adsorption_jobs(structure, spec.adsorbate_atoms, request, source)
+                continue
+            if job.magnetism is not None and job.magnetism.compare_orders:
+                return magnetic_order_jobs(structure, job.magnetism, request), None
+            moments = None if job.magnetism is None else StartingMoments(
+                atom_moments=given_moments(job.magnetism, structure.elements))
             if job.equation_of_state is not None:
-                plan = equation_of_state_plan(structure, job.equation_of_state, request, source)
+                plan = equation_of_state_plan(structure, job.equation_of_state, request, source,
+                                              moments)
                 return list(plan.jobs), plan
             if job.elastic_constants is not None:
                 plan = elastic_constants_plan(structure, job.elastic_constants, request, source)
                 return list(plan.jobs), plan
-            jobs.append(prepare_periodic_job(structure, request))
+            jobs.append(prepare_periodic_job(structure, request, moments))
         except InputError as exc:
             if str(exc).startswith(source):
                 raise

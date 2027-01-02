@@ -791,6 +791,21 @@ Provisional, 2027-01-01 (`docs/superpowers/specs/2027-01-01-elastic-constants-de
 - An equation of state scales the cell evenly, so its bulk modulus is compared with Voigt's average. The result lists the project's equations of state that start from the same crystal with the same settings.
 - Tests with made-up matrices check the symmetry, the fit and the set. No calculation has tested the whole path, and the validation values are not chosen yet.
 
+### Magnetic crystals
+
+Provisional, 2027-01-01 (`docs/superpowers/specs/2027-01-01-magnetic-crystals-design.md`). A `[magnetism]` table gives a periodic job starting moments and makes its SCF unrestricted. A comparison of orders is a job set of its own kind, with one ordinary periodic job for each order.
+
+- The electrons of each spin are counted over the whole k-mesh, as `nelec` in PySCF 2.15.1's `pbc/scf/kuhf.py` and GPU4PySCF 1.9.2's copy count them. Without smearing they are fixed. With smearing both engines give the two spins one Fermi level.
+- The non-magnetic order of a comparison runs the unrestricted code with the spins kept equal, so that every order uses the same code, device and integrator.
+- The runner builds the starting density. PySCF's own atomic guess has no moment, and its nickel atom has a full d shell, so the runner takes the moment from the partly filled shells and the outermost d or f shell. It compares the shells with PySCF's occupations and fails the job when they differ.
+- Levels that meet at the Fermi level can get one electron too many, because the engines fill every level up to the highest occupied energy. A job without smearing whose total moment differs from the starting one fails as metallic.
+- Half of the k-points still give the whole mesh, because without spin-orbit coupling the orbitals at −k are the conjugates of those at k in each spin.
+- The gradient and the stress are the workbench's own code with one exchange-correlation potential for each spin, checked against PySCF's `kuks` gradient and stress in the engine tests.
+- A comparison refuses starting moments of both signs that are not listed as a pattern, a relaxed cell, several crystals and an equation of state.
+- The final pattern is compared by the direction of the moments on the atoms that start with one in any order of the set. Reversing every moment gives the same order.
+- Results and jobs without starting moments keep their form, because the new fields are left out of them.
+- The engine tests are in `tests/engine/test_engine_periodic_magnetic.py`. The GPU stays off until the magnetic cases of `tests/engine/test_engine_periodic_gpu.py` pass. The validation values for iron, nickel and nickel oxide are not chosen yet.
+
 ### Periodic job size
 
 Provisional. PySCF takes the plane-wave cutoff from the tightest primitive function in the cell's basis sets, so one element sets the mesh. Magnesium needs 2912 hartree in the default basis set, oxygen 1066 and silicon 145, and a magnesium oxide job was killed at 48 GB (`docs/evidence/2026-12-23-periodic-meshes`).

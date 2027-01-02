@@ -104,6 +104,17 @@
           "title": "Energy Hartree",
           "type": "number"
         },
+        "magnetism": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Magnetism"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "method": {
           "title": "Method",
           "type": "string"
@@ -130,7 +141,7 @@
     },
     "BandPath": {
       "additionalProperties": false,
-      "description": "Band energies along the standard path of the lattice. energies_ev has one row per\nk-point; label_positions are distances along the path.",
+      "description": "Band energies along the standard path of the lattice. energies_ev has one row per\nk-point, for a magnetic crystal the spin-up bands; label_positions are distances along the\npath.",
       "properties": {
         "distances": {
           "items": {
@@ -138,6 +149,25 @@
           },
           "title": "Distances",
           "type": "array"
+        },
+        "energies_down_ev": {
+          "anyOf": [
+            {
+              "items": {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The spin-down bands of a magnetic crystal; left out of other results.",
+          "title": "Energies Down Ev"
         },
         "energies_ev": {
           "items": {
@@ -199,7 +229,7 @@
     },
     "Dos": {
       "additionalProperties": false,
-      "description": "The density of states in states per eV and cell, both spins, on the same energy scale as\nthe band edges.",
+      "description": "The density of states in states per eV and cell, both spins, on the same energy scale as\nthe band edges. A magnetic crystal has the part of each spin too, and the two add up to the\nwhole.",
       "properties": {
         "broadening_ev": {
           "title": "Broadening Ev",
@@ -221,6 +251,28 @@
           },
           "title": "Per Element",
           "type": "object"
+        },
+        "spin_down": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SpinDos"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "spin_up": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SpinDos"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "total": {
           "items": {
@@ -618,6 +670,85 @@
         "volume_angstrom3"
       ],
       "title": "LatticeParameters",
+      "type": "object"
+    },
+    "Magnetism": {
+      "additionalProperties": false,
+      "description": "What a spin-polarised SCF gives. Moments are in Bohr magnetons. An atom's moment is its\nMulliken spin population, which depends on the basis set.",
+      "properties": {
+        "atom_moments": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Atom Moments",
+          "type": "array"
+        },
+        "order": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The order the job started from in a comparison of magnetic orders; null outside one.",
+          "title": "Order"
+        },
+        "spin_down_edges": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BandEdges"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The band edges of the spin-down bands alone; null when they are all filled or all empty."
+        },
+        "spin_up_edges": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BandEdges"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The band edges of the spin-up bands alone; null when they are all filled or all empty."
+        },
+        "starting_moments": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Starting Moments",
+          "type": "array"
+        },
+        "total_moment": {
+          "description": "The moment of the cell.",
+          "title": "Total Moment",
+          "type": "number"
+        },
+        "total_moment_rule": {
+          "description": "fixed: without smearing the cell keeps the sum of its starting moments. free: with smearing both spins share one Fermi level, and the total follows from it.",
+          "enum": [
+            "fixed",
+            "free"
+          ],
+          "title": "Total Moment Rule",
+          "type": "string"
+        }
+      },
+      "required": [
+        "starting_moments",
+        "total_moment_rule",
+        "total_moment",
+        "atom_moments",
+        "spin_up_edges",
+        "spin_down_edges"
+      ],
+      "title": "Magnetism",
       "type": "object"
     },
     "PeriodicProvenance": {
@@ -1215,6 +1346,18 @@
           ],
           "default": null
         },
+        "magnetism": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Magnetism"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The moments of a job with starting moments; left out of other results."
+        },
         "mulliken_charges": {
           "anyOf": [
             {
@@ -1713,6 +1856,35 @@
         "number"
       ],
       "title": "SpaceGroup",
+      "type": "object"
+    },
+    "SpinDos": {
+      "additionalProperties": false,
+      "description": "One spin's part of a density of states, on the energies of the whole.",
+      "properties": {
+        "per_element": {
+          "additionalProperties": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "title": "Per Element",
+          "type": "object"
+        },
+        "total": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Total",
+          "type": "array"
+        }
+      },
+      "required": [
+        "total",
+        "per_element"
+      ],
+      "title": "SpinDos",
       "type": "object"
     },
     "StructureOrigin": {

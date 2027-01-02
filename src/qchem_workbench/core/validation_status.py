@@ -202,6 +202,14 @@ _REGISTRY: tuple[Capability, ...] = (
         plan="Run the crystal tiers of docs/superpowers/plans/2026-12-08-periodic-dft.md, Tasks "
              "19 to 22"),
     Capability(
+        key="job-type:magnetic-crystal", kind="job type", subject="Magnetic crystals",
+        plural=True, status="queued", tier="a magnetic tier for crystals",
+        reference="Published PBE lattice constants and moments of body-centred cubic iron and "
+                  "face-centred cubic nickel, and PBE results for antiferromagnetic nickel "
+                  "oxide; the values are not chosen yet",
+        plan="Run iron, nickel and nickel oxide as docs/superpowers/specs/"
+             "2027-01-01-magnetic-crystals-design.md describes under Checks"),
+    Capability(
         key="job-type:transition-state", kind="job type", subject="Transition-state searches",
         plural=True, status="queued", tier="A1, B and the search tier",
         reference="GMTKN55 closed-shell barrier heights (BHPERI, BHDIV10, BHROT27, INV24, PX13, "
@@ -317,11 +325,13 @@ def qmmm_capabilities(calculation: ResolvedCalculation, qmmm) -> tuple[Unvalidat
 
 
 def periodic_capabilities(periodic) -> tuple[UnvalidatedCapability, ...]:
-    """The notes a periodic job carries: periodic DFT's own, the metal note when it holds a
-    metal or runs with smearing, and the note for other elements outside the validated set
-    (periodic is a PeriodicJob)."""
+    """The notes a periodic job carries: periodic DFT's own, the note of a job with starting
+    moments, the metal note when it holds a metal or runs with smearing, and the note for other
+    elements outside the validated set (periodic is a PeriodicJob)."""
     present = set(periodic.structure.elements)
     found = [_flag("job-type:periodic")]
+    if periodic.resolved.magnetism is not None:
+        found.append(_flag("job-type:magnetic-crystal"))
     if present & METALS or periodic.resolved.value("smearing") is not None:
         found.append(_flag("elements:metals"))
     others = sorted(present - VALIDATED_ELEMENTS - METALS, key=ELEMENTS.index)

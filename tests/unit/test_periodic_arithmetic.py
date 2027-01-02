@@ -15,6 +15,8 @@ from qchem_workbench.runner.periodic.bands import (
     density_of_states,
     edges_from_levels,
     fermi_level,
+    spin_edges,
+    spin_resolved_dos,
 )
 from qchem_workbench.runner.periodic.run import symmetry_warning
 from qchem_workbench.runner.periodic.scf import Levels, mesh_gap_ev
@@ -46,6 +48,39 @@ def test_a_cell_without_empty_levels_has_no_mesh_gap_and_no_band_edges():
     assert mesh_gap_ev(full) is None
     with pytest.raises(CalculationFailed, match="no empty band"):
         edges_from_levels(full)
+
+
+def one_spin(rows, occupied) -> Levels:
+    """Levels in eV of one spin, with the first `occupied` of each k-point holding one electron."""
+    found = levels(rows, occupied)
+    return Levels(found.energies, tuple(o / 2 for o in found.occupations), found.kpoints, 1)
+
+
+def test_the_gap_of_a_magnetic_crystal_runs_between_the_spins_and_each_spin_has_its_own():
+    up, down = one_spin([[1.0, 5.0], [2.0, 6.0]], 1), one_spin([[3.0, 7.0], [2.5, 4.5]], 1)
+    both = edges_from_levels(up, down)
+    assert (both.vbm_ev, both.cbm_ev, both.direct) == (pytest.approx(3.0), pytest.approx(4.5),
+                                                       False)
+    assert mesh_gap_ev(up, down) == pytest.approx(1.5)
+    assert (spin_edges(up).gap_ev, spin_edges(down).gap_ev) == pytest.approx((3.0, 1.5))
+
+
+def test_a_spin_without_electrons_or_without_empty_levels_has_no_gap_of_its_own():
+    up, down = one_spin([[1.0], [2.0]], 1), one_spin([[3.0], [4.0]], 0)
+    assert spin_edges(up) is None and spin_edges(down) is None
+    assert edges_from_levels(up, down).gap_ev == pytest.approx(1.0)
+
+
+def test_the_densities_of_states_of_the_spins_add_up_to_the_whole_for_every_element():
+    dos = spin_resolved_dos(
+        np.array([0.0, 1.0, 0.5]), np.array([1.0, 1.0, 1.0]), np.array([0, 0, 1]),
+        {"Ni": np.array([0.9, 0.2, 0.6]), "O": np.array([0.1, 0.8, 0.4])})
+    assert list(dos.per_element) == ["Ni", "O"]
+    for whole, up, down in ((dos.total, dos.spin_up.total, dos.spin_down.total),
+                            *((dos.per_element[e], dos.spin_up.per_element[e],
+                               dos.spin_down.per_element[e]) for e in ("Ni", "O"))):
+        assert np.add(up, down) == pytest.approx(whole, abs=2e-6)
+    assert sum(dos.spin_up.total) * 0.01 == pytest.approx(2.0, abs=1e-3)
 
 
 def test_dos_of_one_level_is_a_unit_gaussian_of_width_0_1_ev():

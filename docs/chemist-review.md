@@ -774,6 +774,13 @@ Rydberg states need diffuse functions, so their deviations in def2-TZVP are larg
 - Set in: `core/elastic_sets.py` (`ELASTIC_DEFAULTS`, `MAX_RESIDUAL_SHARE`, `MAX_SLOPE_DIFFERENCE`, `MIN_SLOPE_DIFFERENCE`, `MAX_STARTING_STRESS_GPA`)
 - Checked by: nobody yet
 
+### H10. Magnetic crystals
+- Now: collinear moments from starting moments that the researcher gives. Without smearing the total moment stays at the sum of the starting moments, and with smearing both spins share one Fermi level. The starting density puts an atom's moment in its partly filled shells and its outermost d or f shell. An atom with a Mulliken moment below 0.1 Bohr magnetons counts as having none, which decides the warning about a changed pattern and the name of the order a job ended in
+- Check: Are these the right rules for the total moment of insulators and metals? Is a starting density with the moment in the d shell a good start for oxides of transition metals? Is 0.1 Bohr magnetons a sensible limit, also for weakly magnetic metals? Should the workbench suggest starting moments by element?
+- Source: workbench choices. The rules for the total moment are those of PySCF's unrestricted k-point SCF and its smearing (`pyscf/pbc/scf/kuhf.py` and `smearing.py`, 2.15.1)
+- Set in: `core/magnetism.py` (`NO_MOMENT`), `runner/periodic/magnetism.py` (`shell_spins`)
+- Checked by: nobody yet
+
 ## Notes
 
 Paths are under `src/qchem_workbench/` unless they start with `web/`, `tests/` or `docs/`. The E items cover the validation suite (`validation/`, specified in Plan 6) and its reference extracts in `validation/data/`.

@@ -7,6 +7,7 @@ import typer
 
 from ..core.elastic import VOIGT_NAMES
 from ..core.eos_sets import percent_text
+from ..core.magnetic_sets import moments_text
 from . import common
 from .common import EXIT_FAILED, JsonOption, api, emit
 from .documents import document
@@ -65,6 +66,11 @@ def check(input_file: Annotated[Path, typer.Argument(help="The job file")],
                        f"{size['set_by']}; at least {size['memory_gb']:g} GB on the CPU")
             if size["gpu_pw_mesh"]:
                 typer.echo(f"  on a GPU {' × '.join(map(str, size['gpu_pw_mesh']))}")
+            if found := job["magnetism"]:
+                typer.echo(f"  starting moments: "
+                           f"{moments_text(found['elements'], found['atom_moments'])}; "
+                           f"total {found['total_moment']:g} Bohr magnetons, "
+                           f"{found['total_moment_rule']}")
             if job["band_gap_display"]:
                 typer.echo(f"  band-gap step: {job['band_gap_display']}")
             if size["warning"]:

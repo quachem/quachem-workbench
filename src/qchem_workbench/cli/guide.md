@@ -167,6 +167,29 @@ qcw sets elastic-constants SET_ID --out elastic.csv
 
 `comparison.periodic.elastic_constants` in the `qcw sets show` document has the stresses in `points`, its `warnings`, and the constants, the matrix, `moduli` and `stable` in `fit`. When `fit` is null, `comparison.periodic.reason` says why: report the reason and no constants. Report the warnings and the `axes_note` with the values.
 
+For a magnetic crystal, add a [magnetism] table with starting moments in Bohr magnetons, by element or as `atom_moments` with one value for each atom. A magnetic metal needs `smearing = true`. Without smearing the total moment stays at the sum of the starting moments. `compare_orders = true` makes a set of the non-magnetic order, the ferromagnetic order and each pattern:
+
+```
+[periodic]
+[magnetism]
+moments = { Ni = 2 }
+compare_orders = true
+[[magnetism.pattern]]
+name = "antiferromagnetic"
+atom_moments = [2, -2, 0, 0]
+[[crystal]]
+file = "nio.cif"
+```
+
+```
+qcw periodic check orders.toml --json
+qcw submit orders.toml --json
+qcw sets show SET_ID --json
+qcw sets magnetic-orders SET_ID --out orders.csv
+```
+
+`comparison.periodic.magnetic_orders` has one row for each finished order, lowest energy first. When `changed` is true the job ended in the order `ended_as`, and its energy belongs to that order. Report the lowest order as the lowest of the orders in the set, with the `warnings` and the `notes`. In a single job's result, `magnetism` has the total moment, whether it was fixed, and the starting and final moment of each atom. Report a warning about a changed pattern.
+
 ## Approval
 
 A command-line submission above the researcher's limits waits for approval: `approval_required` is true, `waiting_job_ids` lists the jobs that wait, `approval_reasons` names the limits they passed, and each waiting job's `approval` is `"pending"`. A job waits for its own reasons (its molecule's size, its target) or for the submission's (how many jobs it holds), and the submission's reason holds every job of the submission. A job with no reason of either kind has `approval` `"not_required"` and starts at once, even when another job of the same submission waits. Read `approval` rather than `holds`: the job's `holds` list `awaiting_approval` only after the service's next scheduler pass, so the submit document shows `"holds": []`. When the researcher approves a job, its `approval` becomes `"approved"` and it starts like any other queued job. When they reject it, its `approval` becomes `"rejected"` and the service cancels it, so its `state` becomes `"cancelled"`. Tell the researcher, and let them approve in the workbench window, which they open with `qcw open`. The service refuses `qcw open` with your actor label, because the window is the researcher's own. In non-interactive mode, which your actor label sets, `qcw run` and `qcw jobs wait` stop with exit code 9 once every job they still follow waits for approval, and the jobs stay queued. In that case the document's `approval` block lists the jobs in `approval.job_ids` and the reasons in `approval.reasons`, gives the message to pass to the researcher in `approval.message` and the commands that check the jobs in `approval.check`, and says in `approval.agent_script_approval` whether scripts that agents submit wait for approval (`"on"`, `"off"` or `"forced_by_policy"`). Each of those jobs has `status` `"awaiting_approval"` in the `qcw run` document. After telling the researcher, follow the jobs with `qcw jobs wait JOB_ID --wait-for-approval --json`, which keeps waiting through the approval until the jobs end, or with `--timeout`. An unattended `qcw run` can give `--no-approval-wait` instead: the jobs that wait for approval are then cancelled, the other jobs of the submission run, and the command exits 2, naming the reason. A job the researcher approved, or one that runs, is never cancelled by this. To follow the decision, list the jobs that still wait, or show one job:

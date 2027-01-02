@@ -1,6 +1,6 @@
 # Magnetic crystals
 
-The developer approved this design on 2027-01-01. Crystals are computed today with every electron paired. That is wrong for iron, nickel and many oxides, and DFT+U needs spin first.
+The developer approved this design on 2027-01-01. The code is written, and `docs/decisions.md`, "Magnetic crystals", records what was settled. Checks 1 and 2 are written as engine tests, and the validation in check 3 has not run. Crystals are computed today with every electron paired. That is wrong for iron, nickel and many oxides, and DFT+U needs spin first.
 
 ## What the researcher gets
 

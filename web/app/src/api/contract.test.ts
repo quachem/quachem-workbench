@@ -38,7 +38,7 @@ function responseSchema(op: Operation): object | null | "binary" | "text" {
   const response = document.paths[path]?.[method]?.responses[String(status)];
   if (!response) throw new Error(`docs/api/openapi.json has no ${status} response for ${method} ${path}`);
   if (!response.content) return null;
-  if (op === "jobCrystal" || op === "jobCurve" || op === "setEquationOfState" || op === "setElasticConstants") return "text";
+  if (op === "jobCrystal" || op === "jobCurve" || op === "setEquationOfState" || op === "setElasticConstants" || op === "setMagneticOrders") return "text";
   if (response.content["application/octet-stream"] && !response.content["application/json"]) return "binary";
   if (response.content["text/csv"] && !response.content["application/json"]) return "binary";
   const schema = response.content["application/json"]?.schema;
@@ -149,6 +149,8 @@ async function finishedSeries(table: string): Promise<[MockWorkbench, string]> {
 
 const finishedEquationOfState = () => finishedSeries("[equation_of_state]\npoints = 5\n");
 const finishedElasticConstants = () => finishedSeries("[elastic_constants]\n");
+const finishedMagneticOrders = () => finishedSeries(
+  '[magnetism]\nmoments = { Si = 1 }\ncompare_orders = true\n\n[[magnetism.pattern]]\nname = "up and down"\natom_moments = [1, -1]\n');
 
 describe("the mock API answers as the contract says", () => {
   const clock = { t: Date.parse("2026-11-24T09:00:00Z"), now() { return this.t; } };
@@ -179,6 +181,7 @@ describe("the mock API answers as the contract says", () => {
     jobPaper: () => api.jobPaper("job-water"),
     setEquationOfState: async () => { const [m, id] = await finishedEquationOfState(); return m.setEquationOfState(id); },
     setElasticConstants: async () => { const [m, id] = await finishedElasticConstants(); return m.setElasticConstants(id); },
+    setMagneticOrders: async () => { const [m, id] = await finishedMagneticOrders(); return m.setMagneticOrders(id); },
     setPaper: () => api.setPaper("set-c2h4o"),
     project: () => api.project("prj-thesis"),
     renameProject: () => api.renameProject("prj-teaching", { name: "Teaching, renamed" }),
@@ -453,5 +456,24 @@ describe("the demonstration's elastic constants", () => {
     expect(out.periodic!.elastic_constants!.points.map((p) => [p.component, p.strain])).toEqual([
       [1, -0.01], [1, -0.005], [1, 0.005], [1, 0.01], [4, -0.01], [4, -0.005], [4, 0.005], [4, 0.01]]);
     expect(out.periodic!.elastic_constants!.fit!.constants.map((c) => c.value_gpa)).toEqual([160, 60, 80]);
+  });
+});
+
+describe("the demonstration's magnetic orders", () => {
+  it("answer with every order, its energy and its moments in the service's shape", async () => {
+    const [mock, id] = await finishedMagneticOrders();
+    const out = await mock.setComparison(id);
+    expectValid(responseSchema("setComparison"), out, "setComparison of magnetic orders");
+    expect((await mock.set(id)).set_kind).toBe("magnetic-orders");
+    expect(out.periodic!.magnetic_orders!.rows.map((r) => [r.order, r.atom_moments])).toEqual([
+      ["up and down", [0.8, -0.8]], ["ferromagnetic", [0.8, 0.8]], ["non-magnetic", [0, 0]]]);
+  });
+  it("give each job a result with the moments and the curves of each spin in the service's shape", async () => {
+    const [mock, id] = await finishedMagneticOrders();
+    const [, ferromagnetic] = (await mock.set(id)).jobs;
+    const out = await mock.periodicResult(ferromagnetic!.job_id);
+    expectValid(responseSchema("periodicResult"), out, "periodicResult of a magnetic job");
+    expect(out.result.magnetism!.total_moment).toBe(2);
+    expect(out.result.dos!.spin_up!.total).toHaveLength(out.result.dos!.total.length);
   });
 });

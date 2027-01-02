@@ -13,18 +13,20 @@ import { Input } from "@/components/ui/input";
 import { OptionCard } from "@/components/ui/option-card";
 import { SelectBox, SelectBoxItem } from "@/components/ui/select";
 import { ApiError } from "../api/port";
+import type { PeriodicSummaryOut } from "../api/types";
 import { useApi } from "../app/api-context";
 import { EditorDialog } from "../editor/EditorDialog";
 import { PERIODIC_TASK_LABEL } from "../format/labels";
-import { meshText } from "../results/periodic";
+import { meshText, momentsText } from "../results/periodic";
 import { ErrorNote, Marking } from "../ui/Badges";
-import { adsorbateShown, crystalFromFile, crystalFromRecord, EMPTY_PERIODIC, isCrystalFile, isSeries, OPTIONS, periodicProblems, periodicSubmission,
+import { adsorbateShown, crystalFromFile, crystalFromRecord, EMPTY_PERIODIC, isCrystalFile, isMagnetic, isSeries, OPTIONS, ordersOffered, periodicProblems, periodicSubmission,
   type BandGapMethod, type DraftCrystal, type DraftTask, type EosAtoms, type PeriodicDraft } from "./periodicInput";
 import { ElasticSummary } from "./ElasticSummary";
 import { EosSummary } from "./EosSummary";
 import { defaultRealTarget, realTargets, targetLabel } from "./summary";
 
 export const PERIODIC_NOTE = "Periodic DFT is unvalidated. Please check your work.";
+export const MAGNETIC_NOTE = "Magnetic crystals are unvalidated. Please check your work.";
 const METALS_NOTE = "Metals are unvalidated. Please check your work.";
 const PROVISIONAL = "provisional default";
 const MAX_CRYSTAL_BYTES = 5 * 1024 * 1024;
@@ -38,6 +40,33 @@ const TASK_HELP: Record<DraftTask, string> = {
 };
 
 const TASK_TITLE: Record<DraftTask, string> = { ...PERIODIC_TASK_LABEL, "equation-of-state": "Equation of state", "elastic-constants": "Elastic constants" };
+
+function startText(m: NonNullable<PeriodicSummaryOut["magnetism"]>): string {
+  return `Starting moments: ${momentsText(m.elements, m.atom_moments)}. ${m.total_moment_rule === "fixed"
+    ? `The total moment stays at ${m.total_moment} Bohr magnetons, because the job has no smearing.` : "The total moment is free."}`;
+}
+
+function MagnetismFields({ d, change }: { d: PeriodicDraft; change: (part: Partial<PeriodicDraft>) => void }) {
+  const setPattern = (i: number, part: Partial<PeriodicDraft["patterns"][number]>) => change({ patterns: d.patterns.map((p, j) => (j === i ? { ...p, ...part } : p)) });
+  return (
+    <Fieldset legend="Starting moments" className="bg-background/40">
+      <Field label="Moments (Bohr magnetons)" hint="By element, such as Ni 2, or one number for each atom in the order of the file, such as 2, -2, 0, 0. Without smearing the total moment stays at their sum.">
+        <Input value={d.moments} onChange={(e) => change({ moments: e.target.value })} placeholder="Ni 2" className="max-w-md" /></Field>
+      {ordersOffered(d) && <label className="my-2 flex items-center gap-2"><input type="checkbox" checked={d.compareOrders} onChange={(e) => change({ compareOrders: e.target.checked })} />
+        Compare magnetic orders by energy, with one job for each</label>}
+      {ordersOffered(d) && d.compareOrders && <>
+        <Hint>The workbench runs the non-magnetic order, the ferromagnetic order and each pattern you add. An antiferromagnetic pattern needs a cell that holds atoms of both directions.</Hint>
+        {d.patterns.map((p, i) => (
+          <div key={i} className="grid items-end gap-x-4 @min-[640px]:grid-cols-[1fr_2fr_auto]">
+            <Field label={`Pattern ${i + 1}: name`}><Input value={p.name} maxLength={100} onChange={(e) => setPattern(i, { name: e.target.value })} placeholder="antiferromagnetic" /></Field>
+            <Field label={`Pattern ${i + 1}: moment of each atom`}><Input value={p.moments} onChange={(e) => setPattern(i, { moments: e.target.value })} placeholder="2, -2, 0, 0" /></Field>
+            <Button type="button" variant="outline" className="mb-3" onClick={() => change({ patterns: d.patterns.filter((_, j) => j !== i) })}>Remove pattern {i + 1}</Button>
+          </div>))}
+        <Button type="button" variant="outline" onClick={() => change({ patterns: [...d.patterns, { name: "", moments: "" }] })}>Add a pattern</Button>
+      </>}
+    </Fieldset>
+  );
+}
 
 export function CrystalJobForm({ project, projectField, handed }: { project: string; projectField?: ReactNode; handed?: DraftCrystal | null }) {
   const api = useApi();
@@ -93,6 +122,7 @@ export function CrystalJobForm({ project, projectField, handed }: { project: str
   const several = jobs.length > 1;
   const eos = d.task === "equation-of-state";
   const elastic = d.task === "elastic-constants";
+  const compares = ordersOffered(d) && d.compareOrders;
   return (
     <form onSubmit={send} aria-labelledby="crystal-title" noValidate className="@container">
       <div className="grid items-start gap-4 @min-[1100px]:grid-cols-[minmax(0,1fr)_300px]">
@@ -158,6 +188,9 @@ export function CrystalJobForm({ project, projectField, handed }: { project: str
             </div>
             <label className="my-2 flex items-center gap-2"><input type="checkbox" checked={d.smearing} onChange={(e) => change({ smearing: e.target.checked })} />
               Smear the occupations, which a metal needs (Fermi-Dirac, 0.27 eV, a {PROVISIONAL})</label>
+            {!elastic && <label className="my-2 flex items-center gap-2"><input type="checkbox" checked={d.magnetic} onChange={(e) => change({ magnetic: e.target.checked })} />
+              Give the atoms starting moments, for a magnetic crystal</label>}
+            {isMagnetic(d) && <MagnetismFields d={d} change={change} />}
             {!isSeries(d.task) && <><label className="my-2 flex items-center gap-2"><input type="checkbox" checked={d.bands} onChange={(e) => change({ bands: e.target.checked })} />
               Compute the band structure along the standard path</label>
             <div className="grid gap-x-6 @min-[640px]:grid-cols-2">
@@ -179,7 +212,7 @@ export function CrystalJobForm({ project, projectField, handed }: { project: str
               <Field label="Device" hint="Automatic uses the GPU when the target has one and the crystal is enabled on it, otherwise the CPU.">
                 <SelectBox value={d.device} onValueChange={(v) => change({ device: v as PeriodicDraft["device"] })}>
                   <SelectBoxItem value="auto">Automatic</SelectBoxItem><SelectBoxItem value="cpu">CPU</SelectBoxItem><SelectBoxItem value="gpu">GPU</SelectBoxItem></SelectBox></Field>
-              {several && <Field label="Job set name"><Input value={setName} onChange={(e) => setSetName(e.target.value)} maxLength={200} placeholder={eos ? "for example, silicon equation of state" : elastic ? "for example, silicon elastic constants" : "for example, SiO2 polymorphs"} /></Field>}
+              {several && <Field label="Job set name"><Input value={setName} onChange={(e) => setSetName(e.target.value)} maxLength={200} placeholder={eos ? "for example, silicon equation of state" : elastic ? "for example, silicon elastic constants" : compares ? "for example, NiO magnetic orders" : "for example, SiO2 polymorphs"} /></Field>}
             </div>
           </Panel>
         </div>
@@ -190,6 +223,7 @@ export function CrystalJobForm({ project, projectField, handed }: { project: str
           {check.isLoading && <Hint role="status">Reading the crystal...</Hint>}
           {check.data?.equation_of_state && jobs.length > 0 && <EosSummary plan={check.data.equation_of_state} jobs={jobs} />}
           {check.data?.elastic_constants && jobs.length > 0 && <ElasticSummary plan={check.data.elastic_constants} jobs={jobs} />}
+          {check.data?.equation_of_state && jobs[0]?.magnetism && <Hint>{startText(jobs[0].magnetism)}</Hint>}
           {!check.data?.equation_of_state && !check.data?.elastic_constants && jobs.map((j, i) => (
             <ul key={i} data-testid="periodic-job" className="my-2 flex list-none flex-col divide-y divide-dashed divide-border border-b border-border p-0 pb-1 [&>li]:py-1">
               <li className="font-medium">{j.name ?? j.reduced_formula}</li>
@@ -197,12 +231,14 @@ export function CrystalJobForm({ project, projectField, handed }: { project: str
               <li>a, b, c: {[j.lattice.a_angstrom, j.lattice.b_angstrom, j.lattice.c_angstrom].map((x) => x.toFixed(3)).join(", ")} Å</li>
               <li>{PERIODIC_TASK_LABEL[j.task]}, {j.method_display}</li>
               <li data-testid="kmesh">k-mesh: {meshText(j.kmesh)}{j.kmesh_capped ? ", limited to 12 along a direction" : ""}</li>
+              {j.magnetism && <li data-testid="starting-moments">{startText(j.magnetism)}</li>}
               {j.bands && <li>Band structure</li>}
               {j.band_gap_display && <li>Band gap: {j.band_gap_display}</li>}
               <li data-testid="pw-mesh">Plane-wave mesh: {meshText(j.size.pw_mesh)}, set by {j.size.set_by}{j.size.gpu_pw_mesh ? `, or ${meshText(j.size.gpu_pw_mesh)} on a GPU` : ""}</li>
               {j.size.warning && <li><Marking as="p" tone="warning" role="note" className="my-1">{j.size.warning}</Marking></li>}
             </ul>))}
           <Marking as="p" tone="warning" role="note">{PERIODIC_NOTE}</Marking>
+          {isMagnetic(d) && <Marking as="p" tone="warning" role="note">{MAGNETIC_NOTE}</Marking>}
           {d.smearing && <Marking as="p" tone="warning" role="note">{METALS_NOTE}</Marking>}
           {(tried || d.crystals.length > 0) && problems.length > 0 && (
             <Marking as="ul" tone="error" role="alert" className="list-disc pl-8">{problems.map((p) => <li key={p}>{p}</li>)}</Marking>)}

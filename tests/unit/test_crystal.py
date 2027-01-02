@@ -60,12 +60,11 @@ def test_formula_units_are_counted_from_the_atom_counts():
     (lambda: slab(c=(1.0, 0.0, 20.0)), "must be perpendicular"),
     (lambda: cubic(30.0, [("He", (i / 6 + 0.01, j / 6, k / 6)) for i in range(6)
                           for j in range(6) for k in range(6)][:201]), "at most 200"),
-    (lambda: cubic(5.0, [("Al", (0, 0, 0))]), "odd number of electrons"),
     (lambda: cubic(5.0, [("He", (0, 0, 0))], charge=1), "neutral cell"),
     (lambda: cubic(5.0, [("La", (0, 0, 0)), ("La", (0.5, 0.5, 0.5))]), "La has no GTH"),
     (lambda: cubic(5.0, [("He", (0, 0, 0))], fixed_atoms=(1,)), "outside 0 to 0"),
 ], ids=["two atoms at fractional 0 and 1", "left-handed lattice", "vacuum along a",
-        "9 Å of vacuum", "tilted slab", "201 atoms", "odd electrons", "charged cell",
+        "9 Å of vacuum", "tilted slab", "201 atoms", "charged cell",
         "element without a basis", "fixed atom outside the cell"])
 def test_a_structure_the_job_cannot_compute_is_refused_with_the_reason(make, message):
     with pytest.raises(ValidationError, match=message):

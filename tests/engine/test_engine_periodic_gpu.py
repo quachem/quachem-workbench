@@ -15,12 +15,18 @@ from periodic_cases import (  # noqa: E402
     BAND_KPOINTS,
     CASE_SETTINGS,
     HYBRID_CASES,
+    MAGNETIC_CASES,
     SEMILOCAL_CASES,
     SILICON,
 )
 
 from qchem_workbench.core.periodic import PeriodicRequest, resolve_periodic  # noqa: E402
-from qchem_workbench.runner.periodic.bands import band_edges, band_energies  # noqa: E402
+from qchem_workbench.runner.periodic.bands import (  # noqa: E402
+    atom_moments,
+    band_edges,
+    band_energies,
+    spin_band_energies,
+)
 from qchem_workbench.runner.periodic.forces import energy_forces_stress  # noqa: E402
 from qchem_workbench.runner.periodic.scf import build_cell, build_kscf, run_kscf  # noqa: E402
 
@@ -54,6 +60,31 @@ def test_gpu_energy_forces_stress_and_bands_match_the_cpu(name):
                           for gpu, row in zip(bands, cpu["bands_ev"], strict=True))}
     print(name, largest)
     allowed = {"energy per atom": 1e-6, "forces": 1e-5, "stress": 1e-6, "bands (eV)": 1e-3}
+    assert {k: v for k, v in largest.items() if v > allowed[k]} == {}
+
+
+@pytest.mark.gpu
+@pytest.mark.parametrize("name", MAGNETIC_CASES)
+def test_gpu_energy_forces_stress_moments_and_bands_of_a_magnetic_crystal_match_the_cpu(name):
+    structure, moments, settings = MAGNETIC_CASES[name]
+    cpu = reference(name, structure)
+    r = resolve_periodic(PeriodicRequest(**{**CASE_SETTINGS, **settings}), structure, moments)
+    mf = build_kscf(build_cell(structure, r, "gpu"), r, "gpu")
+    found = energy_forces_stress(mf, run_kscf(mf, r), r.method,
+                                 starting_moments=moments.atom_moments)
+    bands = spin_band_energies(mf, BAND_KPOINTS, r.value("overlap_threshold"))
+    largest = {
+        "energy per atom": abs(found.energy_hartree - cpu["energy_hartree"])
+        / len(structure.elements),
+        "forces": np.abs(found.forces_hartree_per_bohr - cpu["forces_hartree_per_bohr"]).max(),
+        "stress": np.abs(found.stress_hartree_per_bohr3 - cpu["stress_hartree_per_bohr3"]).max(),
+        "moments": np.abs(np.array(atom_moments(mf)) - cpu["atom_moments"]).max(),
+        "bands (eV)": max(np.abs(one[:len(row)] - row).max()
+                          for spin, rows in zip(bands, cpu["bands_ev"], strict=True)
+                          for one, row in zip(spin, rows, strict=True))}
+    print(name, largest)
+    allowed = {"energy per atom": 1e-6, "forces": 1e-5, "stress": 1e-6, "moments": 1e-3,
+               "bands (eV)": 1e-3}
     assert {k: v for k, v in largest.items() if v > allowed[k]} == {}
 
 

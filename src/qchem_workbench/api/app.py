@@ -930,6 +930,9 @@ def submit(body: SubmissionIn, ctx: Ctx, who: Who) -> SubmissionOut:
             elastic = ElasticConstantsInfo(
                 settings=plan.settings, symmetry=plan.symmetry, members=tuple(
                     StrainMember(job_id="", component=c, strain=e) for c, e in plan.strains))
+        elif (magnetism := jobs[0].resolved.magnetism) is not None and magnetism.order is not None:
+            crystal = jobs[0].structure.name.removesuffix(f", {magnetism.order}")
+            default_name = f"{crystal} magnetic orders"
         elif jobs[0].role is not None:
             slab = jobs[0].structure.name.removesuffix(" with adsorbate")
             default_name = f"{slab} adsorption"

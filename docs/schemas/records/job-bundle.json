@@ -776,6 +776,17 @@
           "title": "Kmesh Capped",
           "type": "boolean"
         },
+        "magnetism": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StartingMoments"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "settings": {
           "additionalProperties": {
             "$ref": "#/$defs/ResolvedSetting"
@@ -936,6 +947,39 @@
         "vacuum_angstrom"
       ],
       "title": "SlabOrigin",
+      "type": "object"
+    },
+    "StartingMoments": {
+      "additionalProperties": false,
+      "description": "The moment that each atom of a job starts with.",
+      "properties": {
+        "atom_moments": {
+          "description": "The starting moment of each atom in Bohr magnetons, positive for spin up.",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 1,
+          "title": "Atom Moments",
+          "type": "array"
+        },
+        "order": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The job's order in a comparison of magnetic orders; null outside one.",
+          "title": "Order"
+        }
+      },
+      "required": [
+        "atom_moments"
+      ],
+      "title": "StartingMoments",
       "type": "object"
     },
     "StructureOrigin": {

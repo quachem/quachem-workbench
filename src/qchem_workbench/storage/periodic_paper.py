@@ -1,12 +1,13 @@
 """The download for a paper of one finished periodic job: the structure as CIF and POSCAR, a
 summary, the band structure and the density of states (CSV), the full result (JSON), METHODS.md
 and README.txt; and the downloads of an equation of state, with a folder for each volume, and of
-elastic constants, with a folder for each strained cell."""
+elastic constants and of magnetic orders, with a folder for each job."""
 
 from collections.abc import Sequence
 
 from ..core.elastic_sets import ElasticConstants, elastic_csv, elastic_lines
 from ..core.eos_sets import EquationOfState, eos_csv, fit_lines
+from ..core.magnetic_sets import MagneticOrders, order_lines, orders_csv
 from ..core.periodic_exports import bands_csv, dos_csv
 from ..core.periodic_methods import periodic_citations, periodic_methods_paragraph
 from ..core.periodic_result import PeriodicResult
@@ -96,5 +97,22 @@ def elastic_paper_zip(name: str, done: Sequence[tuple[str, str, PeriodicResult]]
               "METHODS.md: the methods paragraph and its numbered references",
               "One folder for each strained cell: the structure (CIF and POSCAR), a summary, the "
               "density of states and the full result"]
+    files["README.txt"] = "\n".join(readme) + "\n"
+    return _write({file: (lambda text=text: text) for file, text in files.items()})
+
+
+def magnetic_paper_zip(name: str, done: Sequence[tuple[str, str, PeriodicResult]],
+                       found: MagneticOrders, methods: str, references: Sequence[str],
+                       notes: Sequence[str]) -> PaperArchive:
+    """A comparison of magnetic orders: the energies and moments (CSV), one METHODS.md, README.txt
+    and a folder for each finished order."""
+    files = {"magnetic-orders.csv": orders_csv(name, found, notes),
+             **_series_files(name, done, methods, references, notes)}
+    readme = [f"{name}: magnetic orders from Quachem Workbench", "", *notes, "",
+              *order_lines(found), *(f"warning: {w}" for w in found.warnings), "",
+              "magnetic-orders.csv: the energy and the moments of each order",
+              "METHODS.md: the methods paragraph and its numbered references",
+              "One folder for each order: the structure (CIF and POSCAR), a summary, the density "
+              "of states of each spin and the full result"]
     files["README.txt"] = "\n".join(readme) + "\n"
     return _write({file: (lambda text=text: text) for file, text in files.items()})

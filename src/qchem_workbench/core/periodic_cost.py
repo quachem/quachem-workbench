@@ -185,6 +185,11 @@ MEMORY_MARGIN = 1.25
 STRESS_BLOCK_FUNCTIONS = 6.25e6
 STRESS_BLOCK_GB = 4.6
 STRESS_BASE_GB = 1.3
+# A magnetic crystal has two spins, so the parts of the time that grow with the k-points are counted
+# twice and its arrays over the mesh are larger, by this many bytes for each point (counted from
+# runner/periodic/gradient.py and pyscf/pbc/grad/kuks_stress.py). No magnetic job has been timed.
+MAGNETIC_STRESS_BYTES = 350
+MAGNETIC_FORCE_BYTES = 100
 # Provisional: a job is worth a warning above these when its target's memory is not known.
 WARN_MEMORY_GB = 8.0
 WARN_HOURS = 2.0
@@ -198,46 +203,52 @@ def _kpoints_in_use(kmesh: Iterable[int]) -> int:
 
 
 def _fftdf_cycle_seconds(size: PeriodicSize, volume_angstrom3: float,
-                         kmesh: Iterable[int]) -> float:
+                         kmesh: Iterable[int], spins: int) -> float:
     return size.points * (LATTICE_SUM_SECONDS / volume_angstrom3
-                          + KPOINT_SECONDS * _kpoints_in_use(kmesh))
+                          + spins * KPOINT_SECONDS * _kpoints_in_use(kmesh))
 
 
-def _multigrid_cycle_seconds(size: PeriodicSize, kmesh: Iterable[int]) -> float:
-    return MULTIGRID_SECONDS + size.points * (
+def _multigrid_cycle_seconds(size: PeriodicSize, kmesh: Iterable[int], spins: int) -> float:
+    return MULTIGRID_SECONDS + spins * size.points * (
         MULTIGRID_POINT_SECONDS
         + MULTIGRID_KPOINT_SECONDS * math.prod(kmesh) * size.basis_functions)
 
 
 def scf_seconds(size: PeriodicSize, volume_angstrom3: float, kmesh: Iterable[int],
-                integrator: CpuIntegrator | None = None) -> float:
+                integrator: CpuIntegrator | None = None, magnetic: bool = False) -> float:
     """A rough time for one semilocal SCF on the CPU. integrator: None for the job's own."""
+    spins = 2 if magnetic else 1
     if (integrator or cpu_integrator(size.points)) == "multigrid":
-        return CYCLES * _multigrid_cycle_seconds(size, kmesh)
-    return CYCLES * _fftdf_cycle_seconds(size, volume_angstrom3, kmesh)
+        return CYCLES * _multigrid_cycle_seconds(size, kmesh, spins)
+    return CYCLES * _fftdf_cycle_seconds(size, volume_angstrom3, kmesh, spins)
 
 
 def single_point_seconds(size: PeriodicSize, volume_angstrom3: float, kmesh: Iterable[int],
                          force_points: int | None = None,
-                         integrator: CpuIntegrator | None = None) -> float:
+                         integrator: CpuIntegrator | None = None,
+                         magnetic: bool = False) -> float:
     """A rough time for one SCF on the CPU with its forces and stress. force_points: the points
     of the mesh for the forces, when it is another one. integrator: the SCF's, or None for the
     job's own."""
     kmesh = tuple(kmesh)
-    stress = size.points * (STRESS_LATTICE_SUM_SECONDS / volume_angstrom3 + STRESS_MATRIX_SECONDS
-                            * _kpoints_in_use(kmesh) * size.basis_functions)
+    spins = 2 if magnetic else 1
+    stress = size.points * (STRESS_LATTICE_SUM_SECONDS / volume_angstrom3
+                            + spins * STRESS_MATRIX_SECONDS * _kpoints_in_use(kmesh)
+                            * size.basis_functions)
     forces = (force_points or size.points) * FORCE_LATTICE_SUM_SECONDS / volume_angstrom3
-    return scf_seconds(size, volume_angstrom3, kmesh, integrator) + stress + forces
+    return scf_seconds(size, volume_angstrom3, kmesh, integrator, magnetic) + stress + forces
 
 
 def memory_gb(size: PeriodicSize, atoms: int, kmesh: Iterable[int],
-              force_points: int | None = None) -> float:
+              force_points: int | None = None, magnetic: bool = False) -> float:
     """The memory in GB that the job needs on the CPU: the larger of the arrays over the whole
     mesh, counted from the code (docs/evidence/2026-12-23-periodic-meshes) with a margin, and the
     stress's block of basis functions. force_points: the points of the mesh for the forces, when
     it is another one."""
     stress = 1300 + 32 * size.basis_functions  # bytes for each point
     forces = 300 + 24 * atoms
+    if magnetic:
+        stress, forces = stress + MAGNETIC_STRESS_BYTES, forces + MAGNETIC_FORCE_BYTES
     arrays = BASE_MEMORY_GB + max(size.points * stress,
                                   (force_points or size.points) * forces) / 1e9
     functions = size.points * _kpoints_in_use(kmesh) * size.basis_functions
@@ -251,6 +262,7 @@ class PeriodicCost:
     memory_gb: float
     # One SCF with its forces and stress on ESTIMATE_THREADS CPU threads.
     single_point_hours: float
+    magnetic: bool = False
 
     def warning(self, target_memory_gb: float | None = None) -> str | None:
         """What to tell the user before the job runs on the CPU, or None for a job that fits.
@@ -265,8 +277,9 @@ class PeriodicCost:
                 f"cell. On the CPU the job needs about {self.memory_gb:.0f} GB of memory by the "
                 f"workbench's estimate, and a single point takes roughly "
                 f"{_duration(self.single_point_hours)} on {ESTIMATE_THREADS} threads. The jobs "
-                "measured so far took from half to 1.6 times their estimates. A relaxation takes "
-                "about that long for each step.")
+                "measured so far took from half to 1.6 times their estimates"
+                + (", and no magnetic crystal was among them" if self.magnetic else "")
+                + ". A relaxation takes about that long for each step.")
         if short:
             text += (f" The target gives a job {target_memory_gb:g} GB, so the job would probably "
                      "run out of memory.")
@@ -281,11 +294,14 @@ def _duration(hours: float) -> str:
 
 def periodic_cost(structure: PeriodicStructure, basis: str, kmesh: Iterable[int],
                   cutoff_hartree: float | None = None,
-                  force_cutoff_hartree: float | None = None) -> PeriodicCost:
+                  force_cutoff_hartree: float | None = None, *,
+                  magnetic: bool = False) -> PeriodicCost:
+    """magnetic: the job has starting moments, so its SCF holds two spins."""
     kmesh = tuple(kmesh)
     size = periodic_size(structure, basis, cutoff_hartree)
     for_forces = None if force_cutoff_hartree is None else math.prod(
         plane_wave_mesh(structure.lattice_vectors_angstrom, force_cutoff_hartree))
-    return PeriodicCost(size, memory_gb(size, len(structure.elements), kmesh, for_forces),
-                        single_point_seconds(size, structure.volume_angstrom3, kmesh,
-                                             for_forces) / 3600)
+    return PeriodicCost(
+        size, memory_gb(size, len(structure.elements), kmesh, for_forces, magnetic),
+        single_point_seconds(size, structure.volume_angstrom3, kmesh, for_forces,
+                             magnetic=magnetic) / 3600, magnetic)

@@ -25,12 +25,17 @@ UNTESTED_ELEMENTS = (METALS - {"Al"} - CASE_ELEMENTS) | {"He", "Ne"}
 # Basis sets that give an allowed element a tighter function or an f function.
 UNTESTED_BASES = frozenset({"gth-cc-tzvp", "gth-tzv2p-molopt"})
 
+# The cases are written (tests/engine/test_engine_periodic_gpu.py) and have not passed yet.
+MAGNETISM_UNTESTED = "no GPU-against-CPU test covers magnetic crystals yet"
+
 
 def gpu_untested(job: PeriodicJob, method: PeriodicMethod) -> str | None:
     """Why this job's calculation with `method` (the job's own, or its band-gap step's) is not
     enabled on the GPU, or None when it is."""
     if not method.gpu_enabled:
         return method.gpu_evidence
+    if job.resolved.magnetism is not None:
+        return MAGNETISM_UNTESTED
     present = sorted(set(job.structure.elements) & UNTESTED_ELEMENTS)
     if present:
         return f"no GPU-against-CPU test covers crystals with {', '.join(present)} yet"

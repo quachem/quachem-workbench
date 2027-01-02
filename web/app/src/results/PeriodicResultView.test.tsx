@@ -10,7 +10,7 @@ import { ApiProvider } from "../app/api-context";
 import { LiveProvider } from "../live/LiveProvider";
 import { JobPage } from "../screens/JobScreen";
 import { SetScreen } from "../screens/SetScreen";
-import { CrystalJobForm } from "../submit/CrystalJobForm";
+import { CrystalJobForm, MAGNETIC_NOTE } from "../submit/CrystalJobForm";
 import { bandLines, gapText, labelRows, pathTicks, shiftedDos } from "./periodic";
 
 function clocked() {
@@ -92,6 +92,29 @@ describe("the page of a periodic set", () => {
   });
 });
 
+describe("a magnetic crystal", () => {
+  const ORDERS = '\n[magnetism]\nmoments = { Si = 1 }\ncompare_orders = true\n\n[[magnetism.pattern]]\nname = "up and down"\natom_moments = [1, -1]\n';
+  it("shows its total moment, the gap of each spin and the moment of each atom", async () => {
+    const { mock, out } = await finished(crystal("silicon"), 'bands = true\n\n[magnetism]\nmoments = { Si = 1 }\n');
+    routed(function Route() { return <JobPage jobId={out.jobs[0]!.job_id} />; }, "/jobs/$jobId", `/jobs/${out.jobs[0]!.job_id}`, mock);
+    expect((await screen.findByTestId("total-moment")).textContent).toBe("2.000 Bohr magnetons per cell, fixed by the starting moments");
+    expect(screen.getByTestId("gap-down").textContent).toContain("indirect");
+    expect(within(screen.getByTestId("atom-moments")).getAllByRole("row").map((r) => r.textContent)).toEqual(["AtomElementAt the startFinal", "1Si1.000.800", "2Si1.000.800"]);
+    fireEvent.click(screen.getByRole("tab", { name: "Density of states" }));
+    expect(screen.getByText("Spin up is above the axis and spin down below it.")).toBeTruthy();
+  });
+  it("tells the bands of the two spins apart", () => {
+    const lines = bandLines({ ...BANDS, energies_down_ev: [[7], [7], [7], [7]] }, 6.4);
+    expect(lines.map((l) => [l.spin, l.occupied])).toEqual([["up", true], ["up", false], ["down", false]]);
+  });
+  it("has a set page that lists its orders by energy with their moments", async () => {
+    const { mock, out } = await finished(crystal("silicon"), ORDERS);
+    routed(function Route() { return <SetScreen setId={out.set_id!} />; }, "/sets/$setId", `/sets/${out.set_id}`, mock);
+    const rows = within(await screen.findByTestId("magnetic-orders")).getAllByRole("row").slice(1).map((r) => within(r).getAllByRole("cell").map((c) => c.textContent));
+    expect(rows.map((r) => [r[0], r[2], r[5]])).toEqual([["up and down", "0.00", "1 Si 0.80, 2 Si −0.80"], ["ferromagnetic", "50.00", "1 Si 0.80, 2 Si 0.80"], ["non-magnetic", "100.00", "none"]]);
+  });
+});
+
 describe("the New job form for crystals", () => {
   const form = (mock: MockWorkbench) => routed(function Route() { return <CrystalJobForm project="prj-thesis" />; }, "/submit", "/submit", mock);
 
@@ -106,6 +129,24 @@ describe("the New job form for crystals", () => {
     fireEvent.click(screen.getByRole("button", { name: "Submit" }));
     await waitFor(() => expect(submit).toHaveBeenCalledOnce());
     expect(submit.mock.calls[0]![0].input_toml).toBe('[periodic]\ntask = "relax-cell"\n\n[[crystal]]\nname = "silicon"\nfile = "crystal-1.cif"\n');
+  });
+  it("submits a comparison of magnetic orders and shows the note and each order's starting moments", async () => {
+    const { mock } = clocked();
+    const submit = vi.spyOn(mock, "submit");
+    form(mock);
+    fireEvent.change(await screen.findByLabelText("Read crystal files"), { target: { files: [new File(["data_si\n"], "silicon.cif")] } });
+    fireEvent.click(screen.getByRole("checkbox", { name: /starting moments/ }));
+    fireEvent.change(screen.getByLabelText("Moments (Bohr magnetons)"), { target: { value: "Si 1" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: /Compare magnetic orders/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Add a pattern" }));
+    fireEvent.change(screen.getByLabelText("Pattern 1: name"), { target: { value: "up and down" } });
+    fireEvent.change(screen.getByLabelText("Pattern 1: moment of each atom"), { target: { value: "1, -1" } });
+    expect(screen.getByText(MAGNETIC_NOTE)).toBeTruthy();
+    await waitFor(() => expect(screen.getAllByTestId("starting-moments").map((e) => e.textContent!.split(". ")[0])).toEqual([
+      "Starting moments: none", "Starting moments: 1 Si 1.00, 2 Si 1.00", "Starting moments: 1 Si 1.00, 2 Si −1.00"]));
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+    await waitFor(() => expect(submit).toHaveBeenCalledOnce());
+    expect(submit.mock.calls[0]![0].input_toml).toContain('compare_orders = true\n\n[[magnetism.pattern]]\nname = "up and down"\natom_moments = [1, -1]\n');
   });
   it("shows the service's reason and sends nothing when a crystal is refused", async () => {
     const { mock } = clocked();

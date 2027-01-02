@@ -8,15 +8,19 @@ The dispersion sum keeps simple-dftd3's hard pair cutoff of 60 bohr (docs/decisi
 dispersion").
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
 
+from ...core.magnetism import symmetry_labels
 from ...core.periodic import PeriodicMethod
 from ...core.periodic_cost import plane_wave_mesh
 from ...core.units import BOHR_IN_ANGSTROM, HARTREE_TO_EV
 from ..engine import to_numpy
+from .bands import atom_moments
 from .gradient import periodic_gradient, periodic_stress
+from .magnetism import is_unrestricted
 from .scf import with_fftdf
 from .symmetry import forces_vanish
 
@@ -62,25 +66,30 @@ def dispersion(cell, method: PeriodicMethod) -> Dispersion | None:
                       np.array(found["virial"]))
 
 
-def _cpu_gradients() -> type:
-    from pyscf.pbc.grad import krks
+def _cpu_gradients() -> tuple[type, ...]:
+    from pyscf.pbc.grad import krks, kuks
 
-    return krks.Gradients
+    return krks.Gradients, kuks.Gradients
 
 
 def energy_forces_stress(mf, energy: float, method: PeriodicMethod, *,
                          with_stress: bool = True,
-                         force_cutoff_hartree: float | None = None) -> EnergyForcesStress:
+                         force_cutoff_hartree: float | None = None,
+                         starting_moments: Sequence[float] | None = None) -> EnergyForcesStress:
     """The forces, and for a semilocal functional the stress, of the converged SCF `mf` whose
     energy run_kscf returned. force_cutoff_hartree: compute the forces on the CPU on the mesh of
-    this cutoff when it is denser than the SCF's."""
+    this cutoff when it is denser than the SCF's. starting_moments: those of a magnetic crystal,
+    whose atoms with different moments are not equivalent."""
     gradients = mf.Gradients()
     ours = isinstance(gradients, _cpu_gradients()) and not method.hybrid
     if ours:
         mf = with_fftdf(mf)
         cell = mf.cell
+        # The final moments too, in case the SCF gave equal atoms different moments.
+        final = np.round(atom_moments(mf), 2) if is_unrestricted(mf) else None
         still = forces_vanish(cell.lattice_vectors() * BOHR_IN_ANGSTROM,
-                              cell.get_scaled_atom_coords(), cell.atom_charges())
+                              cell.get_scaled_atom_coords(),
+                              symmetry_labels(cell.atom_charges(), starting_moments, final))
         lattice = cell.lattice_vectors() * BOHR_IN_ANGSTROM
         mesh = None if force_cutoff_hartree is None else np.maximum(
             cell.mesh, plane_wave_mesh(lattice, force_cutoff_hartree)).tolist()

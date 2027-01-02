@@ -485,6 +485,9 @@ export class HttpWorkbench implements WorkbenchApi {
   setElasticConstants(set_id: string): Promise<string> {
     return this.call(() => this.client.GET("/api/v1/sets/{set_id}/elastic-constants", { params: { path: { set_id } }, parseAs: "text" }));
   }
+  setMagneticOrders(set_id: string): Promise<string> {
+    return this.call(() => this.client.GET("/api/v1/sets/{set_id}/magnetic-orders", { params: { path: { set_id } }, parseAs: "text" }));
+  }
   async setPaper(setId: string): Promise<PaperLinkOut> {
     const link = await this.call<PaperLinkOut>(() => this.client.POST(
       "/api/v1/sets/{set_id}/paper-link", { params: { path: { set_id: setId } } }));

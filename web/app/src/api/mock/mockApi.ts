@@ -21,7 +21,7 @@ import type { ClusterSettings, ClusterSetupIn, ClusterSetupOut, ClusterTestIn, C
 import { CUSTOM_SCRIPT_NOTE, demoFinishedScript, demoRunningScript, type MockScript, readScriptTable, SCRIPT_TEMPLATES,
   scriptFromSubmission, scriptProgress, sha256Hex, standInScriptResult } from "./scripts";
 import { mockUnvalidated, roughElements } from "./unvalidated";
-import { checkPeriodic, elasticComparison, eosComparison, periodicComparison, periodicNotes, readPeriodicTable, standInCrystal, standInPeriodicResult, type PeriodicTable } from "./periodic";
+import { checkPeriodic, elasticComparison, eosComparison, MAGNETIC_NOTE, ordersComparison, periodicComparison, periodicNotes, readPeriodicTable, standInCrystal, standInPeriodicResult, type PeriodicTable } from "./periodic";
 import { checkSetup, METAL_NOTE, QMMM_NOTE, qmmmComparison, readProteinTable, standInPreparationResult, standInQmmmResult, standInSystem,
   type ProteinTable } from "./protein";
 import { VOIGT } from "../../sets/voigt";
@@ -262,7 +262,7 @@ interface MockSet {
   route: "cli" | "interface";
   actor: string | null;
   job_ids: string[];
-  set_kind?: "plain" | "nmr" | "reaction" | "equation-of-state" | "elastic-constants";
+  set_kind?: "plain" | "nmr" | "reaction" | "equation-of-state" | "elastic-constants" | "magnetic-orders";
   /** A reaction set's saved choices, and its jobs with their roles. */
   reaction?: ReactionAnnotationsOut;
   members?: MockMember[];
@@ -786,12 +786,14 @@ export class MockWorkbench implements WorkbenchApi {
   /** A [periodic] submission: one job per crystal, or three for an adsorption energy. */
   private submitPeriodic(body: SubmissionIn, projectId: string, table: PeriodicTable): SubmissionOut {
     if (!this.targetConfigs.has(body.target ?? "local")) throw new ApiError(404, `there is no compute target named '${body.target}'`);
+    const orders = table.jobs.length > 1 && table.jobs.every((p) => p.magnetism?.order);
     const out = this.create({ project_id: projectId, task: null, route: "interface", actor: null, approval_reasons: [],
-      molecules: table.jobs.map((p) => ({ name: p.name ?? p.reduced_formula, result: "", atoms: p.atoms, unvalidated: periodicNotes })),
+      molecules: table.jobs.map((p) => ({ name: p.name ?? p.reduced_formula, result: "", atoms: p.atoms, unvalidated: p.magnetism ? [...periodicNotes, { key: "job-type:magnetic-crystal", note: MAGNETIC_NOTE }] : periodicNotes })),
       target: body.target ?? "local", not_before: body.not_before ?? null, after: body.after ?? [], priority: body.priority ?? 0, set_name: body.set_name
-        ?? (table.equationOfState ? `${table.jobs[0]!.name!.replace(/, [^,]*$/, "")} equation of state` : table.elasticConstants ? `${table.jobs[0]!.name!.replace(/, [^,]*$/, "")} elastic constants` : table.jobs[0]!.role ? `${table.jobs[0]!.name!.replace(/ with adsorbate$/, "")} adsorption` : table.jobs.length > 1 ? table.jobs[0]!.name : null) });
+        ?? (table.equationOfState ? `${table.jobs[0]!.name!.replace(/, [^,]*$/, "")} equation of state` : table.elasticConstants ? `${table.jobs[0]!.name!.replace(/, [^,]*$/, "")} elastic constants` : orders ? `${table.jobs[0]!.name!.replace(/, [^,]*$/, "")} magnetic orders` : table.jobs[0]!.role ? `${table.jobs[0]!.name!.replace(/ with adsorbate$/, "")} adsorption` : table.jobs.length > 1 ? table.jobs[0]!.name : null) });
     if (table.equationOfState) this.setsById.get(out.set_id!)!.set_kind = "equation-of-state";
     if (table.elasticConstants) this.setsById.get(out.set_id!)!.set_kind = "elastic-constants";
+    if (orders) this.setsById.get(out.set_id!)!.set_kind = "magnetic-orders";
     out.jobs.forEach((j, i) => {
       const job = this.jobsById.get(j.job_id)!;
       const p = table.jobs[i]!;
@@ -1514,6 +1516,7 @@ export class MockWorkbench implements WorkbenchApi {
     }
     const proteins = set.job_ids.map((id) => this.jobsById.get(id)!);
     if (set.set_kind === "elastic-constants") return elasticComparison(proteins.map((j) => ({ name: j.out.name, finished: j.periodic!.result !== null })));
+    if (set.set_kind === "magnetic-orders") return ordersComparison(proteins.map((j) => ({ name: j.out.name, start: j.periodic!.summary.magnetism!, finished: j.periodic!.result !== null })));
     if (set.set_kind === "equation-of-state") return eosComparison(proteins.map((j) => ({ name: j.out.name,
       volume: j.periodic!.summary.lattice.volume_angstrom3, finished: j.periodic!.result !== null })));
     if (proteins.some((j) => j.periodic)) return periodicComparison(proteins.map((j) => ({ name: j.out.name,
@@ -1605,8 +1608,25 @@ export class MockWorkbench implements WorkbenchApi {
       ...found.points.map((p) => [JSON.stringify(p.name), VOIGT[p.component - 1]!, Number((p.strain * 100).toFixed(3)), ...p.stress_gpa.map((s) => s.toFixed(6))].join(","))].join("\n") + "\n";
   }
 
+  async setMagneticOrders(setId: string): Promise<string> {
+    const set = this.findSet(setId);
+    if (set.set_kind !== "magnetic-orders") throw new ApiError(409, `the job set ${set.name} is not a comparison of magnetic orders`);
+    const found = (await this.setComparison(setId)).periodic!;
+    if (!found.magnetic_orders) throw new ApiError(409, `the magnetic orders ${set.name} have no comparison to give: ${found.reason}`);
+    const { elements, rows } = found.magnetic_orders;
+    return ["# stand-in values: the demonstration target runs no calculation",
+      ["job", "started_as", "ended_as", "energy_hartree", "relative_mev_per_formula_unit", "total_moment", ...elements.map((e, i) => `moment_${i + 1}_${e}`)].join(","),
+      ...rows.map((r) => [JSON.stringify(r.name), JSON.stringify(r.order), JSON.stringify(r.ended_as), r.energy_hartree.toFixed(10), r.relative_mev_per_formula_unit.toFixed(6),
+        r.total_moment.toFixed(4), ...r.atom_moments.map((m) => m.toFixed(4))].join(","))].join("\n") + "\n";
+  }
+
   async setPaper(setId: string): Promise<PaperLinkOut> {
     const set = this.findSet(setId);
+    if (set.set_kind === "magnetic-orders") {
+      const files: Record<string, string> = { "magnetic-orders.csv": await this.setMagneticOrders(setId) };
+      files["README.txt"] = readme(`the magnetic orders ${set.name}`, files);
+      return paperLink(`${set.name}-for-paper`, files);
+    }
     if (set.set_kind === "elastic-constants") {
       const files: Record<string, string> = { "elastic-constants.csv": await this.setElasticConstants(setId) };
       files["README.txt"] = readme(`the elastic constants ${set.name}`, files);

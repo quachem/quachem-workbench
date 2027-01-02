@@ -60,6 +60,7 @@ const CALLS: Record<Operation, (api: WorkbenchApi) => Promise<unknown>> = {
   jobPaper: (a) => a.jobPaper("j"),
   setEquationOfState: (a) => a.setEquationOfState("s"),
   setElasticConstants: (a) => a.setElasticConstants("s"),
+  setMagneticOrders: (a) => a.setMagneticOrders("s"),
   setPaper: (a) => a.setPaper("s"),
   createTarget: (a) => a.createTarget({ name: "ws", kind: "ssh", engine: "stub", max_concurrent: 1, cpus_per_job: null,
     gpu_devices: null, jobs_per_gpu: 1, run_windows: [], min_free_disk_mb: 1024, remote: null }),

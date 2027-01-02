@@ -332,6 +332,8 @@ export interface WorkbenchApi {
   setEquationOfState(setId: string): Promise<string>;
   /** A crystal's elastic constants as CSV text: the fitted values as comment lines, then one row per strained cell. */
   setElasticConstants(setId: string): Promise<string>;
+  /** A comparison of magnetic orders as CSV text: the notes as comment lines, then one row per finished order. */
+  setMagneticOrders(setId: string): Promise<string>;
   /** A single-use link to a job set's ZIP for a paper, with one methods paragraph for the whole set. */
   setPaper(setId: string): Promise<PaperLinkOut>;
   /** Keep the SMTP password in the system keyring through the service; it is never stored here. */
@@ -461,6 +463,7 @@ export const OPERATIONS: Record<Operation, { method: Method; path: string; statu
   jobPaper: { method: "post", path: "/api/v1/jobs/{job_id}/paper-link", status: 200 },
   setEquationOfState: { method: "get", path: "/api/v1/sets/{set_id}/equation-of-state", status: 200 },
   setElasticConstants: { method: "get", path: "/api/v1/sets/{set_id}/elastic-constants", status: 200 },
+  setMagneticOrders: { method: "get", path: "/api/v1/sets/{set_id}/magnetic-orders", status: 200 },
   setPaper: { method: "post", path: "/api/v1/sets/{set_id}/paper-link", status: 200 },
   setEmailPassword: { method: "put", path: "/api/v1/settings/email-password", status: 204 },
 };

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { MockWorkbench } from "../api/mock/mockApi";
 import { emptyMolecule, type Draft } from "./draft";
 import { NO_NMR, NO_UV_VIS } from "./jobInput";
-import { PERIODIC_NOTE } from "./CrystalJobForm";
+import { MAGNETIC_NOTE, PERIODIC_NOTE } from "./CrystalJobForm";
 import { QMMM_NOTE } from "./ProteinJobForm";
 import { checkInput } from "./unvalidated";
 
@@ -73,6 +73,10 @@ describe("every capability the validation suite has not checked", () => {
       }
       if (name === "Periodic DFT") {
         expect(PERIODIC_NOTE).toBe(note); // the crystal form shows it for every job (CrystalJobForm.test.tsx)
+        continue;
+      }
+      if (name === "Magnetic crystals") {
+        expect(MAGNETIC_NOTE).toBe(note); // the crystal form shows it for a job with starting moments (PeriodicResultView.test.tsx)
         continue;
       }
       const fields = DRAFT_FOR[name];

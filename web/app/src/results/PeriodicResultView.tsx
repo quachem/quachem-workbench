@@ -23,7 +23,7 @@ import { PaperDownload } from "../ui/PaperDownload";
 import { TableScroll } from "../ui/TableScroll";
 import { Tabs } from "../ui/Tabs";
 import { plainSetting, type SettingLabels } from "../format/labels";
-import { gapText, largestStress, meshText } from "./periodic";
+import { gapText, largestStress, meshText, momentText } from "./periodic";
 import { BandsChart, DosChart } from "./PeriodicCharts";
 
 type Tab = "summary" | "structure" | "bands" | "dos" | "relaxation" | "export" | "provenance";
@@ -70,11 +70,16 @@ function Summary({ out }: { out: PeriodicResultOut }) {
   const group = r.space_group_final ?? r.space_group_initial;
   const method = p.settings.method!.value as string;
   const steps = r.relaxation_trajectory?.length ?? 0;
+  const m = r.magnetism;
   return (<>
     <Facts>
       {r.energy_hartree != null && <><dt>{p.smearing ? "Free energy" : "Energy"}</dt><dd><span className="mono">{r.energy_hartree.toFixed(8)}</span> hartree per cell
         {r.energy_per_atom_ev != null && <> ({r.energy_per_atom_ev.toFixed(4)} eV per atom)</>}</dd></>}
       {r.band_edges && <><dt>{functional(method)} band gap</dt><dd data-testid="gap">{gapText(r.band_edges)}, on the k-mesh</dd></>}
+      {m?.spin_up_edges && <><dt>Gap of the spin-up bands</dt><dd data-testid="gap-up">{gapText(m.spin_up_edges)}</dd></>}
+      {m?.spin_down_edges && <><dt>Gap of the spin-down bands</dt><dd data-testid="gap-down">{gapText(m.spin_down_edges)}</dd></>}
+      {m?.order && <><dt>Started as</dt><dd>{m.order}</dd></>}
+      {m && <><dt>Total moment</dt><dd data-testid="total-moment">{momentText(m.total_moment, 3)} Bohr magnetons per cell, {m.total_moment_rule === "fixed" ? "fixed by the starting moments" : "free"}</dd></>}
       {r.band_gap_step && <><dt>{display(r.band_gap_step.method)} band gap</dt><dd data-testid="hybrid-gap">{gapText(r.band_gap_step.band_edges)}, on
         a {meshText(r.band_gap_step.settings.kmesh!.value as number[])} k-mesh</dd></>}
       {r.fermi_level_ev != null && <><dt>Fermi level</dt><dd>{r.fermi_level_ev.toFixed(3)} eV</dd></>}
@@ -86,6 +91,14 @@ function Summary({ out }: { out: PeriodicResultOut }) {
       <dt>k-mesh</dt><dd>{meshText(p.kmesh)}</dd>
     </Facts>
     <Lattice out={out} />
+    {m && r.final_structure && (
+      <TableScroll className="max-w-xl"><table className="rows mb-3" data-testid="atom-moments">
+        <caption className="text-left">Atom moments (Bohr magnetons)</caption>
+        <thead><tr><th className="num">Atom</th><th>Element</th><th className="num">At the start</th><th className="num">Final</th>
+          {r.band_gap_step?.magnetism && <th className="num">{display(r.band_gap_step.method)}</th>}</tr></thead>
+        <tbody>{m.atom_moments.map((x, i) => <tr key={i}><td className="num">{i + 1}</td><td>{r.final_structure!.elements[i]}</td>
+          <td className="num mono">{momentText(m.starting_moments[i]!)}</td><td className="num mono">{momentText(x, 3)}</td>
+          {r.band_gap_step?.magnetism && <td className="num mono">{momentText(r.band_gap_step.magnetism.atom_moments[i]!, 3)}</td>}</tr>)}</tbody></table></TableScroll>)}
     {r.mulliken_charges && r.final_structure && (
       <details className="mb-2"><summary className="w-fit font-medium">Mulliken charges</summary>
         <TableScroll><table className="rows mt-1"><thead><tr><th className="num">Atom</th><th>Element</th><th className="num">Charge (e)</th></tr></thead>

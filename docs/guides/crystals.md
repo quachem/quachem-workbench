@@ -98,13 +98,67 @@ file = "relaxed.cif"
 - Slabs, fixed atoms and hybrid functionals are refused.
 - No calculation has tested the whole path yet. Tests with made-up stresses check the fit and the set.
 
+## Magnetic crystals
+
+Give the atoms of a magnetic crystal a starting moment. A job without starting moments pairs all electrons, so it cannot find a magnetic state. In the form, tick "Give the atoms starting moments". In a job file, add a table:
+
+```toml
+[periodic]
+smearing = true                # needed for a magnetic metal
+
+[magnetism]
+moments = { Fe = 2 }           # Bohr magnetons, the same for every atom of an element
+# atom_moments = [2, -2, 0, 0] # or one value for each atom; a negative one points down
+
+[[crystal]]
+file = "iron.cif"
+```
+
+The result has the total moment of the cell, the moment of each atom at the start and at the end, the band gap of each spin, and the density of states and the bands of each spin.
+
+- Without smearing, the total moment keeps the sum of the starting moments. That sum must be a whole number that fits the number of electrons, and the workbench refuses the job with the reason when it does not. With smearing, both spins share one Fermi level and the total moment is free. The result says which.
+- A calculation can end in another pattern than it started from. The result warns when an atom lost its moment or turned it over.
+- An atom's moment is its Mulliken spin population, which depends on the basis set.
+- Atoms with different starting moments count as different atoms when the workbench sets forces to zero by symmetry and when a relaxation keeps the symmetry. The space group that a result names is the group of the structure without its moments.
+- A cell with an odd number of electrons can run with starting moments, such as one atom of aluminium with a moment of 1.
+
+### Comparing magnetic orders
+
+One calculation can settle on the wrong order without a sign of it, so compare the orders by energy. `compare_orders = true` makes one job set of the same crystal: the non-magnetic order, the ferromagnetic order with the sizes of the starting moments, and each pattern you give.
+
+```toml
+[magnetism]
+moments = { Ni = 2 }
+compare_orders = true
+
+[[magnetism.pattern]]
+name = "antiferromagnetic"
+atom_moments = [2, -2, 0, 0]   # one value for each atom of the cell
+```
+
+`examples/nickel-oxide-magnetic-orders.toml` is a complete file. The set's page lists the energies per formula unit relative to the lowest, the order each job ended in, and the moments. `qcw sets show ID` prints them, and `qcw sets magnetic-orders ID` writes them as CSV.
+
+- The cell must hold the pattern. An antiferromagnetic order often needs a cell with twice the atoms of the primitive one. The workbench does not guess patterns or build such cells.
+- All orders use the same cell, settings, k-mesh and plane-wave mesh. The task is `single-point` or `relax-atoms`.
+- When a job ends in another order than it started from, the table names the order it ended in, and its energy belongs to that order.
+- The lowest energy is the lowest of the orders you gave. Another order may be lower.
+- When your starting moments have both signs, add them as a pattern too. The workbench refuses the comparison otherwise, because the ferromagnetic order takes only their sizes.
+
+### Limits of magnetic crystals
+
+- Moments point up or down along one axis. There are no canted or spiral moments and no spin-orbit coupling.
+- An equation of state takes starting moments and warns when the moments follow another pattern at some volumes. Elastic constants and adsorption energies take none yet.
+- Magnetic crystals run on the CPU for now, because no GPU-against-CPU test covers them. Nickel, iron and oxygen need dense plane-wave meshes, so read the estimated time before you submit.
+- PBE describes some magnetic insulators poorly, and there is no DFT+U.
+- Magnetic crystals are unvalidated. Tests with made-up results check the job file, the set and the exports.
+
 ## Where this kind of calculation is strong and weak
 
 A Gaussian basis suits molecular crystals, insulators, semiconductors and slabs, because localised functions describe them compactly and cost little in the vacuum. It suits metals and large dense cells less well than a plane-wave code: metals need dense k-meshes, and diffuse functions become nearly linearly dependent in close-packed solids. Lattice constants and gaps differ slightly from plane-wave results with the same functional.
 
 ## Limits
 
-- Cells of at most 200 atoms, neutral, with an even number of electrons and no unpaired spins. A primitive cell with an odd number, such as aluminium's, needs a larger cell.
+- Cells of at most 200 atoms, and neutral. A primitive cell with an odd number of electrons, such as aluminium's, needs starting moments or a larger cell.
 - Elements with a GTH pseudopotential and a basis set. PBEsol uses the PBE pseudopotentials, because the engine has a PBEsol one for boron only.
 - A metal needs smearing; without it the job fails and says so. Metals are unvalidated.
 - Hybrid functionals compute a band gap and never relax a structure.
@@ -114,7 +168,7 @@ A Gaussian basis suits molecular crystals, insulators, semiconductors and slabs,
 - **On a CPU, plan for about ten atoms.** A single point at the default settings took 8.2 hours on 8 threads for magnesium oxide, with two atoms, and 10.2 hours for quartz, with nine (`docs/evidence/2026-12-30-periodic-time`). More than 90% of that was the stress and the forces. A relaxation takes about that long for each step, so relax oxides on a GPU. Silicon took 6 minutes.
 - On the CPU, the workbench uses PySCF's multigrid integrator for the SCF of a crystal with a large plane-wave mesh, and plane-wave fitting for a small one. The provenance says which. Multigrid shortens a whole job only a little, by 19% for magnesium oxide and 1% for quartz. The two gave the same energies, forces, stresses and bands in ten test cases (`docs/evidence/2026-12-24-cpu-multigrid`).
 - The estimates of memory and time are for the CPU, and they are rough: the jobs measured so far took from half to 1.6 times their estimated time. The workbench has none for the GPU. A job that runs out of GPU memory fails and says how much it could use.
-- No phonons, elastic constants, spin polarisation, charged cells, spin-orbit coupling or DFT+U.
+- No phonons, charged cells, spin-orbit coupling or DFT+U.
 
 ## What has been tested
 

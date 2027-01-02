@@ -116,7 +116,8 @@ class JobSetRecord(BaseModel):
     kind and the candidates and conformers of an NMR set, or the members of a reaction set
     with their roles; the reader accepts version 1. The volumes of an equation of state and
     the strains of elastic constants are left out of the record of any other set, so an earlier
-    workbench still reads those."""
+    workbench still reads those. Each job of a set of magnetic orders holds its own order
+    (core/magnetism.py, StartingMoments)."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -129,7 +130,7 @@ class JobSetRecord(BaseModel):
     actor: str | None = None
     job_ids: tuple[str, ...] = Field(min_length=1)
     kind: Literal["plain", "nmr", "reaction", "equation-of-state",
-                  "elastic-constants"] = "plain"
+                  "elastic-constants", "magnetic-orders"] = "plain"
     nmr: NmrSetInfo | None = None
     reaction: ReactionSetInfo | None = None
     equation_of_state: EquationOfStateInfo | None = Field(

@@ -109,7 +109,7 @@
             }
           ],
           "default": null,
-          "description": "A periodic set's comparison: polymorph energies per formula unit, an adsorption energy, an equation of state, or elastic constants, or the reason there is none; null for other sets."
+          "description": "A periodic set's comparison: polymorph energies per formula unit, an adsorption energy, an equation of state, elastic constants or the energies of magnetic orders, or the reason there is none; null for other sets."
         },
         "qmmm": {
           "anyOf": [
@@ -1815,6 +1815,129 @@
       "title": "LatticeParameters",
       "type": "object"
     },
+    "MagneticOrderRow": {
+      "description": "One finished order.",
+      "properties": {
+        "atom_moments": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Atom Moments",
+          "type": "array"
+        },
+        "changed": {
+          "description": "True when the job ended in another order than it started from. Its energy then belongs to the order it ended in.",
+          "title": "Changed",
+          "type": "boolean"
+        },
+        "ended_as": {
+          "description": "The order of the final moments: the name of an order of the set, or the kind of order when they match none of them.",
+          "title": "Ended As",
+          "type": "string"
+        },
+        "energy_hartree": {
+          "description": "The energy of the cell.",
+          "title": "Energy Hartree",
+          "type": "number"
+        },
+        "name": {
+          "description": "The job's name.",
+          "title": "Name",
+          "type": "string"
+        },
+        "order": {
+          "description": "The order the job started from.",
+          "title": "Order",
+          "type": "string"
+        },
+        "relative_mev_per_formula_unit": {
+          "title": "Relative Mev Per Formula Unit",
+          "type": "number"
+        },
+        "starting_moments": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Starting Moments",
+          "type": "array"
+        },
+        "total_moment": {
+          "description": "The moment of the cell.",
+          "title": "Total Moment",
+          "type": "number"
+        }
+      },
+      "required": [
+        "name",
+        "order",
+        "ended_as",
+        "changed",
+        "energy_hartree",
+        "relative_mev_per_formula_unit",
+        "total_moment",
+        "starting_moments",
+        "atom_moments"
+      ],
+      "title": "MagneticOrderRow",
+      "type": "object"
+    },
+    "MagneticOrders": {
+      "description": "The energies of a crystal's magnetic orders, lowest first.",
+      "properties": {
+        "elements": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Elements",
+          "type": "array"
+        },
+        "formula": {
+          "title": "Formula",
+          "type": "string"
+        },
+        "formula_units": {
+          "title": "Formula Units",
+          "type": "integer"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Notes",
+          "type": "array"
+        },
+        "planned": {
+          "description": "How many orders the set has.",
+          "title": "Planned",
+          "type": "integer"
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/MagneticOrderRow"
+          },
+          "title": "Rows",
+          "type": "array"
+        },
+        "warnings": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "formula",
+        "formula_units",
+        "elements",
+        "planned",
+        "rows",
+        "notes"
+      ],
+      "title": "MagneticOrders",
+      "type": "object"
+    },
     "OptimisationThresholds": {
       "additionalProperties": false,
       "description": "The optimiser's convergence thresholds, from the job's resolved opt_convergence setting\n(geomeTRIC's convergence_energy, _grms, _gmax, _drms and _dmax).",
@@ -1851,7 +1974,7 @@
       "type": "object"
     },
     "PeriodicComparison": {
-      "description": "The comparison of a periodic set: one of polymorphs, adsorption, equation_of_state and\nelastic_constants, or the reason there is none yet. An equation of state or a set of elastic\nconstants without a fit has both.",
+      "description": "The comparison of a periodic set: one of polymorphs, adsorption, equation_of_state,\nelastic_constants and magnetic_orders, or the reason there is none yet. An equation of state\nor a set of elastic constants without a fit has both.",
       "properties": {
         "adsorption": {
           "anyOf": [
@@ -1893,6 +2016,17 @@
           },
           "title": "Left Out",
           "type": "array"
+        },
+        "magnetic_orders": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MagneticOrders"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "polymorphs": {
           "anyOf": [
@@ -2062,6 +2196,18 @@
         },
         "lattice": {
           "$ref": "#/$defs/LatticeParameters"
+        },
+        "magnetism": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StartingMagnetismOut"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The starting moments of a magnetic crystal; null for other jobs."
         },
         "method_display": {
           "title": "Method Display",
@@ -2685,13 +2831,14 @@
         },
         "set_kind": {
           "default": "plain",
-          "description": "nmr for an NMR set of candidates and conformers, reaction for a reaction set whose barrier table GET /sets/{set_id}/reaction serves, equation-of-state for one crystal at several volumes, elastic-constants for one crystal in several strained cells, plain otherwise.",
+          "description": "nmr for an NMR set of candidates and conformers, reaction for a reaction set whose barrier table GET /sets/{set_id}/reaction serves, equation-of-state for one crystal at several volumes, elastic-constants for one crystal in several strained cells, magnetic-orders for one crystal in several magnetic orders, plain otherwise.",
           "enum": [
             "plain",
             "nmr",
             "reaction",
             "equation-of-state",
-            "elastic-constants"
+            "elastic-constants",
+            "magnetic-orders"
           ],
           "title": "Set Kind",
           "type": "string"
@@ -2729,6 +2876,61 @@
         "number"
       ],
       "title": "SpaceGroup",
+      "type": "object"
+    },
+    "StartingMagnetismOut": {
+      "description": "What a magnetic crystal starts from.",
+      "properties": {
+        "atom_moments": {
+          "description": "The starting moment of each atom in Bohr magnetons.",
+          "items": {
+            "type": "number"
+          },
+          "title": "Atom Moments",
+          "type": "array"
+        },
+        "elements": {
+          "description": "The element of each atom.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Elements",
+          "type": "array"
+        },
+        "order": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The job's order in a comparison of magnetic orders; null outside one.",
+          "title": "Order"
+        },
+        "total_moment": {
+          "title": "Total Moment",
+          "type": "number"
+        },
+        "total_moment_rule": {
+          "description": "fixed: without smearing the cell keeps the sum of the starting moments. free: with smearing the total follows from the calculation.",
+          "enum": [
+            "fixed",
+            "free"
+          ],
+          "title": "Total Moment Rule",
+          "type": "string"
+        }
+      },
+      "required": [
+        "order",
+        "elements",
+        "atom_moments",
+        "total_moment",
+        "total_moment_rule"
+      ],
+      "title": "StartingMagnetismOut",
       "type": "object"
     },
     "StateEntry": {

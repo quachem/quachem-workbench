@@ -15,6 +15,8 @@ import numpy as np
 
 from ...core.cell import wrap_fractional
 from ...core.crystal import PeriodicStructure
+from ...core.elements import ATOMIC_NUMBER
+from ...core.magnetism import symmetry_labels
 from ...core.periodic import PeriodicTask, ResolvedPeriodic
 from ...core.periodic_result import RelaxationStep
 from ...core.units import HARTREE_TO_EV
@@ -27,6 +29,7 @@ from .forces import (
     EnergyForcesStress,
     energy_forces_stress,
 )
+from .magnetism import on_device
 from .scf import Device, build_cell, build_kscf, run_kscf
 from .symmetry import SYMPREC_ANGSTROM
 
@@ -41,6 +44,10 @@ class Evaluation:
     mf: Any
     scf_energy: float  # without the dispersion term
     values: EnergyForcesStress
+
+
+def starting_moments(resolved: ResolvedPeriodic) -> tuple[float, ...] | None:
+    return None if resolved.magnetism is None else resolved.magnetism.atom_moments
 
 
 class Evaluator:
@@ -66,17 +73,14 @@ class Evaluator:
         images = np.rint(fractional - wrap_fractional(fractional))
         start = None
         if self._density is not None and np.array_equal(images, self._images):
-            start = self._density
-            if self.device == "gpu":
-                import cupy
-
-                start = cupy.asarray(start)
+            start = on_device(mf, self._density)
         energy = run_kscf(mf, self.resolved, start)
         self._density, self._images = np.array(to_numpy(mf.make_rdm1())), images
         values = energy_forces_stress(
             mf, energy, self.resolved.method,
             with_stress=self.resolved.task is PeriodicTask.RELAX_CELL,
-            force_cutoff_hartree=self.resolved.value("force_cutoff_hartree"))
+            force_cutoff_hartree=self.resolved.value("force_cutoff_hartree"),
+            starting_moments=starting_moments(self.resolved))
         return Evaluation(structure, mf, energy, values)
 
 
@@ -122,7 +126,11 @@ def relax(structure: PeriodicStructure, resolved: ResolvedPeriodic,
     from ase.optimize import BFGS
 
     cell_too = resolved.task is PeriodicTask.RELAX_CELL
-    atoms = Atoms(symbols=list(structure.elements), cell=structure.lattice_vectors_angstrom,
+    # FixSymmetry reads only these numbers, so atoms with different starting moments get
+    # different ones. Nothing else here uses the atoms' elements.
+    labels = symmetry_labels([ATOMIC_NUMBER[e] for e in structure.elements],
+                             starting_moments(resolved))
+    atoms = Atoms(numbers=labels, cell=structure.lattice_vectors_angstrom,
                   positions=structure.coordinates_angstrom, pbc=True)
     constraints = []
     if resolved.value("keep_symmetry"):

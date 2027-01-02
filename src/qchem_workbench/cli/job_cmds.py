@@ -38,6 +38,7 @@ from ..core.isomers import (
     conditions_text,
     convert,
 )
+from ..core.magnetic_sets import MagneticOrders, order_lines
 from ..core.methods import METHODS
 from ..core.minimum import not_minimum_label
 from ..core.molecule import format_xyz
@@ -1773,7 +1774,7 @@ def print_methods(comparison: dict) -> None:
 
 def periodic_comparison_lines(comparison: dict, unit: EnergyUnit = "kJ/mol") -> list[str]:
     """A periodic set's comparison: the polymorph table, the adsorption energy, the equation of
-    state, the elastic constants or the reason there is none."""
+    state, the elastic constants, the magnetic orders or the reason there is none."""
     lines = [comparison["reason"]] if comparison["reason"] else []
     if table := comparison["polymorphs"]:
         lines.append(f"{table['formula']}: energy per formula unit relative to the lowest")
@@ -1803,6 +1804,12 @@ def periodic_comparison_lines(comparison: dict, unit: EnergyUnit = "kJ/mol") -> 
                   + " ".join(f"{x + 0.0:.3f}" for x in p.stress_gpa) + " GPa"
                   for p in elastic.points]
         lines += [f"  warning: {w}" for w in elastic.warnings]
+    if found := comparison["magnetic_orders"]:
+        orders = MagneticOrders.model_validate(found)
+        lines.append(f"magnetic orders of {orders.formula}: {len(orders.rows)} of "
+                     f"{orders.planned} orders")
+        lines += [f"  {line}" for line in order_lines(orders)]
+        lines += [f"  warning: {w}" for w in orders.warnings]
     lines += [f"  left out: {name} has no completed result" for name in comparison["left_out"]]
     return lines
 
@@ -1914,6 +1921,25 @@ def elastic_constants_csv(set_id: Annotated[str, typer.Argument(help="Job-set ID
         return
     response = api(as_json, lambda: client.request("GET", route, raw=True))
     _emit_csv("qcw.elastic-constants.v1", set_id, as_json, None, len(response.content),
+              response.text)
+
+
+@sets_app.command("magnetic-orders", help="Write the comparison of a crystal's magnetic orders as "
+                  "CSV: the notes as comment lines, then each order's energy, total moment and "
+                  "atom moments. Without --out the file is printed. Example: qcw sets "
+                  "magnetic-orders SET --out nickel-oxide.csv")
+def magnetic_orders_csv(set_id: Annotated[str, typer.Argument(help="Job-set ID")],
+                        out: OutFileOption = None, force: ForceOption = False,
+                        as_json: JsonOption = False) -> None:
+    client = common.service(None, as_json)
+    route = _url("sets", set_id, "magnetic-orders")
+    if out is not None:
+        out = out.resolve()
+        size, _ = common.write_download(client, route, out, force, as_json)
+        _emit_csv("qcw.magnetic-orders.v1", set_id, as_json, out, size, None)
+        return
+    response = api(as_json, lambda: client.request("GET", route, raw=True))
+    _emit_csv("qcw.magnetic-orders.v1", set_id, as_json, None, len(response.content),
               response.text)
 
 

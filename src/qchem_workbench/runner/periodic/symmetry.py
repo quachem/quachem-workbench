@@ -16,7 +16,8 @@ EXACT_SYMPREC_ANGSTROM = 1e-6
 def space_group(structure: PeriodicStructure,
                 tolerance: float = SYMPREC_ANGSTROM) -> SpaceGroup | None:
     """The space group within the tolerance in Å, or None for a slab, which has a layer group,
-    and for a structure in which spglib finds none."""
+    and for a structure in which spglib finds none. The moments of a magnetic crystal do not
+    enter."""
     if structure.is_slab:
         return None
     import spglib
@@ -34,7 +35,8 @@ def space_group(structure: PeriodicStructure,
 
 
 def forces_vanish(lattice, fractional, numbers) -> bool:
-    """True when the symmetry of the crystal makes the force on every atom zero, as in rock salt
+    """numbers: equal for equivalent atoms of one element (core/magnetism.py, symmetry_labels).
+    True when the symmetry of the crystal makes the force on every atom zero, as in rock salt
     or diamond. The symmetry operations act on the 3N force components; the average of the traces
     of their matrices is the number of independent forces they allow."""
     import spglib

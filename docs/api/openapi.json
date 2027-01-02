@@ -838,6 +838,16 @@
             "title": "Energy Hartree",
             "type": "number"
           },
+          "magnetism": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Magnetism"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "method": {
             "title": "Method",
             "type": "string"
@@ -864,7 +874,7 @@
       },
       "BandPath": {
         "additionalProperties": false,
-        "description": "Band energies along the standard path of the lattice. energies_ev has one row per\nk-point; label_positions are distances along the path.",
+        "description": "Band energies along the standard path of the lattice. energies_ev has one row per\nk-point, for a magnetic crystal the spin-up bands; label_positions are distances along the\npath.",
         "properties": {
           "distances": {
             "items": {
@@ -872,6 +882,24 @@
             },
             "title": "Distances",
             "type": "array"
+          },
+          "energies_down_ev": {
+            "anyOf": [
+              {
+                "items": {
+                  "items": {
+                    "type": "number"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The spin-down bands of a magnetic crystal; left out of other results.",
+            "title": "Energies Down Ev"
           },
           "energies_ev": {
             "items": {
@@ -2156,7 +2184,7 @@
                 "type": "null"
               }
             ],
-            "description": "A periodic set's comparison: polymorph energies per formula unit, an adsorption energy, an equation of state, or elastic constants, or the reason there is none; null for other sets."
+            "description": "A periodic set's comparison: polymorph energies per formula unit, an adsorption energy, an equation of state, elastic constants or the energies of magnetic orders, or the reason there is none; null for other sets."
           },
           "qmmm": {
             "anyOf": [
@@ -2742,7 +2770,7 @@
       },
       "Dos": {
         "additionalProperties": false,
-        "description": "The density of states in states per eV and cell, both spins, on the same energy scale as\nthe band edges.",
+        "description": "The density of states in states per eV and cell, both spins, on the same energy scale as\nthe band edges. A magnetic crystal has the part of each spin too, and the two add up to the\nwhole.",
         "properties": {
           "broadening_ev": {
             "title": "Broadening Ev",
@@ -2764,6 +2792,26 @@
             },
             "title": "Per Element",
             "type": "object"
+          },
+          "spin_down": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SpinDos"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "spin_up": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SpinDos"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "total": {
             "items": {
@@ -7379,6 +7427,207 @@
         "title": "LigandVdw",
         "type": "object"
       },
+      "MagneticOrderRow": {
+        "description": "One finished order.",
+        "properties": {
+          "atom_moments": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Atom Moments",
+            "type": "array"
+          },
+          "changed": {
+            "description": "True when the job ended in another order than it started from. Its energy then belongs to the order it ended in.",
+            "title": "Changed",
+            "type": "boolean"
+          },
+          "ended_as": {
+            "description": "The order of the final moments: the name of an order of the set, or the kind of order when they match none of them.",
+            "title": "Ended As",
+            "type": "string"
+          },
+          "energy_hartree": {
+            "description": "The energy of the cell.",
+            "title": "Energy Hartree",
+            "type": "number"
+          },
+          "name": {
+            "description": "The job's name.",
+            "title": "Name",
+            "type": "string"
+          },
+          "order": {
+            "description": "The order the job started from.",
+            "title": "Order",
+            "type": "string"
+          },
+          "relative_mev_per_formula_unit": {
+            "title": "Relative Mev Per Formula Unit",
+            "type": "number"
+          },
+          "starting_moments": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Starting Moments",
+            "type": "array"
+          },
+          "total_moment": {
+            "description": "The moment of the cell.",
+            "title": "Total Moment",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "order",
+          "ended_as",
+          "changed",
+          "energy_hartree",
+          "relative_mev_per_formula_unit",
+          "total_moment",
+          "starting_moments",
+          "atom_moments"
+        ],
+        "title": "MagneticOrderRow",
+        "type": "object"
+      },
+      "MagneticOrders": {
+        "description": "The energies of a crystal's magnetic orders, lowest first.",
+        "properties": {
+          "elements": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Elements",
+            "type": "array"
+          },
+          "formula": {
+            "title": "Formula",
+            "type": "string"
+          },
+          "formula_units": {
+            "title": "Formula Units",
+            "type": "integer"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "planned": {
+            "description": "How many orders the set has.",
+            "title": "Planned",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/MagneticOrderRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "warnings": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "formula",
+          "formula_units",
+          "elements",
+          "planned",
+          "rows",
+          "notes"
+        ],
+        "title": "MagneticOrders",
+        "type": "object"
+      },
+      "Magnetism": {
+        "additionalProperties": false,
+        "description": "What a spin-polarised SCF gives. Moments are in Bohr magnetons. An atom's moment is its\nMulliken spin population, which depends on the basis set.",
+        "properties": {
+          "atom_moments": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Atom Moments",
+            "type": "array"
+          },
+          "order": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The order the job started from in a comparison of magnetic orders; null outside one.",
+            "title": "Order"
+          },
+          "spin_down_edges": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BandEdges"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The band edges of the spin-down bands alone; null when they are all filled or all empty."
+          },
+          "spin_up_edges": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BandEdges"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The band edges of the spin-up bands alone; null when they are all filled or all empty."
+          },
+          "starting_moments": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Starting Moments",
+            "type": "array"
+          },
+          "total_moment": {
+            "description": "The moment of the cell.",
+            "title": "Total Moment",
+            "type": "number"
+          },
+          "total_moment_rule": {
+            "description": "fixed: without smearing the cell keeps the sum of its starting moments. free: with smearing both spins share one Fermi level, and the total follows from it.",
+            "enum": [
+              "fixed",
+              "free"
+            ],
+            "title": "Total Moment Rule",
+            "type": "string"
+          }
+        },
+        "required": [
+          "starting_moments",
+          "total_moment_rule",
+          "total_moment",
+          "atom_moments",
+          "spin_up_edges",
+          "spin_down_edges"
+        ],
+        "title": "Magnetism",
+        "type": "object"
+      },
       "MailConfig": {
         "additionalProperties": false,
         "description": "Slurm's own email notices (sbatch --mail-type and --mail-user), offered for researchers\nwho want them (spec section 3). Slurm sends these emails; the workbench does not.",
@@ -9334,7 +9583,7 @@
         "type": "object"
       },
       "PeriodicComparison": {
-        "description": "The comparison of a periodic set: one of polymorphs, adsorption, equation_of_state and\nelastic_constants, or the reason there is none yet. An equation of state or a set of elastic\nconstants without a fit has both.",
+        "description": "The comparison of a periodic set: one of polymorphs, adsorption, equation_of_state,\nelastic_constants and magnetic_orders, or the reason there is none yet. An equation of state\nor a set of elastic constants without a fit has both.",
         "properties": {
           "adsorption": {
             "anyOf": [
@@ -9373,6 +9622,16 @@
             },
             "title": "Left Out",
             "type": "array"
+          },
+          "magnetic_orders": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MagneticOrders"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "polymorphs": {
             "anyOf": [
@@ -9961,6 +10220,17 @@
               }
             ]
           },
+          "magnetism": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Magnetism"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The moments of a job with starting moments; left out of other results."
+          },
           "mulliken_charges": {
             "anyOf": [
               {
@@ -10514,6 +10784,17 @@
           },
           "lattice": {
             "$ref": "#/components/schemas/LatticeParameters"
+          },
+          "magnetism": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StartingMagnetismOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The starting moments of a magnetic crystal; null for other jobs."
           },
           "method_display": {
             "title": "Method Display",
@@ -16114,13 +16395,14 @@
           },
           "set_kind": {
             "default": "plain",
-            "description": "nmr for an NMR set of candidates and conformers, reaction for a reaction set whose barrier table GET /sets/{set_id}/reaction serves, equation-of-state for one crystal at several volumes, elastic-constants for one crystal in several strained cells, plain otherwise.",
+            "description": "nmr for an NMR set of candidates and conformers, reaction for a reaction set whose barrier table GET /sets/{set_id}/reaction serves, equation-of-state for one crystal at several volumes, elastic-constants for one crystal in several strained cells, magnetic-orders for one crystal in several magnetic orders, plain otherwise.",
             "enum": [
               "plain",
               "nmr",
               "reaction",
               "equation-of-state",
-              "elastic-constants"
+              "elastic-constants",
+              "magnetic-orders"
             ],
             "title": "Set Kind",
             "type": "string"
@@ -17094,6 +17376,35 @@
         "title": "SpectrumMatchRow",
         "type": "object"
       },
+      "SpinDos": {
+        "additionalProperties": false,
+        "description": "One spin's part of a density of states, on the energies of the whole.",
+        "properties": {
+          "per_element": {
+            "additionalProperties": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "title": "Per Element",
+            "type": "object"
+          },
+          "total": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Total",
+            "type": "array"
+          }
+        },
+        "required": [
+          "total",
+          "per_element"
+        ],
+        "title": "SpinDos",
+        "type": "object"
+      },
       "StartModeIn": {
         "additionalProperties": false,
         "properties": {
@@ -17147,6 +17458,61 @@
           "boot_command"
         ],
         "title": "StartModeOut",
+        "type": "object"
+      },
+      "StartingMagnetismOut": {
+        "description": "What a magnetic crystal starts from.",
+        "properties": {
+          "atom_moments": {
+            "description": "The starting moment of each atom in Bohr magnetons.",
+            "items": {
+              "type": "number"
+            },
+            "title": "Atom Moments",
+            "type": "array"
+          },
+          "elements": {
+            "description": "The element of each atom.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Elements",
+            "type": "array"
+          },
+          "order": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The job's order in a comparison of magnetic orders; null outside one.",
+            "title": "Order"
+          },
+          "total_moment": {
+            "title": "Total Moment",
+            "type": "number"
+          },
+          "total_moment_rule": {
+            "description": "fixed: without smearing the cell keeps the sum of the starting moments. free: with smearing the total follows from the calculation.",
+            "enum": [
+              "fixed",
+              "free"
+            ],
+            "title": "Total Moment Rule",
+            "type": "string"
+          }
+        },
+        "required": [
+          "order",
+          "elements",
+          "atom_moments",
+          "total_moment",
+          "total_moment_rule"
+        ],
+        "title": "StartingMagnetismOut",
         "type": "object"
       },
       "StateCounts": {
@@ -35481,6 +35847,152 @@
         "summary": "Set Equation Of State"
       }
     },
+    "/api/v1/sets/{set_id}/magnetic-orders": {
+      "get": {
+        "description": "A comparison of a crystal's magnetic orders as CSV: the notes as comment lines, then one\nrow per finished order with the order it started and ended in, its energy, its total moment and\nthe moment of each atom. GET /sets/{set_id}/comparison gives the same as JSON. 409 for another\nset, and before two orders have completed results.",
+        "operationId": "set_magnetic_orders",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "set_id",
+            "required": true,
+            "schema": {
+              "title": "Set Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+            "in": "header",
+            "name": "X-QCW-Session-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage.",
+              "title": "X-Qcw-Session-Key"
+            }
+          },
+          {
+            "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+            "in": "header",
+            "name": "X-QCW-Actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400.",
+              "maxLength": 100,
+              "pattern": "^[ -~]{1,100}$",
+              "title": "X-Qcw-Actor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The energies and the moments as CSV."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request carries no valid credential."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "A project, job, job set, target or editor session named in the request does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The operation is not possible in the current state, or the project already exists."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which)."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use."
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "browserSession": []
+          }
+        ],
+        "summary": "Set Magnetic Orders"
+      }
+    },
     "/api/v1/sets/{set_id}/nmr": {
       "get": {
         "description": "The Boltzmann-averaged shifts of each candidate of an NMR set, with each conformer's\nweight or the reason it was left out, and the candidates ranked against the measured shifts\nsaved with the set. 404 for a set that is not an NMR set.",
@@ -35967,7 +36479,7 @@
     },
     "/api/v1/sets/{set_id}/paper": {
       "get": {
-        "description": "A job set as one ZIP for a paper: one folder per molecule with the files of\nGET /jobs/{job_id}/paper, every structure in structures.xyz, the comparison of the set's\nenergies (comparison.csv), each molecule's predicted IR spectrum on one 2 cm⁻¹ grid\n(spectra.csv), a reaction set's barriers with its saved choices (barriers.csv), METHODS.md\nwith one methods paragraph per level of theory naming its molecules and one numbered\nreference list, and README.txt. For an equation of state the ZIP holds equation-of-state.csv\nand a folder per volume with the files of a periodic job, and for elastic constants\nelastic-constants.csv and a folder per strained cell. 409 when no job has a completed\nresult or the ZIP is above 200 MB.",
+        "description": "A job set as one ZIP for a paper: one folder per molecule with the files of\nGET /jobs/{job_id}/paper, every structure in structures.xyz, the comparison of the set's\nenergies (comparison.csv), each molecule's predicted IR spectrum on one 2 cm⁻¹ grid\n(spectra.csv), a reaction set's barriers with its saved choices (barriers.csv), METHODS.md\nwith one methods paragraph per level of theory naming its molecules and one numbered\nreference list, and README.txt. For an equation of state the ZIP holds equation-of-state.csv\nand a folder per volume with the files of a periodic job, for elastic constants\nelastic-constants.csv and a folder per strained cell, and for magnetic orders\nmagnetic-orders.csv and a folder per order. 409 when no job has a completed\nresult or the ZIP is above 200 MB.",
         "operationId": "set_paper",
         "parameters": [
           {

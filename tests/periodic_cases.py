@@ -6,16 +6,19 @@ import numpy as np
 
 from qchem_workbench.core.bundle import EngineImage
 from qchem_workbench.core.crystal import PeriodicStructure
+from qchem_workbench.core.magnetism import StartingMoments
 from qchem_workbench.core.periodic import PeriodicRequest, resolve_periodic
 from qchem_workbench.core.periodic_result import (
     BandEdges,
     BandGapStep,
     BandPath,
     Dos,
+    Magnetism,
     PeriodicProvenance,
     PeriodicResult,
     RelaxationStep,
     SpaceGroup,
+    SpinDos,
     phase_of,
 )
 
@@ -158,6 +161,38 @@ SEMILOCAL_CASES = {
 HYBRID_CASES = {f"{name}-{method}": (structure, method, {"kmesh": (2, 2, 2)})
                 for name, structure in (("silicon", SILICON), ("sic", SIC))
                 for method in ("hse06", "pbe0")}
+
+# Magnetic crystals. Hydrogen atoms far apart keep one unpaired electron each, which makes the
+# cheapest magnetic insulator there is, and the second atom is off its site, so that no force and
+# no stress component is zero by symmetry. Nobody has made this crystal; it is not reference data.
+HYDROGEN = PeriodicStructure(
+    name="hydrogen atoms",
+    lattice_vectors_angstrom=((3.4, 0.0, 0.0), (0.05, 3.4, 0.0), (0.0, 0.03, 3.5)),
+    elements=("H", "H"), coordinates_angstrom=((0.0, 0.0, 0.0), (1.80, 1.67, 1.74)))
+FERRO = StartingMoments(atom_moments=(1.0, 1.0))
+ANTI = StartingMoments(atom_moments=(1.0, -1.0))
+# One atom of body-centred cubic iron at a = 2.87 Å.
+IRON = PeriodicStructure(
+    name="iron",
+    lattice_vectors_angstrom=((-1.435, 1.435, 1.435), (1.435, -1.435, 1.435),
+                              (1.435, 1.435, -1.435)),
+    elements=("Fe",), coordinates_angstrom=((0.0, 0.0, 0.0),))
+# Nickel oxide at a = 4.17 Å in the cell of two formula units whose nickel planes along (111) can
+# point in turn up and down.
+NICKEL_OXIDE = PeriodicStructure(
+    name="NiO",
+    lattice_vectors_angstrom=((4.17, 2.085, 2.085), (2.085, 4.17, 2.085), (2.085, 2.085, 4.17)),
+    elements=("Ni", "Ni", "O", "O"),
+    coordinates_angstrom=((0.0, 0.0, 0.0), (4.17, 4.17, 4.17), (2.085, 2.085, 2.085),
+                          (6.255, 6.255, 6.255)))
+# The GPU-against-CPU cases of magnetic crystals: name -> (structure, moments, settings).
+MAGNETIC_CASES = {
+    "hydrogen-ferromagnetic": (HYDROGEN, FERRO, {"kmesh": (2, 2, 2)}),
+    "hydrogen-antiferromagnetic": (HYDROGEN, ANTI, {"kmesh": (2, 2, 2)}),
+    "iron": (IRON, StartingMoments(atom_moments=(2.0,)), {"kmesh": (3, 3, 3), "smearing": True}),
+    "nickel-oxide": (off_site(NICKEL_OXIDE), StartingMoments(atom_moments=(2.0, -2.0, 0.0, 0.0)),
+                     {"kmesh": (2, 2, 2)}),
+}
 BAND_KPOINTS = ((0.0, 0.0, 0.0), (0.5, 0.0, 0.5), (0.13, 0.21, 0.37))
 CASE_SETTINGS = {"method": "pbe-d3bj", "scf_conv_tol": 1e-9}
 
@@ -172,8 +207,31 @@ BANDS = BandPath(labels=("G", "X", "U", "K"), label_positions=(0.0, 1.0, 1.0, 1.
                  energies_ev=((6.4, 9.0), (6.0, 8.0), (5.0, 7.0), (5.2, 7.4)))
 
 
-def periodic_result(structure=SILICON, request=None, job_id="j1", **fields) -> PeriodicResult:
-    r = resolve_periodic(PeriodicRequest(**(request or {})), structure)
+def spin_parts(dos: Dos, up: float) -> dict[str, SpinDos]:
+    """The parts of a density of states that hold this share of it, and the rest."""
+    return {name: SpinDos(total=tuple(share * x for x in dos.total), per_element={
+        e: tuple(share * x for x in curve) for e, curve in dos.per_element.items()})
+        for name, share in (("spin_up", up), ("spin_down", 1 - up))}
+
+
+def magnetic_result(start, final, structure=NICKEL_OXIDE, order=None, request=None,
+                    **fields) -> PeriodicResult:
+    """A made-up result of a magnetic crystal that started and ended with these atom moments. No
+    engine computed it."""
+    moments = StartingMoments(atom_moments=start, order=order)
+    free = bool((request or {}).get("smearing"))
+    found = Magnetism(
+        starting_moments=start, order=order, total_moment_rule="free" if free else "fixed",
+        total_moment=sum(final) if free else moments.total, atom_moments=final,
+        spin_up_edges=EDGES.model_copy(update={"gap_ev": 1.1, "cbm_ev": 7.5}),
+        spin_down_edges=EDGES.model_copy(update={"gap_ev": 0.9, "vbm_ev": 6.2}))
+    return periodic_result(structure, request, magnetism=found, starting=moments, **{
+        "dos": DOS.model_copy(update=spin_parts(DOS, 0.75)), **fields})
+
+
+def periodic_result(structure=SILICON, request=None, job_id="j1", starting=None,
+                    **fields) -> PeriodicResult:
+    r = resolve_periodic(PeriodicRequest(**(request or {})), structure, starting)
     now = datetime(2026, 12, 23, tzinfo=UTC)
     provenance = PeriodicProvenance(
         workbench_version="0.8.0", engine_versions={"pyscf": "2.15.1"},

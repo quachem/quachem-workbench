@@ -262,6 +262,18 @@
         "lattice": {
           "$ref": "#/$defs/LatticeParameters"
         },
+        "magnetism": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StartingMagnetismOut"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The starting moments of a magnetic crystal; null for other jobs."
+        },
         "method_display": {
           "title": "Method Display",
           "type": "string"
@@ -412,6 +424,61 @@
         "number"
       ],
       "title": "SpaceGroup",
+      "type": "object"
+    },
+    "StartingMagnetismOut": {
+      "description": "What a magnetic crystal starts from.",
+      "properties": {
+        "atom_moments": {
+          "description": "The starting moment of each atom in Bohr magnetons.",
+          "items": {
+            "type": "number"
+          },
+          "title": "Atom Moments",
+          "type": "array"
+        },
+        "elements": {
+          "description": "The element of each atom.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Elements",
+          "type": "array"
+        },
+        "order": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The job's order in a comparison of magnetic orders; null outside one.",
+          "title": "Order"
+        },
+        "total_moment": {
+          "title": "Total Moment",
+          "type": "number"
+        },
+        "total_moment_rule": {
+          "description": "fixed: without smearing the cell keeps the sum of the starting moments. free: with smearing the total follows from the calculation.",
+          "enum": [
+            "fixed",
+            "free"
+          ],
+          "title": "Total Moment Rule",
+          "type": "string"
+        }
+      },
+      "required": [
+        "order",
+        "elements",
+        "atom_moments",
+        "total_moment",
+        "total_moment_rule"
+      ],
+      "title": "StartingMagnetismOut",
       "type": "object"
     },
     "StrainOut": {

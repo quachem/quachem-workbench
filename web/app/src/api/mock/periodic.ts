@@ -2,12 +2,13 @@
 // answers with silicon, whose curves come from a textbook tight-binding model (periodic.json), so
 // the values are stand-ins and the result says so.
 import { ApiError } from "../port";
-import type { ComparisonOut, PeriodicCheckIn, PeriodicCheckOut, PeriodicResultOut, PeriodicSummaryOut, ElasticConstants, EquationOfState } from "../types";
+import type { ComparisonOut, PeriodicCheckIn, PeriodicCheckOut, PeriodicResultOut, PeriodicSummaryOut, ElasticConstants, EquationOfState, MagneticOrders } from "../types";
 import { VOIGT } from "../../sets/voigt";
 import OPTIONS from "../../submit/periodicOptions.json";
 import STAND_IN from "./periodic.json";
 
 export const PERIODIC_NOTE = "Periodic DFT is unvalidated. Please check your work.";
+export const MAGNETIC_NOTE = "Magnetic crystals are unvalidated. Please check your work.";
 const SILICON_NOTE = "Crystals with Si are unvalidated. Please check your work.";
 const METHODS = "These are stand-in values from the workbench's stub engine. No calculation was run, so they must not be reported as results.";
 
@@ -28,7 +29,8 @@ const LARGE_FITTING = { density_fitting: "multigrid", density_fitting_correction
 /** The jobs of a [periodic] job input, or null when it has no such table. */
 export function readPeriodicTable(text: string, files: Record<string, string>): PeriodicTable | null {
   if (!/^\[periodic\]/m.test(text)) return null;
-  const [table = "", ...crystals] = text.split(/^\[\[crystal\]\]$/m);
+  const [tables = "", ...crystals] = text.split(/^\[\[crystal\]\]$/m);
+  const [table = "", magnetism] = tables.split(/^\[magnetism\]$/m);
   const [other = "", elastic] = table.split(/^\[elastic_constants\]$/m);
   const [settings = "", eos] = other.split(/^\[equation_of_state\]$/m);
   const [main = "", gap] = settings.split(/^\[periodic\.band_gap\]$/m);
@@ -36,7 +38,7 @@ export function readPeriodicTable(text: string, files: Record<string, string>): 
   const base = STAND_IN.summary as unknown as PeriodicSummaryOut;
   const lengths = [base.lattice.a_angstrom, base.lattice.b_angstrom, base.lattice.c_angstrom];
   const named = (list: { name: string; display: string }[], name: string) => list.find((x) => x.name === name)!.display;
-  const jobs = crystals.flatMap((c): PeriodicSummaryOut[] => {
+  let jobs = crystals.flatMap((c): PeriodicSummaryOut[] => {
     const file = value(c, "file");
     if (file && !(file in files)) throw new ApiError(422, `the job input: the crystal ${file} was not sent with the job input`);
     const hybrid = gap === undefined ? null : `${named(OPTIONS.methods, value(gap, "method") ?? "hse06")}, ${
@@ -50,6 +52,7 @@ export function readPeriodicTable(text: string, files: Record<string, string>): 
     return [{ ...one, name: `${one.name} with adsorbate`, role: "combined" }, { ...one, name: `${one.name} alone`, role: "slab" },
       { ...one, name: `${one.name} adsorbate`, role: "adsorbate" }];
   });
+  if (magnetism !== undefined) jobs = withMoments(jobs, magnetism, value(main, "smearing") === "true");
   if (elastic !== undefined) {
     const one = jobs[0]!;
     const largest = Number(value(elastic, "max_strain_percent") ?? OPTIONS.defaults.elasticMaxStrainPercent) / 100;
@@ -77,6 +80,50 @@ export function readPeriodicTable(text: string, files: Record<string, string>): 
       : { value: relax === "true", origin: "user", source: "Set in the job input", provisional: false } } } };
 }
 
+type Start = NonNullable<PeriodicSummaryOut["magnetism"]>;
+
+/** The jobs with the starting moments of a [magnetism] table, or the jobs of its comparison. The stand-in crystal has two silicon atoms, so a moment by element goes to both. */
+function withMoments(jobs: PeriodicSummaryOut[], table: string, smeared: boolean): PeriodicSummaryOut[] {
+  const [own = "", ...patterns] = table.split(/^\[\[magnetism\.pattern\]\]$/m);
+  const list = (text: string) => (value(text, "atom_moments") ?? "").replace(/[[\]]/g, "").split(",").map(Number);
+  const moments = value(own, "atom_moments") ? list(own) : [0, 1].map(() => Number(/= *([-\d.]+)/.exec(value(own, "moments") ?? "")?.[1] ?? 0));
+  const start = (order: string | null, atoms: number[]): Start => {
+    if (atoms.length !== 2) throw new ApiError(422, `the job input: atom_moments has ${atoms.length} values, and the cell has 2 atoms; give one value for each atom`);
+    return { order, elements: ["Si", "Si"], atom_moments: atoms, total_moment: atoms.reduce((a, b) => a + b, 0), total_moment_rule: smeared ? "free" : "fixed" };
+  };
+  if (value(own, "compare_orders") !== "true") return jobs.map((j) => ({ ...j, magnetism: start(null, moments) }));
+  const orders = [start("non-magnetic", [0, 0]), start("ferromagnetic", moments.map(Math.abs)), ...patterns.map((p) => start(value(p, "name")!, list(p)))];
+  return orders.map((m) => ({ ...jobs[0]!, name: `${jobs[0]!.name}, ${m.order}`, magnetism: m }));
+}
+
+/** The stand-in's final moments: a made-up 80% of the starting ones. */
+const finalMoments = (start: Start) => start.atom_moments.map((m) => Number((0.8 * m).toFixed(4)));
+
+/** The comparison of magnetic orders. Its energies are made up: each order is 50 meV per formula unit below the one before it. */
+export function ordersComparison(rows: { name: string; start: Start; finished: boolean }[]): ComparisonOut {
+  const done = rows.map((r, i) => ({ ...r, above: (rows.length - 1 - i) * 50 })).filter((r) => r.finished).reverse();
+  const lowest = done[0]?.above ?? 0;
+  const found: MagneticOrders | null = done.length < 2 ? null : { formula: "Si", formula_units: 2, elements: ["Si", "Si"], planned: rows.length, warnings: [],
+    notes: ["The lowest energy is the lowest of these orders. An order outside the set, such as one that needs a larger cell, may be lower."],
+    rows: done.map((r) => ({ name: r.name, order: r.start.order!, ended_as: r.start.order!, changed: false, energy_hartree: -7.8693 + (2 * r.above) / HARTREE_MEV,
+      relative_mev_per_formula_unit: r.above - lowest, total_moment: r.start.total_moment, starting_moments: r.start.atom_moments, atom_moments: finalMoments(r.start) })) };
+  return { groups: [], gas_phase: null, qmmm: null, stand_in: true, methods_paragraph: found ? METHODS : null, citations: [], periodic: {
+    reason: found ? null : "The comparison needs at least two finished orders.", left_out: rows.filter((r) => !r.finished).map((r) => r.name),
+    adsorption: null, polymorphs: null, equation_of_state: null, elastic_constants: null, magnetic_orders: found } };
+}
+
+/** What a magnetic job adds to the stand-in result: moments, and the silicon curves split between the spins, with the spin-down bands 0.4 eV higher. */
+function magneticParts(r: PeriodicResultOut["result"], start: Start, bands: boolean): Partial<PeriodicResultOut["result"]> {
+  const shift = start.atom_moments.some(Boolean) ? 0.4 : 0;
+  const half = (values: readonly number[]) => values.map((v) => v / 2);
+  const dos = r.dos!;
+  const spin = { total: half(dos.total), per_element: Object.fromEntries(Object.entries(dos.per_element).map(([e, v]) => [e, half(v)])) };
+  return { magnetism: { starting_moments: start.atom_moments, order: start.order, total_moment_rule: start.total_moment_rule, total_moment: start.total_moment,
+      atom_moments: finalMoments(start), spin_up_edges: r.band_edges!, spin_down_edges: r.band_edges! },
+    dos: { ...dos, spin_up: spin, spin_down: spin },
+    ...(bands && r.bands ? { bands: { ...r.bands, energies_down_ev: r.bands.energies_ev.map((row) => row.map((e) => e + shift)) } } : {}) };
+}
+
 export function checkPeriodic(body: PeriodicCheckIn): PeriodicCheckOut {
   try {
     const table = readPeriodicTable(body.input_toml, body.script_files ?? {});
@@ -91,10 +138,10 @@ export const periodicNotes = [{ key: "job-type:periodic", note: PERIODIC_NOTE },
 
 export function standInPeriodicResult(jobId: string, job: PeriodicSummaryOut, at: string, target: string): PeriodicResultOut {
   const r = STAND_IN.result as unknown as PeriodicResultOut["result"];
-  return { kind: "periodic", job_id: jobId, unvalidated_notes: periodicNotes.map((n) => n.note), labels: STAND_IN.labels, methods_paragraph: METHODS,
+  return { kind: "periodic", job_id: jobId, unvalidated_notes: [...periodicNotes.map((n) => n.note), ...(job.magnetism ? [MAGNETIC_NOTE] : [])], labels: STAND_IN.labels, methods_paragraph: METHODS,
     citations: [], result: { ...r, result_id: `r-${jobId}`, job_id: jobId, bands: job.bands ? r.bands : null,
       band_gap_step: job.band_gap_display ? r.band_gap_step : null, relaxation_trajectory: job.task === "single-point" ? [] : r.relaxation_trajectory,
-      relaxation_converged: job.task === "single-point" ? null : true,
+      relaxation_converged: job.task === "single-point" ? null : true, ...(job.magnetism ? magneticParts(r, job.magnetism, job.bands) : {}),
       provenance: { ...r.provenance, ...(job.size.pw_mesh[0]! >= 63 ? LARGE_FITTING : {}), pw_mesh: job.size.pw_mesh,
         settings_band_gap: job.band_gap_display ? r.provenance.settings_band_gap : null, task: job.task, kmesh: job.kmesh, target, started_at: at, finished_at: at } } };
 }

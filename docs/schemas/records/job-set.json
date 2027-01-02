@@ -506,7 +506,7 @@
     }
   },
   "additionalProperties": false,
-  "description": "sets/<set id>.json: a named group of jobs created by one submission, such as the isomers\nof job 2 or the molecules of a batch run. Its members never change. Version 2 adds the set's\nkind and the candidates and conformers of an NMR set, or the members of a reaction set\nwith their roles; the reader accepts version 1. The volumes of an equation of state and\nthe strains of elastic constants are left out of the record of any other set, so an earlier\nworkbench still reads those.",
+  "description": "sets/<set id>.json: a named group of jobs created by one submission, such as the isomers\nof job 2 or the molecules of a batch run. Its members never change. Version 2 adds the set's\nkind and the candidates and conformers of an NMR set, or the members of a reaction set\nwith their roles; the reader accepts version 1. The volumes of an equation of state and\nthe strains of elastic constants are left out of the record of any other set, so an earlier\nworkbench still reads those. Each job of a set of magnetic orders holds its own order\n(core/magnetism.py, StartingMoments).",
   "properties": {
     "actor": {
       "anyOf": [
@@ -562,7 +562,8 @@
         "nmr",
         "reaction",
         "equation-of-state",
-        "elastic-constants"
+        "elastic-constants",
+        "magnetic-orders"
       ],
       "title": "Kind",
       "type": "string"

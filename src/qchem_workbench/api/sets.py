@@ -14,11 +14,13 @@ from ..core.elastic_sets import EosBulkModulus, elastic_csv
 from ..core.eos_sets import eos_csv
 from ..core.errors import InputError
 from ..core.isomers import IsomerInput, compare, result_isomer_input
+from ..core.magnetic_sets import orders_csv
 from ..core.methods import method_display
 from ..core.methods_text import set_citations, set_methods_paragraph
 from ..core.periodic_methods import (
     elastic_methods,
     eos_methods,
+    magnetic_methods,
     periodic_citations,
     periodic_methods_paragraph,
 )
@@ -26,6 +28,7 @@ from ..core.periodic_result import PeriodicResult
 from ..core.periodic_sets import (
     compare_elastic_constants,
     compare_equation_of_state,
+    compare_magnetic_orders,
     compare_periodic,
     same_settings,
 )
@@ -49,7 +52,7 @@ from ..core.spectrum_match import (
 from ..jobs.manager import InvalidOperation
 from ..jobs.model import JobState
 from ..storage.paper import paper_zip
-from ..storage.periodic_paper import elastic_paper_zip, eos_paper_zip
+from ..storage.periodic_paper import elastic_paper_zip, eos_paper_zip, magnetic_paper_zip
 from .app import Ctx, Who, _set, errors, uv_vis_display, with_job_record
 from .downloads import attachment, zip_response
 from .models import (
@@ -195,7 +198,8 @@ def _periodic_jobs(ctx, found) -> list[tuple[object, object]]:
 def _periodic_comparison(ctx, found) -> ComparisonOut:
     """The comparison of a periodic set, with the methods text of its first completed result:
     the compared jobs share a method, so the text differs only in the k-mesh. An equation of
-    state adds its volumes and its fit to the text, and elastic constants their strains."""
+    state adds its volumes and its fit to the text, elastic constants their strains, and a
+    comparison of magnetic orders the orders."""
     jobs = _periodic_jobs(ctx, found)
     done = [r for _, r in jobs if isinstance(r, PeriodicResult) and r.status == "completed"]
     text = periodic_methods_paragraph(done[0]) if done else None
@@ -218,6 +222,13 @@ def _periodic_comparison(ctx, found) -> ComparisonOut:
             if elastic.fit is not None:
                 compared = compared.model_copy(update={"elastic_constants": elastic.model_copy(
                     update={"equations_of_state": _bulk_moduli(ctx, found, done[0])})})
+    elif found.set_kind == "magnetic-orders":
+        starts = [ctx.storage.spec(j.job_id).periodic.resolved.magnetism for j, _ in jobs]
+        compared = compare_magnetic_orders([
+            (j.name, start.order, start.atom_moments, r)
+            for (j, r), start in zip(jobs, starts, strict=True)])
+        if (orders := compared.magnetic_orders) is not None:
+            text, citations = magnetic_methods(done[0], orders)
     else:
         compared = compare_periodic([(j.name, j.periodic.role if j.periodic else None, r)
                                      for j, r in jobs])
@@ -306,6 +317,34 @@ def set_elastic_constants(set_id: str, ctx: Ctx, who: Who) -> Response:
     strained cell has a completed result."""
     found, out = _elastic_constants(ctx, set_id)
     text = elastic_csv(found.name, out.periodic.elastic_constants, _periodic_notes(found))
+    return Response(content=text.encode("utf-8"), media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": attachment(f"{found.name}.csv")})
+
+
+def _magnetic_orders(ctx, set_id: str) -> tuple[SetOut, ComparisonOut]:
+    """A set of magnetic orders and its comparison; InvalidOperation for another set and before
+    two orders have energies to compare."""
+    found = _set(ctx, set_id)
+    if found.set_kind != "magnetic-orders":
+        raise InvalidOperation(f"the job set {found.name} is not a comparison of magnetic orders")
+    out = _periodic_comparison(ctx, found)
+    if out.periodic.magnetic_orders is None:
+        raise InvalidOperation(f"the magnetic orders {found.name} have no comparison to give: "
+                               f"{out.periodic.reason}")
+    return found, out
+
+
+@router.get("/sets/{set_id}/magnetic-orders", response_class=Response,
+            responses={**errors(404, 409, validates=False), 200: {
+                "description": "The energies and the moments as CSV.",
+                "content": {"text/csv": {"schema": {"type": "string"}}}}})
+def set_magnetic_orders(set_id: str, ctx: Ctx, who: Who) -> Response:
+    """A comparison of a crystal's magnetic orders as CSV: the notes as comment lines, then one
+    row per finished order with the order it started and ended in, its energy, its total moment and
+    the moment of each atom. GET /sets/{set_id}/comparison gives the same as JSON. 409 for another
+    set, and before two orders have completed results."""
+    found, out = _magnetic_orders(ctx, set_id)
+    text = orders_csv(found.name, out.periodic.magnetic_orders, _periodic_notes(found))
     return Response(content=text.encode("utf-8"), media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": attachment(f"{found.name}.csv")})
 
@@ -412,6 +451,13 @@ def set_spectrum_match(set_id: str, body: SpectrumMatchIn, ctx: Ctx,
 def set_paper_download(ctx, set_id: str):
     record = _set(ctx, set_id)
     name = record.name
+    if record.set_kind == "magnetic-orders":
+        record, out = _magnetic_orders(ctx, set_id)
+        done = [(j.job_id, j.name, r) for j, r in _periodic_jobs(ctx, record)
+                if isinstance(r, PeriodicResult) and r.status == "completed"]
+        return paper_download(name, magnetic_paper_zip(
+            name, done, out.periodic.magnetic_orders, out.methods_paragraph,
+            [c.full for c in out.citations], _periodic_notes(record)))
     if record.set_kind in ("equation-of-state", "elastic-constants"):
         eos = record.set_kind == "equation-of-state"
         record, out = (_equation_of_state if eos else _elastic_constants)(ctx, set_id)
@@ -444,8 +490,9 @@ def set_paper(set_id: str, ctx: Ctx, who: Who) -> Response:
     (spectra.csv), a reaction set's barriers with its saved choices (barriers.csv), METHODS.md
     with one methods paragraph per level of theory naming its molecules and one numbered
     reference list, and README.txt. For an equation of state the ZIP holds equation-of-state.csv
-    and a folder per volume with the files of a periodic job, and for elastic constants
-    elastic-constants.csv and a folder per strained cell. 409 when no job has a completed
+    and a folder per volume with the files of a periodic job, for elastic constants
+    elastic-constants.csv and a folder per strained cell, and for magnetic orders
+    magnetic-orders.csv and a folder per order. 409 when no job has a completed
     result or the ZIP is above 200 MB."""
     return zip_response(set_paper_download(ctx, set_id))
 
