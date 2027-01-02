@@ -19,6 +19,7 @@ from qchem_workbench.validation.sources import (
     load_cccbdb_lock,
     load_datasets,
     load_sources,
+    update_cccbdb_lock,
     write_cccbdb_lock,
 )
 
@@ -62,6 +63,14 @@ def test_the_cccbdb_lock_round_trips_through_its_file(tmp_path):
     path = tmp_path / "cccbdb.lock.toml"
     write_cccbdb_lock({"geometry-7732185": "sha256:" + "1" * 64}, path)
     assert load_cccbdb_lock(path) == {"geometry-7732185": "sha256:" + "1" * 64}
+
+
+def test_new_cccbdb_checksums_keep_those_of_other_molecules(tmp_path):
+    path = tmp_path / "cccbdb.lock.toml"
+    write_cccbdb_lock({"bands-7732185": "sha256:a", "bands-74828": "sha256:b"}, path)
+    update_cccbdb_lock({"bands-7803512": "sha256:c", "bands-74828": "sha256:d"}, path)
+    assert load_cccbdb_lock(path) == {"bands-7732185": "sha256:a", "bands-74828": "sha256:d",
+                                      "bands-7803512": "sha256:c"}
 
 
 def test_a_missing_cccbdb_lock_reads_as_empty(tmp_path):

@@ -1,6 +1,7 @@
 """Experimental gas-phase fundamentals from Shimanouchi's tables (NSRDS-NBS 39).
 
-The selection and its transcription are in ``data/shimanouchi_fundamentals.toml``. Which
+The selection and its transcription are in ``data/shimanouchi_fundamentals.toml``, and a second
+selection, of molecules with heavier elements, in ``data/shimanouchi_heavier.toml``. Which
 fundamentals the scale-factor fit uses is a workbench choice, provisional until the chemist
 collaborator reviews it: grades A to C (an uncertainty of 6 cm-1 or less, Shimanouchi section
 3.6), a gas-phase value, and no comment that marks the value as estimated or calculated (OC,
@@ -9,6 +10,7 @@ CF, SF).
 
 import re
 import tomllib
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -16,6 +18,7 @@ from pathlib import Path
 from .sources import DATA_DIR
 
 FUNDAMENTALS_FILE = DATA_DIR / "shimanouchi_fundamentals.toml"
+HEAVIER_FILE = DATA_DIR / "shimanouchi_heavier.toml"
 INCLUDED_GRADES = frozenset({"A", "B", "C"})
 EXCLUDED_NOTES = frozenset({"OC", "CF", "SF"})
 _GRADES = {"A", "B", "C", "D", "E", ""}
@@ -51,6 +54,7 @@ class Fundamental:
 class FrequencyMolecule:
     id: str
     name: str
+    formula: str
     cccbdb_casno: str
     smiles: str | None
     shimanouchi_no: int
@@ -61,10 +65,19 @@ class FrequencyMolecule:
     def mode_count(self) -> int:
         return sum(f.deg for f in self.modes)
 
+    @property
+    def element_counts(self) -> Counter[str]:
+        """The atoms of the formula, such as CH3OH, by element."""
+        counts: Counter[str] = Counter()
+        for element, number in re.findall(r"([A-Z][a-z]?)(\d*)", self.formula):
+            counts[element] += int(number or 1)
+        return counts
+
 
 _MODE_KEYS = frozenset({"n", "cm1", "grade", "deg", "note", "phase"})
 _REQUIRED_MODE_KEYS = ("n", "cm1", "grade")
-_REQUIRED_MOLECULE_KEYS = ("id", "name", "cccbdb_casno", "shimanouchi_no", "pdf_page", "modes")
+_REQUIRED_MOLECULE_KEYS = ("id", "name", "formula", "cccbdb_casno", "shimanouchi_no",
+                           "pdf_page", "modes")
 
 
 def _where(path: Path, lines: list[str], molecule_id: str | None, n: int | None = None) -> str:
@@ -123,7 +136,8 @@ def load_fundamentals(path: Path = FUNDAMENTALS_FILE) -> list[FrequencyMolecule]
             raise ValueError(f"{_where(path, lines, mid)}: modes must be numbered 1 to "
                              f"{len(modes)} in order")
         molecules.append(FrequencyMolecule(
-            id=entry["id"], name=entry["name"], cccbdb_casno=entry["cccbdb_casno"],
+            id=entry["id"], name=entry["name"], formula=entry["formula"],
+            cccbdb_casno=entry["cccbdb_casno"],
             smiles=entry.get("smiles"), shimanouchi_no=entry["shimanouchi_no"],
             pdf_page=entry["pdf_page"], modes=modes))
     ids = [m.id for m in molecules]

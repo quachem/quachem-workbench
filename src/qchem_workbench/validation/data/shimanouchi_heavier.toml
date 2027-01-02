@@ -1,0 +1,309 @@
+# Selected fundamentals of molecules with B, Si, P, Ge, As, Br, Sb and I, transcribed from
+# T. Shimanouchi, Tables of Molecular Vibrational Frequencies, Consolidated Volume I, NSRDS-NBS 39
+# (National Bureau of Standards, 1972), https://nvlpubs.nist.gov/nistpubs/Legacy/NSRDS/nbsnsrds39.pdf.
+# The layout and the codes are those of shimanouchi_fundamentals.toml. These molecules are a
+# selection of their own (profile "heavier-elements"), so that the scale factors the app uses keep
+# the molecules they were fitted to. Each molecule names a SMILES string to start from when CCCBDB
+# has no coordinates. Transcribed by eye from the PDF's page images on 2027-01-01, and checked
+# against its text layer by `python -m qchem_workbench.validation check-shimanouchi`.
+
+[[molecule]]
+id = "phosphine"
+name = "Phosphine"
+formula = "PH3"
+cccbdb_casno = "7803512"
+smiles = "P"
+shimanouchi_no = 17
+pdf_page = 24
+modes = [
+  { n = 1, cm1 = 2323, grade = "A" },
+  { n = 2, cm1 = 992, grade = "B" },
+  { n = 3, cm1 = 2328, grade = "B", deg = 2 },
+  { n = 4, cm1 = 1118, grade = "A", deg = 2 },
+]
+
+[[molecule]]
+id = "phosphorus-trifluoride"
+name = "Phosphorus trifluoride"
+formula = "PF3"
+cccbdb_casno = "7783553"
+smiles = "FP(F)F"
+shimanouchi_no = 19
+pdf_page = 25
+modes = [
+  { n = 1, cm1 = 892, grade = "B" },
+  { n = 2, cm1 = 487, grade = "B" },
+  { n = 3, cm1 = 860, grade = "C", deg = 2 },
+  { n = 4, cm1 = 344, grade = "B", deg = 2 },
+]
+
+[[molecule]]
+id = "phosphorus-trichloride"
+name = "Phosphorus trichloride"
+formula = "PCl3"
+cccbdb_casno = "7719122"
+smiles = "ClP(Cl)Cl"
+shimanouchi_no = 20
+pdf_page = 26
+modes = [
+  { n = 1, cm1 = 504, grade = "C" },
+  { n = 2, cm1 = 252, grade = "C" },
+  { n = 3, cm1 = 482, grade = "C", deg = 2 },
+  { n = 4, cm1 = 198, grade = "C", deg = 2 },
+]
+
+[[molecule]]
+id = "arsine"
+name = "Arsine"
+formula = "AsH3"
+cccbdb_casno = "7784421"
+smiles = "[AsH3]"
+shimanouchi_no = 21
+pdf_page = 26
+modes = [
+  { n = 1, cm1 = 2116, grade = "A" },
+  { n = 2, cm1 = 906, grade = "B" },
+  { n = 3, cm1 = 2123, grade = "B", deg = 2 },
+  { n = 4, cm1 = 1003, grade = "B", deg = 2 },
+]
+
+[[molecule]]
+id = "stibine"
+name = "Stibine"
+formula = "SbH3"
+cccbdb_casno = "7803523"
+smiles = "[SbH3]"
+shimanouchi_no = 23
+pdf_page = 27
+modes = [
+  { n = 1, cm1 = 1891, grade = "B" },
+  { n = 2, cm1 = 782, grade = "C" },
+  { n = 3, cm1 = 1894, grade = "C", deg = 2 },
+  { n = 4, cm1 = 831, grade = "C", deg = 2 },
+]
+
+[[molecule]]
+id = "silane"
+name = "Silane"
+formula = "SiH4"
+cccbdb_casno = "7803625"
+smiles = "[SiH4]"
+shimanouchi_no = 25
+pdf_page = 28
+modes = [
+  { n = 1, cm1 = 2187, grade = "B" },
+  { n = 2, cm1 = 975, grade = "C", deg = 2 },
+  { n = 3, cm1 = 2191, grade = "A", deg = 3 },
+  { n = 4, cm1 = 914, grade = "B", deg = 3 },
+]
+
+[[molecule]]
+id = "silicon-tetrafluoride"
+name = "Silicon tetrafluoride"
+formula = "SiF4"
+cccbdb_casno = "7783611"
+smiles = "F[Si](F)(F)F"
+shimanouchi_no = 29
+pdf_page = 30
+modes = [
+  { n = 1, cm1 = 800, grade = "C", phase = "condensed" },
+  { n = 2, cm1 = 268, grade = "C", deg = 2, phase = "condensed" },
+  { n = 3, cm1 = 1032, grade = "B", deg = 3 },
+  { n = 4, cm1 = 389, grade = "B", deg = 3 },
+]
+
+[[molecule]]
+id = "silicon-tetrachloride"
+name = "Silicon tetrachloride"
+formula = "SiCl4"
+cccbdb_casno = "10026047"
+smiles = "Cl[Si](Cl)(Cl)Cl"
+shimanouchi_no = 30
+pdf_page = 31
+modes = [
+  { n = 1, cm1 = 424, grade = "C", phase = "condensed" },
+  { n = 2, cm1 = 150, grade = "C", deg = 2, phase = "condensed" },
+  { n = 3, cm1 = 621, grade = "C", deg = 3 },
+  { n = 4, cm1 = 221, grade = "C", deg = 3, phase = "condensed" },
+]
+
+[[molecule]]
+id = "germane"
+name = "Germane"
+formula = "GeH4"
+cccbdb_casno = "7782652"
+smiles = "[GeH4]"
+shimanouchi_no = 33
+pdf_page = 32
+modes = [
+  { n = 1, cm1 = 2106, grade = "B" },
+  { n = 2, cm1 = 931, grade = "D", deg = 2 },
+  { n = 3, cm1 = 2114, grade = "B", deg = 3 },
+  { n = 4, cm1 = 819, grade = "B", deg = 3 },
+]
+
+[[molecule]]
+id = "silyl-fluoride"
+name = "Silyl fluoride"
+formula = "SiH3F"
+cccbdb_casno = "13537332"
+smiles = "F[SiH3]"
+shimanouchi_no = 42
+pdf_page = 37
+modes = [
+  { n = 1, cm1 = 2206, grade = "D", note = "OV" },
+  { n = 2, cm1 = 990, grade = "C" },
+  { n = 3, cm1 = 872, grade = "B" },
+  { n = 4, cm1 = 2196, grade = "C", deg = 2 },
+  { n = 5, cm1 = 956, grade = "C", deg = 2 },
+  { n = 6, cm1 = 728, grade = "B", deg = 2 },
+]
+
+[[molecule]]
+id = "silyl-chloride"
+name = "Silyl chloride"
+formula = "SiH3Cl"
+cccbdb_casno = "13465786"
+smiles = "Cl[SiH3]"
+shimanouchi_no = 43
+pdf_page = 37
+modes = [
+  { n = 1, cm1 = 2201, grade = "D", note = "OV" },
+  { n = 2, cm1 = 949, grade = "D", note = "OV" },
+  { n = 3, cm1 = 551, grade = "C" },
+  { n = 4, cm1 = 2195, grade = "B", deg = 2 },
+  { n = 5, cm1 = 954, grade = "B", deg = 2 },
+  { n = 6, cm1 = 664, grade = "B", deg = 2 },
+]
+
+[[molecule]]
+id = "silyl-bromide"
+name = "Silyl bromide"
+formula = "SiH3Br"
+cccbdb_casno = "13465731"
+smiles = "Br[SiH3]"
+shimanouchi_no = 44
+pdf_page = 38
+modes = [
+  { n = 1, cm1 = 2200, grade = "D", note = "OV" },
+  { n = 2, cm1 = 930, grade = "C" },
+  { n = 3, cm1 = 430, grade = "C" },
+  { n = 4, cm1 = 2196, grade = "C", deg = 2 },
+  { n = 5, cm1 = 950, grade = "B", deg = 2 },
+  { n = 6, cm1 = 633, grade = "B", deg = 2 },
+]
+
+# The table of the boron-11 molecule; the workbench computes with average atomic masses.
+[[molecule]]
+id = "diborane"
+name = "Diborane"
+formula = "B2H6"
+cccbdb_casno = "19287457"
+shimanouchi_no = 56
+pdf_page = 45
+modes = [
+  { n = 1, cm1 = 2524, grade = "C", phase = "condensed" },
+  { n = 2, cm1 = 2104, grade = "C", phase = "condensed" },
+  { n = 3, cm1 = 1180, grade = "C", phase = "condensed" },
+  { n = 4, cm1 = 794, grade = "C", phase = "condensed" },
+  { n = 5, cm1 = 833, grade = "C" },
+  { n = 6, cm1 = 1768, grade = "E", note = "FR", phase = "condensed" },
+  { n = 7, cm1 = 850, grade = "E", note = "OC" },
+  { n = 8, cm1 = 2612, grade = "C" },
+  { n = 9, cm1 = 950, grade = "E", note = "OC" },
+  { n = 10, cm1 = 368, grade = "C" },
+  { n = 11, cm1 = 2591, grade = "C", phase = "condensed" },
+  { n = 12, cm1 = 915, grade = "E", note = "OC" },
+  { n = 13, cm1 = 1915, grade = "E" },
+  { n = 14, cm1 = 973, grade = "C" },
+  { n = 15, cm1 = 1012, grade = "C", phase = "condensed" },
+  { n = 16, cm1 = 2525, grade = "C" },
+  { n = 17, cm1 = 1602, grade = "C" },
+  { n = 18, cm1 = 1177, grade = "C" },
+]
+
+# The table of the bromine-79 molecule; that of bromine-81 (No. 67) prints the same values.
+[[molecule]]
+id = "cyanogen-bromide"
+name = "Cyanogen bromide"
+formula = "BrCN"
+cccbdb_casno = "506683"
+smiles = "BrC#N"
+shimanouchi_no = 66
+pdf_page = 51
+modes = [
+  { n = 1, cm1 = 2198, grade = "A" },
+  { n = 2, cm1 = 342, grade = "A", deg = 2 },
+  { n = 3, cm1 = 575, grade = "C" },
+]
+
+[[molecule]]
+id = "bromomethane"
+name = "Bromomethane"
+formula = "CH3Br"
+cccbdb_casno = "74839"
+smiles = "CBr"
+shimanouchi_no = 84
+pdf_page = 60
+modes = [
+  { n = 1, cm1 = 2935, grade = "E", note = "FR" },
+  { n = 2, cm1 = 1306, grade = "A" },
+  { n = 3, cm1 = 611, grade = "A" },
+  { n = 4, cm1 = 3056, grade = "A", deg = 2 },
+  { n = 5, cm1 = 1443, grade = "A", deg = 2 },
+  { n = 6, cm1 = 955, grade = "A", deg = 2 },
+]
+
+[[molecule]]
+id = "iodomethane"
+name = "Iodomethane"
+formula = "CH3I"
+cccbdb_casno = "74884"
+smiles = "CI"
+shimanouchi_no = 86
+pdf_page = 61
+modes = [
+  { n = 1, cm1 = 2933, grade = "E", note = "FR" },
+  { n = 2, cm1 = 1252, grade = "A" },
+  { n = 3, cm1 = 533, grade = "A" },
+  { n = 4, cm1 = 3060, grade = "A", deg = 2 },
+  { n = 5, cm1 = 1436, grade = "C", deg = 2, note = "FR" },
+  { n = 6, cm1 = 882, grade = "A", deg = 2 },
+]
+
+[[molecule]]
+id = "tribromomethane"
+name = "Tribromomethane"
+formula = "CHBr3"
+cccbdb_casno = "75252"
+smiles = "BrC(Br)Br"
+shimanouchi_no = 91
+pdf_page = 63
+modes = [
+  { n = 1, cm1 = 3042, grade = "B" },
+  { n = 2, cm1 = 541, grade = "B" },
+  { n = 3, cm1 = 222, grade = "C", phase = "condensed" },
+  { n = 4, cm1 = 1149, grade = "B", deg = 2 },
+  { n = 5, cm1 = 669, grade = "B", deg = 2 },
+  { n = 6, cm1 = 155, grade = "C", deg = 2, phase = "condensed" },
+]
+
+[[molecule]]
+id = "dibromomethane"
+name = "Dibromomethane"
+formula = "CH2Br2"
+cccbdb_casno = "74953"
+smiles = "BrCBr"
+shimanouchi_no = 98
+pdf_page = 67
+modes = [
+  { n = 1, cm1 = 3009, grade = "C" },
+  { n = 2, cm1 = 1382, grade = "C" },
+  { n = 3, cm1 = 588, grade = "C" },
+  { n = 4, cm1 = 169, grade = "C" },
+  { n = 5, cm1 = 1095, grade = "D", phase = "condensed" },
+  { n = 6, cm1 = 3073, grade = "B" },
+  { n = 7, cm1 = 812, grade = "B" },
+  { n = 8, cm1 = 1195, grade = "B" },
+  { n = 9, cm1 = 653, grade = "B" },
+]

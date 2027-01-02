@@ -27,7 +27,7 @@ GEOMETRY = ExperimentalGeometry(
     "Release 22 (May 2022)", ("O", "H", "H"), WATER_COORDS,
     (InternalCoordinate("rOH", "distance", 0.96, (1, 2), "2000Abc", "re"),))
 DIPOLE = ExperimentalDipole("Release 22 (May 2022)", 1.9, "2000Abc", "MW")
-WATER = FrequencyMolecule("water", "Water", "7732185", None, 4, 18, (
+WATER = FrequencyMolecule("water", "Water", "H2O", "7732185", None, 4, 18, (
     Fundamental(1, 3657.0, "A"), Fundamental(2, 1595.0, "A"), Fundamental(3, 3756.0, "A")))
 
 
@@ -69,7 +69,7 @@ def test_a_result_that_is_not_a_minimum_is_listed_and_left_out_of_the_fit(make_r
 
 
 def test_a_molecule_without_cccbdb_coordinates_starts_from_its_smiles(make_result, fake_runner):
-    methylamine = FrequencyMolecule("methylamine", "Methylamine", "74895", "CN", 114, 75,
+    methylamine = FrequencyMolecule("methylamine", "Methylamine", "CH3NH2", "74895", "CN", 114, 75,
                                     WATER.modes)
     data = CccbdbData({"methylamine": ExperimentalGeometry("Release 22 (May 2022)", (), (), ())},
                       {"methylamine": None}, {})
@@ -108,10 +108,17 @@ def test_load_cccbdb_records_checksums_and_then_holds_the_pages_to_them(tmp_path
 
 
 def test_load_cccbdb_rejects_a_transcription_whose_mode_count_does_not_fit_the_atoms(tmp_path):
-    four = FrequencyMolecule("water", "Water", "7732185", None, 4, 18,
+    four = FrequencyMolecule("water", "Water", "H2O", "7732185", None, 4, 18,
                              WATER.modes + (Fundamental(4, 100.0, "A"),))
     with pytest.raises(ValueError, match="give 3 modes, but the Shimanouchi transcription has 4"):
         load_cccbdb(FakePages(tmp_path), [four], {}, update_lock=True)
+
+
+def test_load_cccbdb_refuses_a_page_of_another_molecule_with_as_many_atoms(tmp_path):
+    sulfide = FrequencyMolecule("hydrogen-sulfide", "Hydrogen sulfide", "H2S", "7783064", None,
+                                6, 19, WATER.modes)
+    with pytest.raises(ValueError, match="CAS 7783064 gives the atoms .*O.*, not H2S"):
+        load_cccbdb(FakePages(tmp_path), [sulfide], {}, update_lock=True)
 
 
 def test_a_failed_job_is_a_failed_system_with_its_reason(fake_runner):
@@ -165,7 +172,7 @@ def test_a_non_minimum_leaves_its_dipole_and_geometry_out_of_the_statistics(make
 
 def test_the_chemist_flags_on_allene_and_carbon_dioxide_reach_the_mode_records(
         make_result, fake_runner):
-    allene = FrequencyMolecule("allene", "Allene", "463490", "C=C=C", 178, 123, (
+    allene = FrequencyMolecule("allene", "Allene", "C3H4", "463490", "C=C=C", 178, 123, (
         Fundamental(1, 3015.0, "A"), Fundamental(2, 1443.0, "A"), Fundamental(3, 1073.0, "A"),
         Fundamental(4, 865.0, "C")))
     data = CccbdbData({"allene": ExperimentalGeometry("r", (), (), ())}, {"allene": None}, {})
@@ -185,7 +192,7 @@ def test_a_mode_count_mismatch_is_listed_in_the_section(make_result, fake_runner
 
 def test_the_flagged_carbon_dioxide_mode_carries_its_flag_and_stays_in_the_fit(
         make_result, fake_runner):
-    co2 = FrequencyMolecule("carbon-dioxide", "Carbon dioxide", "124389", "O=C=O", 58, 47, (
+    co2 = FrequencyMolecule("carbon-dioxide", "Carbon dioxide", "CO2", "124389", "O=C=O", 58, 47, (
         Fundamental(1, 1333.0, "C", note="FR"), Fundamental(2, 667.0, "A", deg=2),
         Fundamental(3, 2349.0, "A")))
     data = CccbdbData({"carbon-dioxide": ExperimentalGeometry("r", (), (), ())},
@@ -200,7 +207,7 @@ def test_the_flagged_carbon_dioxide_mode_carries_its_flag_and_stays_in_the_fit(
 
 
 def test_the_flagged_allene_mode_stays_in_the_fit(make_result, fake_runner):
-    allene = FrequencyMolecule("allene", "Allene", "463490", "C=C=C", 178, 123, (
+    allene = FrequencyMolecule("allene", "Allene", "C3H4", "463490", "C=C=C", 178, 123, (
         Fundamental(1, 3015.0, "A"), Fundamental(2, 1443.0, "A"), Fundamental(3, 1073.0, "A"),
         Fundamental(4, 865.0, "C")))
     data = CccbdbData({"allene": ExperimentalGeometry("r", (), (), ())}, {"allene": None}, {})

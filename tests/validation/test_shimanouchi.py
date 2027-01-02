@@ -1,6 +1,7 @@
 import pytest
 
 from qchem_workbench.validation.shimanouchi import (
+    HEAVIER_FILE,
     FrequencyMolecule,
     Fundamental,
     check_transcription,
@@ -25,6 +26,28 @@ def test_the_transcription_holds_22_molecules_with_3n_minus_6_or_5_modes_each():
 def test_158_of_the_198_transcribed_fundamentals_enter_the_fit():
     modes = [f for m in load_fundamentals() for f in m.modes]
     assert (len(modes), sum(f.included for f in modes)) == (198, 158)
+
+
+HEAVIER_MODE_COUNTS = {
+    "phosphine": 6, "phosphorus-trifluoride": 6, "phosphorus-trichloride": 6, "arsine": 6,
+    "stibine": 6, "silane": 9, "silicon-tetrafluoride": 9, "silicon-tetrachloride": 9,
+    "germane": 9, "silyl-fluoride": 9, "silyl-chloride": 9, "silyl-bromide": 9, "diborane": 18,
+    "cyanogen-bromide": 4, "bromomethane": 9, "iodomethane": 9, "tribromomethane": 9,
+    "dibromomethane": 9,
+}
+
+
+def test_the_heavier_selection_holds_18_molecules_with_3n_minus_6_or_5_modes_each():
+    assert {m.id: m.mode_count for m in load_fundamentals(HEAVIER_FILE)} == HEAVIER_MODE_COUNTS
+
+
+def test_76_of_the_102_heavier_fundamentals_are_observed_gas_values_of_grades_a_to_c():
+    modes = [f for m in load_fundamentals(HEAVIER_FILE) for f in m.modes]
+    assert (len(modes), sum(f.included for f in modes)) == (102, 76)
+
+
+def test_no_molecule_is_in_both_selections():
+    assert not MODE_COUNTS.keys() & HEAVIER_MODE_COUNTS.keys()
 
 
 def test_only_methylamine_and_acetaldehyde_start_from_smiles():
@@ -58,7 +81,7 @@ def test_match_by_order_rejects_a_different_number_of_frequencies():
 
 
 def test_check_transcription_reports_a_value_missing_from_its_page():
-    molecule = FrequencyMolecule("water", "Water", "7732185", None, 4, 18,
+    molecule = FrequencyMolecule("water", "Water", "H2O", "7732185", None, 4, 18,
                                  (Fundamental(1, 3657.0, "A"), Fundamental(2, 1595.0, "A")))
     pages = {18: "Molecule: Water No. 4 ... V1 Sym. stretch 3657 A 3656.65"}
     assert check_transcription([molecule], pages.__getitem__) == [
@@ -67,7 +90,7 @@ def test_check_transcription_reports_a_value_missing_from_its_page():
 
 def test_a_transcription_with_modes_out_of_order_is_rejected(tmp_path):
     path = tmp_path / "f.toml"
-    path.write_text('[[molecule]]\nid = "x"\nname = "X"\ncccbdb_casno = "1"\n'
+    path.write_text('[[molecule]]\nid = "x"\nname = "X"\nformula = "H2"\ncccbdb_casno = "1"\n'
                     'shimanouchi_no = 1\npdf_page = 1\nmodes = [\n'
                     '  { n = 2, cm1 = 100, grade = "A" },\n'
                     '  { n = 1, cm1 = 200, grade = "A" },\n]\n', encoding="utf-8")
@@ -107,7 +130,7 @@ def test_the_fr_and_ov_comments_do_not_exclude_a_value():
 
 def _write(tmp_path, modes, extra=""):
     path = tmp_path / "f.toml"
-    path.write_text('[[molecule]]\nid = "x"\nname = "X"\ncccbdb_casno = "1"\n'
+    path.write_text('[[molecule]]\nid = "x"\nname = "X"\nformula = "H2"\ncccbdb_casno = "1"\n'
                     f'shimanouchi_no = 1\npdf_page = 1\n{extra}modes = [\n{modes}\n]\n',
                     encoding="utf-8")
     return path
@@ -133,7 +156,7 @@ def test_the_loader_rejects_a_bad_mode_naming_the_file_molecule_and_mode(tmp_pat
 
 def test_the_loader_names_the_line_of_the_molecule_with_the_bad_mode(tmp_path):
     path = _write(tmp_path, '{ n = 1, cm1 = 100, grade = "Z" }')
-    with pytest.raises(ValueError, match=r"f\.toml, line 8: x mode 1"):
+    with pytest.raises(ValueError, match=r"f\.toml, line 9: x mode 1"):
         load_fundamentals(path)
 
 
@@ -147,7 +170,8 @@ def test_the_loader_rejects_a_duplicate_molecule_id(tmp_path):
 
 def test_the_loader_rejects_a_molecule_missing_a_required_key(tmp_path):
     path = tmp_path / "h.toml"
-    path.write_text('[[molecule]]\nid = "x"\nname = "X"\nmodes = []\n', encoding="utf-8")
+    path.write_text('[[molecule]]\nid = "x"\nname = "X"\nformula = "H2"\nmodes = []\n',
+                    encoding="utf-8")
     with pytest.raises(ValueError, match=r"h\.toml.*x.*missing key.*cccbdb_casno"):
         load_fundamentals(path)
 

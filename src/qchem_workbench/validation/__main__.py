@@ -65,8 +65,14 @@ from .report import (
     write_report,
 )
 from .service import ServiceError, ServiceSession
-from .shimanouchi import check_transcription, load_fundamentals, pdf_page_text
-from .sources import load_sources, write_cccbdb_lock
+from .shimanouchi import (
+    FUNDAMENTALS_FILE,
+    HEAVIER_FILE,
+    check_transcription,
+    load_fundamentals,
+    pdf_page_text,
+)
+from .sources import load_sources, update_cccbdb_lock
 from .suite import (
     TIERS,
     ProfileError,
@@ -367,12 +373,14 @@ def main(argv: list[str] | None = None) -> int:
             checksums = fetch_profile(_selected_profile(args), fetcher, args.tiers,
                                       args.update_cccbdb_lock)
             if checksums is not None:
-                write_cccbdb_lock(checksums)
+                update_cccbdb_lock(checksums)
                 print(f"recorded {len(checksums)} CCCBDB checksums in data/cccbdb.lock.toml")
             print(f"all reference files for the {args.profile} profile are in {args.cache}")
         elif args.command == "check-shimanouchi":
             pdf = Fetcher(args.cache).file(load_sources()["shimanouchi/nbsnsrds39.pdf"])
-            problems = check_transcription(load_fundamentals(), pdf_page_text(pdf))
+            problems = check_transcription(
+                [m for f in (FUNDAMENTALS_FILE, HEAVIER_FILE) for m in load_fundamentals(f)],
+                pdf_page_text(pdf))
             for problem in problems:
                 print(problem)
             if problems:

@@ -195,6 +195,14 @@ The developer decided on 2026-12-08 that validation no longer gates a feature (`
 
 `TOLERANCES` in `validation/tier_a0.py` and the A1 constants in `tier_gmtkn.py` are provisional until a pilot run and the chemist's review (spec section 6). CPU against GPU allows 1e-6 hartree, 1e-5 hartree/bohr and 0.5 cm⁻¹. Psi4 references allow 1e-8 hartree in nuclear repulsion, 1e-6 for Hartree-Fock and 5e-5 for DFT. Tier A1 allows 0.10 kcal/mol per reaction and 0.02 kcal/mol on a subset's MAD. Comparisons are inclusive and absolute, and the gradient metric is the largest Cartesian component. Each Psi4 case scales its coordinates by PySCF's bohr radius over the one its reference used (`psi4_bohr_angstrom` in `a0.toml`), because `dft-b3lyp`'s output used an older constant.
 
+### Tier C on heavier elements
+
+Provisional. `validation/data/shimanouchi_heavier.toml` holds 18 small molecules with B, Si, P, Ge, As, Br, Sb and I from the same tables as tier C (NSRDS-NBS 39), and the profile `heavier-elements` runs them with the six methods.
+
+- **They are a separate selection**, so the scale factors of the app keep the 22 molecules they were fitted to. The report fits a factor to the heavier molecules on their own, which shows how far the app's factor suits them.
+- **76 of the 102 fundamentals are compared.** The others were observed only in the liquid, have a grade below C, or are estimates.
+- **Diborane uses the table of the boron-11 molecule**, while the workbench computes with average atomic masses.
+
 ### Crystal validation: its data and its cheap routes
 
 Provisional. The values are transcribed into `validation/data/crystals_*.toml`, and `crystals_sources.toml` has each source's address, checksum, citation and terms. On 2027-01-01 the sources were downloaded again and compared with the transcriptions: the 23 equations of state, the gaps of 48 solids, the 22 lattice energies and the 18 lattice constants all agreed.

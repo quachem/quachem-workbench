@@ -13,6 +13,7 @@ sums over groups of neighbouring fundamentals (BAND_GROUP_GAP_CM1).
 
 import math
 import tomllib
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -100,6 +101,10 @@ def load_cccbdb(fetcher: Fetcher, molecules: list[FrequencyMolecule], lock: dict
                     f"data/cccbdb.lock.toml records {lock.get(key)}. Compare the cached page "
                     "with the report of the earlier run before updating the lock.")
         if geometry.elements:
+            # CCCBDB answers an unknown registry number with the page of another molecule.
+            if Counter(geometry.elements) != molecule.element_counts:
+                raise ValueError(f"{molecule.id}: CCCBDB CAS {casno} gives the atoms "
+                                 f"{' '.join(geometry.elements)}, not {molecule.formula}")
             n = len(geometry.elements)
             expected = 3 * n - (5 if is_linear(geometry.coordinates_angstrom) else 6)
             if expected != molecule.mode_count:

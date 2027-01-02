@@ -71,6 +71,8 @@ class Profile:
     gmtkn: tuple[GmtknPlan, ...]
     c_molecules: tuple[str, ...] | None  # None: every molecule in the Shimanouchi selection
     c_methods: tuple[str, ...]
+    # Tier C's selection of molecules: a file of validation/data.
+    c_fundamentals: str = "shimanouchi_fundamentals.toml"
     # UV-Vis (tier "uv-vis"). None means every molecule, method, basis or case the suite has,
     # and () means none. uv_vis_b names tier B's molecules (data/uvvis_quest.toml), and its
     # methods and bases default to validation/uvvis.py B_METHODS and B_BASES, and uv_vis_c
@@ -133,6 +135,11 @@ PROFILES: dict[str, Profile] = {
         GmtknPlan("pbe0-d3bj", "def2-qzvp", COVERAGE_SUBSETS, **_PBE0_A1),
         *(GmtknPlan(m, "def2-tzvp", COVERAGE_SUBSETS) for m in TZVP_METHODS),
     )),
+    # Run with --tiers c: frequencies, structures and entropies of molecules with B, Si, P, Ge,
+    # As, Br, Sb and I. The app's scale factors never come from this profile.
+    "heavier-elements": replace(
+        _gmtkn_profile("heavier-elements", ()), c_molecules=None, c_methods=ALL_METHODS,
+        c_fundamentals="shimanouchi_heavier.toml"),
     "smoke": Profile(
         name="smoke",
         a0_molecules=("water",),

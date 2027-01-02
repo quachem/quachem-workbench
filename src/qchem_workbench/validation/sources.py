@@ -69,6 +69,11 @@ def load_cccbdb_lock(path: Path = CCCBDB_LOCK_FILE) -> dict[str, str]:
     return dict(tomllib.loads(Path(path).read_text(encoding="utf-8")).get("records", {}))
 
 
+def update_cccbdb_lock(records: dict[str, str], path: Path = CCCBDB_LOCK_FILE) -> None:
+    """Record these checksums and keep those of the molecules of other profiles."""
+    write_cccbdb_lock({**load_cccbdb_lock(path), **records}, path)
+
+
 def write_cccbdb_lock(records: dict[str, str], path: Path = CCCBDB_LOCK_FILE) -> None:
     lines = ["# Checksums of the records the validation suite reads from CCCBDB pages",
              "# (validation/cccbdb.py, record_checksum). Written by",

@@ -17,6 +17,7 @@
 [[molecule]]
 id = "water"
 name = "Water"
+formula = "H2O"
 cccbdb_casno = "7732185"
 shimanouchi_no = 4
 pdf_page = 18
@@ -29,6 +30,7 @@ modes = [
 [[molecule]]
 id = "ammonia"
 name = "Ammonia"
+formula = "NH3"
 cccbdb_casno = "7664417"
 shimanouchi_no = 14
 pdf_page = 23
@@ -42,6 +44,7 @@ modes = [
 [[molecule]]
 id = "carbon-dioxide"
 name = "Carbon dioxide"
+formula = "CO2"
 cccbdb_casno = "124389"
 shimanouchi_no = 58
 pdf_page = 47
@@ -56,6 +59,7 @@ modes = [
 [[molecule]]
 id = "hydrogen-cyanide"
 name = "Hydrogen cyanide"
+formula = "HCN"
 cccbdb_casno = "74908"
 shimanouchi_no = 62
 pdf_page = 49
@@ -68,6 +72,7 @@ modes = [
 [[molecule]]
 id = "formaldehyde"
 name = "Formaldehyde"
+formula = "H2CO"
 cccbdb_casno = "50000"
 shimanouchi_no = 68
 pdf_page = 52
@@ -83,6 +88,7 @@ modes = [
 [[molecule]]
 id = "methane"
 name = "Methane"
+formula = "CH4"
 cccbdb_casno = "74828"
 shimanouchi_no = 71
 pdf_page = 53
@@ -96,6 +102,7 @@ modes = [
 [[molecule]]
 id = "carbon-tetrafluoride"
 name = "Carbon tetrafluoride"
+formula = "CF4"
 cccbdb_casno = "75730"
 shimanouchi_no = 76
 pdf_page = 56
@@ -109,6 +116,7 @@ modes = [
 [[molecule]]
 id = "fluoromethane"
 name = "Fluoromethane"
+formula = "CH3F"
 cccbdb_casno = "593533"
 shimanouchi_no = 80
 pdf_page = 58
@@ -124,6 +132,7 @@ modes = [
 [[molecule]]
 id = "chloromethane"
 name = "Chloromethane"
+formula = "CH3Cl"
 cccbdb_casno = "74873"
 shimanouchi_no = 82
 pdf_page = 59
@@ -139,6 +148,7 @@ modes = [
 [[molecule]]
 id = "formic-acid"
 name = "Formic acid"
+formula = "HCOOH"
 cccbdb_casno = "64186"
 shimanouchi_no = 105
 pdf_page = 70
@@ -157,6 +167,7 @@ modes = [
 [[molecule]]
 id = "methanol"
 name = "Methanol"
+formula = "CH3OH"
 cccbdb_casno = "67561"
 shimanouchi_no = 107
 pdf_page = 71
@@ -181,6 +192,7 @@ modes = [
 [[molecule]]
 id = "methylamine"
 name = "Methylamine"
+formula = "CH3NH2"
 cccbdb_casno = "74895"
 # CCCBDB gives no experimental Cartesian coordinates for methylamine, so the optimisation
 # starts from the workbench's own embedding of this SMILES string.
@@ -208,6 +220,7 @@ modes = [
 [[molecule]]
 id = "acetylene"
 name = "Acetylene"
+formula = "C2H2"
 cccbdb_casno = "74862"
 shimanouchi_no = 118
 pdf_page = 79
@@ -222,6 +235,7 @@ modes = [
 [[molecule]]
 id = "ethylene"
 name = "Ethylene"
+formula = "C2H4"
 cccbdb_casno = "74851"
 shimanouchi_no = 124
 pdf_page = 82
@@ -243,6 +257,7 @@ modes = [
 [[molecule]]
 id = "acetonitrile"
 name = "Acetonitrile"
+formula = "CH3CN"
 cccbdb_casno = "75058"
 shimanouchi_no = 143
 pdf_page = 92
@@ -260,6 +275,7 @@ modes = [
 [[molecule]]
 id = "ethylene-oxide"
 name = "Ethylene oxide"
+formula = "C2H4O"
 cccbdb_casno = "75218"
 shimanouchi_no = 149
 pdf_page = 95
@@ -284,6 +300,7 @@ modes = [
 [[molecule]]
 id = "acetaldehyde"
 name = "Acetaldehyde"
+formula = "CH3CHO"
 cccbdb_casno = "75070"
 # CCCBDB gives no experimental Cartesian coordinates for acetaldehyde.
 smiles = "CC=O"
@@ -310,6 +327,7 @@ modes = [
 [[molecule]]
 id = "ethane"
 name = "Ethane"
+formula = "C2H6"
 cccbdb_casno = "74840"
 shimanouchi_no = 154
 pdf_page = 100
@@ -331,6 +349,7 @@ modes = [
 [[molecule]]
 id = "dimethyl-ether"
 name = "Dimethyl ether"
+formula = "CH3OCH3"
 cccbdb_casno = "115106"
 shimanouchi_no = 176
 pdf_page = 121
@@ -362,6 +381,7 @@ modes = [
 [[molecule]]
 id = "allene"
 name = "Allene"
+formula = "C3H4"
 cccbdb_casno = "463490"
 shimanouchi_no = 178
 pdf_page = 123
@@ -384,6 +404,7 @@ modes = [
 [[molecule]]
 id = "propyne"
 name = "Propyne"
+formula = "C3H4"
 cccbdb_casno = "74997"
 shimanouchi_no = 179
 pdf_page = 124
@@ -403,6 +424,7 @@ modes = [
 [[molecule]]
 id = "cyclopropane"
 name = "Cyclopropane"
+formula = "C3H6"
 cccbdb_casno = "75194"
 shimanouchi_no = 186
 pdf_page = 128

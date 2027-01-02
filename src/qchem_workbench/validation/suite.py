@@ -10,8 +10,8 @@ from .jobs import JobRunError, QcwRunner
 from .nmr import load_nmr_a0, run_nmr_a0
 from .parallel import run_in_waves
 from .profiles import Profile
-from .shimanouchi import FUNDAMENTALS_FILE, load_fundamentals
-from .sources import load_cccbdb_lock, load_datasets, load_sources
+from .shimanouchi import load_fundamentals
+from .sources import DATA_DIR, load_cccbdb_lock, load_datasets, load_sources
 from .tier_a0 import TOLERANCE_SOURCE as A0_SOURCE
 from .tier_a0 import TOLERANCES as A0_TOLERANCES
 from .tier_a0 import load_a0, run_device_comparison, run_psi4_comparison
@@ -83,7 +83,8 @@ def _select(items, ids, what):
 
 
 def profile_molecules(profile: Profile):
-    return _select(load_fundamentals(FUNDAMENTALS_FILE), profile.c_molecules, "molecules")
+    return _select(load_fundamentals(DATA_DIR / profile.c_fundamentals), profile.c_molecules,
+                   "molecules")
 
 
 def _uvvis_a0_entries(profile: Profile):
