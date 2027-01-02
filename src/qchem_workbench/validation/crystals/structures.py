@@ -130,10 +130,10 @@ def first_molecule(crystal: PeriodicStructure,
             np.array([np.array(xyz[i]) + images[i] @ lattice for i in atoms]))
 
 
-def in_box(name: str, elements, coordinates, side: float) -> PeriodicStructure:
+def in_box(name: str, elements, coordinates, gap: float, smallest: float) -> PeriodicStructure:
     """A molecule in the middle of a cubic cell whose side is the molecule's longest extent plus
-    `side` Å."""
+    `gap` Å, and at least `smallest` Å."""
     xyz = np.array(coordinates)
-    side += float(np.ptp(xyz, axis=0).max())
+    side = max(smallest, float(np.ptp(xyz, axis=0).max()) + gap)
     xyz += side / 2 - (xyz.max(axis=0) + xyz.min(axis=0)) / 2
     return _structure(name, side * np.eye(3), elements, xyz)

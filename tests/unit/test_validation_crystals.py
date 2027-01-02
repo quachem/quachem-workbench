@@ -99,7 +99,7 @@ def test_the_report_counts_the_cases_and_shows_a_failed_one_with_its_reason(tmp_
     write_result(failed, tmp_path, {}, status="failed", problem="OutOfMemoryError: 8 GB")
     results = collect(tmp_path)
     text = render(results)
-    assert f"1 of {len(all_cases())} cases have completed, 1 failed" in text
+    assert f"1 of {len(all_cases())} cases of the full profile have completed, 1 failed" in text
     assert "- a0/urea/gpu: OutOfMemoryError: 8 GB" in text
     assert "| silicon | 5.0e-09 | pass |" in text
 
@@ -211,7 +211,7 @@ def test_a_lattice_constant_that_is_too_long_has_a_positive_error():
 def test_the_first_urea_molecule_is_whole_and_keeps_its_bonds_in_a_box():
     elements, xyz = first_molecule(case_named("a0/urea/kmesh-25").structure, 2, "CH4N2O")
     assert sorted(elements) == ["C", "H", "H", "H", "H", "N", "N", "O"]
-    box = in_box("urea", elements, xyz, 20.0)
+    box = in_box("urea", elements, xyz, gap=20.0, smallest=0.0)
     placed = np.array(box.coordinates_angstrom)
     c, o = elements.index("C"), elements.index("O")
     assert np.linalg.norm(placed[c] - placed[o]) == pytest.approx(0.2684 * 4.686, abs=1e-6)

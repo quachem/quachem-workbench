@@ -70,6 +70,7 @@ def energy(case: Case, note) -> dict:
 
     mf, scf_energy = _scf(case, case.structure, _mesh(case))
     return {"energy_hartree": _with_dispersion(mf, scf_energy, case),
+            "scf_energy_hartree": scf_energy,
             "band_edges": band_edges(mf).model_dump(mode="json"),
             "volume_angstrom3": case.structure.volume_angstrom3, **_sizes(mf)}
 
