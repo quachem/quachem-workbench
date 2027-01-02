@@ -195,6 +195,16 @@ The developer decided on 2026-12-08 that validation no longer gates a feature (`
 
 `TOLERANCES` in `validation/tier_a0.py` and the A1 constants in `tier_gmtkn.py` are provisional until a pilot run and the chemist's review (spec section 6). CPU against GPU allows 1e-6 hartree, 1e-5 hartree/bohr and 0.5 cm⁻¹. Psi4 references allow 1e-8 hartree in nuclear repulsion, 1e-6 for Hartree-Fock and 5e-5 for DFT. Tier A1 allows 0.10 kcal/mol per reaction and 0.02 kcal/mol on a subset's MAD. Comparisons are inclusive and absolute, and the gradient metric is the largest Cartesian component. Each Psi4 case scales its coordinates by PySCF's bohr radius over the one its reference used (`psi4_bohr_angstrom` in `a0.toml`), because `dft-b3lyp`'s output used an older constant.
 
+### Crystal validation: its data and its cheap routes
+
+Provisional. The values are transcribed into `validation/data/crystals_*.toml`, and `crystals_sources.toml` has each source's address, checksum, citation and terms. On 2027-01-01 the sources were downloaded again and compared with the transcriptions: the 23 equations of state, the gaps of 48 solids, the 22 lattice energies and the 18 lattice constants all agreed.
+
+- **The X23b values come from a copy.** They were read from the GitHub repository `aoterodelaroza/refdata`, because the publisher's site refuses automated downloads of the paper (Dolgonos, Hoja and Boese 2019). Nobody has compared them with the paper, and its back-corrected cell volumes are missing.
+- **The tiers run their own cases** and not whole jobs. Each case calls the runner's functions for what its tier compares, because the stress and the forces take more than 90% of a whole job and an equation of state needs neither (`docs/evidence/2026-12-30-periodic-time`).
+- **Lattice constants have two routes.** Relaxing the cells of the 18 solids with three methods takes about 13,900 core-hours by the workbench's estimate. Birch-Murnaghan fits to seven volumes take about 830. The fits give the same minimum for these cubic crystals, whose atoms symmetry holds in place. Silicon runs through both routes, so that they can be compared.
+- **Molecular crystals have two routes.** Relaxing the 22 cells takes about 32,600 core-hours, and up to 157 GB of memory. Relaxing only the atoms in the measured cells takes about 1,800 and at most 18 GB. The molecules of that route have a box with a gap of 12 Å, and those of the full route a box of at least 20 Å.
+- **The small profile** holds 152 CPU cases of light crystals, about 390 core-hours and two HSE06 cases whose time the workbench cannot estimate.
+
 ### Validation jobs run through the workbench service
 
 Every validation job goes through `qcw run --json` to a workbench service, because the suite exists to show that the researchers' path computes correct results. That service uses its own data folder (`validation-runs/service-home`). A job whose image digest differs from the pinned one stops the suite. The resume key leaves out the GPU model, which provenance records. The resume key also leaves out the CPU thread count, so a job is reused whether it ran alone or beside others with `--parallel`.

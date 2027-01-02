@@ -20,7 +20,7 @@ CPU engine tests ran on a cluster on 2026-12-23:
 - **Relaxations and band structures, at 2ff02b7:** 6 passed. The four Gaussian density fitting cases (`-k gaussian_fitting`) were left out and have not run.
 - **GPU:** the eleven cases and a cell relaxation passed on 2026-12-23 and 2026-12-24, and every method is enabled. The cases mgo, lif and zns have not run (`docs/evidence/2026-12-23-periodic-gpu`).
 
-The unit and interface tests of the changed files pass on the developer's computer. The whole host and web suites have not run, so the steps that ask for them are open. The steps that expect a new test to fail first are open where nobody recorded that run. Still to do: the GPU cases mgo, lif and zns, the validation tiers (Tasks 19 to 22), the benchmarks and the website pages (Task 23).
+The unit and interface tests of the changed files pass on the developer's computer. The whole host and web suites have not run, so the steps that ask for them are open. The steps that expect a new test to fail first are open where nobody recorded that run. Still to do: the GPU cases mgo, lif and zns, the runs of the validation tiers (Tasks 19 to 22, whose code and data are written), the benchmarks and the website pages (Task 23).
 
 Where the code differs from the tasks below:
 
@@ -45,6 +45,7 @@ Where the code differs from the tasks below:
 - **Exports (Task 15):** `qcw jobs export` already writes the ZIP for a paper, which periodic jobs now have too. The structure alone comes from `qcw jobs crystal` and `GET /jobs/{job_id}/crystal`.
 - **`qcw run` (Task 15):** it reports periodic, QM/MM and preparation jobs by their own kind. Before this change it could only describe molecular and script jobs.
 - **Form options (Task 16):** the New job form reads its choices from `web/app/src/submit/periodicOptions.json`, and a unit test compares that file with the service's own lists.
+- **Validation tiers (Tasks 19 to 22):** they are the package `validation/crystals/` with its own command, and the data files are `validation/data/crystals_*.toml`, so the file names in the tasks do not exist. The tests are in `tests/unit/test_validation_crystals.py` and `tests/validation/test_crystals_*.py`. The cases call the runner's functions and do not go through the service, because whole jobs would compute a stress that most tiers do not use. Tier C has a cheap route beside the planned one for each of its parts (`docs/decisions.md`, "Crystal validation").
 - **Commits:** Tasks 12 to 18 share a few commits instead of one each.
 - **Files (Tasks 7 to 12):** the runner's modules are a package, `runner/periodic/`, like `runner/qmmm/`.
 
