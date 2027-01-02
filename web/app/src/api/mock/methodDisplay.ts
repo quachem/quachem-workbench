@@ -12,18 +12,20 @@ const UV_VIS = methodsJson as unknown as {
 export interface UvVisStep { method?: string; basis?: string; states?: number; spin?: string; solvent?: string;
   approximation?: string; min_wavelength_nm?: number }
 
-const VALIDATED_UV_VIS_LEVELS = new Set(["cam-b3lyp/def2-tzvp", "pbe0/def2-tzvp", "b3lyp/def2-tzvp", "hf/def2-tzvp",
-  "cam-b3lyp/aug-cc-pvtz", "pbe0/aug-cc-pvtz", "b3lyp/aug-cc-pvtz", "wb97x-3c/grimme vdzp"]);
+const VALIDATED_UV_VIS_LEVELS = new Set(["cam-b3lyp/def2-tzvp/tddft", "pbe0/def2-tzvp/tddft", "b3lyp/def2-tzvp/tddft", "hf/def2-tzvp/tddft",
+  "cam-b3lyp/aug-cc-pvtz/tddft", "pbe0/aug-cc-pvtz/tddft", "b3lyp/aug-cc-pvtz/tddft", "wb97x-3c/grimme vdzp/tddft"]);
 
 /** What the note of a UV-Vis step names when no validation tier tested its level, else null (_uv_vis_flag in
  *  src/qchem_workbench/core/validation_status.py). */
 export function unvalidatedUvVis(step: UvVisStep): string | null {
-  if (step.approximation?.toLowerCase() === "tda") return "TDA";
   const wanted = (step.method ?? "cam-b3lyp").toLowerCase();
   const spec = UV_VIS.uv_vis_methods.find((m) => m.name === wanted || m.display.toLowerCase() === wanted)
     ?? UV_VIS.uv_vis_methods[0]!;
   const basis = spec.basis_fixed ? spec.default_basis : step.basis ?? spec.default_basis;
-  return VALIDATED_UV_VIS_LEVELS.has(`${spec.name}/${basis.toLowerCase()}`) ? null : `${spec.display}/${basisShown(basis)}`;
+  const approximation = step.approximation?.toLowerCase() ?? "tddft";
+  if (VALIDATED_UV_VIS_LEVELS.has(`${spec.name}/${basis.toLowerCase()}/${approximation}`)) return null;
+  const level = spec.basis_fixed ? spec.display : `${spec.display}/${basisShown(basis)}`;
+  return approximation === "tda" ? `${level} (TDA)` : level;
 }
 
 /** A short description of a job's UV-Vis step, as the service writes uv_vis_display

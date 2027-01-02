@@ -11,7 +11,10 @@ method, every tier A1 case and every tier C molecule in the other two profiles, 
 every molecule and the choices the workbench offers: each UV-Vis method in def2-TZVP, the step's
 default basis (validation/uvvis.py B_METHODS and B_BASES). The optional profile
 ``uv-vis-b-all-bases`` runs only UV-Vis tier B, every method in def2-TZVP and def2-TZVPD, the
-wider plan of the UV-Vis design; run it with ``--tiers uv-vis``. Workbench choices, provisional.
+wider plan of the UV-Vis design, and ``uv-vis-tda-bases`` runs tier B at the levels the published
+UV-Vis report leaves out (validation/uvvis.py B_TDA_AND_BASES_LEVELS): the Tamm-Dancoff
+approximation, and full TDDFT in def2-SVP and def2-TZVPD. Run both with ``--tiers uv-vis``.
+Workbench choices, provisional.
 
 ``barriers`` runs tiers A1 and B on the closed-shell reactions of the seven GMTKN55 barrier
 subsets, and ``coverage`` on proton affinities (PA26, cations) and heavier main-group elements
@@ -27,7 +30,7 @@ S30L, which no profile runs yet because they are sized for a data-centre GPU.
 
 from dataclasses import dataclass, replace
 
-from .uvvis import B_ALL_BASES
+from .uvvis import B_ALL_BASES, B_TDA_AND_BASES_LEVELS, BLevel
 
 ALL_METHODS = ("r2scan-3c", "wb97x-3c", "b3lyp-d3bj", "pbe0-d3bj", "wb97x-v", "hf")
 SMALL_SUBSETS = ("ISO34", "TAUT15", "ACONF", "SCONF", "BUT14DIOL")
@@ -75,14 +78,16 @@ class Profile:
     c_fundamentals: str = "shimanouchi_fundamentals.toml"
     # UV-Vis (tier "uv-vis"). None means every molecule, method, basis or case the suite has,
     # and () means none. uv_vis_b names tier B's molecules (data/uvvis_quest.toml), and its
-    # methods and bases default to validation/uvvis.py B_METHODS and B_BASES, and uv_vis_c
-    # names tier C's molecules (data/uvvis_experiment.toml).
+    # methods and bases default to validation/uvvis.py B_METHODS and B_BASES, all with full
+    # TDDFT; uv_vis_b_levels lists the levels one by one instead, each with its approximation.
+    # uv_vis_c names tier C's molecules (data/uvvis_experiment.toml).
     uv_vis_a0_molecules: tuple[str, ...] | None = ()
     uv_vis_a0_methods: tuple[str, ...] | None = ()
     uv_vis_a1_cases: tuple[str, ...] | None = ()
     uv_vis_b: tuple[str, ...] | None = ()
     uv_vis_b_methods: tuple[str, ...] | None = None
     uv_vis_b_bases: tuple[str, ...] | None = None
+    uv_vis_b_levels: tuple[BLevel, ...] | None = None
     uv_vis_c: tuple[str, ...] | None = ()
     # A pilot run (validation run --uv-vis-b-only) times tier B on a few molecules; its results
     # and report say so, so they are never read as the full tier B result.
@@ -204,6 +209,10 @@ PROFILES: dict[str, Profile] = {
         uv_vis_b=None,
         uv_vis_c=None,
     ),
+    # Optional: UV-Vis tier B only, at the levels the published report leaves out. Run with
+    # --tiers uv-vis.
+    "uv-vis-tda-bases": replace(_gmtkn_profile("uv-vis-tda-bases", ()), uv_vis_b=None,
+                                uv_vis_b_levels=B_TDA_AND_BASES_LEVELS),
     # Optional: UV-Vis tier B only, in def2-TZVP and def2-TZVPD. Its def2-TZVP jobs are the
     # workstation profile's, so a run after that one reuses them.
     "uv-vis-b-all-bases": Profile(

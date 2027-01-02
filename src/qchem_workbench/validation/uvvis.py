@@ -15,6 +15,7 @@ chemist's review. Every comparison is inclusive (a difference equal to its toler
 absolute.
 """
 
+import csv
 import math
 import tomllib
 from collections.abc import Callable
@@ -179,12 +180,14 @@ def read_a1_cases(entries: list[dict], sources: dict[str, Source],
 
 def step_settings(method: str, *, basis: str | None, states: int,
                   solvent: str | None = None, spin: str = "singlet",
-                  labels: bool = False, min_wavelength_nm: float | None = None) -> dict:
-    """The [calculation.uv_vis] table of a validation job: states of one spin by TDDFT, with
-    their irreducible representations when ``labels`` is set (validation_symmetry), and more
-    states than ``states`` when needed to reach ``min_wavelength_nm``."""
+                  labels: bool = False, min_wavelength_nm: float | None = None,
+                  approximation: str = "tddft") -> dict:
+    """The [calculation.uv_vis] table of a validation job: states of one spin by TDDFT, or by
+    ``approximation`` "tda", with their irreducible representations when ``labels`` is set
+    (validation_symmetry), and more states than ``states`` when needed to reach
+    ``min_wavelength_nm``."""
     step: dict = {"method": method, "states": states, "spin": spin,
-                  "approximation": "tddft"}
+                  "approximation": approximation}
     if min_wavelength_nm is not None:
         step["min_wavelength_nm"] = min_wavelength_nm
     if basis is not None and not UV_VIS_METHODS[method].basis_fixed:
@@ -424,6 +427,38 @@ B_BASES = (UV_VIS_DEFAULTS["basis"].value,)
 # The wider plan of the UV-Vis design, for the optional profile uv-vis-b-all-bases: def2-TZVPD
 # adds the diffuse functions that Rydberg states need.
 B_ALL_BASES = ("def2-tzvp", "def2-tzvpd")
+
+
+@dataclass(frozen=True)
+class BLevel:
+    """One level tier B runs: a UV-Vis method, its basis set (None: the method's own) and the
+    approximation, "tddft" (TDHF for Hartree-Fock) or "tda" (CIS for Hartree-Fock)."""
+
+    method: str
+    basis: str | None
+    approximation: str = "tddft"
+
+
+def b_levels(methods: list[str] | tuple[str, ...],
+             bases: list[str] | tuple[str, ...]) -> tuple[BLevel, ...]:
+    """Every method in every basis set with full TDDFT; a method that defines its own basis
+    appears once."""
+    return tuple(BLevel(m, b) for m in methods
+                 for b in ((None,) if UV_VIS_METHODS[m].basis_fixed else bases))
+
+
+# The levels of the optional profile uv-vis-tda-bases, which the published report of 2026-12-31
+# does not cover, the most used first because a to-do list keeps this order: TDA at the step's
+# default basis, TDA in def2-SVP, then full TDDFT in def2-SVP and in def2-TZVPD. Workbench
+# choice, provisional; docs/decisions.md ("UV-Vis references and their programs") says what it
+# leaves out and why.
+B_FUNCTIONALS = ("cam-b3lyp", "pbe0", "b3lyp")
+B_TDA_AND_BASES_LEVELS = (
+    *(BLevel(level.method, level.basis, "tda") for level in b_levels(B_METHODS, B_BASES)),
+    *(BLevel(m, "def2-svp", "tda") for m in B_FUNCTIONALS),
+    *(BLevel(m, "def2-svp") for m in B_FUNCTIONALS),
+    *(BLevel(m, "def2-tzvpd") for m in B_FUNCTIONALS),
+)
 B_CATEGORIES = ("valence singlets", "valence triplets", "Rydberg", "charge transfer",
                 "mixed valence-Rydberg", "partial double")
 # How far above a spin's highest QUESTDB estimate a tier B job computes states, so that a
@@ -452,6 +487,27 @@ _DOUBLE = ("a genuine double excitation (GD), which linear-response TDDFT cannot
            "it is not paired with a computed state")
 HF_TRIPLET_UNSTABLE = "the Hartree-Fock reference is unstable for triplets"
 KS_TRIPLET_UNSTABLE = "the restricted Kohn-Sham reference is unstable for triplets"
+# A TDA job stops with the same reason when its lowest root is below zero or too close to it
+# (runner/excited.py, check_tda_lowest_root), so its text does not claim an instability.
+TDA_TRIPLET_TOO_LOW = ("the lowest triplet root of the Tamm-Dancoff calculation is below the "
+                       "step's limit of 1e-3 hartree, so the restricted reference is unstable "
+                       "for triplets or close to it")
+# TDA states against full TDDFT at the same level. For real orbitals and a stable reference,
+# the TDDFT energies are the singular values of (A-B)^1/2 (A+B)^1/2 and the TDA energies the
+# eigenvalues of A = ((A-B) + (A+B))/2. The arithmetic-geometric mean inequality for singular
+# values (Bhatia and Kittaneh, SIAM J. Matrix Anal. Appl. 1990, 11, 272,
+# https://doi.org/10.1137/0611018) then puts the n-th TDA energy of a spin and representation
+# at or above the n-th TDDFT energy. The tolerance covers the solver's convergence and the 1e-4
+# eV by which engine versions differ; workbench choice, provisional.
+B_TDA_ORDER_TOLERANCE_EV = 1e-3
+B_TDA_NOTE = (
+    "TDA states are paired with QUESTDB by the same rule as TDDFT states, so each TDA state is "
+    "compared with the TDDFT state of the same position in the same spin and representation. "
+    "With the same ground state, the n-th TDA energy of a spin and representation is never "
+    "below the n-th TDDFT energy (Bhatia and Kittaneh, SIAM J. Matrix Anal. Appl. 1990, 11, "
+    "272). A TDA state more than "
+    f"{B_TDA_ORDER_TOLERANCE_EV:g} eV below its TDDFT partner therefore shows a missed or "
+    "mislabelled state in one of the two jobs, and is listed as a finding.")
 
 
 @dataclass(frozen=True)
@@ -573,9 +629,17 @@ def _b_states(outcome: JobOutcome, spin: str,
     return states, None
 
 
-def _b_molecule(run, molecule: QuestMolecule, method: str, basis: str | None,
-                device: str = "gpu") -> dict:
+def _unstable_triplets(level: BLevel) -> str:
+    if level.approximation == "tda":
+        return TDA_TRIPLET_TOO_LOW
+    return HF_TRIPLET_UNSTABLE if level.method == "hf" else KS_TRIPLET_UNSTABLE
+
+
+def _b_molecule(run, molecule: QuestMolecule, level: BLevel, device: str = "gpu") -> dict:
     """One molecule of one plan: its paired states, the states left out, and any problems."""
+    method, basis = level.method, level.basis
+    # A TDDFT job's label names no approximation, so the jobs of earlier runs keep their keys.
+    shown = f"{basis or 'own basis'}{' tda' if level.approximation == 'tda' else ''}"
     row: dict = {"molecule": molecule.id, "group": molecule.group, "states": [],
                  "left_out": [], "not_computed": [], "problems": []}
     paired = []
@@ -592,20 +656,20 @@ def _b_molecule(run, molecule: QuestMolecule, method: str, basis: str | None,
             continue
         name = references[0].spin_name
         outcome = run(JobSpec.make(
-            TIER, f"{molecule.id} {method} {basis or 'own basis'} {name}"
+            TIER, f"{molecule.id} {method} {shown} {name}"
                   f"{_device_label(device, 'gpu')}", molecule.molecule,
             uv_vis=step_settings(method, basis=basis, states=b_states_requested(len(references)),
-                                 spin=name, labels=True,
+                                 spin=name, labels=True, approximation=level.approximation,
                                  min_wavelength_nm=round(ev_to_nm(b_reach_ev(references)), 3)),
             device=device, **GROUND))
         if (spin == 3 and outcome.status != "completed"
                 and _failure_reason(outcome) == "ground_state_unstable"):
-            # A restricted reference (RHF or RKS) that is unstable toward triplets is a result
-            # of the method (the triplet instability of linear response), not a failure of the
+            # A restricted reference (RHF or RKS) that is unstable toward triplets, or a TDA
+            # triplet root too close to zero, is a result of the method, not a failure of the
             # run (docs/decisions.md, "UV-Vis references and their programs"; provisional).
             row["not_computed"].append({
                 "spin": name, "states": len(references),
-                "reason": HF_TRIPLET_UNSTABLE if method == "hf" else KS_TRIPLET_UNSTABLE})
+                "reason": _unstable_triplets(level)})
             continue
         computed, problem = _b_states(outcome, name, device)
         if problem:
@@ -656,38 +720,103 @@ def b_statistics(rows: list[dict]) -> dict:
 
 
 def run_uvvis_b(run: Callable[[JobSpec], JobOutcome], molecules: list[QuestMolecule],
-                methods: list[str] | tuple[str, ...], bases: list[str] | tuple[str, ...],
-                data: QuestData, left_out: list[QuestEntry] | tuple[QuestEntry, ...] = (),
+                levels: list[BLevel] | tuple[BLevel, ...], data: QuestData,
+                left_out: list[QuestEntry] | tuple[QuestEntry, ...] = (),
                 device: str = "gpu") -> dict:
-    """Tier B: for each method and basis (a method that defines its own basis runs once in
-    it), each molecule's singlets and triplets on the GPU with state labels, paired with
-    QUESTDB's states (quest.match_quest) and summarised by kind of state. The molecules of
-    ``left_out``, and any of ``molecules`` that ``data.excluded`` names, are listed with the
-    reason and not run. The jobs run on the GPU unless ``device`` says otherwise (run
-    --uv-vis-device); the section records the device asked for, and each plan the devices its
-    jobs' provenance names."""
+    """Tier B: for each level (method, basis set and approximation), each molecule's singlets
+    and triplets on the GPU with state labels, paired with QUESTDB's states (quest.match_quest)
+    and summarised by kind of state. The molecules of ``left_out``, and any of ``molecules``
+    that ``data.excluded`` names, are listed with the reason and not run. The jobs run on the
+    GPU unless ``device`` says otherwise (run --uv-vis-device); the section records the device
+    asked for, and each plan the devices its jobs' provenance names."""
     excluded = [(e.id, e.group) for e in left_out] + [
         (m.id, m.group) for m in molecules if m.id in data.excluded]
     left = [{"molecule": i, "group": g, "reason": data.excluded[i]} for i, g in excluded]
     included = [m for m in molecules if m.id not in data.excluded]
     plans, skipped = [], []
-    for method in methods:
-        spec = UV_VIS_METHODS[method]
+    for level in levels:
+        spec = UV_VIS_METHODS[level.method]
         if device == "gpu" and not spec.gpu_enabled:
-            skipped.append({"method": method, "reason": spec.gpu_source})
+            skip = {"method": level.method, "reason": spec.gpu_source}
+            if skip not in skipped:
+                skipped.append(skip)
             continue
-        for basis in ((None,) if spec.basis_fixed else tuple(bases)):
-            used: set[str] = set()
-            recording = _recording_devices(run, used)
-            rows = [_b_molecule(recording, m, method, basis, device) for m in included]
-            plans.append({"method": method, "basis": basis or spec.default_basis, "rows": rows,
-                          **b_statistics(rows), "devices_used": sorted(used)})
-    return {"reference": "TBE/AVTZ", "methods": list(methods), "bases": list(bases),
-            "categories": list(B_CATEGORIES), "matching_note": B_MATCHING_NOTE,
-            "category_note": B_CATEGORY_NOTE, "plans": plans, "skipped": skipped,
-            "device": device,
-            "left_out_molecules": left,
+        used: set[str] = set()
+        recording = _recording_devices(run, used)
+        rows = [_b_molecule(recording, m, level, device) for m in included]
+        plans.append({"method": level.method, "basis": level.basis or spec.default_basis,
+                      "approximation": level.approximation, "rows": rows,
+                      **b_statistics(rows), "devices_used": sorted(used)})
+    return {"reference": "TBE/AVTZ", "categories": list(B_CATEGORIES),
+            "matching_note": B_MATCHING_NOTE, "category_note": B_CATEGORY_NOTE, "plans": plans,
+            "skipped": skipped, "device": device, "left_out_molecules": left,
             "outside": [{"molecule": i, "group": g} for i, g in data.outside]}
+
+
+# The states of one tier B plan: (molecule, QUESTDB label, estimate to 1e-3 eV) -> computed eV.
+# A label carries the multiplicity, and the estimate tells two states of one label apart.
+LevelStates = dict[tuple[str, str, float], float]
+
+
+def read_tddft_states(path: Path) -> dict[tuple[str, str], LevelStates]:
+    """The full-TDDFT states of a published tier B table (tier-b-states.csv of
+    docs/evidence/2026-12-31-uv-vis-validation), by method and basis set."""
+    levels: dict[tuple[str, str], LevelStates] = {}
+    with Path(path).open(encoding="utf-8", newline="") as file:
+        for r in csv.DictReader(file):
+            levels.setdefault((r["method"], r["basis"]), {})[
+                (r["molecule"], r["state"], round(float(r["questdb_tbe_ev"]), 3))] = float(
+                    r["computed_ev"])
+    return levels
+
+
+def _plan_states(plan: dict) -> LevelStates:
+    return {(r["molecule"], s["label"], round(s["tbe_ev"], 3)): s["computed_ev"]
+            for r in plan["rows"] for s in r["states"] if "computed_ev" in s}
+
+
+def compare_tda(section: dict, published: dict[tuple[str, str], LevelStates],
+                published_source: str) -> list[dict]:
+    """Each TDA plan of a tier B section against full TDDFT with the same method and basis set:
+    the section's own TDDFT plan, or else the ``published`` states. The statistics cover the
+    states that both have and QUESTDB marks as safe; ``below`` lists every state that breaks
+    the order of B_TDA_NOTE."""
+    own = {(p["method"], p["basis"]): _plan_states(p) for p in section["plans"]
+           if p.get("approximation", "tddft") == "tddft"}
+    compared = []
+    for plan in section["plans"]:
+        if plan.get("approximation") != "tda":
+            continue
+        level = (plan["method"], plan["basis"])
+        entry: dict = {"method": level[0], "basis": level[1]}
+        compared.append(entry)
+        source = "this run" if level in own else published_source if level in published else None
+        entry["tddft_source"] = source
+        if source is None:
+            continue
+        tddft = own[level] if level in own else published[level]
+        tda = _plan_states(plan)
+        below, by_kind = [], {c: [] for c in B_CATEGORIES}
+        for r in plan["rows"]:
+            for s in r["states"]:
+                key = (r["molecule"], s["label"], round(s["tbe_ev"], 3))
+                if key not in tda or key not in tddft:
+                    continue
+                if tda[key] < tddft[key] - B_TDA_ORDER_TOLERANCE_EV:
+                    below.append({"molecule": r["molecule"], "label": s["label"],
+                                  "tda_ev": tda[key], "tddft_ev": tddft[key]})
+                if s["safe"]:
+                    by_kind[s["category"]].append((tda[key], tddft[key], s["tbe_ev"]))
+        kinds = {}
+        for kind, values in by_kind.items():
+            if values:
+                shift = deviation_stats([a - t for a, t, _ in values])
+                kinds[kind] = {"n": shift.n, "mean_shift": shift.md, "max_shift": shift.max_abs,
+                               "tda_mad": deviation_stats([a - q for a, _, q in values]).mad,
+                               "tddft_mad": deviation_stats([t - q for _, t, q in values]).mad}
+        entry.update(kinds=kinds, below=below, only_tda=len(tda.keys() - tddft.keys()),
+                     only_tddft=len(tddft.keys() - tda.keys()))
+    return compared
 
 
 # Tier C: measured band maxima in solution, with no pass or fail.

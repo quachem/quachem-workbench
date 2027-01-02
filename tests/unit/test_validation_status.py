@@ -58,7 +58,8 @@ def test_a_uv_vis_step_at_a_level_the_tiers_tested_carries_no_note(step):
 
 
 @pytest.mark.parametrize(("step", "level"), [
-    ({"approximation": "tda"}, "TDA"),
+    ({"approximation": "tda"}, "CAM-B3LYP/def2-TZVP (TDA)"),
+    ({"method": "wb97x-3c", "approximation": "tda"}, "ωB97X-3c (TDA)"),
     ({"method": "pbe0", "basis": "def2-svp"}, "PBE0/def2-SVP"),
     ({"method": "hf", "basis": "aug-cc-pvtz"}, "Hartree-Fock/aug-cc-pVTZ")])
 def test_a_uv_vis_step_at_an_untested_level_names_it_in_its_note(step, level):
@@ -167,6 +168,9 @@ def test_the_published_validation_status_page_matches_the_registry():
 
 # Jobs, results and the API ------------------------------------------------------------------
 
+TDA_NOTE = ("UV-Vis spectra with CAM-B3LYP/def2-TZVP (TDA) are unvalidated. Please check your "
+            "work.")
+
 UV_VIS_INPUT = ('[calculation]\ntask = "single-point"\ndevice = "cpu"\n[calculation.uv_vis]\n'
                 'approximation = "tda"\n'
                 '[[molecule]]\nname = "water"\nxyz_file = "water.xyz"\n')
@@ -186,7 +190,7 @@ def _submit(env, text: str) -> dict:
 def test_a_job_with_a_uv_vis_step_records_its_note_and_the_api_returns_it(api_env):
     job = _submit(api_env, UV_VIS_INPUT)
     expected = [{"key": "spectrum:uv-vis-other",
-                 "note": "UV-Vis spectra with TDA are unvalidated. Please check your work."}]
+                 "note": TDA_NOTE}]
     assert job["unvalidated"] == expected
     spec = api_env.ctx.storage.spec(job["job_id"])
     assert [u.note for u in spec.unvalidated] == [expected[0]["note"]]
@@ -226,7 +230,7 @@ def test_the_form_check_returns_the_notes_of_an_input_before_it_is_submitted(api
         "Metals are unvalidated. Please check your work.",
         "Molecules with Br are unvalidated. Please check your work.",
         "Charged molecules are unvalidated. Please check your work.",
-        "UV-Vis spectra with TDA are unvalidated. Please check your work."]
+        TDA_NOTE]
 
 
 def test_a_job_recorded_before_notes_were_recorded_works_its_notes_out(job_spec):
@@ -252,7 +256,7 @@ def test_qcw_unvalidated_prints_the_notes_of_a_job_input_without_submitting_it(c
     assert result.exit_code == 0, result.output
     assert json.loads(result.stdout) == {"schema": "qcw.unvalidated.v1", "unvalidated": [
         {"key": "spectrum:uv-vis-other",
-         "note": "UV-Vis spectra with TDA are unvalidated. Please check your work."}]}
+         "note": TDA_NOTE}]}
 
 
 def test_the_form_check_of_a_script_input_returns_the_custom_script_note(api_env):

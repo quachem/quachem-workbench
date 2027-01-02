@@ -7,6 +7,7 @@ from qchem_workbench.core.methods import UV_VIS_METHODS
 from qchem_workbench.core.molecule import Molecule
 from qchem_workbench.core.result import ExcitedState, OrbitalPair
 from qchem_workbench.core.uvvis import UV_VIS_DEFAULTS
+from qchem_workbench.core.validation_status import VALIDATED_UV_VIS_LEVELS
 from qchem_workbench.validation.jobs import JobOutcome
 from qchem_workbench.validation.profiles import PROFILES
 from qchem_workbench.validation.quest import QuestState, read_quest
@@ -16,13 +17,17 @@ from qchem_workbench.validation.suite import RESULTS_SCHEMA, _uvvis_b_plan
 from qchem_workbench.validation.uvvis import (
     B_BASES,
     B_METHODS,
+    BLevel,
     QuestData,
     QuestEntry,
     QuestMolecule,
     b_category,
     b_left_out,
+    b_levels,
     b_states_requested,
+    compare_tda,
     load_b_data,
+    read_tddft_states,
     run_uvvis_b,
 )
 
@@ -164,8 +169,10 @@ MOLECULE = QuestMolecule("formaldehyde", FORMALDEHYDE, "C2v", STATES)
 DATA = QuestData([], [("benzene", "D6h")], {"ethylene": "its labels use another frame"})
 
 
-def _run(run, methods=("cam-b3lyp",), bases=("def2-tzvp",), molecules=(MOLECULE,), **kw):
-    return run_uvvis_b(run, list(molecules), methods, bases, DATA, **kw)
+def _run(run, methods=("cam-b3lyp",), bases=("def2-tzvp",), molecules=(MOLECULE,),
+         levels=None, **kw):
+    levels = b_levels(methods, bases) if levels is None else levels
+    return run_uvvis_b(run, list(molecules), levels, DATA, **kw)
 
 
 def test_read_quest_reads_the_two_states_of_the_acetaldehyde_file():
@@ -245,9 +252,8 @@ SINGLETS_ONLY = QuestMolecule("formaldehyde-singlets", FORMALDEHYDE, "C2v",
 def _profile_b_jobs(name, fake_run_quest):
     specs = []
     run = fake_run_quest(singlet=[("A2", 4.2)], triplet=[("A2", 3.4)])
-    methods, bases = _uvvis_b_plan(PROFILES[name])
     section = run_uvvis_b(lambda spec: specs.append(spec) or run(spec),
-                          [MOLECULE, SINGLETS_ONLY], methods, bases, DATA)
+                          [MOLECULE, SINGLETS_ONLY], _uvvis_b_plan(PROFILES[name]), DATA)
     return section, specs
 
 
@@ -408,7 +414,7 @@ def test_a_left_out_molecule_runs_no_job_and_is_listed_with_the_reason():
     ethylene = QuestEntry("ethylene", "quest/json/MAIN/Ethylene.json", "quest/xyz/ethylene.xyz",
                           "D2h")
     specs = []
-    section = run_uvvis_b(specs.append, [], ("cam-b3lyp",), ("def2-tzvp",), DATA,
+    section = run_uvvis_b(specs.append, [], (BLevel("cam-b3lyp", "def2-tzvp"),), DATA,
                           left_out=[ethylene])
     assert specs == []
     assert section["left_out_molecules"] == [
@@ -438,8 +444,8 @@ def test_the_report_states_tier_b_deviations_by_kind_and_lists_every_state(fake_
                "tiers": {"uv-vis": {"b": section}}}
     text = render_report(results)
     assert "## UV-Vis, tier B: QUESTDB theoretical best estimates" in text
-    assert ("| cam-b3lyp | def2-tzvp | valence singlets | 1 | +0.200 | 0.200 | 0.200 | 0.200 |"
-            in text)
+    assert ("| cam-b3lyp | def2-tzvp | TDDFT | valence singlets | 1 | +0.200 | 0.200 | 0.200 | "
+            "0.200 |" in text)
     assert ("cam-b3lyp/def2-tzvp: 4 states paired, of which 1 not safe and left out of the "
             "statistics; 0 QUESTDB states unmatched; 0 not reached; 2 not paired by rule; 0 "
             "molecules with a failed job.") in text
@@ -483,3 +489,163 @@ def test_the_report_lists_each_molecule_whose_triplets_were_not_computed_by_meth
             "and not of the run: ccl2, formaldehyde.") in text
     assert ("| ccl2 | 1 triplet states | not computed | n/a | n/a | n/a | the restricted "
             "Kohn-Sham reference is unstable for triplets |") in text
+
+
+# The Tamm-Dancoff approximation and its comparison with full TDDFT.
+TDA = BLevel("cam-b3lyp", "def2-tzvp", "tda")
+LEVEL = ("cam-b3lyp", "def2-tzvp")
+
+
+def _results(section):
+    return {"schema": RESULTS_SCHEMA, "profile": "p", "image_digest": "d", "started_at": "t",
+            "datasets": {}, "environment": {"target": "local"},
+            "tiers": {"uv-vis": {"b": section}}}
+
+
+def test_a_tda_level_asks_for_tda_and_names_it_in_each_job_label(fake_run_quest):
+    specs = []
+    run = fake_run_quest(singlet=[("A2", 4.2)], triplet=[("A2", 3.4)])
+    section = _run(lambda spec: specs.append(spec) or run(spec), levels=(TDA,))
+    assert [s.label for s in specs] == ["formaldehyde cam-b3lyp def2-tzvp tda singlet",
+                                        "formaldehyde cam-b3lyp def2-tzvp tda triplet"]
+    assert {dict(s.uv_vis)["approximation"] for s in specs} == {"tda"}
+    assert section["plans"][0]["approximation"] == "tda"
+
+
+def test_the_tda_and_bases_profile_runs_14_levels_that_the_registry_does_not_mark_validated(
+        fake_run_quest):
+    section, specs = _profile_b_jobs("uv-vis-tda-bases", fake_run_quest)
+    levels = [(p["method"], p["basis"], p["approximation"]) for p in section["plans"]]
+    assert levels == [
+        ("cam-b3lyp", "def2-tzvp", "tda"), ("pbe0", "def2-tzvp", "tda"),
+        ("b3lyp", "def2-tzvp", "tda"), ("wb97x-3c", "grimme vdzp", "tda"),
+        ("hf", "def2-tzvp", "tda"), ("cam-b3lyp", "def2-svp", "tda"),
+        ("pbe0", "def2-svp", "tda"), ("b3lyp", "def2-svp", "tda"),
+        ("cam-b3lyp", "def2-svp", "tddft"), ("pbe0", "def2-svp", "tddft"),
+        ("b3lyp", "def2-svp", "tddft"), ("cam-b3lyp", "def2-tzvpd", "tddft"),
+        ("pbe0", "def2-tzvpd", "tddft"), ("b3lyp", "def2-tzvpd", "tddft")]
+    assert not set(levels) & VALIDATED_UV_VIS_LEVELS
+    assert len(specs) == len({s.key("d") for s in specs}) == 42
+
+
+def test_a_tda_triplet_job_refused_for_a_low_root_is_not_computed_and_says_which_limit(
+        fake_run_quest):
+    section = _run(fake_run_quest(singlet=[("A2", 4.2)], triplet=None), levels=(TDA,))
+    [row] = section["plans"][0]["rows"]
+    assert row["problems"] == []
+    assert row["not_computed"] == [{"spin": "triplet", "states": 1, "reason": "the lowest "
+                                    "triplet root of the Tamm-Dancoff calculation is below the "
+                                    "step's limit of 1e-3 hartree, so the restricted reference "
+                                    "is unstable for triplets or close to it"}]
+    assert ("cam-b3lyp/def2-tzvp TDA: 1 triplet states not computed, because the lowest triplet "
+            "root of the Tamm-Dancoff calculation is below the step's limit of 1e-3 hartree, "
+            "which is a result of the method") in render_report(_results(section))
+
+
+def test_an_unstable_reference_for_tda_singlets_stays_an_error(fake_run_quest):
+    section = _run(fake_run_quest(singlet=None, triplet=[("A2", 3.4)]), levels=(TDA,))
+    errors, _ = report_problems(_results(section))
+    assert errors == ["UV-Vis tier B formaldehyde cam-b3lyp/def2-tzvp TDA: singlet job: the gpu "
+                      "job failed: ground_state_unstable: Unstable."]
+
+
+def test_tda_is_compared_state_by_state_with_the_published_tddft_states(fake_run_quest):
+    section = _run(fake_run_quest(singlet=[("A2", 4.3), ("B2", 7.5), ("A1", 9.4)],
+                                  triplet=[("A2", 3.6)]), levels=(TDA,))
+    # The triplet has no TDDFT value, as when full TDDFT finds the reference unstable.
+    published = {LEVEL: {("formaldehyde", "^1A_2", 4.0): 4.2, ("formaldehyde", "^1B_2", 7.0): 7.4,
+                         ("formaldehyde", "^1A_1", 9.0): 9.3}}
+    [entry] = compare_tda(section, published, "states.csv")
+    assert (entry["tddft_source"], entry["only_tda"], entry["only_tddft"], entry["below"]) == (
+        "states.csv", 1, 0, [])
+    # The 9.0 eV estimate is not safe, so its state stays out of the statistics.
+    assert {k: tuple(round(x, 6) for x in v.values()) for k, v in entry["kinds"].items()} == {
+        "valence singlets": (1, 0.1, 0.1, 0.3, 0.2), "Rydberg": (1, 0.1, 0.1, 0.5, 0.4)}
+
+
+def test_tda_is_compared_with_the_tddft_level_of_the_same_run_before_the_published_one(
+        fake_run_quest):
+    section = _run(fake_run_quest(singlet=[("A2", 4.2)], triplet=[("A2", 3.4)]),
+                   levels=(TDA, BLevel("cam-b3lyp", "def2-tzvp")))
+    [entry] = compare_tda(section, {LEVEL: {}}, "states.csv")
+    assert entry["tddft_source"] == "this run"
+    assert entry["kinds"]["valence singlets"]["mean_shift"] == 0.0
+
+
+def test_a_tda_state_below_its_tddft_partner_is_a_finding(fake_run_quest):
+    section = _run(fake_run_quest(singlet=[("A2", 4.2)], triplet=[("A2", 3.4)]), levels=(TDA,))
+    published = {LEVEL: {("formaldehyde", "^1A_2", 4.0): 4.3,
+                         ("formaldehyde", "^3A_2", 3.5): 3.4005}}
+    section["tda_against_tddft"] = compare_tda(section, published, "states.csv")
+    errors, findings = report_problems(_results(section))
+    assert errors == []
+    assert findings == ["UV-Vis tier B formaldehyde cam-b3lyp/def2-tzvp: the ^1A_2 state is at "
+                        "4.200 eV with TDA, below 4.300 eV with TDDFT"]
+
+
+def test_the_report_shows_tda_beside_tddft_and_says_when_a_level_has_no_partner(fake_run_quest):
+    run = fake_run_quest(singlet=[("A2", 4.3)], triplet=[("A2", 3.4)])
+    section = _run(run, levels=(TDA, BLevel("hf", "def2-tzvp", "tda")))
+    published = {LEVEL: {("formaldehyde", "^1A_2", 4.0): 4.2}}
+    section["tda_against_tddft"] = compare_tda(section, published, "states.csv")
+    text = render_report(_results(section))
+    assert "| cam-b3lyp | def2-tzvp | TDA | valence singlets | 1 | +0.300 |" in text
+    assert "| hf | def2-tzvp | CIS | valence singlets | 1 | +0.300 |" in text
+    assert "### TDA against TDDFT at the same level" in text
+    assert ("| cam-b3lyp | def2-tzvp | valence singlets | 1 | +0.100 | 0.100 | 0.300 | 0.200 |"
+            in text)
+    assert "hf/def2-tzvp: not compared, because neither this run nor the published table" in text
+    assert "### UV-Vis tier B, hf/def2-tzvp CIS" in text
+
+
+def test_the_published_tddft_states_cover_every_method_at_the_default_basis():
+    states = read_tddft_states(
+        Path(__file__).parents[2] / "docs/evidence/2026-12-31-uv-vis-validation"
+        / "tier-b-states.csv")
+    assert {k: len(v) for k, v in states.items()} == {
+        ("cam-b3lyp", "def2-tzvp"): 445, ("pbe0", "def2-tzvp"): 442, ("b3lyp", "def2-tzvp"): 448,
+        ("wb97x-3c", "grimme vdzp"): 446, ("hf", "def2-tzvp"): 338}
+    assert states[LEVEL][("acetaldehyde", "^1A''", 4.304)] == 4.3072
+
+
+def test_every_tda_energy_is_at_or_above_the_tddft_energy_of_the_same_position():
+    import numpy as np
+
+    rng = np.random.default_rng(7)
+    for _ in range(20):
+        x, y = rng.normal(size=(2, 6, 6))
+        minus, plus = x @ x.T + 0.1 * np.eye(6), y @ y.T + 0.1 * np.eye(6)  # A-B and A+B
+        tddft = np.sqrt(np.sort(np.linalg.eigvals(minus @ plus).real))
+        tda = np.linalg.eigvalsh((minus + plus) / 2)
+        assert (tda >= tddft - 1e-9).all()
+
+
+def _report_command(tmp_path, section, states):
+    import json
+
+    from qchem_workbench.validation.__main__ import main
+
+    path = tmp_path / "results-p.json"
+    path.write_text(json.dumps({**_results(section), "started_at": "2027-01-02T00:00:00"}),
+                    encoding="utf-8")
+    return main(["report", "--results", str(path), "--evidence", str(tmp_path),
+                 "--tddft-states", str(states)])
+
+
+def test_the_report_command_compares_tda_with_the_states_file_it_is_given(tmp_path,
+                                                                         fake_run_quest):
+    section = _run(fake_run_quest(singlet=[("A2", 4.3)], triplet=[("A2", 3.4)]), levels=(TDA,))
+    states = tmp_path / "states.csv"
+    states.write_text("method,basis,molecule,state,questdb_tbe_ev,computed_ev\n"
+                      "cam-b3lyp,def2-tzvp,formaldehyde,^1A_2,4.000,4.2000\n", encoding="utf-8")
+    assert _report_command(tmp_path, section, states) == 0
+    text = (tmp_path / "2027-01-02-validation-p" / "report.md").read_text(encoding="utf-8")
+    assert ("| cam-b3lyp | def2-tzvp | valence singlets | 1 | +0.100 | 0.100 | 0.300 | 0.200 |"
+            in text)
+
+
+def test_the_report_command_refuses_a_states_file_it_cannot_read(tmp_path, fake_run_quest,
+                                                                capsys):
+    section = _run(fake_run_quest(singlet=[("A2", 4.3)], triplet=[("A2", 3.4)]), levels=(TDA,))
+    assert _report_command(tmp_path, section, tmp_path / "missing.csv") == 2
+    assert "cannot read the TDDFT states in" in capsys.readouterr().err

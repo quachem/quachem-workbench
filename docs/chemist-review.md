@@ -708,10 +708,10 @@ For three of the 30 dyes a weaker state, with f between 0.047 and 0.095, lies cl
 - Checked by: nobody yet
 
 ### G12. What tier B covers
-- Now: each offered UV-Vis method in def2-TZVP (ωB97X-3c in vDZP), singlets and triplets; def2-TZVPD only in the optional profile `uv-vis-b-all-bases`
-- Check: Is this coverage enough, or should the form offer def2-TZVPD by name for Rydberg states and anions, and tier B validate it too?
+- Now: each offered UV-Vis method in def2-TZVP (ωB97X-3c in vDZP), singlets and triplets. The optional profile `uv-vis-tda-bases` adds TDA in the default basis sets and in def2-SVP, and full TDDFT in def2-SVP and def2-TZVPD; it has not run yet
+- Check: Is this coverage enough, or should the form offer def2-TZVPD by name for Rydberg states and anions, and tier B validate it too? Are the levels of `uv-vis-tda-bases` the ones researchers use?
 - Source: the developer's decision of 8 December 2026 (`docs/decisions.md`, "UV-Vis references and their programs")
-- Set in: `validation/uvvis.py` (`B_METHODS`, `B_BASES`); `validation/profiles.py`
+- Set in: `validation/uvvis.py` (`B_METHODS`, `B_BASES`, `B_TDA_AND_BASES_LEVELS`); `validation/profiles.py`
 - Checked by: nobody yet
 
 Rydberg states need diffuse functions, so their deviations in def2-TZVP are large.

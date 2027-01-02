@@ -45,12 +45,13 @@ _GROUND_STATE_DATA = ("GMTKN55 isomer and conformer subsets (Goerigk et al. 2017
 _UV_VIS = "docs/evidence/2026-12-31-uv-vis-validation/README.md"
 _COVERAGE = "docs/evidence/2026-12-31-coverage/README.md"
 _BARRIERS = "docs/evidence/2026-12-31-ts-barriers/README.md"
-# The UV-Vis methods and basis sets that tiers A1 and B compared with reference data, all with
-# full TDDFT.
-VALIDATED_UV_VIS_LEVELS: frozenset[tuple[str, str]] = frozenset(
-    {(m, "def2-tzvp") for m in ("cam-b3lyp", "pbe0", "b3lyp", "hf")}
-    | {(m, "aug-cc-pvtz") for m in ("cam-b3lyp", "pbe0", "b3lyp")}
-    | {("wb97x-3c", "grimme vdzp")})
+# The UV-Vis levels that tiers A1 and B compared with reference data: (method, basis set,
+# approximation), the approximation "tddft" or "tda" (TDHF or CIS for Hartree-Fock). A level
+# counts only with its own approximation, so a report on TDA adds its levels here one by one.
+VALIDATED_UV_VIS_LEVELS: frozenset[tuple[str, str, str]] = frozenset(
+    {(m, "def2-tzvp", "tddft") for m in ("cam-b3lyp", "pbe0", "b3lyp", "hf")}
+    | {(m, "aug-cc-pvtz", "tddft") for m in ("cam-b3lyp", "pbe0", "b3lyp")}
+    | {("wb97x-3c", "grimme vdzp", "tddft")})
 _ALL_TASKS = frozenset(Task)
 _HESSIAN_TASKS = frozenset({Task.FREQ, Task.OPT_FREQ, Task.TS})
 
@@ -199,9 +200,12 @@ _REGISTRY: tuple[Capability, ...] = (
     Capability(
         key="spectrum:uv-vis-other", kind="spectrum",
         subject="UV-Vis spectra with this method", plural=True, status="queued", tier="B",
-        reference="QUESTDB theoretical best estimates",
-        plan="Run tier B with the Tamm-Dancoff approximation and with the other basis sets the "
-             "UV-Vis step offers. The published report covers full TDDFT with CAM-B3LYP, PBE0, "
+        reference="QUESTDB theoretical best estimates; for TDA in aug-cc-pVTZ, the values of "
+                  "Liang et al., J. Chem. Theory Comput. 2022, 18, 3460",
+        plan="Run the profile uv-vis-tda-bases: tier B with the Tamm-Dancoff approximation "
+             "(every method in its default basis set, and CAM-B3LYP, PBE0 and B3LYP in "
+             "def2-SVP), and with full TDDFT for the three functionals in def2-SVP and "
+             "def2-TZVPD. The published report covers full TDDFT with CAM-B3LYP, PBE0, "
              "B3LYP and HF in def2-TZVP, with ωB97X-3c, and with the three functionals in "
              "aug-cc-pVTZ"),
     Capability(
@@ -292,15 +296,18 @@ def method_capability(method: str, basis: str, task: Task) -> Capability:
 
 
 def _uv_vis_flag(uv_vis) -> UnvalidatedCapability:
-    """The entry of a UV-Vis step, by the approximation, method and basis set it uses."""
+    """The entry of a UV-Vis step, by the method, basis set and approximation it uses."""
     name, basis = uv_vis["method"].value, uv_vis["basis"].value
-    if uv_vis["approximation"].value != "tddft":
-        return _flag("spectrum:uv-vis-other", "UV-Vis spectra with TDA")
-    if (name, basis.lower()) not in VALIDATED_UV_VIS_LEVELS:
-        shown = BASIS_DISPLAY.get(basis) or display_name(basis)
-        return _flag("spectrum:uv-vis-other",
-                     f"UV-Vis spectra with {UV_VIS_METHODS[name].display}/{shown}")
-    return _flag("spectrum:uv-vis")
+    approximation = uv_vis["approximation"].value
+    if (name, basis.lower(), approximation) in VALIDATED_UV_VIS_LEVELS:
+        return _flag("spectrum:uv-vis")
+    method = UV_VIS_METHODS[name]
+    level = method.display
+    if not method.basis_fixed:
+        level += f"/{BASIS_DISPLAY.get(basis) or display_name(basis)}"
+    if approximation == "tda":
+        level += " (TDA)"
+    return _flag("spectrum:uv-vis-other", f"UV-Vis spectra with {level}")
 
 
 def unvalidated_capabilities(calculation: ResolvedCalculation, elements: Iterable[str],
@@ -431,7 +438,9 @@ def render_page() -> str:
         "other than its default, carries the note of the \"This method and basis set\" row with "
         "its own name, for example \"B3LYP-D3(BJ)/6-31G* is unvalidated. Please check your "
         "work.\" The \"Molecules with other elements\" note names the elements, for example "
-        "\"Molecules with Br, I are unvalidated. Please check your work.\"",
+        "\"Molecules with Br, I are unvalidated. Please check your work.\" The \"UV-Vis spectra "
+        "with this method\" note names the method, the basis set and TDA, for example \"UV-Vis "
+        "spectra with PBE0/def2-TZVP (TDA) are unvalidated. Please check your work.\"",
         "",
     ]
     return "\n".join(lines)

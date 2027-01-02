@@ -11,6 +11,7 @@ from pathlib import Path
 from .gmtkn55 import ERRATA_FILE, KCAL_TO_KJ, REFERENCE_COLUMN_METHOD_RESULTS
 from .tier_c import BAND_GROUP_GAP_CM1, CHEMIST_FLAGS, INTERNAL_ROTORS
 from .tier_gmtkn import A1_SCORING
+from .uvvis import B_TDA_NOTE
 
 SCALE_FACTORS_SCHEMA = "qcw.frequency-scale-factors.v1"
 SUBSET_REFERENCES_FILE = Path(__file__).parent / "data" / "gmtkn55_subsets.toml"
@@ -273,8 +274,26 @@ def _uvvis_problems(tier: str, section: dict, errors: list[str], findings: list[
     for plan in b.get("plans", []):
         for r in plan["rows"]:
             for problem in r["problems"]:
-                errors.append(f"{tier} tier B {r['molecule']} {plan['method']}/{plan['basis']}: "
-                              f"{problem}")
+                errors.append(f"{tier} tier B {r['molecule']} {_b_level(plan)}: {problem}")
+    for x in b.get("tda_against_tddft", []):
+        findings += [f"{tier} tier B {s['molecule']} {x['method']}/{x['basis']}: the "
+                     f"{s['label']} state is at {s['tda_ev']:.3f} eV with TDA, below "
+                     f"{s['tddft_ev']:.3f} eV with TDDFT" for s in x.get("below", [])]
+
+
+def _b_approximation(plan: dict) -> str:
+    """The approximation of a tier B plan. A results file from before tier B ran TDA names
+    none, and its plans are full TDDFT."""
+    hf = plan["method"] == "hf"
+    if plan.get("approximation", "tddft") == "tda":
+        return "CIS" if hf else "TDA"
+    return "TDHF" if hf else "TDDFT"
+
+
+def _b_level(plan: dict) -> str:
+    """A tier B plan as the report names it; only TDA (CIS for Hartree-Fock) is added."""
+    tda = plan.get("approximation", "tddft") == "tda"
+    return f"{plan['method']}/{plan['basis']}" + (f" {_b_approximation(plan)}" if tda else "")
 
 
 def _summary(results: dict) -> list[str]:
@@ -580,25 +599,30 @@ def _uvvis_b(b: dict | None, pilot: dict | None = None) -> list[str]:
         for category in b["categories"]:
             s = plan["stats"].get(category)
             if s:
-                rows.append([plan["method"], plan["basis"], category, str(s["n"]),
+                rows.append([plan["method"], plan["basis"], _b_approximation(plan), category,
+                             str(s["n"]),
                              f"{s['msd']:+.3f}", f"{s['mad']:.3f}", f"{s['rmsd']:.3f}",
                              f"{s['max_abs']:.3f}"])
     if rows:
-        lines += _table(["Method", "Basis", "Kind of state", "States", "MSD (eV)", "MAD (eV)",
-                         "RMSD (eV)", "Largest (eV)"], rows)
+        lines += _table(["Method", "Basis", "Approximation", "Kind of state", "States",
+                         "MSD (eV)", "MAD (eV)", "RMSD (eV)", "Largest (eV)"], rows)
     for plan in b["plans"]:
-        lines += [f"{plan['method']}/{plan['basis']}: {plan['paired']} states paired, of which "
+        lines += [f"{_b_level(plan)}: {plan['paired']} states paired, of which "
                   f"{plan['unsafe_left_out']} not safe and left out of the statistics; "
                   f"{plan['unmatched']} QUESTDB states unmatched; "
                   f"{plan.get('not_reached', 0)} not reached; {plan['not_paired']} not "
                   f"paired by rule; {plan['failed_molecules']} molecules with a failed job.", ""]
         if plan.get("not_computed_molecules"):
             names = sorted(r["molecule"] for r in plan["rows"] if r.get("not_computed"))
-            lines += [f"{plan['method']}/{plan['basis']}: {plan['not_computed_states']} triplet "
-                      "states not computed, because the restricted ground state is unstable "
-                      "for triplets with this method, which is a result of the method and not "
-                      f"of the run: {', '.join(names)}. They are left out of the statistics "
+            why = ("the lowest triplet root of the Tamm-Dancoff calculation is below the "
+                   "step's limit of 1e-3 hartree"
+                   if plan.get("approximation") == "tda" else
+                   "the restricted ground state is unstable for triplets with this method")
+            lines += [f"{_b_level(plan)}: {plan['not_computed_states']} triplet "
+                      f"states not computed, because {why}, which is a result of the method and "
+                      f"not of the run: {', '.join(names)}. They are left out of the statistics "
                       "and are not errors.", ""]
+    lines += _tda_against_tddft(b.get("tda_against_tddft", []))
     for s in b["skipped"]:
         lines += [f"{s['method']} is not compared. The workbench records that it does not run "
                   f"on the GPU in this engine version: {s['reason']}.", ""]
@@ -612,6 +636,32 @@ def _uvvis_b(b: dict | None, pilot: dict | None = None) -> list[str]:
         lines += [f"Outside the tier, because their point groups are not abelian and their "
                   f"labels would need correlation tables the tier does not have: {names}.", ""]
     return lines
+
+
+def _tda_against_tddft(compared: list[dict]) -> list[str]:
+    """Each TDA level of tier B beside full TDDFT at the same level (uvvis.compare_tda)."""
+    if not compared:
+        return []
+    lines = ["### TDA against TDDFT at the same level", "", B_TDA_NOTE, "",
+             "The table covers the states that both have and that QUESTDB marks as safe. The "
+             "shift is TDA minus TDDFT.", ""]
+    rows, notes = [], []
+    for x in compared:
+        level = f"{x['method']}/{x['basis']}"
+        if x["tddft_source"] is None:
+            notes += [f"{level}: not compared, because neither this run nor the published "
+                      "table has TDDFT states at this level.", ""]
+            continue
+        rows += [[x["method"], x["basis"], kind, str(k["n"]), f"{k['mean_shift']:+.3f}",
+                  f"{k['max_shift']:.3f}", f"{k['tda_mad']:.3f}", f"{k['tddft_mad']:.3f}"]
+                 for kind, k in x["kinds"].items()]
+        notes += [f"{level}: TDDFT states from {x['tddft_source']}. {x['only_tda']} states have "
+                  f"a value only with TDA and {x['only_tddft']} only with TDDFT; "
+                  f"{len(x['below'])} TDA states are below their TDDFT partner.", ""]
+    if rows:
+        lines += _table(["Method", "Basis", "Kind of state", "States", "Mean shift (eV)",
+                         "Largest shift (eV)", "TDA MAD (eV)", "TDDFT MAD (eV)"], rows)
+    return lines + notes
 
 
 def _uvvis_b_appendix(b: dict) -> list[str]:
@@ -634,7 +684,7 @@ def _uvvis_b_appendix(b: dict) -> list[str]:
                              "n/a", "n/a", "n/a", n["reason"]])
             for problem in r["problems"]:
                 rows.append([r["molecule"], "n/a", "n/a", "n/a", "n/a", "n/a", problem])
-        lines += [f"### UV-Vis tier B, {plan['method']}/{plan['basis']}", ""]
+        lines += [f"### UV-Vis tier B, {_b_level(plan)}", ""]
         lines += _table(["Molecule", "QUESTDB state", "Kind", "TBE/AVTZ (eV)", "Workbench (eV)",
                          "Deviation (eV)", "Note"], rows)
     return lines

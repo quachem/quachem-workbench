@@ -27,7 +27,7 @@ describe("the New job form's unvalidated notes", () => {
     const step = { ...NO_UV_VIS, enabled: true };
     expect(await notes(draft({ uvVis: { ...step, solvent: "ethanol" } }))).toEqual([]);
     expect(await notes(draft({ uvVis: { ...step, approximation: "tda" } })))
-      .toEqual(["UV-Vis spectra with TDA are unvalidated. Please check your work."]);
+      .toEqual(["UV-Vis spectra with CAM-B3LYP/def2-TZVP (TDA) are unvalidated. Please check your work."]);
     expect(await notes(draft({ uvVis: { ...step, method: "pbe0", basis: "def2-svp" } })))
       .toEqual(["UV-Vis spectra with PBE0/def2-SVP are unvalidated. Please check your work."]);
   });
@@ -63,7 +63,7 @@ const DRAFT_FOR: Record<string, Partial<Draft>> = {
   "Your own scripts": { mode: "script" },
 };
 const SUBJECT: Record<string, string> = { "This method and basis set": "B3LYP-D3(BJ)/def2-SVP is", "Molecules with other elements": "Molecules with Br are",
-  "UV-Vis spectra with this method": "UV-Vis spectra with TDA are" };
+  "UV-Vis spectra with this method": "UV-Vis spectra with CAM-B3LYP/def2-TZVP (TDA) are" };
 
 describe("every capability the validation suite has not checked", () => {
   // The page is written from the registry (core/validation_status.py), so a new capability fails here until the form shows its note.
@@ -93,6 +93,6 @@ describe("every capability the validation suite has not checked", () => {
     const scan = { coordinates: [{ kind: "distance" as const, atoms: [1], start: Number.NaN, stop: 2, points: 5 }] };
     expect(await notes(draft({ task: "scan", scan }))).toEqual(["Relaxed scans are unvalidated. Please check your work."]);
     expect(await notes(draft({ uvVis: { ...NO_UV_VIS, enabled: true, approximation: "tda", states: Number.NaN } })))
-      .toEqual(["UV-Vis spectra with TDA are unvalidated. Please check your work."]);
+      .toEqual(["UV-Vis spectra with CAM-B3LYP/def2-TZVP (TDA) are unvalidated. Please check your work."]);
   });
 });

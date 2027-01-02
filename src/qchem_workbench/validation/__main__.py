@@ -19,7 +19,9 @@ Commands:
   gather             build results-<profile>.json from the planned jobs' outcomes
   report             write the report and results into docs/evidence/<date>-validation-<profile>/;
                      --rescore-a1 scores tier A1 again with the current rule from the results'
-                     reaction energies and the reference files in --cache
+                     reaction energies and the reference files in --cache. Results with TDA
+                     levels in UV-Vis tier B are compared with full TDDFT at the same level, from
+                     the same results or from --tddft-states
 
 Exit codes, following qcw's (0 done, 1 internal error, 2 input error, 3 a job failed, 4 engine
 unavailable or the workbench service could not be used):
@@ -84,6 +86,8 @@ from .suite import (
 
 DEFAULT_CACHE = Path("validation-cache")
 DEFAULT_RUNS = Path("validation-runs")
+# The full-TDDFT states of the published UV-Vis report, which a report on TDA compares with.
+TDDFT_STATES = Path("docs/evidence/2026-12-31-uv-vis-validation/tier-b-states.csv")
 REGRESSIONS_FILE = Path(__file__).parents[1] / "core" / "data" / "nmr_regressions.json"
 SCALE_FACTORS_FILE = Path(__file__).parents[1] / "core" / "data" / "frequency_scale_factors.json"
 
@@ -212,6 +216,22 @@ def _exit_for(results: dict) -> int:
     for error in errors:
         print(f"  {error}", file=sys.stderr)
     return 3
+
+
+def _compare_tda(results: dict, states: Path | None) -> None:
+    """Add the comparison of TDA with full TDDFT to the results' UV-Vis tier B section, when it
+    has TDA levels."""
+    from .uvvis import compare_tda, read_tddft_states
+
+    section = (results["tiers"].get("uv-vis") or {}).get("b") or {}
+    if not any(p.get("approximation") == "tda" for p in section.get("plans", [])):
+        return
+    path = states or TDDFT_STATES
+    try:
+        published = read_tddft_states(path) if states or path.is_file() else {}
+    except (OSError, KeyError, ValueError) as exc:
+        raise ResultsError(f"cannot read the TDDFT states in {path}: {exc!r}") from exc
+    section["tda_against_tddft"] = compare_tda(section, published, path.as_posix())
 
 
 def _batch(args) -> int:
@@ -356,6 +376,10 @@ def main(argv: list[str] | None = None) -> int:
     report = sub.add_parser("report", help="write the report into docs/evidence")
     report.add_argument("--results", type=Path, required=True)
     report.add_argument("--evidence", type=Path, default=Path("docs/evidence"))
+    report.add_argument("--tddft-states", type=Path, default=None, metavar="CSV",
+                        help="the published full-TDDFT states to compare the TDA levels of "
+                             "UV-Vis tier B with, where the results have none of their own "
+                             f"(default: {TDDFT_STATES.as_posix()}, when it exists)")
     report.add_argument("--scale-factors", action="store_true",
                         help="also write the fitted factors to core/data for the app to use")
     report.add_argument("--nmr-regressions", action="store_true",
@@ -435,6 +459,7 @@ def main(argv: list[str] | None = None) -> int:
             results = read_results(args.results)
             if args.rescore_a1:
                 results = rescore_results(results, Fetcher(args.cache))
+            _compare_tda(results, args.tddft_states)
             folder = write_report(results, args.evidence)
             print(f"wrote {folder / 'report.md'} and {folder / 'results.json'}")
             blockers = scale_factor_blockers(results) if args.scale_factors else []
