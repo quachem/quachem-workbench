@@ -67,11 +67,31 @@ class ReactionSetInfo(BaseModel):
     members: tuple[ReactionMember, ...] = Field(min_length=2)
 
 
+class VolumeMember(BaseModel):
+    """One job of an equation of state: the crystal at a fraction of its starting volume."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    job_id: str
+    volume_fraction: float = Field(gt=0)
+
+
+class EquationOfStateInfo(BaseModel):
+    """The volumes of an equation of state and the settings of its [equation_of_state] table
+    (docs/superpowers/specs/2027-01-01-equation-of-state-design.md)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    members: tuple[VolumeMember, ...] = Field(min_length=5)
+    settings: dict[str, ResolvedSetting]
+
+
 class JobSetRecord(BaseModel):
     """sets/<set id>.json: a named group of jobs created by one submission, such as the isomers
     of job 2 or the molecules of a batch run. Its members never change. Version 2 adds the set's
     kind and the candidates and conformers of an NMR set, or the members of a reaction set
-    with their roles; the reader accepts version 1."""
+    with their roles; the reader accepts version 1. The volumes of an equation of state are left
+    out of the record of any other set, so an earlier workbench still reads those."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -83,9 +103,11 @@ class JobSetRecord(BaseModel):
     route: Route
     actor: str | None = None
     job_ids: tuple[str, ...] = Field(min_length=1)
-    kind: Literal["plain", "nmr", "reaction"] = "plain"
+    kind: Literal["plain", "nmr", "reaction", "equation-of-state"] = "plain"
     nmr: NmrSetInfo | None = None
     reaction: ReactionSetInfo | None = None
+    equation_of_state: EquationOfStateInfo | None = Field(
+        default=None, exclude_if=lambda v: v is None)
 
     @model_validator(mode="after")
     def _nmr_members(self) -> "JobSetRecord":
@@ -103,6 +125,12 @@ class JobSetRecord(BaseModel):
         if self.reaction is not None and sorted(
                 m.job_id for m in self.reaction.members) != sorted(self.job_ids):
             raise ValueError("every job of a reaction set has a role")
+        if (self.kind == "equation-of-state") != (self.equation_of_state is not None):
+            raise ValueError("an equation of state needs its volumes, and only an equation of "
+                             "state has them")
+        if self.equation_of_state is not None and sorted(
+                m.job_id for m in self.equation_of_state.members) != sorted(self.job_ids):
+            raise ValueError("every job of an equation of state has a volume")
         return self
 
 

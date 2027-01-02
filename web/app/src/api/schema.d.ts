@@ -1940,6 +1940,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sets/{set_id}/equation-of-state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Set Equation Of State
+         * @description An equation of state as CSV: the fitted values and the notes as comment lines, then one
+         *     row per finished volume with its energy and its distance from the fitted curve. GET
+         *     /sets/{set_id}/comparison gives the same as JSON. 409 for another set, and before a volume
+         *     has a completed result.
+         */
+        get: operations["set_equation_of_state"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sets/{set_id}/nmr": {
         parameters: {
             query?: never;
@@ -2001,8 +2024,9 @@ export interface paths {
          *     energies (comparison.csv), each molecule's predicted IR spectrum on one 2 cm⁻¹ grid
          *     (spectra.csv), a reaction set's barriers with its saved choices (barriers.csv), METHODS.md
          *     with one methods paragraph per level of theory naming its molecules and one numbered
-         *     reference list, and README.txt. 409 when no job has a completed result or the ZIP is above
-         *     200 MB.
+         *     reference list, and README.txt. For an equation of state the ZIP holds equation-of-state.csv
+         *     and a folder per volume with the files of a periodic job. 409 when no job has a completed
+         *     result or the ZIP is above 200 MB.
          */
         get: operations["set_paper"];
         put?: never;
@@ -3468,7 +3492,7 @@ export interface components {
              * @description The methods text of the set's completed results: one paragraph per level of theory, each naming its molecules, separated by a blank line; null before any job of the set has a completed result.
              */
             methods_paragraph: string | null;
-            /** @description A periodic set's comparison: polymorph energies per formula unit, or an adsorption energy, or the reason there is none; null for other sets. */
+            /** @description A periodic set's comparison: polymorph energies per formula unit, an adsorption energy, or an equation of state, or the reason there is none; null for other sets. */
             periodic?: components["schemas"]["PeriodicComparison"] | null;
             /** @description A QM/MM set's comparison: one group per partition hash, each job's total energy relative to the lowest of its group in kJ/mol, labelled one structure each; null for other sets. */
             qmmm?: components["schemas"]["QmmmComparison"] | null;
@@ -4052,6 +4076,130 @@ export interface components {
              * @enum {string}
              */
             state: "idle" | "running" | "succeeded" | "failed";
+        };
+        /**
+         * EosFitOut
+         * @description The fitted third-order Birch-Murnaghan equation of state.
+         */
+        EosFitOut: {
+            /**
+             * B0 Gpa
+             * @description The bulk modulus at V0.
+             */
+            b0_gpa: number;
+            /**
+             * B0 Pressure Derivative
+             * @description B0', which has no unit.
+             */
+            b0_pressure_derivative: number;
+            /**
+             * Cubic Lattice Constant Angstrom
+             * @description The side of the conventional cubic cell at V0; null for a crystal that is not cubic.
+             */
+            cubic_lattice_constant_angstrom: number | null;
+            /**
+             * Curve
+             * @description The fitted curve as pairs of volume (Å³ per cell) and energy above the minimum (meV per atom), over the computed volumes.
+             */
+            curve: [
+                number,
+                number
+            ][];
+            /**
+             * E0 Hartree
+             * @description The energy of the cell at V0.
+             */
+            e0_hartree: number;
+            /** @description The cell at V0, with the starting crystal's shape. */
+            lattice: components["schemas"]["LatticeParameters"];
+            /** Rms Residual Mev Per Atom */
+            rms_residual_mev_per_atom: number;
+            /**
+             * V0 Angstrom3
+             * @description The equilibrium volume of the cell.
+             */
+            v0_angstrom3: number;
+            /** V0 Per Atom Angstrom3 */
+            v0_per_atom_angstrom3: number;
+        };
+        /**
+         * EosPoint
+         * @description One finished volume.
+         */
+        EosPoint: {
+            /**
+             * Energy Hartree
+             * @description The energy of the cell.
+             */
+            energy_hartree: number;
+            /** Name */
+            name: string;
+            /**
+             * Relative Mev Per Atom
+             * @description The energy above the fit's minimum, or above the lowest energy without a fit.
+             */
+            relative_mev_per_atom: number;
+            /**
+             * Residual Mev Per Atom
+             * @description The energy less the fitted curve's; null without a fit.
+             */
+            residual_mev_per_atom: number | null;
+            /**
+             * Volume Angstrom3
+             * @description The volume of the cell.
+             */
+            volume_angstrom3: number;
+            /**
+             * Volume Fraction
+             * @description The volume over the starting crystal's.
+             */
+            volume_fraction: number;
+        };
+        /**
+         * EquationOfState
+         * @description The energies of a crystal at several volumes and, when they allow one, the fit.
+         */
+        EquationOfState: {
+            /** Atoms */
+            atoms: number;
+            fit: components["schemas"]["EosFitOut"] | null;
+            /** Formula */
+            formula: string;
+            /**
+             * Planned
+             * @description How many volumes the set has.
+             */
+            planned: number;
+            /** Points */
+            points: components["schemas"]["EosPoint"][];
+            /**
+             * Shape Note
+             * @description What holding the shape of the cell means for a crystal that is not cubic; null for a cubic one.
+             */
+            shape_note?: string | null;
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings: string[];
+        };
+        /**
+         * EquationOfStatePlanOut
+         * @description What the [equation_of_state] table of a job input gives.
+         */
+        EquationOfStatePlanOut: {
+            /**
+             * Settings
+             * @description points, range_percent and relax_atoms, each with its source. The source of relax_atoms says what the crystal's symmetry leaves free.
+             */
+            settings: {
+                [key: string]: components["schemas"]["ResolvedSetting"];
+            };
+            /**
+             * Volume Fractions
+             * @description The volume of each job over the crystal's own, in the order of jobs.
+             */
+            volume_fractions: number[];
         };
         /**
          * ErrorOut
@@ -5969,6 +6117,8 @@ export interface components {
         };
         /** PeriodicCheckOut */
         PeriodicCheckOut: {
+            /** @description The volumes of an equation of state; null for other job inputs. */
+            equation_of_state?: components["schemas"]["EquationOfStatePlanOut"] | null;
             /**
              * Jobs
              * @description The jobs a submission would create, in order; empty when it would be refused.
@@ -5982,11 +6132,12 @@ export interface components {
         };
         /**
          * PeriodicComparison
-         * @description The comparison of a periodic set: one of polymorphs and adsorption, or the reason there
-         *     is none yet.
+         * @description The comparison of a periodic set: one of polymorphs, adsorption and equation_of_state,
+         *     or the reason there is none yet. An equation of state without a fit has both.
          */
         PeriodicComparison: {
             adsorption?: components["schemas"]["AdsorptionEnergy"] | null;
+            equation_of_state?: components["schemas"]["EquationOfState"] | null;
             /**
              * Left Out
              * @default []
@@ -8637,11 +8788,11 @@ export interface components {
             set_id: string;
             /**
              * Set Kind
-             * @description nmr for an NMR set of candidates and conformers, reaction for a reaction set whose barrier table GET /sets/{set_id}/reaction serves, plain otherwise.
+             * @description nmr for an NMR set of candidates and conformers, reaction for a reaction set whose barrier table GET /sets/{set_id}/reaction serves, equation-of-state for one crystal at several volumes, plain otherwise.
              * @default plain
              * @enum {string}
              */
-            set_kind: "plain" | "nmr" | "reaction";
+            set_kind: "plain" | "nmr" | "reaction" | "equation-of-state";
         };
         /**
          * SetPage
@@ -19396,6 +19547,96 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ComparisonOut"];
+                };
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description A project, job, job set, target or editor session named in the request does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The operation is not possible in the current state, or the project already exists. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    set_equation_of_state: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path: {
+                set_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The energies and the fit as CSV. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
                 };
             };
             /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */

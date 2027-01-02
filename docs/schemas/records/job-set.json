@@ -1,5 +1,32 @@
 {
   "$defs": {
+    "EquationOfStateInfo": {
+      "additionalProperties": false,
+      "description": "The volumes of an equation of state and the settings of its [equation_of_state] table\n(docs/superpowers/specs/2027-01-01-equation-of-state-design.md).",
+      "properties": {
+        "members": {
+          "items": {
+            "$ref": "#/$defs/VolumeMember"
+          },
+          "minItems": 5,
+          "title": "Members",
+          "type": "array"
+        },
+        "settings": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ResolvedSetting"
+          },
+          "title": "Settings",
+          "type": "object"
+        }
+      },
+      "required": [
+        "members",
+        "settings"
+      ],
+      "title": "EquationOfStateInfo",
+      "type": "object"
+    },
     "NmrMember": {
       "additionalProperties": false,
       "description": "One job of an NMR set: a conformer of a candidate structure.",
@@ -189,10 +216,31 @@
       ],
       "title": "ResolvedSetting",
       "type": "object"
+    },
+    "VolumeMember": {
+      "additionalProperties": false,
+      "description": "One job of an equation of state: the crystal at a fraction of its starting volume.",
+      "properties": {
+        "job_id": {
+          "title": "Job Id",
+          "type": "string"
+        },
+        "volume_fraction": {
+          "exclusiveMinimum": 0,
+          "title": "Volume Fraction",
+          "type": "number"
+        }
+      },
+      "required": [
+        "job_id",
+        "volume_fraction"
+      ],
+      "title": "VolumeMember",
+      "type": "object"
     }
   },
   "additionalProperties": false,
-  "description": "sets/<set id>.json: a named group of jobs created by one submission, such as the isomers\nof job 2 or the molecules of a batch run. Its members never change. Version 2 adds the set's\nkind and the candidates and conformers of an NMR set, or the members of a reaction set\nwith their roles; the reader accepts version 1.",
+  "description": "sets/<set id>.json: a named group of jobs created by one submission, such as the isomers\nof job 2 or the molecules of a batch run. Its members never change. Version 2 adds the set's\nkind and the candidates and conformers of an NMR set, or the members of a reaction set\nwith their roles; the reader accepts version 1. The volumes of an equation of state are left\nout of the record of any other set, so an earlier workbench still reads those.",
   "properties": {
     "actor": {
       "anyOf": [
@@ -211,6 +259,17 @@
       "title": "Created At",
       "type": "string"
     },
+    "equation_of_state": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EquationOfStateInfo"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
     "job_ids": {
       "items": {
         "type": "string"
@@ -224,7 +283,8 @@
       "enum": [
         "plain",
         "nmr",
-        "reaction"
+        "reaction",
+        "equation-of-state"
       ],
       "title": "Kind",
       "type": "string"

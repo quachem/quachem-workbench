@@ -10,10 +10,15 @@ from fastapi.responses import Response
 from ..core.errors import InputError
 from ..core.inputfile import parse_job_input
 from ..core.periodic_result import PeriodicResult
-from ..structio.crystals import SUFFIXES, periodic_jobs, write_crystal
+from ..structio.crystals import SUFFIXES, periodic_plan, write_crystal
 from .app import Ctx, Who, _checked_id, errors, finished_periodic_result
 from .downloads import attachment
-from .models import PeriodicCheckIn, PeriodicCheckOut, periodic_summary
+from .models import (
+    EquationOfStatePlanOut,
+    PeriodicCheckIn,
+    PeriodicCheckOut,
+    periodic_summary,
+)
 
 router = APIRouter(prefix="/api/v1", tags=["periodic"])
 
@@ -31,11 +36,14 @@ def periodic_check(body: PeriodicCheckIn, ctx: Ctx, who: Who) -> PeriodicCheckOu
                               script_files=body.script_files)
         if job.periodic is None:
             raise InputError("the job input has no [periodic] table")
-        jobs = periodic_jobs(job)
+        jobs, eos = periodic_plan(job)
     except InputError as exc:
         return PeriodicCheckOut(problem=str(exc).removeprefix("the job input: "), jobs=[])
     config = ctx.manager.targets.get(body.target) if body.target else None
-    return PeriodicCheckOut(problem=None, jobs=[periodic_summary(j, config) for j in jobs])
+    return PeriodicCheckOut(
+        problem=None, jobs=[periodic_summary(j, config) for j in jobs],
+        equation_of_state=None if eos is None else EquationOfStatePlanOut(
+            volume_fractions=list(eos.fractions), settings=eos.settings))
 
 
 @router.get("/jobs/{job_id}/crystal", response_class=Response,

@@ -357,6 +357,7 @@ The invariants suite holds one test per guarantee, named in plain English:
 - Every periodic result records its pseudopotential, k-mesh, plane-wave mesh and density-fitting scheme.
 - A smeared result always carries the note that metals are unvalidated.
 - A periodic job set never compares results computed with different methods, basis sets, pseudopotentials or k-point densities.
+- Every volume of an equation of state is computed with the same settings and the same k-mesh.
 - A QM/MM energy difference is shown only between jobs that share a partition.
 - Every QM/MM result records its force-field files' SHA-256, its boundary scheme and its quantum atoms.
 - A QM/MM job never starts with a setup that its own checks refuse.

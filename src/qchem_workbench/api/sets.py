@@ -10,13 +10,18 @@ from fastapi.responses import Response
 from pydantic import TypeAdapter
 
 from ..core.bundle import OUTPUT_DIR, RESULT_FILE
+from ..core.eos_sets import eos_csv
 from ..core.errors import InputError
 from ..core.isomers import IsomerInput, compare, result_isomer_input
 from ..core.methods import method_display
 from ..core.methods_text import set_citations, set_methods_paragraph
-from ..core.periodic_methods import periodic_citations, periodic_methods_paragraph
+from ..core.periodic_methods import (
+    eos_methods,
+    periodic_citations,
+    periodic_methods_paragraph,
+)
 from ..core.periodic_result import PeriodicResult
-from ..core.periodic_sets import compare_periodic
+from ..core.periodic_sets import compare_equation_of_state, compare_periodic
 from ..core.qmmm_compare import compare_qmmm
 from ..core.qmmm_methods import qmmm_citations, qmmm_methods_paragraph
 from ..core.qmmm_result import QmmmResult
@@ -37,8 +42,9 @@ from ..core.spectrum_match import (
 from ..jobs.manager import InvalidOperation
 from ..jobs.model import JobState
 from ..storage.paper import paper_zip
+from ..storage.periodic_paper import eos_paper_zip
 from .app import Ctx, Who, _set, errors, uv_vis_display, with_job_record
-from .downloads import zip_response
+from .downloads import attachment, zip_response
 from .models import (
     GAS_PHASE,
     MAX_NAME_CHARS,
@@ -48,6 +54,7 @@ from .models import (
     JobEntry,
     PaperLinkOut,
     SetCalculation,
+    SetOut,
     SetSummaryOut,
     SpectrumMatchIn,
     SpectrumMatchOut,
@@ -163,9 +170,8 @@ def _qmmm_result(ctx, job_id: str) -> QmmmResult | None:
     return result if isinstance(result, QmmmResult) else None
 
 
-def _periodic_comparison(ctx, found) -> ComparisonOut:
-    """The comparison of a periodic set, with the methods text of its first completed result:
-    the compared jobs share a method, so the text differs only in the k-mesh."""
+def _periodic_jobs(ctx, found) -> list[tuple[object, object]]:
+    """Each job of a periodic set with its result, or None before it has one."""
     jobs = []
     for j in found.jobs:
         result = None
@@ -175,12 +181,64 @@ def _periodic_comparison(ctx, found) -> ComparisonOut:
                                          / RESULT_FILE)
             except (OSError, ValueError):
                 result = None
-        jobs.append((j.name, j.periodic.role if j.periodic else None, result))
-    done = [r for _, _, r in jobs if isinstance(r, PeriodicResult) and r.status == "completed"]
+        jobs.append((j, result))
+    return jobs
+
+
+def _periodic_comparison(ctx, found) -> ComparisonOut:
+    """The comparison of a periodic set, with the methods text of its first completed result:
+    the compared jobs share a method, so the text differs only in the k-mesh. An equation of
+    state adds its volumes and its fit to the text."""
+    jobs = _periodic_jobs(ctx, found)
+    done = [r for _, r in jobs if isinstance(r, PeriodicResult) and r.status == "completed"]
+    text = periodic_methods_paragraph(done[0]) if done else None
+    citations = periodic_citations(done[0]) if done else []
+    if found.set_kind == "equation-of-state":
+        volumes = {m.job_id: m.volume_fraction
+                   for m in ctx.storage.job_set(found.set_id).equation_of_state.members}
+        compared = compare_equation_of_state([(j.name, volumes[j.job_id], r) for j, r in jobs])
+        if compared.equation_of_state is not None:
+            text, citations = eos_methods(done[0], compared.equation_of_state,
+                                          tuple(volumes.values()))
+    else:
+        compared = compare_periodic([(j.name, j.periodic.role if j.periodic else None, r)
+                                     for j, r in jobs])
     return ComparisonOut(
-        groups=[], gas_phase=None, periodic=compare_periodic(jobs), stand_in=False,
-        methods_paragraph=periodic_methods_paragraph(done[0]) if done else None,
-        citations=[dataclasses.asdict(c) for c in (periodic_citations(done[0]) if done else [])])
+        groups=[], gas_phase=None, periodic=compared, stand_in=False, methods_paragraph=text,
+        citations=[dataclasses.asdict(c) for c in citations])
+
+
+def _periodic_notes(found) -> list[str]:
+    """The notes the jobs of a periodic set carry, each once."""
+    return list(dict.fromkeys(u.note for j in found.jobs for u in j.unvalidated))
+
+
+def _equation_of_state(ctx, set_id: str) -> tuple[SetOut, ComparisonOut]:
+    """An equation-of-state set and its comparison; InvalidOperation for another set and before
+    any volume has an energy to give."""
+    found = _set(ctx, set_id)
+    if found.set_kind != "equation-of-state":
+        raise InvalidOperation(f"the job set {found.name} is not an equation of state")
+    out = _periodic_comparison(ctx, found)
+    if out.periodic.equation_of_state is None:
+        raise InvalidOperation(f"the equation of state {found.name} has no energies to give: "
+                               f"{out.periodic.reason}")
+    return found, out
+
+
+@router.get("/sets/{set_id}/equation-of-state", response_class=Response,
+            responses={**errors(404, 409, validates=False), 200: {
+                "description": "The energies and the fit as CSV.",
+                "content": {"text/csv": {"schema": {"type": "string"}}}}})
+def set_equation_of_state(set_id: str, ctx: Ctx, who: Who) -> Response:
+    """An equation of state as CSV: the fitted values and the notes as comment lines, then one
+    row per finished volume with its energy and its distance from the fitted curve. GET
+    /sets/{set_id}/comparison gives the same as JSON. 409 for another set, and before a volume
+    has a completed result."""
+    found, out = _equation_of_state(ctx, set_id)
+    text = eos_csv(found.name, out.periodic.equation_of_state, _periodic_notes(found))
+    return Response(content=text.encode("utf-8"), media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": attachment(f"{found.name}.csv")})
 
 
 def isomer_input(job, result: Result | None) -> IsomerInput:
@@ -285,6 +343,13 @@ def set_spectrum_match(set_id: str, body: SpectrumMatchIn, ctx: Ctx,
 def set_paper_download(ctx, set_id: str):
     record = _set(ctx, set_id)
     name = record.name
+    if record.set_kind == "equation-of-state":
+        record, out = _equation_of_state(ctx, set_id)
+        done = [(j.job_id, j.name, r) for j, r in _periodic_jobs(ctx, record)
+                if isinstance(r, PeriodicResult) and r.status == "completed"]
+        return paper_download(name, eos_paper_zip(
+            name, done, out.periodic.equation_of_state, out.periodic.reason,
+            out.methods_paragraph, [c.full for c in out.citations], _periodic_notes(record)))
     pairs = set_results(ctx, set_id, "download for a paper")
     entries = [paper_entry(ctx, j.job_id, r) for j, r in pairs]
     if not any(e.completed for e in entries):
@@ -306,8 +371,9 @@ def set_paper(set_id: str, ctx: Ctx, who: Who) -> Response:
     energies (comparison.csv), each molecule's predicted IR spectrum on one 2 cm⁻¹ grid
     (spectra.csv), a reaction set's barriers with its saved choices (barriers.csv), METHODS.md
     with one methods paragraph per level of theory naming its molecules and one numbered
-    reference list, and README.txt. 409 when no job has a completed result or the ZIP is above
-    200 MB."""
+    reference list, and README.txt. For an equation of state the ZIP holds equation-of-state.csv
+    and a folder per volume with the files of a periodic job. 409 when no job has a completed
+    result or the ZIP is above 200 MB."""
     return zip_response(set_paper_download(ctx, set_id))
 
 

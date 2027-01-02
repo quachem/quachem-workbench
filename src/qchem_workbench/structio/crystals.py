@@ -4,20 +4,34 @@ structure as a file. The formats are the editor's (cif.py, poscar.py, extxyz.py)
 
 import hashlib
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import PurePosixPath
 
 from pydantic import ValidationError
 
 from ..core.cell import to_cartesian
 from ..core.crystal import BULK, SLAB, PeriodicStructure, StructureOrigin
-from ..core.elements import normalise_symbol
+from ..core.elements import ATOMIC_NUMBER, normalise_symbol
+from ..core.eos_sets import (
+    EquationOfStateRequest,
+    eos_settings,
+    percent_text,
+    volume_fractions,
+)
 from ..core.errors import InputError
 from ..core.inputfile import CrystalSpec, JobInput, crystal_file
 from ..core.molecule import StructureRecord
-from ..core.periodic import PeriodicJob, PeriodicRequest, prepare_periodic_job
+from ..core.periodic import (
+    PeriodicJob,
+    PeriodicRequest,
+    PeriodicTask,
+    prepare_periodic_job,
+)
+from ..core.setting import ResolvedSetting
 from ..editor.errors import FileError
 from ..editor.files import VASP_NAMES
 from ..editor.structure import Structure, from_record
+from ..runner.periodic.symmetry import forces_vanish
 from .cif import read_cif, write_cif
 from .extxyz import read_extxyz, write_extxyz
 from .poscar import read_poscar, write_poscar
@@ -152,9 +166,62 @@ def adsorption_jobs(structure: PeriodicStructure, adsorbate: tuple[int, ...],
             for role, s in parts]
 
 
-def periodic_jobs(job: JobInput, device: str | None = None) -> list[PeriodicJob]:
-    """The jobs of a [periodic] job file, one for each [[crystal]] entry, or three for an entry
-    with adsorbate_atoms. `device` replaces the table's device."""
+@dataclass(frozen=True)
+class EquationOfStatePlan:
+    """The jobs of an equation of state, smallest volume first, with each one's volume as a
+    fraction of the crystal's, and the settings of the [equation_of_state] table."""
+
+    jobs: tuple[PeriodicJob, ...]
+    fractions: tuple[float, ...]
+    settings: dict[str, ResolvedSetting]
+
+
+def _scaled(structure: PeriodicStructure, fraction: float, name: str) -> PeriodicStructure:
+    """The crystal at a fraction of its volume, its cell and atoms scaled evenly."""
+    scale = fraction ** (1 / 3)
+    return structure.moved(
+        [[x * scale for x in row] for row in structure.coordinates_angstrom],
+        [[x * scale for x in row] for row in structure.lattice_vectors_angstrom],
+    ).model_copy(update={"name": f"{name}, {percent_text(fraction)} volume"})
+
+
+def equation_of_state_plan(structure: PeriodicStructure, eos: EquationOfStateRequest,
+                           request: PeriodicRequest, source: str) -> EquationOfStatePlan:
+    """One job for each volume, all with the same settings and the same k-mesh: the mesh that
+    the k-point density gives at the smallest volume, which needs the most points."""
+    if structure.is_slab:
+        raise InputError(f"{source}: an equation of state takes no slab, because the vacuum "
+                         "would count as part of the volume")
+    free = not forces_vanish(structure.lattice_vectors_angstrom,
+                             structure.fractional_coordinates(),
+                             [ATOMIC_NUMBER[e] for e in structure.elements])
+    settings = eos_settings(eos, free)
+    task = PeriodicTask.RELAX_ATOMS if settings["relax_atoms"].value else PeriodicTask.SINGLE_POINT
+    request = PeriodicRequest.model_validate({**request.model_dump(), "task": task})
+    fractions = volume_fractions(settings["points"].value, settings["range_percent"].value)
+    name = structure.name or structure.reduced_formula
+    try:
+        cells = [_scaled(structure, f, name) for f in fractions]
+    except ValidationError as exc:
+        raise InputError(f"{source}: the crystal cannot run at every volume: "
+                         f"{_message(exc)}") from exc
+    jobs = [prepare_periodic_job(cell, request) for cell in cells]
+    if request.kmesh is None:
+        smallest = jobs[0].resolved
+        mesh = smallest.settings["kmesh"]
+        mesh = mesh.model_copy(update={"source": mesh.source.replace(
+            "each cell length", "each cell length at the smallest volume", 1)})
+        jobs = [job.model_copy(update={"resolved": job.resolved.model_copy(update={
+            "settings": {**job.resolved.settings, "kmesh": mesh},
+            "kmesh_capped": smallest.kmesh_capped})}) for job in jobs]
+    return EquationOfStatePlan(jobs=tuple(jobs), fractions=fractions, settings=settings)
+
+
+def periodic_plan(job: JobInput, device: str | None = None
+                  ) -> tuple[list[PeriodicJob], EquationOfStatePlan | None]:
+    """The jobs of a [periodic] job file: one for each [[crystal]] entry, three for an entry with
+    adsorbate_atoms, or one for each volume of an equation of state, whose plan comes with them.
+    `device` replaces the table's device."""
     request, source = job.periodic, str(job.source_path)
     if device is not None:
         request = PeriodicRequest.model_validate({**request.model_dump(), "device": device})
@@ -166,10 +233,19 @@ def periodic_jobs(job: JobInput, device: str | None = None) -> list[PeriodicJob]
             jobs += adsorption_jobs(structure, spec.adsorbate_atoms, request, source)
             continue
         try:
+            if job.equation_of_state is not None:
+                plan = equation_of_state_plan(structure, job.equation_of_state, request, source)
+                return list(plan.jobs), plan
             jobs.append(prepare_periodic_job(structure, request))
         except InputError as exc:
+            if str(exc).startswith(source):
+                raise
             raise InputError(f"{source}: {structure.name or 'the crystal'}: {exc}") from exc
-    return jobs
+    return jobs, None
+
+
+def periodic_jobs(job: JobInput, device: str | None = None) -> list[PeriodicJob]:
+    return periodic_plan(job, device)[0]
 
 
 def write_crystal(structure: PeriodicStructure, format: str) -> str:
