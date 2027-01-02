@@ -775,6 +775,10 @@ The developer approved the eight decisions of the periodic DFT design on 2026-12
 - Mulliken charges are recorded to four decimals. On PySCF's odd plane-wave mesh, equivalent silicon atoms differ by up to about 3e-5 e at the default settings (`docs/evidence/2026-12-23-periodic-differences`).
 - At the default settings on 8 CPU threads, a single point took 6 minutes for silicon, 8.2 hours for magnesium oxide and 10.2 hours for quartz (`docs/evidence/2026-12-30-periodic-time`). On a GPU silicon took 43 s and quartz 67 s.
 
+### Equation of state
+
+Provisional, 2027-01-01 (`docs/superpowers/specs/2027-01-01-equation-of-state-design.md`). An equation of state is a job set of its own kind, with one ordinary periodic job for each volume, so the job runner and the engine image did not change. Seven volumes from 94% to 106% follow the ACWF study (Bosoni et al., Nat. Rev. Phys. 2024, 6, 45). Every volume has the k-mesh of the smallest one. The cell keeps its shape, and the atoms relax only when the symmetry leaves them free. The fit is `core/eos.py`, which the validation uses too. Jobs that differ in a setting, the k-mesh or the device are not fitted together. Elastic constants are designed and not built (`docs/superpowers/specs/2027-01-01-elastic-constants-design.md`).
+
 ### Periodic job size
 
 Provisional. PySCF takes the plane-wave cutoff from the tightest primitive function in the cell's basis sets, so one element sets the mesh. Magnesium needs 2912 hartree in the default basis set, oxygen 1066 and silicon 145, and a magnesium oxide job was killed at 48 GB (`docs/evidence/2026-12-23-periodic-meshes`).

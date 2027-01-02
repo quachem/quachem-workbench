@@ -760,6 +760,13 @@ Rydberg states need diffuse functions, so their deviations in def2-TZVP are larg
 - Set in: `core/periodic_cost.py` (`TESTED_SHARES`); `runner/periodic/run.py` (`MAX_NET_FORCE_EV_PER_ANGSTROM`)
 - Checked by: nobody yet
 
+### H7. Equation of state
+- Now: seven volumes from 94% to 106% of the starting crystal's, one k-mesh for all of them, the cell's shape held fixed, and a warning when the fit's residual is above 1% of the spread of the energies
+- Check: Is the range right for soft molecular crystals as well as hard solids? Is 1% a sensible limit?
+- Source: Bosoni et al., Nat. Rev. Phys. 2024, 6, 45 for the volumes; the limit is a workbench choice
+- Set in: `core/eos_sets.py` (`EOS_DEFAULTS`, `MAX_RESIDUAL_SHARE`)
+- Checked by: nobody yet
+
 ## Notes
 
 Paths are under `src/qchem_workbench/` unless they start with `web/`, `tests/` or `docs/`. The E items cover the validation suite (`validation/`, specified in Plan 6) and its reference extracts in `validation/data/`.

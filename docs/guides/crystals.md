@@ -45,6 +45,32 @@ The job page has tabs for the summary, the structure with its unit cell, the ban
 
 The workbench compares energies only when the method, basis set, pseudopotential, k-point density, plane-wave cutoff and smearing are the same.
 
+## Equation of state
+
+An equation of state gives a crystal's equilibrium volume, its lattice parameters there, its bulk modulus and the pressure derivative of the bulk modulus. Relax the cell first, then start from the relaxed crystal. In the form, choose Equation of state as the task. In a job file, leave `task` out and add a table:
+
+```toml
+[periodic]
+method = "pbe"
+
+[equation_of_state]
+points = 7                     # the default; 5 to 15 volumes
+range_percent = 6              # the default: from 94% to 106% of the crystal's volume
+# relax_atoms = true           # by default the atoms relax only when symmetry leaves them free
+
+[[crystal]]
+file = "silicon.cif"
+```
+
+`examples/silicon-equation-of-state.toml` is a complete file. Each volume is one job, and the jobs make a set. They share every setting and one k-mesh, which the workbench takes from the smallest volume, where the k-point density asks for the most points. The set's page shows the third-order Birch-Murnaghan fit, the energies with the fitted curve, and the downloads. `qcw sets show ID` prints the fit, and `qcw sets equation-of-state ID` writes the energies and volumes as CSV.
+
+- The cell is scaled evenly, so its shape is held fixed. In a crystal that is not cubic the shape can change under pressure, and the result says that this is left out.
+- There is no fit with fewer than 5 finished volumes, with jobs that differ in a setting, the k-mesh or the device, or when the lowest energy is at the edge of the volumes. The page gives the reason.
+- A warning says when the curve follows the points poorly, when the equilibrium volume is near the edge, or when the space group changes between volumes.
+- The values are for atoms at rest, without zero-point motion or temperature, so they differ from values measured at room temperature.
+- With PBE-D3(BJ) or PBEsol-D3(BJ), the pair cutoff of the dispersion can put small steps in the energies (`docs/decisions.md`, "Periodic dispersion"). Look at the residuals.
+- No calculation has tested the whole path yet. Tests with made-up energies check the fit and the set.
+
 ## Where this kind of calculation is strong and weak
 
 A Gaussian basis suits molecular crystals, insulators, semiconductors and slabs, because localised functions describe them compactly and cost little in the vacuum. It suits metals and large dense cells less well than a plane-wave code: metals need dense k-meshes, and diffuse functions become nearly linearly dependent in close-packed solids. Lattice constants and gaps differ slightly from plane-wave results with the same functional.

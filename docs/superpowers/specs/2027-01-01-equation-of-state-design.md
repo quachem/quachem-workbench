@@ -44,6 +44,7 @@ file = "silicon.cif"
 
 ## Limits
 
+- The D3(BJ) pair cutoff can put small steps in the energies (`docs/decisions.md`, "Periodic dispersion"), and the default method has that dispersion. The size of the effect on B0 has not been measured.
 - The volumes are energies of static nuclei: no zero-point energy, temperature or pressure.
 - Every periodic single point also computes the forces and the stress, which the fit does not use and which take most of the time on a CPU. An energy-only job needs a change in the runner and a new engine image, so it is left out here.
 - No slabs, no other equation of state, and no replacement of a failed volume in an existing set.
