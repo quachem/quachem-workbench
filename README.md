@@ -92,6 +92,7 @@ The project has verified these steps on Windows 11 with Docker Desktop and an RT
 ## Roadmap
 
 - **Planned:** published validation of NMR shifts, transition states, QM/MM and periodic DFT, crystals with more metals on the GPU, and a chemist's review of every default.
+- **Planned for crystals, after their validation:** equations of state and elastic constants, spin, DFT+U, charged cells, phonons, a dipole correction for slabs, and spin-orbit coupling, in that order.
 - **Later:** molecular dynamics, docking, other protein calculations and larger molecules, in an order that chemists' feedback will set.
 
 The [roadmap](https://quachem.org/roadmap/) has the details and what has changed on the main branch since the latest release.
