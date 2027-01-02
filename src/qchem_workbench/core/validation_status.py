@@ -43,6 +43,7 @@ _GROUND_STATE_DATA = ("GMTKN55 isomer and conformer subsets (Goerigk et al. 2017
                       "NSRDS-NBS 39 fundamentals; NIST CCCBDB geometries and dipoles; Psi4 test "
                       "suite")
 _UV_VIS = "docs/evidence/2026-12-31-uv-vis-validation/README.md"
+_COVERAGE = "docs/evidence/2026-12-31-coverage/README.md"
 # The UV-Vis methods and basis sets that tiers A1 and B compared with reference data, all with
 # full TDDFT.
 VALIDATED_UV_VIS_LEVELS: frozenset[tuple[str, str]] = frozenset(
@@ -55,6 +56,12 @@ _HESSIAN_TASKS = frozenset({Task.FREQ, Task.OPT_FREQ, Task.TS})
 # The elements of the molecules the published tiers computed: GMTKN55 ISO34, TAUT15, ACONF, SCONF,
 # BUT14DIOL and Amino20x4 (H, C, N, O and S), and the Shimanouchi set (adds F and Cl).
 VALIDATED_ELEMENTS: frozenset[str] = frozenset({"H", "C", "N", "O", "F", "S", "Cl"})
+# The elements whose molecules were compared for single-point energies only: GMTKN55 PA26 (Si and
+# P) and HEAVY28 (Br, Sb, Te and I). HEAVY28 also holds the hydrides of lead and bismuth, which
+# keep the metals note, because weak interactions of two hydrides say little about metals.
+ENERGY_ONLY_ELEMENTS: frozenset[str] = frozenset({"Si", "P", "Br", "Sb", "Te", "I"})
+# The charges compared for single-point energies: PA26 holds cations of charge +1.
+ENERGY_ONLY_CHARGES: frozenset[int] = frozenset({1})
 # The largest molecule the published tiers computed: GMTKN55 Amino20x4 reaches 36 atoms.
 LARGEST_VALIDATED_ATOMS = 36
 
@@ -124,14 +131,27 @@ _REGISTRY: tuple[Capability, ...] = (
         plan="Add the MOR41 reactions to tier B"),
     Capability(
         key="elements:other", kind="elements", subject="Molecules with other elements",
-        plural=True, status="queued", tier="B",
-        reference="GMTKN55 HEAVY28 and HEAVYSB11 (heavier main-group elements)",
-        plan="Add HEAVY28 and HEAVYSB11 to tier B"),
+        plural=True, status="queued", tier="C",
+        reference="Shimanouchi NSRDS-NBS 39 fundamentals and NIST CCCBDB geometries of small "
+                  "molecules with Si, P, Br and I",
+        plan="Add molecules of these elements to tier C"),
+    Capability(
+        key="elements:energies", kind="elements",
+        subject="Single-point energies of molecules with Si, P, Br, Sb, Te and I", plural=True,
+        status="validated", tier="A1 and B",
+        reference="GMTKN55 PA26 proton affinities (Si and P) and HEAVY28 interaction energies "
+                  "of hydrides (Br, Sb, Te and I)",
+        evidence=_COVERAGE),
     Capability(
         key="charge:ions", kind="charge", subject="Charged molecules", plural=True,
         status="queued", tier="B",
-        reference="GMTKN55 PA26 proton affinities (closed-shell cations)",
-        plan="Add PA26 to tier B"),
+        reference="GMTKN55 BH76, PX13 and WCPT18 reactions with closed-shell ions",
+        plan="Publish the barrier-height report, which covers the energies of anions"),
+    Capability(
+        key="charge:cation-energies", kind="charge",
+        subject="Single-point energies of cations of charge +1", plural=True,
+        status="validated", tier="A1 and B",
+        reference="GMTKN55 PA26 proton affinities (closed-shell cations)", evidence=_COVERAGE),
     Capability(
         key="size:large", kind="size",
         subject=f"Molecules of more than {LARGEST_VALIDATED_ATOMS} atoms", plural=True,
@@ -274,14 +294,17 @@ def unvalidated_capabilities(calculation: ResolvedCalculation, elements: Iterabl
     entry = method_capability(method, basis, calculation.task)
     if not entry.validated:
         found.append(_flag(entry.key, method_display(method, basis)))
+    energy_only = (calculation.task is Task.SINGLE_POINT and calculation.uv_vis is None
+                   and calculation.nmr is None)
     present = set(elements)
     if present & METALS:
         found.append(_flag("elements:metals"))
-    others = sorted(present - VALIDATED_ELEMENTS - METALS,
+    compared = VALIDATED_ELEMENTS | (ENERGY_ONLY_ELEMENTS if energy_only else frozenset())
+    others = sorted(present - compared - METALS,
                     key=lambda e: ELEMENTS.index(e) if e in ELEMENTS else len(ELEMENTS))
     if others:
         found.append(_flag("elements:other", f"Molecules with {', '.join(others)}"))
-    if any(c != 0 for c in charges):
+    if any(c not in ({0} | ENERGY_ONLY_CHARGES if energy_only else {0}) for c in charges):
         found.append(_flag("charge:ions"))
     if any(n > LARGEST_VALIDATED_ATOMS for n in atom_counts):
         found.append(_flag("size:large"))

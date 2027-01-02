@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from qchem_workbench.core.calculation import CalculationRequest, Task, resolve
+from qchem_workbench.core.nmr_step import NmrRequest
 from qchem_workbench.core.uvvis import UvVisRequest
 from qchem_workbench.core.validation_status import (
     REGENERATE,
@@ -72,13 +73,42 @@ def test_a_metal_carries_the_exact_metals_note():
 
 
 def test_other_elements_are_named_in_their_note_in_periodic_order():
-    notes = _notes(CalculationRequest(task=Task.SINGLE_POINT), ("I", "C", "Br", "H"))
+    notes = _notes(CalculationRequest(task=Task.OPT), ("I", "C", "Br", "H"))
     assert notes == ["Molecules with Br, I are unvalidated. Please check your work."]
 
 
-def test_an_ion_carries_the_charged_molecules_note():
-    notes = _notes(CalculationRequest(task=Task.SINGLE_POINT), ("N", "H", "H", "H", "H"), (1,))
+@pytest.mark.parametrize("element", ["Si", "P", "Br", "Sb", "Te", "I"])
+def test_an_element_compared_for_energies_has_no_note_in_a_single_point(element):
+    assert _notes(CalculationRequest(task=Task.SINGLE_POINT), (element, "H")) == []
+
+
+def test_an_element_no_tier_computed_keeps_its_note_in_a_single_point():
+    assert _notes(CalculationRequest(task=Task.SINGLE_POINT), ("Se", "H", "H")) == [
+        "Molecules with Se are unvalidated. Please check your work."]
+
+
+def test_an_nmr_step_keeps_the_note_of_an_element_compared_for_energies_only():
+    request = CalculationRequest(task=Task.SINGLE_POINT, nmr=NmrRequest())
+    assert "Molecules with Si are unvalidated. Please check your work." in _notes(
+        request, ("Si", "H"))
+
+
+@pytest.mark.parametrize(("task", "charge"), [
+    (Task.OPT, 1), (Task.SINGLE_POINT, 2), (Task.SINGLE_POINT, -1)])
+def test_an_ion_outside_the_compared_energies_carries_the_charged_molecules_note(task, charge):
+    notes = _notes(CalculationRequest(task=task), ("N", "H"), (charge,))
     assert notes == ["Charged molecules are unvalidated. Please check your work."]
+
+
+def test_the_single_point_energy_of_a_cation_of_charge_one_has_no_note():
+    assert _notes(CalculationRequest(task=Task.SINGLE_POINT), ("N", "H"), (1,)) == []
+
+
+def test_the_energies_of_cations_and_heavier_elements_cite_the_coverage_report():
+    report = "docs/evidence/2026-12-31-coverage/README.md"
+    for key in ("elements:energies", "charge:cation-energies"):
+        assert (lookup(key).status, lookup(key).evidence) == ("validated", report)
+    assert (PAGE.parents[1] / report).is_file()
 
 
 def test_large_molecules_are_queued_with_l7_s30l_pconf21_and_mconf_named():
