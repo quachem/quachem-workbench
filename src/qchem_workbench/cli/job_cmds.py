@@ -1886,7 +1886,16 @@ def show_set(set_id: Annotated[str, typer.Argument(help="Job-set ID")],
 def equation_of_state_csv(set_id: Annotated[str, typer.Argument(help="Job-set ID")],
                           out: OutFileOption = None, force: ForceOption = False,
                           as_json: JsonOption = False) -> None:
-    _set_csv(set_id, "equation-of-state", out, force, as_json)
+    client = common.service(None, as_json)
+    route = _url("sets", set_id, "equation-of-state")
+    if out is not None:
+        out = out.resolve()
+        size, _ = common.write_download(client, route, out, force, as_json)
+        _emit_csv("qcw.equation-of-state.v1", set_id, as_json, out, size, None)
+        return
+    response = api(as_json, lambda: client.request("GET", route, raw=True))
+    _emit_csv("qcw.equation-of-state.v1", set_id, as_json, None, len(response.content),
+              response.text)
 
 
 @sets_app.command("elastic-constants", help="Write a crystal's elastic constants as CSV: the "
@@ -1896,23 +1905,25 @@ def equation_of_state_csv(set_id: Annotated[str, typer.Argument(help="Job-set ID
 def elastic_constants_csv(set_id: Annotated[str, typer.Argument(help="Job-set ID")],
                           out: OutFileOption = None, force: ForceOption = False,
                           as_json: JsonOption = False) -> None:
-    _set_csv(set_id, "elastic-constants", out, force, as_json)
-
-
-def _set_csv(set_id: str, what: str, out: Path | None, force: bool, as_json: bool) -> None:
-    """Write or print the CSV file that GET /sets/{set_id}/{what} gives."""
     client = common.service(None, as_json)
-    route = _url("sets", set_id, what)
+    route = _url("sets", set_id, "elastic-constants")
     if out is not None:
         out = out.resolve()
         size, _ = common.write_download(client, route, out, force, as_json)
-        emit(document(f"qcw.{what}.v1", set_id=set_id, path=str(out), bytes=size,
-                      text=None), as_json, lambda: typer.echo(f"wrote {out} ({size} bytes)"))
+        _emit_csv("qcw.elastic-constants.v1", set_id, as_json, out, size, None)
         return
     response = api(as_json, lambda: client.request("GET", route, raw=True))
-    emit(document(f"qcw.{what}.v1", set_id=set_id, path=None,
-                  bytes=len(response.content), text=response.text), as_json,
-         lambda: typer.echo(response.text, nl=False))
+    _emit_csv("qcw.elastic-constants.v1", set_id, as_json, None, len(response.content),
+              response.text)
+
+
+def _emit_csv(schema: str, set_id: str, as_json: bool, out: Path | None, size: int,
+              text: str | None) -> None:
+    """Say where a job set's CSV file was written, or print its text."""
+    emit(document(schema, set_id=set_id, path=None if out is None else str(out), bytes=size,
+                  text=text), as_json,
+         lambda: typer.echo(f"wrote {out} ({size} bytes)") if text is None
+         else typer.echo(text, nl=False))
 
 
 @sets_app.command("match", help="Rank a set's molecules by how well each predicted IR spectrum "

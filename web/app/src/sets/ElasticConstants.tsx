@@ -43,7 +43,7 @@ export function ElasticConstantsPanel({ comparison }: { comparison: ComparisonOu
         <dt>Conventional cell</dt><dd>a, b, c: {[cell.a_angstrom, cell.b_angstrom, cell.c_angstrom].map((x) => x.toFixed(4)).join(", ")} Å; α, β, γ: {
           [cell.alpha_degrees, cell.beta_degrees, cell.gamma_degrees].map((x) => x.toFixed(2)).join(", ")}°</dd>
         {fit && <><dt>Fit residual</dt><dd>{fit.rms_residual_gpa.toPrecision(2)} GPa (root mean square)</dd></>}</Facts>}
-      {elastic && fit && <><Matrix fit={fit} /><Hint>{elastic.axes_note} Entries in bold are the independent constants, and the symmetry gives the others.</Hint>
+      {elastic && fit && <><Matrix fit={fit} /><Hint className="mb-4">{elastic.axes_note} The shaded entries are the independent constants. The others follow from them by symmetry, and an entry shown as 0 is zero by symmetry.</Hint>
         <TableScroll><table className="rows" data-testid="elastic-constants">
           <caption className="text-left">The independent constants (GPa)</caption>
           <thead><tr><th>Constant</th><th className="num">Value</th><th className="num">Standard error</th><th className="num">From the smaller strains</th><th className="num">From the larger strains</th></tr></thead>
@@ -75,7 +75,7 @@ function Matrix({ fit }: { fit: NonNullable<ElasticConstants["fit"]> }) {
       <tbody>{fit.matrix_gpa.map((row, i) => (
         <tr key={i}><th scope="row">{VOIGT[i]}</th>{row.map((x, j) => {
           const kind = fit.entries[i]![j]!;
-          return <td key={j} className="num mono">{kind === "zero" ? "0" : kind === "independent" && j >= i ? <strong>{fixed(x, 1)}</strong> : fixed(x, 1)}</td>;
+          return <td key={j} className={`num mono${kind === "independent" && j >= i ? " bg-head" : ""}`}>{kind === "zero" ? "0" : fixed(x, 1)}</td>;
         })}</tr>))}</tbody></table></TableScroll>
   );
 }
