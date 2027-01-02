@@ -1,7 +1,7 @@
 """Comparing the energies of a periodic job set: polymorphs of one compound per formula unit, an
 adsorption energy from a slab with its adsorbate, the slab alone and the adsorbate alone
-(docs/superpowers/specs/2026-12-08-periodic-dft-design.md, section 6.3), or the equation of state
-of one crystal (core/eos_sets.py).
+(docs/superpowers/specs/2026-12-08-periodic-dft-design.md, section 6.3), the equation of state of
+one crystal (core/eos_sets.py), or its elastic constants (core/elastic_sets.py).
 
 Two periodic energies are compared only when they come from the same method, basis set,
 pseudopotential, k-point density, plane-wave cutoff and smearing. A gas-phase molecular result never
@@ -12,6 +12,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from .elastic_sets import ElasticConstants, ElasticSymmetry, elastic_constants
 from .eos_sets import EquationOfState, equation_of_state
 from .periodic_result import PeriodicResult
 from .units import HARTREE_TO_EV, HARTREE_TO_KJ_PER_MOL
@@ -54,14 +55,16 @@ class AdsorptionEnergy(BaseModel):
 
 
 class PeriodicComparison(BaseModel):
-    """The comparison of a periodic set: one of polymorphs, adsorption and equation_of_state,
-    or the reason there is none yet. An equation of state without a fit has both."""
+    """The comparison of a periodic set: one of polymorphs, adsorption, equation_of_state and
+    elastic_constants, or the reason there is none yet. An equation of state or a set of elastic
+    constants without a fit has both."""
 
     model_config = ConfigDict(frozen=True)
 
     polymorphs: PolymorphTable | None = None
     adsorption: AdsorptionEnergy | None = None
     equation_of_state: EquationOfState | None = None
+    elastic_constants: ElasticConstants | None = None
     reason: str | None = None
     # The jobs without a completed periodic result.
     left_out: tuple[str, ...] = ()
@@ -72,17 +75,38 @@ def _value(result: PeriodicResult, key: str):
     return None if setting is None else setting.value
 
 
-def _differ(label: str) -> str:
-    return f"These jobs differ in their {label}, so their energies are not compared."
+def _differ(label: str, outcome: str = "energies are not compared") -> str:
+    return f"These jobs differ in their {label}, so their {outcome}."
 
 
-def _not_shared(results: Sequence[object]) -> str | None:
+def _not_shared(results: Sequence[object],
+                outcome: str = "energies are not compared") -> str | None:
     if any(not isinstance(r, PeriodicResult) for r in results):
         return NOT_PERIODIC
     for key, label in SHARED:
         if len({_value(r, key) for r in results}) > 1:
-            return _differ(label)
+            return _differ(label, outcome)
     return None
+
+
+def not_one_series(results: Sequence[object],
+                   outcome: str = "energies are not compared") -> str | None:
+    """Why the results of one crystal at several volumes or strains are not fitted together, or
+    None. They must share their settings, their k-mesh and their device: a job on the GPU can use
+    a denser plane-wave mesh (runner/periodic/scf.py)."""
+    if (reason := _not_shared(results, outcome)) is not None:
+        return reason
+    for label, values in (("k-mesh", {r.provenance.kmesh for r in results}),
+                          ("device", {r.provenance.device for r in results})):
+        if len(values) > 1:
+            return _differ(label, outcome)
+    return None
+
+
+def same_settings(a: PeriodicResult, b: PeriodicResult) -> bool:
+    """Whether two results share the settings of a comparison and their k-point density."""
+    return _not_shared((a, b)) is None and _value(a, "kpoint_density_angstrom") == _value(
+        b, "kpoint_density_angstrom")
 
 
 def comparable(results: Sequence[object]) -> str | None:
@@ -166,22 +190,33 @@ def compare_periodic(jobs: Sequence[tuple[str, Role | None, object]]) -> Periodi
 def compare_equation_of_state(
         jobs: Sequence[tuple[str, float, object]]) -> PeriodicComparison:
     """The equation of state of (job name, volume fraction, result) triples; a result is None
-    before the job has one. Every volume must share its settings, its k-mesh and its device: a
-    job on the GPU can use a denser plane-wave mesh (runner/periodic/scf.py)."""
+    before the job has one. The volumes must form one series (not_one_series)."""
     done = [job for job in jobs if getattr(job[2], "status", None) == "completed"]
     left_out = tuple(name for name, _, r in jobs if getattr(r, "status", None) != "completed")
     if not done:
         return PeriodicComparison(reason="No volume has a completed result yet.",
                                   left_out=left_out)
-    results = [r for _, _, r in done]
-    reason = _not_shared(results)
-    if reason is None:
-        for label, values in (("k-mesh", {r.provenance.kmesh for r in results}),
-                              ("device", {r.provenance.device for r in results})):
-            if len(values) > 1:
-                reason = _differ(label)
-                break
-    if reason is not None:
+    if (reason := not_one_series([r for _, _, r in done])) is not None:
         return PeriodicComparison(reason=reason, left_out=left_out)
     found, reason = equation_of_state(done, len(jobs))
     return PeriodicComparison(equation_of_state=found, reason=reason, left_out=left_out)
+
+
+def compare_elastic_constants(jobs: Sequence[tuple[str, int, float, object]],
+                              symmetry: ElasticSymmetry) -> PeriodicComparison:
+    """The elastic constants of (job name, strained component, strain, result) rows; a result is
+    None before the job has one. The strained cells must form one series (not_one_series)."""
+    done = [job for job in jobs if getattr(job[3], "status", None) == "completed"]
+    left_out = tuple(name for name, _, _, r in jobs if getattr(r, "status", None) != "completed")
+    if not done:
+        return PeriodicComparison(reason="No strained cell has a completed result yet.",
+                                  left_out=left_out)
+    results = [r for _, _, _, r in done]
+    reason = not_one_series(results, "stresses are not fitted together")
+    if reason is None and any(r.stress_gpa is None for r in results):
+        reason = "A finished job has no stress, so there are no elastic constants."
+    if reason is not None:
+        return PeriodicComparison(reason=reason, left_out=left_out)
+    components = sorted({c for _, c, _, _ in jobs})
+    found, reason = elastic_constants(done, len(jobs), components, symmetry)
+    return PeriodicComparison(elastic_constants=found, reason=reason, left_out=left_out)

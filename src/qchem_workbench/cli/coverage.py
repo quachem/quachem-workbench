@@ -61,6 +61,7 @@ CLI_FOR = {
     "GET /api/v1/sets/{set_id}": "qcw sets show",
     "GET /api/v1/sets/{set_id}/comparison": "qcw sets show",
     "GET /api/v1/sets/{set_id}/equation-of-state": "qcw sets equation-of-state",
+    "GET /api/v1/sets/{set_id}/elastic-constants": "qcw sets elastic-constants",
     "POST /api/v1/sets/{set_id}/spectrum-match": "qcw sets match",
     "POST /api/v1/sets/{set_id}/cancel": "qcw sets cancel",
     "POST /api/v1/sets/{set_id}/reschedule": "qcw sets reschedule",

@@ -59,6 +59,15 @@ def test_every_volume_of_an_equation_of_state_has_the_same_settings_and_k_mesh(p
     assert len(jobs) == 7 and all(j.resolved == jobs[0].resolved for j in jobs)
 
 
+@pytest.mark.parametrize("periodic", ["", "kpoint_density = 26.9", "kmesh = [4, 4, 4]"])
+def test_every_strained_cell_of_elastic_constants_has_the_same_settings_and_k_mesh(periodic):
+    jobs = periodic_jobs(parse_job_input(
+        f"[periodic]\n{periodic}\n[elastic_constants]\n[[crystal]]\n"
+        'lattice = [[0, 2.7155, 2.7155], [2.7155, 0, 2.7155], [2.7155, 2.7155, 0]]\n'
+        'atoms = [["Si", 0, 0, 0], ["Si", 1.35775, 1.35775, 1.35775]]\n', Path("job.toml")))
+    assert len(jobs) == 8 and all(j.resolved == jobs[0].resolved for j in jobs)
+
+
 def test_a_periodic_set_never_compares_different_pseudopotentials():
     a, b = periodic_result(), periodic_result()
     settings = dict(b.provenance.settings)

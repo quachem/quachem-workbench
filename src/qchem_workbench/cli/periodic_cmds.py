@@ -5,6 +5,7 @@ from typing import Annotated
 
 import typer
 
+from ..core.elastic import VOIGT_NAMES
 from ..core.eos_sets import percent_text
 from . import common
 from .common import EXIT_FAILED, JsonOption, api, emit
@@ -38,6 +39,18 @@ def check(input_file: Annotated[Path, typer.Argument(help="The job file")],
             typer.echo("  atoms " + ("relax" if plan["settings"]["relax_atoms"]["value"]
                                      else "stay in place")
                        + f" at each volume: {plan['settings']['relax_atoms']['source']}")
+        if plan := out["elastic_constants"]:
+            group, strains = plan["space_group"], plan["strains"]
+            components = dict.fromkeys(VOIGT_NAMES[s["component"] - 1] for s in strains)
+            sizes = dict.fromkeys(f"{s['strain'] * 100:g}%" for s in strains)
+            typer.echo(f"elastic constants: {group['symbol']} ({group['number']}), "
+                       f"{plan['crystal_system']}, with {len(plan['independent_constants'])} "
+                       f"independent constants: {', '.join(plan['independent_constants'])}")
+            typer.echo(f"  {len(strains)} jobs: strains of {', '.join(sizes)} in "
+                       f"{', '.join(components)}, all with the same k-mesh")
+            hours = sum(job["size"]["single_point_hours"] for job in out["jobs"])
+            typer.echo(f"  one single point for each job takes roughly {hours:.1f} hours in all "
+                       "on 8 CPU threads, and relaxing the atoms takes several for each")
         for job in out["jobs"]:
             cell = job["lattice"]
             what = "slab" if job["slab"] else "crystal"

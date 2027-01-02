@@ -1,0 +1,19 @@
+# Silicon's elastic constants, from the stress of its strained cells.
+# Check it first with: qcw periodic check examples/silicon-elastic-constants.toml
+# A cubic crystal makes 8 jobs, and each one relaxes the atoms in a fixed cell. A single point of
+# silicon at the default settings took 6 minutes on 8 CPU threads
+# (docs/evidence/2026-12-30-periodic-time), and a relaxation takes several.
+
+[periodic]
+method = "pbe"             # the default is pbe-d3bj
+# task is left out: the atoms relax in every strained cell
+# force_threshold_ev_per_angstrom = 0.005   # below the default, for shear constants
+
+[elastic_constants]
+max_strain_percent = 1     # the default: strains of -1%, -0.5%, 0.5% and 1%
+
+[[crystal]]                # one crystal, whose cell you have relaxed first with the same settings
+name = "silicon"
+lattice = [[0, 2.7155, 2.7155], [2.7155, 0, 2.7155], [2.7155, 2.7155, 0]]   # Å
+atoms = [["Si", 0, 0, 0], ["Si", 0.25, 0.25, 0.25]]
+fractional = true

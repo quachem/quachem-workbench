@@ -158,6 +158,7 @@ export type PeriodicCheckIn = Schemas["PeriodicCheckIn"];
 export type PeriodicCheckOut = Schemas["PeriodicCheckOut"];
 export type PeriodicComparison = Schemas["PeriodicComparison"];
 export type EquationOfState = Schemas["EquationOfState"];
+export type ElasticConstants = Schemas["ElasticConstants"];
 export type BandEdges = Schemas["BandEdges"];
 export type BandPath = Schemas["BandPath"];
 export type Dos = Schemas["Dos"];
@@ -177,7 +178,7 @@ export const REQUIRED_SCHEMAS = [
   "EngineEnvironment", "QmmmResultOut", "QmmmResult", "QmmmEnergies", "PreparationResultOut", "PreparationResult",
   "ProteinSystem", "QmmmSetup", "QmmmCheckIn", "QmmmCheckOut", "QmmmComparison",
   "PeriodicResultOut", "PeriodicResult", "PeriodicStructure", "PeriodicSummaryOut", "PeriodicCheckIn", "PeriodicCheckOut",
-  "PeriodicComparison", "EquationOfState", "BandEdges", "BandPath", "Dos",
+  "PeriodicComparison", "EquationOfState", "ElasticConstants", "BandEdges", "BandPath", "Dos",
   "EngineEnvironment", "NmrShiftsMatchOut", "GroupShift", "AtomShift", "MatchOut", "NmrAnnotationsOut", "NmrAnnotationsIn",
   "NmrReferenceOut", "NmrSetAverage", "CandidateAverage", "NmrSetAnnotationsOut", "NmrSetAnnotationsIn", "NmrSetIn",
   "NmrSetSubmissionOut", "ClusterSetupIn", "ClusterSetupOut", "ClusterSettings", "ClusterTestIn", "ClusterTestOut", "ClusterTestScriptOut", "SetupProposalOut", "SettingOut", "ClusterSetupMessage",

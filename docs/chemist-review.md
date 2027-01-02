@@ -767,6 +767,13 @@ Rydberg states need diffuse functions, so their deviations in def2-TZVP are larg
 - Set in: `core/eos_sets.py` (`EOS_DEFAULTS`, `MAX_RESIDUAL_SHARE`)
 - Checked by: nobody yet
 
+### H9. Elastic constants
+- Now: strains of −1%, −0.5%, 0.5% and 1% of one component at a time, the k-mesh of the starting crystal, and the atoms relaxed in each strained cell to the default force threshold of 0.023 eV/Å. The workbench gives no constants when the starting crystal's stress is above 0.1 GPa. It warns when the residual is above 1% of the largest change of stress, and when the smaller and the larger strains give constants that differ by more than 5% of the constant and 1% of the largest one
+- Check: Do the strains suit both hard solids and molecular crystals? Does the force threshold need to be tighter? The relaxation stops while the atoms still feel a force up to the threshold, so a constant that depends on their movement, such as C44 of silicon, can keep part of its unrelaxed value. Nobody has run a convergence test. Are the limits of the warnings sensible?
+- Source: de Jong et al., Sci. Data 2015, 2, 150009 for the strains; the force threshold is the workbench's default for relaxations; the limits are workbench choices
+- Set in: `core/elastic_sets.py` (`ELASTIC_DEFAULTS`, `MAX_RESIDUAL_SHARE`, `MAX_SLOPE_DIFFERENCE`, `MIN_SLOPE_DIFFERENCE`, `MAX_STARTING_STRESS_GPA`); `core/defaults.py` (`force_threshold_ev_per_angstrom`)
+- Checked by: nobody yet
+
 ## Notes
 
 Paths are under `src/qchem_workbench/` unless they start with `web/`, `tests/` or `docs/`. The E items cover the validation suite (`validation/`, specified in Plan 6) and its reference extracts in `validation/data/`.

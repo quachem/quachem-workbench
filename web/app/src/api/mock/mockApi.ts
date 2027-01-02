@@ -21,9 +21,10 @@ import type { ClusterSettings, ClusterSetupIn, ClusterSetupOut, ClusterTestIn, C
 import { CUSTOM_SCRIPT_NOTE, demoFinishedScript, demoRunningScript, type MockScript, readScriptTable, SCRIPT_TEMPLATES,
   scriptFromSubmission, scriptProgress, sha256Hex, standInScriptResult } from "./scripts";
 import { mockUnvalidated, roughElements } from "./unvalidated";
-import { checkPeriodic, eosComparison, periodicComparison, periodicNotes, readPeriodicTable, standInCrystal, standInPeriodicResult, type PeriodicTable } from "./periodic";
+import { checkPeriodic, elasticComparison, eosComparison, periodicComparison, periodicNotes, readPeriodicTable, standInCrystal, standInPeriodicResult, type PeriodicTable } from "./periodic";
 import { checkSetup, METAL_NOTE, QMMM_NOTE, qmmmComparison, readProteinTable, standInPreparationResult, standInQmmmResult, standInSystem,
   type ProteinTable } from "./protein";
+import { VOIGT } from "../../sets/voigt";
 import { nextOpening, parseWindow, windowOpen } from "../../schedule/windows";
 import basisJson from "./basis.json";
 import methodsJson from "./methods.json";
@@ -261,7 +262,7 @@ interface MockSet {
   route: "cli" | "interface";
   actor: string | null;
   job_ids: string[];
-  set_kind?: "plain" | "nmr" | "reaction" | "equation-of-state";
+  set_kind?: "plain" | "nmr" | "reaction" | "equation-of-state" | "elastic-constants";
   /** A reaction set's saved choices, and its jobs with their roles. */
   reaction?: ReactionAnnotationsOut;
   members?: MockMember[];
@@ -788,8 +789,9 @@ export class MockWorkbench implements WorkbenchApi {
     const out = this.create({ project_id: projectId, task: null, route: "interface", actor: null, approval_reasons: [],
       molecules: table.jobs.map((p) => ({ name: p.name ?? p.reduced_formula, result: "", atoms: p.atoms, unvalidated: periodicNotes })),
       target: body.target ?? "local", not_before: body.not_before ?? null, after: body.after ?? [], priority: body.priority ?? 0, set_name: body.set_name
-        ?? (table.equationOfState ? `${table.jobs[0]!.name!.replace(/, [^,]*$/, "")} equation of state` : table.jobs[0]!.role ? `${table.jobs[0]!.name!.replace(/ with adsorbate$/, "")} adsorption` : table.jobs.length > 1 ? table.jobs[0]!.name : null) });
+        ?? (table.equationOfState ? `${table.jobs[0]!.name!.replace(/, [^,]*$/, "")} equation of state` : table.elasticConstants ? `${table.jobs[0]!.name!.replace(/, [^,]*$/, "")} elastic constants` : table.jobs[0]!.role ? `${table.jobs[0]!.name!.replace(/ with adsorbate$/, "")} adsorption` : table.jobs.length > 1 ? table.jobs[0]!.name : null) });
     if (table.equationOfState) this.setsById.get(out.set_id!)!.set_kind = "equation-of-state";
+    if (table.elasticConstants) this.setsById.get(out.set_id!)!.set_kind = "elastic-constants";
     out.jobs.forEach((j, i) => {
       const job = this.jobsById.get(j.job_id)!;
       const p = table.jobs[i]!;
@@ -1511,6 +1513,7 @@ export class MockWorkbench implements WorkbenchApi {
       throw new ApiError(409, `the job set ${set.name} holds script jobs, whose results have no energy comparison`);
     }
     const proteins = set.job_ids.map((id) => this.jobsById.get(id)!);
+    if (set.set_kind === "elastic-constants") return elasticComparison(proteins.map((j) => ({ name: j.out.name, finished: j.periodic!.result !== null })));
     if (set.set_kind === "equation-of-state") return eosComparison(proteins.map((j) => ({ name: j.out.name,
       volume: j.periodic!.summary.lattice.volume_angstrom3, finished: j.periodic!.result !== null })));
     if (proteins.some((j) => j.periodic)) return periodicComparison(proteins.map((j) => ({ name: j.out.name,
@@ -1593,8 +1596,22 @@ export class MockWorkbench implements WorkbenchApi {
         p.relative_mev_per_atom.toFixed(6), p.residual_mev_per_atom?.toFixed(6) ?? ""].join(","))].join("\n") + "\n";
   }
 
+  async setElasticConstants(setId: string): Promise<string> {
+    const set = this.findSet(setId);
+    if (set.set_kind !== "elastic-constants") throw new ApiError(409, `the job set ${set.name} is not a set of elastic constants`);
+    const found = (await this.setComparison(setId)).periodic!.elastic_constants;
+    if (!found) throw new ApiError(409, `the elastic constants ${set.name} have no stresses to give`);
+    return ["# stand-in values: the demonstration target runs no calculation", "job,component,strain_percent,stress_xx_gpa,stress_yy_gpa,stress_zz_gpa,stress_yz_gpa,stress_xz_gpa,stress_xy_gpa",
+      ...found.points.map((p) => [JSON.stringify(p.name), VOIGT[p.component - 1]!, Number((p.strain * 100).toFixed(3)), ...p.stress_gpa.map((s) => s.toFixed(6))].join(","))].join("\n") + "\n";
+  }
+
   async setPaper(setId: string): Promise<PaperLinkOut> {
     const set = this.findSet(setId);
+    if (set.set_kind === "elastic-constants") {
+      const files: Record<string, string> = { "elastic-constants.csv": await this.setElasticConstants(setId) };
+      files["README.txt"] = readme(`the elastic constants ${set.name}`, files);
+      return paperLink(`${set.name}-for-paper`, files);
+    }
     if (set.set_kind === "equation-of-state") {
       const files: Record<string, string> = { "equation-of-state.csv": await this.setEquationOfState(setId) };
       files["README.txt"] = readme(`the equation of state ${set.name}`, files);

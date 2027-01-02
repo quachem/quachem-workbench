@@ -109,7 +109,7 @@
             }
           ],
           "default": null,
-          "description": "A periodic set's comparison: polymorph energies per formula unit, an adsorption energy, or an equation of state, or the reason there is none; null for other sets."
+          "description": "A periodic set's comparison: polymorph energies per formula unit, an adsorption energy, an equation of state, or elastic constants, or the reason there is none; null for other sets."
         },
         "qmmm": {
           "anyOf": [
@@ -155,6 +155,456 @@
         "pressure_pa"
       ],
       "title": "Conditions",
+      "type": "object"
+    },
+    "ElasticConstant": {
+      "description": "One independent constant.",
+      "properties": {
+        "larger_strains_gpa": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The constant from the larger strains alone; null when one of them is missing.",
+          "title": "Larger Strains Gpa"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "smaller_strains_gpa": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The constant from the smaller strains alone; null when one of them is missing.",
+          "title": "Smaller Strains Gpa"
+        },
+        "standard_error_gpa": {
+          "description": "From the residuals of the fit.",
+          "title": "Standard Error Gpa",
+          "type": "number"
+        },
+        "value_gpa": {
+          "title": "Value Gpa",
+          "type": "number"
+        }
+      },
+      "required": [
+        "name",
+        "value_gpa",
+        "standard_error_gpa",
+        "smaller_strains_gpa",
+        "larger_strains_gpa"
+      ],
+      "title": "ElasticConstant",
+      "type": "object"
+    },
+    "ElasticConstants": {
+      "description": "The stresses of a crystal's strained cells and, when they allow one, the fit.",
+      "properties": {
+        "axes": {
+          "description": "The rotation from the starting crystal's own Cartesian axes to those of the constants.",
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            }
+          ],
+          "title": "Axes",
+          "type": "array"
+        },
+        "axes_note": {
+          "title": "Axes Note",
+          "type": "string"
+        },
+        "components": {
+          "description": "The strained components in Voigt's order, counted from 1.",
+          "items": {
+            "type": "integer"
+          },
+          "title": "Components",
+          "type": "array"
+        },
+        "conventional_cell": {
+          "$ref": "#/$defs/LatticeParameters"
+        },
+        "crystal_system": {
+          "title": "Crystal System",
+          "type": "string"
+        },
+        "equations_of_state": {
+          "default": [],
+          "description": "The project's equations of state of the same starting crystal with the same settings. They scale the cell evenly, so their bulk modulus compares with Voigt's average.",
+          "items": {
+            "$ref": "#/$defs/EosBulkModulus"
+          },
+          "title": "Equations Of State",
+          "type": "array"
+        },
+        "fit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ElasticFitOut"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "formula": {
+          "title": "Formula",
+          "type": "string"
+        },
+        "planned": {
+          "description": "How many strained cells the set has.",
+          "title": "Planned",
+          "type": "integer"
+        },
+        "points": {
+          "items": {
+            "$ref": "#/$defs/ElasticPoint"
+          },
+          "title": "Points",
+          "type": "array"
+        },
+        "space_group": {
+          "$ref": "#/$defs/SpaceGroup"
+        },
+        "warnings": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "formula",
+        "space_group",
+        "crystal_system",
+        "conventional_cell",
+        "axes_note",
+        "axes",
+        "components",
+        "planned",
+        "points",
+        "fit"
+      ],
+      "title": "ElasticConstants",
+      "type": "object"
+    },
+    "ElasticFitOut": {
+      "description": "The fitted elastic constants.",
+      "properties": {
+        "constants": {
+          "items": {
+            "$ref": "#/$defs/ElasticConstant"
+          },
+          "title": "Constants",
+          "type": "array"
+        },
+        "eigenvalues_gpa": {
+          "maxItems": 6,
+          "minItems": 6,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Eigenvalues Gpa",
+          "type": "array"
+        },
+        "entries": {
+          "description": "What the symmetry makes of each entry of the matrix: a constant of its own, a value that follows from the others, or zero.",
+          "items": {
+            "items": {
+              "enum": [
+                "independent",
+                "dependent",
+                "zero"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": "Entries",
+          "type": "array"
+        },
+        "matrix_gpa": {
+          "description": "C_ij, six rows of six.",
+          "items": {
+            "maxItems": 6,
+            "minItems": 6,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "title": "Matrix Gpa",
+          "type": "array"
+        },
+        "moduli": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PolycrystalModuli"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null for a crystal that is not stable."
+        },
+        "rms_residual_gpa": {
+          "title": "Rms Residual Gpa",
+          "type": "number"
+        },
+        "stable": {
+          "description": "True when every eigenvalue is positive, the condition for mechanical stability.",
+          "title": "Stable",
+          "type": "boolean"
+        },
+        "starting_stress_gpa": {
+          "description": "The fitted stress at zero strain.",
+          "maxItems": 6,
+          "minItems": 6,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Starting Stress Gpa",
+          "type": "array"
+        }
+      },
+      "required": [
+        "matrix_gpa",
+        "entries",
+        "constants",
+        "starting_stress_gpa",
+        "rms_residual_gpa",
+        "eigenvalues_gpa",
+        "stable",
+        "moduli"
+      ],
+      "title": "ElasticFitOut",
+      "type": "object"
+    },
+    "ElasticPoint": {
+      "description": "One finished strained cell.",
+      "properties": {
+        "component": {
+          "description": "The strained component in Voigt's order: xx, yy, zz, yz, xz, xy.",
+          "maximum": 6,
+          "minimum": 1,
+          "title": "Component",
+          "type": "integer"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "residual_gpa": {
+          "anyOf": [
+            {
+              "maxItems": 6,
+              "minItems": 6,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The stress less the fitted one; null without a fit.",
+          "title": "Residual Gpa"
+        },
+        "strain": {
+          "description": "The strain tensor's component, so a shear of 0.01 has \u03b5_yz = \u03b5_zy = 0.01.",
+          "title": "Strain",
+          "type": "number"
+        },
+        "stress_gpa": {
+          "description": "The stress in the axes of the constants, in Voigt's order; positive when the cell wants to shrink.",
+          "maxItems": 6,
+          "minItems": 6,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Stress Gpa",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "component",
+        "strain",
+        "stress_gpa",
+        "residual_gpa"
+      ],
+      "title": "ElasticPoint",
+      "type": "object"
+    },
+    "EosBulkModulus": {
+      "description": "The bulk modulus of an equation of state of the same crystal with the same settings.",
+      "properties": {
+        "b0_gpa": {
+          "title": "B0 Gpa",
+          "type": "number"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "set_id": {
+          "title": "Set Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "set_id",
+        "name",
+        "b0_gpa"
+      ],
+      "title": "EosBulkModulus",
       "type": "object"
     },
     "EosFitOut": {
@@ -1401,12 +1851,23 @@
       "type": "object"
     },
     "PeriodicComparison": {
-      "description": "The comparison of a periodic set: one of polymorphs, adsorption and equation_of_state,\nor the reason there is none yet. An equation of state without a fit has both.",
+      "description": "The comparison of a periodic set: one of polymorphs, adsorption, equation_of_state and\nelastic_constants, or the reason there is none yet. An equation of state or a set of elastic\nconstants without a fit has both.",
       "properties": {
         "adsorption": {
           "anyOf": [
             {
               "$ref": "#/$defs/AdsorptionEnergy"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "elastic_constants": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ElasticConstants"
             },
             {
               "type": "null"
@@ -1700,6 +2161,57 @@
       ],
       "title": "PeriodicTask",
       "type": "string"
+    },
+    "PolycrystalModuli": {
+      "description": "The averages for a polycrystal (Hill, Proc. Phys. Soc. A 1952, 65, 349).",
+      "properties": {
+        "bulk_hill_gpa": {
+          "title": "Bulk Hill Gpa",
+          "type": "number"
+        },
+        "bulk_reuss_gpa": {
+          "title": "Bulk Reuss Gpa",
+          "type": "number"
+        },
+        "bulk_voigt_gpa": {
+          "title": "Bulk Voigt Gpa",
+          "type": "number"
+        },
+        "poisson": {
+          "description": "Poisson's ratio from Hill's averages.",
+          "title": "Poisson",
+          "type": "number"
+        },
+        "shear_hill_gpa": {
+          "title": "Shear Hill Gpa",
+          "type": "number"
+        },
+        "shear_reuss_gpa": {
+          "title": "Shear Reuss Gpa",
+          "type": "number"
+        },
+        "shear_voigt_gpa": {
+          "title": "Shear Voigt Gpa",
+          "type": "number"
+        },
+        "young_gpa": {
+          "description": "Young's modulus from Hill's averages.",
+          "title": "Young Gpa",
+          "type": "number"
+        }
+      },
+      "required": [
+        "bulk_voigt_gpa",
+        "bulk_reuss_gpa",
+        "bulk_hill_gpa",
+        "shear_voigt_gpa",
+        "shear_reuss_gpa",
+        "shear_hill_gpa",
+        "young_gpa",
+        "poisson"
+      ],
+      "title": "PolycrystalModuli",
+      "type": "object"
     },
     "PolymorphRow": {
       "properties": {
@@ -2173,12 +2685,13 @@
         },
         "set_kind": {
           "default": "plain",
-          "description": "nmr for an NMR set of candidates and conformers, reaction for a reaction set whose barrier table GET /sets/{set_id}/reaction serves, equation-of-state for one crystal at several volumes, plain otherwise.",
+          "description": "nmr for an NMR set of candidates and conformers, reaction for a reaction set whose barrier table GET /sets/{set_id}/reaction serves, equation-of-state for one crystal at several volumes, elastic-constants for one crystal in several strained cells, plain otherwise.",
           "enum": [
             "plain",
             "nmr",
             "reaction",
-            "equation-of-state"
+            "equation-of-state",
+            "elastic-constants"
           ],
           "title": "Set Kind",
           "type": "string"
@@ -2195,6 +2708,27 @@
         "jobs"
       ],
       "title": "SetOut",
+      "type": "object"
+    },
+    "SpaceGroup": {
+      "additionalProperties": false,
+      "properties": {
+        "number": {
+          "maximum": 230,
+          "minimum": 1,
+          "title": "Number",
+          "type": "integer"
+        },
+        "symbol": {
+          "title": "Symbol",
+          "type": "string"
+        }
+      },
+      "required": [
+        "symbol",
+        "number"
+      ],
+      "title": "SpaceGroup",
       "type": "object"
     },
     "StateEntry": {

@@ -1,6 +1,6 @@
 # Design: elastic constants of a crystal
 
-Proposed and not built. A researcher gives the workbench one relaxed crystal. The workbench strains its cell in a few directions, reads the stress of each strained cell, and fits the elastic constants C_ij. From them it reports the bulk and shear moduli, Young's modulus and Poisson's ratio of a polycrystal, and whether the crystal is mechanically stable. It follows the equation of state (`2027-01-01-equation-of-state-design.md`) in its job set, pages and exports.
+Steps 2 and 3 of "Building it" are built; `docs/decisions.md`, "Elastic constants", records what was settled. A researcher gives the workbench one relaxed crystal. The workbench strains its cell in a few directions, reads the stress of each strained cell, and fits the elastic constants C_ij. From them it reports the bulk and shear moduli, Young's modulus and Poisson's ratio of a polycrystal, and whether the crystal is mechanically stable. It follows the equation of state (`2027-01-01-equation-of-state-design.md`) in its job set, pages and exports.
 
 ## Method: stress against strain
 

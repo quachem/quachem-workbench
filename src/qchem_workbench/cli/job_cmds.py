@@ -18,6 +18,8 @@ from ..api.models import MAX_FILE_PATH_CHARS, MAX_TRACE_POINTS, RELATIVE_PATH_PA
 from ..chem.materialise import build_molecules
 from ..core.basis import check_basis_covers, check_method_basis_covers
 from ..core.calculation import resolve
+from ..core.elastic import VOIGT_NAMES
+from ..core.elastic_sets import ElasticConstants, elastic_lines
 from ..core.eos_sets import EquationOfState, fit_lines, percent_text
 from ..core.errors import InputError, SettingError
 from ..core.inputfile import (
@@ -1771,7 +1773,7 @@ def print_methods(comparison: dict) -> None:
 
 def periodic_comparison_lines(comparison: dict, unit: EnergyUnit = "kJ/mol") -> list[str]:
     """A periodic set's comparison: the polymorph table, the adsorption energy, the equation of
-    state or the reason there is none."""
+    state, the elastic constants or the reason there is none."""
     lines = [comparison["reason"]] if comparison["reason"] else []
     if table := comparison["polymorphs"]:
         lines.append(f"{table['formula']}: energy per formula unit relative to the lowest")
@@ -1792,6 +1794,15 @@ def periodic_comparison_lines(comparison: dict, unit: EnergyUnit = "kJ/mol") -> 
                   for p in eos.points]
         lines += [f"  warning: {w}" for w in eos.warnings]
         lines += [f"  {eos.shape_note}"] if eos.shape_note else []
+    if found := comparison["elastic_constants"]:
+        elastic = ElasticConstants.model_validate(found)
+        lines.append(f"elastic constants of {elastic.formula}: {len(elastic.points)} of "
+                     f"{elastic.planned} strained cells")
+        lines += [f"  {line}" for line in elastic_lines(elastic)]
+        lines += [f"  {VOIGT_NAMES[p.component - 1]} {p.strain * 100:+.4g}%: stress "
+                  + " ".join(f"{x + 0.0:.3f}" for x in p.stress_gpa) + " GPa"
+                  for p in elastic.points]
+        lines += [f"  warning: {w}" for w in elastic.warnings]
     lines += [f"  left out: {name} has no completed result" for name in comparison["left_out"]]
     return lines
 
@@ -1875,16 +1886,31 @@ def show_set(set_id: Annotated[str, typer.Argument(help="Job-set ID")],
 def equation_of_state_csv(set_id: Annotated[str, typer.Argument(help="Job-set ID")],
                           out: OutFileOption = None, force: ForceOption = False,
                           as_json: JsonOption = False) -> None:
+    _set_csv(set_id, "equation-of-state", out, force, as_json)
+
+
+@sets_app.command("elastic-constants", help="Write a crystal's elastic constants as CSV: the "
+                  "constants, the bulk and shear moduli and the stability as comment lines, then "
+                  "the stress of each strained cell. Without --out the file is printed. Example: "
+                  "qcw sets elastic-constants SET --out silicon-elastic.csv")
+def elastic_constants_csv(set_id: Annotated[str, typer.Argument(help="Job-set ID")],
+                          out: OutFileOption = None, force: ForceOption = False,
+                          as_json: JsonOption = False) -> None:
+    _set_csv(set_id, "elastic-constants", out, force, as_json)
+
+
+def _set_csv(set_id: str, what: str, out: Path | None, force: bool, as_json: bool) -> None:
+    """Write or print the CSV file that GET /sets/{set_id}/{what} gives."""
     client = common.service(None, as_json)
-    route = _url("sets", set_id, "equation-of-state")
+    route = _url("sets", set_id, what)
     if out is not None:
         out = out.resolve()
         size, _ = common.write_download(client, route, out, force, as_json)
-        emit(document("qcw.equation-of-state.v1", set_id=set_id, path=str(out), bytes=size,
+        emit(document(f"qcw.{what}.v1", set_id=set_id, path=str(out), bytes=size,
                       text=None), as_json, lambda: typer.echo(f"wrote {out} ({size} bytes)"))
         return
     response = api(as_json, lambda: client.request("GET", route, raw=True))
-    emit(document("qcw.equation-of-state.v1", set_id=set_id, path=None,
+    emit(document(f"qcw.{what}.v1", set_id=set_id, path=None,
                   bytes=len(response.content), text=response.text), as_json,
          lambda: typer.echo(response.text, nl=False))
 

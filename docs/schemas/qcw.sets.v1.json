@@ -1285,12 +1285,13 @@
         },
         "set_kind": {
           "default": "plain",
-          "description": "nmr for an NMR set of candidates and conformers, reaction for a reaction set whose barrier table GET /sets/{set_id}/reaction serves, equation-of-state for one crystal at several volumes, plain otherwise.",
+          "description": "nmr for an NMR set of candidates and conformers, reaction for a reaction set whose barrier table GET /sets/{set_id}/reaction serves, equation-of-state for one crystal at several volumes, elastic-constants for one crystal in several strained cells, plain otherwise.",
           "enum": [
             "plain",
             "nmr",
             "reaction",
-            "equation-of-state"
+            "equation-of-state",
+            "elastic-constants"
           ],
           "title": "Set Kind",
           "type": "string"

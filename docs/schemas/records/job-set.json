@@ -1,5 +1,179 @@
 {
   "$defs": {
+    "ElasticConstantsInfo": {
+      "additionalProperties": false,
+      "description": "The strained cells of a set of elastic constants, the starting crystal's symmetry and the\nsettings of its [elastic_constants] table\n(docs/superpowers/specs/2027-01-01-elastic-constants-design.md).",
+      "properties": {
+        "members": {
+          "items": {
+            "$ref": "#/$defs/StrainMember"
+          },
+          "minItems": 1,
+          "title": "Members",
+          "type": "array"
+        },
+        "settings": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ResolvedSetting"
+          },
+          "title": "Settings",
+          "type": "object"
+        },
+        "symmetry": {
+          "$ref": "#/$defs/ElasticSymmetry"
+        }
+      },
+      "required": [
+        "members",
+        "symmetry",
+        "settings"
+      ],
+      "title": "ElasticConstantsInfo",
+      "type": "object"
+    },
+    "ElasticSymmetry": {
+      "additionalProperties": false,
+      "description": "The symmetry of the starting crystal, kept with the job set so that the fit uses the axes\nthe cells were strained in.",
+      "properties": {
+        "axes": {
+          "description": "The rotation from the crystal's own Cartesian axes to those of the conventional cell.",
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            }
+          ],
+          "title": "Axes",
+          "type": "array"
+        },
+        "conventional_cell": {
+          "$ref": "#/$defs/LatticeParameters"
+        },
+        "crystal_system": {
+          "title": "Crystal System",
+          "type": "string"
+        },
+        "rotations": {
+          "description": "The rotations of the point group in the axes of the conventional cell, each also standing for its product with the inversion.",
+          "items": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "maxItems": 3,
+                "minItems": 3,
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array"
+              },
+              {
+                "maxItems": 3,
+                "minItems": 3,
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array"
+              },
+              {
+                "maxItems": 3,
+                "minItems": 3,
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array"
+              }
+            ],
+            "type": "array"
+          },
+          "minItems": 1,
+          "title": "Rotations",
+          "type": "array"
+        },
+        "space_group": {
+          "$ref": "#/$defs/SpaceGroup"
+        }
+      },
+      "required": [
+        "space_group",
+        "crystal_system",
+        "conventional_cell",
+        "axes",
+        "rotations"
+      ],
+      "title": "ElasticSymmetry",
+      "type": "object"
+    },
     "EquationOfStateInfo": {
       "additionalProperties": false,
       "description": "The volumes of an equation of state and the settings of its [equation_of_state] table\n(docs/superpowers/specs/2027-01-01-equation-of-state-design.md).",
@@ -25,6 +199,50 @@
         "settings"
       ],
       "title": "EquationOfStateInfo",
+      "type": "object"
+    },
+    "LatticeParameters": {
+      "additionalProperties": false,
+      "properties": {
+        "a_angstrom": {
+          "title": "A Angstrom",
+          "type": "number"
+        },
+        "alpha_degrees": {
+          "title": "Alpha Degrees",
+          "type": "number"
+        },
+        "b_angstrom": {
+          "title": "B Angstrom",
+          "type": "number"
+        },
+        "beta_degrees": {
+          "title": "Beta Degrees",
+          "type": "number"
+        },
+        "c_angstrom": {
+          "title": "C Angstrom",
+          "type": "number"
+        },
+        "gamma_degrees": {
+          "title": "Gamma Degrees",
+          "type": "number"
+        },
+        "volume_angstrom3": {
+          "title": "Volume Angstrom3",
+          "type": "number"
+        }
+      },
+      "required": [
+        "a_angstrom",
+        "b_angstrom",
+        "c_angstrom",
+        "alpha_degrees",
+        "beta_degrees",
+        "gamma_degrees",
+        "volume_angstrom3"
+      ],
+      "title": "LatticeParameters",
       "type": "object"
     },
     "NmrMember": {
@@ -217,6 +435,54 @@
       "title": "ResolvedSetting",
       "type": "object"
     },
+    "SpaceGroup": {
+      "additionalProperties": false,
+      "properties": {
+        "number": {
+          "maximum": 230,
+          "minimum": 1,
+          "title": "Number",
+          "type": "integer"
+        },
+        "symbol": {
+          "title": "Symbol",
+          "type": "string"
+        }
+      },
+      "required": [
+        "symbol",
+        "number"
+      ],
+      "title": "SpaceGroup",
+      "type": "object"
+    },
+    "StrainMember": {
+      "additionalProperties": false,
+      "description": "One job of a set of elastic constants: the crystal with one strain component, 1 to 6 in\nVoigt's order, set to a strain.",
+      "properties": {
+        "component": {
+          "maximum": 6,
+          "minimum": 1,
+          "title": "Component",
+          "type": "integer"
+        },
+        "job_id": {
+          "title": "Job Id",
+          "type": "string"
+        },
+        "strain": {
+          "title": "Strain",
+          "type": "number"
+        }
+      },
+      "required": [
+        "job_id",
+        "component",
+        "strain"
+      ],
+      "title": "StrainMember",
+      "type": "object"
+    },
     "VolumeMember": {
       "additionalProperties": false,
       "description": "One job of an equation of state: the crystal at a fraction of its starting volume.",
@@ -240,7 +506,7 @@
     }
   },
   "additionalProperties": false,
-  "description": "sets/<set id>.json: a named group of jobs created by one submission, such as the isomers\nof job 2 or the molecules of a batch run. Its members never change. Version 2 adds the set's\nkind and the candidates and conformers of an NMR set, or the members of a reaction set\nwith their roles; the reader accepts version 1. The volumes of an equation of state are left\nout of the record of any other set, so an earlier workbench still reads those.",
+  "description": "sets/<set id>.json: a named group of jobs created by one submission, such as the isomers\nof job 2 or the molecules of a batch run. Its members never change. Version 2 adds the set's\nkind and the candidates and conformers of an NMR set, or the members of a reaction set\nwith their roles; the reader accepts version 1. The volumes of an equation of state and\nthe strains of elastic constants are left out of the record of any other set, so an earlier\nworkbench still reads those.",
   "properties": {
     "actor": {
       "anyOf": [
@@ -258,6 +524,17 @@
       "format": "date-time",
       "title": "Created At",
       "type": "string"
+    },
+    "elastic_constants": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ElasticConstantsInfo"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "equation_of_state": {
       "anyOf": [
@@ -284,7 +561,8 @@
         "plain",
         "nmr",
         "reaction",
-        "equation-of-state"
+        "equation-of-state",
+        "elastic-constants"
       ],
       "title": "Kind",
       "type": "string"

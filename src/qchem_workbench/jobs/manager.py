@@ -66,6 +66,7 @@ from ..storage.base import NotFound, StorageFull
 from ..storage.files import replace_text
 from ..storage.folders import FolderStorage, utc_now
 from ..storage.records import (
+    ElasticConstantsInfo,
     EquationOfStateInfo,
     JobSetRecord,
     NmrSetInfo,
@@ -157,6 +158,8 @@ class SubmissionRequest:
     # For an equation of state: each job's volume, one member per job in order; the manager fills
     # in each member's job ID (storage/records.py, EquationOfStateInfo).
     equation_of_state: EquationOfStateInfo | None = None
+    # For a set of elastic constants: each job's strain, in the same way (ElasticConstantsInfo).
+    elastic_constants: ElasticConstantsInfo | None = None
 
 
 # Whether a job's state is confirmed: "current"; "checking" while the manager has not yet
@@ -731,6 +734,9 @@ class JobManager:
             if request.equation_of_state is not None and len(
                     request.equation_of_state.members) != len(request.molecules):
                 raise InvalidOperation("an equation of state names one volume per job")
+            if request.elastic_constants is not None and len(
+                    request.elastic_constants.members) != len(request.molecules):
+                raise InvalidOperation("a set of elastic constants names one strain per job")
             grouped = (request.set_name is not None or len(request.molecules) > 1
                        or request.nmr_set is not None or request.reaction_set is not None)
             set_id = new_id() if grouped else None
@@ -782,14 +788,20 @@ class JobManager:
                     eos = request.equation_of_state.model_copy(update={"members": tuple(
                         m.model_copy(update={"job_id": s.job_id})
                         for m, s in zip(request.equation_of_state.members, specs, strict=True))})
+                elastic = None
+                if request.elastic_constants is not None:
+                    elastic = request.elastic_constants.model_copy(update={"members": tuple(
+                        m.model_copy(update={"job_id": s.job_id})
+                        for m, s in zip(request.elastic_constants.members, specs, strict=True))})
                 kind = ("nmr" if nmr is not None else "reaction" if reaction
-                        else "equation-of-state" if eos else "plain")
+                        else "equation-of-state" if eos
+                        else "elastic-constants" if elastic else "plain")
                 job_set = JobSetRecord(set_id=set_id, project_id=request.project_id,
                                        name=request.set_name or specs[0].name, created_at=now,
                                        route=request.route, actor=request.actor,
                                        job_ids=tuple(s.job_id for s in specs),
                                        kind=kind, nmr=nmr, reaction=reaction,
-                                       equation_of_state=eos)
+                                       equation_of_state=eos, elastic_constants=elastic)
             statuses = self.storage.create_jobs(specs, job_set, request.script_inputs)
             for spec, status in zip(specs, statuses, strict=True):
                 self._emit(spec, status)

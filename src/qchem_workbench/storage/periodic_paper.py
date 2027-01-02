@@ -1,9 +1,11 @@
 """The download for a paper of one finished periodic job: the structure as CIF and POSCAR, a
 summary, the band structure and the density of states (CSV), the full result (JSON), METHODS.md
-and README.txt; and the download of an equation of state, with a folder for each volume."""
+and README.txt; and the downloads of an equation of state, with a folder for each volume, and of
+elastic constants, with a folder for each strained cell."""
 
 from collections.abc import Sequence
 
+from ..core.elastic_sets import ElasticConstants, elastic_csv, elastic_lines
 from ..core.eos_sets import EquationOfState, eos_csv, fit_lines
 from ..core.periodic_exports import bands_csv, dos_csv
 from ..core.periodic_methods import periodic_citations, periodic_methods_paragraph
@@ -49,18 +51,25 @@ def periodic_paper_zip(job_id: str, name: str, result: PeriodicResult,
     return _write({file: (lambda text=text: text) for file, (text, _) in contents.items()})
 
 
+def _series_files(name: str, done: Sequence[tuple[str, str, PeriodicResult]], methods: str,
+                  references: Sequence[str], notes: Sequence[str]) -> dict[str, str]:
+    """METHODS.md and a folder for each finished job, given as (job ID, job name, result)."""
+    numbered = "\n".join(f"{i}. {full}" for i, full in enumerate(references, 1))
+    files = {"METHODS.md": f"# Methods: {name}\n\n{methods}\n\nReferences:\n\n{numbered}\n"}
+    for job_id, job_name, result in done:
+        for file, (text, _) in _job_contents(job_id, job_name, result, notes).items():
+            files[f"{_file_name(job_name)}/{file}"] = text
+    return files
+
+
 def eos_paper_zip(name: str, done: Sequence[tuple[str, str, PeriodicResult]],
                   eos: EquationOfState, reason: str | None, methods: str,
                   references: Sequence[str], notes: Sequence[str]) -> PaperArchive:
     """An equation of state: its energies and fit (CSV), one METHODS.md, README.txt and a folder
     for each finished volume, given as (job ID, job name, result). `reason` says why there is no
     fit."""
-    numbered = "\n".join(f"{i}. {full}" for i, full in enumerate(references, 1))
     files = {"equation-of-state.csv": eos_csv(name, eos, notes),
-             "METHODS.md": f"# Methods: {name}\n\n{methods}\n\nReferences:\n\n{numbered}\n"}
-    for job_id, job_name, result in done:
-        for file, (text, _) in _job_contents(job_id, job_name, result, notes).items():
-            files[f"{_file_name(job_name)}/{file}"] = text
+             **_series_files(name, done, methods, references, notes)}
     about = fit_lines(eos) if eos.fit is not None else [f"No fit: {reason}"]
     readme = [f"{name}: an equation of state from Quachem Workbench", "", *notes, "", *about,
               *(f"warning: {w}" for w in eos.warnings),
@@ -69,5 +78,23 @@ def eos_paper_zip(name: str, done: Sequence[tuple[str, str, PeriodicResult]],
               "METHODS.md: the methods paragraph and its numbered references",
               "One folder for each volume: the structure (CIF and POSCAR), a summary, the density "
               "of states and the full result"]
+    files["README.txt"] = "\n".join(readme) + "\n"
+    return _write({file: (lambda text=text: text) for file, text in files.items()})
+
+
+def elastic_paper_zip(name: str, done: Sequence[tuple[str, str, PeriodicResult]],
+                      found: ElasticConstants, reason: str | None, methods: str,
+                      references: Sequence[str], notes: Sequence[str]) -> PaperArchive:
+    """Elastic constants: the stresses and the fit (CSV), one METHODS.md, README.txt and a folder
+    for each finished strained cell. `reason` says why there is no fit."""
+    files = {"elastic-constants.csv": elastic_csv(name, found, notes),
+             **_series_files(name, done, methods, references, notes)}
+    readme = [f"{name}: elastic constants from Quachem Workbench", "", *notes, "",
+              *elastic_lines(found), *([] if found.fit is not None else [f"No fit: {reason}"]),
+              *(f"warning: {w}" for w in found.warnings), "",
+              "elastic-constants.csv: the stress of each strained cell, the fit and its residuals",
+              "METHODS.md: the methods paragraph and its numbered references",
+              "One folder for each strained cell: the structure (CIF and POSCAR), a summary, the "
+              "density of states and the full result"]
     files["README.txt"] = "\n".join(readme) + "\n"
     return _write({file: (lambda text=text: text) for file, text in files.items()})

@@ -147,6 +147,26 @@ qcw sets equation-of-state SET_ID --out eos.csv
 
 `comparison.periodic.equation_of_state` in the `qcw sets show` document has the points, the fit in `fit` (`v0_angstrom3`, `b0_gpa`, `b0_pressure_derivative`, `cubic_lattice_constant_angstrom`) and its `warnings`. When `fit` is null, `comparison.periodic.reason` says why: report the reason and no bulk modulus. Report the warnings and the `shape_note` with the values.
 
+For a crystal's elastic constants, leave `task` out and add an [elastic_constants] table. It makes 8 to 24 jobs, fewer for a crystal of higher symmetry, and relaxes the atoms in each strained cell. Start from a crystal whose cell is relaxed with the same settings:
+
+```
+[periodic]
+method = "pbe"
+[elastic_constants]
+max_strain_percent = 1
+[[crystal]]
+file = "relaxed.cif"
+```
+
+```
+qcw periodic check elastic.toml --json
+qcw submit elastic.toml --json
+qcw sets show SET_ID --json
+qcw sets elastic-constants SET_ID --out elastic.csv
+```
+
+`comparison.periodic.elastic_constants` in the `qcw sets show` document has the stresses in `points`, its `warnings`, and the constants, the matrix, `moduli` and `stable` in `fit`. When `fit` is null, `comparison.periodic.reason` says why: report the reason and no constants. Report the warnings and the `axes_note` with the values.
+
 ## Approval
 
 A command-line submission above the researcher's limits waits for approval: `approval_required` is true, `waiting_job_ids` lists the jobs that wait, `approval_reasons` names the limits they passed, and each waiting job's `approval` is `"pending"`. A job waits for its own reasons (its molecule's size, its target) or for the submission's (how many jobs it holds), and the submission's reason holds every job of the submission. A job with no reason of either kind has `approval` `"not_required"` and starts at once, even when another job of the same submission waits. Read `approval` rather than `holds`: the job's `holds` list `awaiting_approval` only after the service's next scheduler pass, so the submit document shows `"holds": []`. When the researcher approves a job, its `approval` becomes `"approved"` and it starts like any other queued job. When they reject it, its `approval` becomes `"rejected"` and the service cancels it, so its `state` becomes `"cancelled"`. Tell the researcher, and let them approve in the workbench window, which they open with `qcw open`. The service refuses `qcw open` with your actor label, because the window is the researcher's own. In non-interactive mode, which your actor label sets, `qcw run` and `qcw jobs wait` stop with exit code 9 once every job they still follow waits for approval, and the jobs stay queued. In that case the document's `approval` block lists the jobs in `approval.job_ids` and the reasons in `approval.reasons`, gives the message to pass to the researcher in `approval.message` and the commands that check the jobs in `approval.check`, and says in `approval.agent_script_approval` whether scripts that agents submit wait for approval (`"on"`, `"off"` or `"forced_by_policy"`). Each of those jobs has `status` `"awaiting_approval"` in the `qcw run` document. After telling the researcher, follow the jobs with `qcw jobs wait JOB_ID --wait-for-approval --json`, which keeps waiting through the approval until the jobs end, or with `--timeout`. An unattended `qcw run` can give `--no-approval-wait` instead: the jobs that wait for approval are then cancelled, the other jobs of the submission run, and the command exits 2, naming the reason. A job the researcher approved, or one that runs, is never cancelled by this. To follow the decision, list the jobs that still wait, or show one job:

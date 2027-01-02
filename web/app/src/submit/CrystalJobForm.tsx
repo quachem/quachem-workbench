@@ -18,8 +18,9 @@ import { EditorDialog } from "../editor/EditorDialog";
 import { PERIODIC_TASK_LABEL } from "../format/labels";
 import { meshText } from "../results/periodic";
 import { ErrorNote, Marking } from "../ui/Badges";
-import { adsorbateShown, crystalFromFile, crystalFromRecord, EMPTY_PERIODIC, isCrystalFile, OPTIONS, periodicProblems, periodicSubmission,
+import { adsorbateShown, crystalFromFile, crystalFromRecord, EMPTY_PERIODIC, isCrystalFile, isSeries, OPTIONS, periodicProblems, periodicSubmission,
   type BandGapMethod, type DraftCrystal, type DraftTask, type EosAtoms, type PeriodicDraft } from "./periodicInput";
+import { ElasticSummary } from "./ElasticSummary";
 import { EosSummary } from "./EosSummary";
 import { defaultRealTarget, realTargets, targetLabel } from "./summary";
 
@@ -33,7 +34,10 @@ const TASK_HELP: Record<DraftTask, string> = {
   "relax-atoms": "Move the atoms to their nearest minimum in a fixed cell. Fixed atoms stay where they are.",
   "relax-cell": "Relax the atoms and the cell together at zero pressure.",
   "equation-of-state": "The equilibrium volume and bulk modulus, from one job at each of several volumes. Start from a relaxed crystal.",
+  "elastic-constants": "The elastic constants, moduli and mechanical stability, from 8 to 24 jobs with the cell strained. Start from a relaxed crystal.",
 };
+
+const TASK_TITLE: Record<DraftTask, string> = { ...PERIODIC_TASK_LABEL, "equation-of-state": "Equation of state", "elastic-constants": "Elastic constants" };
 
 export function CrystalJobForm({ project, projectField, handed }: { project: string; projectField?: ReactNode; handed?: DraftCrystal | null }) {
   const api = useApi();
@@ -88,6 +92,7 @@ export function CrystalJobForm({ project, projectField, handed }: { project: str
   };
   const several = jobs.length > 1;
   const eos = d.task === "equation-of-state";
+  const elastic = d.task === "elastic-constants";
   return (
     <form onSubmit={send} aria-labelledby="crystal-title" noValidate className="@container">
       <div className="grid items-start gap-4 @min-[1100px]:grid-cols-[minmax(0,1fr)_300px]">
@@ -125,7 +130,7 @@ export function CrystalJobForm({ project, projectField, handed }: { project: str
             <h2 id="crystal-calculation" className="mb-3">Calculation</h2>
             <fieldset className="m-0 min-w-0 border-0 p-0"><legend className="mb-1.5 font-medium">Task</legend>
               <div className="grid gap-2 @min-[640px]:grid-cols-2">{(Object.keys(TASK_HELP) as DraftTask[]).map((t) => (
-                <OptionCard key={t} name="periodic-task" title={t === "equation-of-state" ? "Equation of state" : PERIODIC_TASK_LABEL[t]} description={TASK_HELP[t]} checked={d.task === t} onChange={() => change({ task: t })} />))}</div>
+                <OptionCard key={t} name="periodic-task" title={TASK_TITLE[t]} description={TASK_HELP[t]} checked={d.task === t} onChange={() => change({ task: t })} />))}</div>
             </fieldset>
             {eos && <div className="mt-3 grid gap-x-6 @min-[640px]:grid-cols-3">
               <Field label="Volume range (± %)" hint={`6% is the ${PROVISIONAL}: from 94% to 106% of the crystal's own volume.`}>
@@ -136,6 +141,10 @@ export function CrystalJobForm({ project, projectField, handed }: { project: str
                 <SelectBox value={d.eosAtoms} onValueChange={(v) => change({ eosAtoms: v as EosAtoms })}>
                   <SelectBoxItem value="auto">Automatic</SelectBoxItem><SelectBoxItem value="relax">Relax in the fixed cell</SelectBoxItem>
                   <SelectBoxItem value="hold">Keep in place</SelectBoxItem></SelectBox></Field>
+            </div>}
+            {elastic && <div className="mt-3">
+              <Field label="Largest strain (± %)" hint={`1% is the ${PROVISIONAL}: each direction gets strains of −1%, −0.5%, 0.5% and 1%, and the atoms relax in every strained cell.`}>
+                <Input value={d.elasticStrain} onChange={(e) => change({ elasticStrain: e.target.value })} inputMode="decimal" className="w-24" /></Field>
             </div>}
             <div className="mt-3 grid gap-x-6 @min-[640px]:grid-cols-2">
               <Field label="Method" hint={`PBE-D3(BJ) is the ${PROVISIONAL}.`}>
@@ -149,7 +158,7 @@ export function CrystalJobForm({ project, projectField, handed }: { project: str
             </div>
             <label className="my-2 flex items-center gap-2"><input type="checkbox" checked={d.smearing} onChange={(e) => change({ smearing: e.target.checked })} />
               Smear the occupations, which a metal needs (Fermi-Dirac, 0.27 eV, a {PROVISIONAL})</label>
-            {!eos && <><label className="my-2 flex items-center gap-2"><input type="checkbox" checked={d.bands} onChange={(e) => change({ bands: e.target.checked })} />
+            {!isSeries(d.task) && <><label className="my-2 flex items-center gap-2"><input type="checkbox" checked={d.bands} onChange={(e) => change({ bands: e.target.checked })} />
               Compute the band structure along the standard path</label>
             <div className="grid gap-x-6 @min-[640px]:grid-cols-2">
               <Field label="Band gap with a hybrid functional" hint="A second calculation at the final structure. PBE gaps underestimate measured gaps.">
@@ -170,7 +179,7 @@ export function CrystalJobForm({ project, projectField, handed }: { project: str
               <Field label="Device" hint="Automatic uses the GPU when the target has one and the crystal is enabled on it, otherwise the CPU.">
                 <SelectBox value={d.device} onValueChange={(v) => change({ device: v as PeriodicDraft["device"] })}>
                   <SelectBoxItem value="auto">Automatic</SelectBoxItem><SelectBoxItem value="cpu">CPU</SelectBoxItem><SelectBoxItem value="gpu">GPU</SelectBoxItem></SelectBox></Field>
-              {several && <Field label="Job set name"><Input value={setName} onChange={(e) => setSetName(e.target.value)} maxLength={200} placeholder={eos ? "for example, silicon equation of state" : "for example, SiO2 polymorphs"} /></Field>}
+              {several && <Field label="Job set name"><Input value={setName} onChange={(e) => setSetName(e.target.value)} maxLength={200} placeholder={eos ? "for example, silicon equation of state" : elastic ? "for example, silicon elastic constants" : "for example, SiO2 polymorphs"} /></Field>}
             </div>
           </Panel>
         </div>
@@ -180,7 +189,8 @@ export function CrystalJobForm({ project, projectField, handed }: { project: str
           {jobs.length === 0 && own.length > 0 && <Hint>Add a crystal to see its cell and k-mesh.</Hint>}
           {check.isLoading && <Hint role="status">Reading the crystal...</Hint>}
           {check.data?.equation_of_state && jobs.length > 0 && <EosSummary plan={check.data.equation_of_state} jobs={jobs} />}
-          {!check.data?.equation_of_state && jobs.map((j, i) => (
+          {check.data?.elastic_constants && jobs.length > 0 && <ElasticSummary plan={check.data.elastic_constants} jobs={jobs} />}
+          {!check.data?.equation_of_state && !check.data?.elastic_constants && jobs.map((j, i) => (
             <ul key={i} data-testid="periodic-job" className="my-2 flex list-none flex-col divide-y divide-dashed divide-border border-b border-border p-0 pb-1 [&>li]:py-1">
               <li className="font-medium">{j.name ?? j.reduced_formula}</li>
               <li>{j.slab ? "Slab" : "Crystal"} of {j.atoms} atom{j.atoms === 1 ? "" : "s"} ({j.formula}){j.fixed_atoms > 0 ? `, ${j.fixed_atoms} fixed` : ""}</li>

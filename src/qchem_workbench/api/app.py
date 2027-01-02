@@ -139,8 +139,14 @@ from ..service.settings import Settings, SettingsError
 from ..storage.annotations import RecordTooLarge, StaleRecord, UvVisAnnotationStore
 from ..storage.base import CorruptRecord, NotFound, ProjectExists, StorageFull
 from ..storage.paper import NothingToDownload, PaperTooLarge
-from ..storage.records import EquationOfStateInfo, JobSetRecord, VolumeMember
-from ..structio.crystals import periodic_plan
+from ..storage.records import (
+    ElasticConstantsInfo,
+    EquationOfStateInfo,
+    JobSetRecord,
+    StrainMember,
+    VolumeMember,
+)
+from ..structio.crystals import ElasticConstantsPlan, EquationOfStatePlan, periodic_plan
 from .context import ApiContext
 from .events import stream
 from .models import (
@@ -675,6 +681,7 @@ def _submit(ctx: ApiContext, who: Caller, *, project_id: str,
             periodic: Sequence[PeriodicJob] = (),
             nmr_set: Any = None, reaction_set: Any = None,
             equation_of_state: EquationOfStateInfo | None = None,
+            elastic_constants: ElasticConstantsInfo | None = None,
             calculations: Sequence[ResolvedCalculation] = ()) -> SubmissionOut:
     """edits: each molecule's history in the 3D editor, in molecule order, or none. names: each
     job's name, in molecule order; by default the molecule's name. A script submission gives
@@ -683,7 +690,8 @@ def _submit(ctx: ApiContext, who: Caller, *, project_id: str,
     candidates and conformers of an NMR set, one member per molecule (storage/records.py,
     NmrSetInfo). reaction_set: the roles of a reaction set's members, one per molecule, and
     calculations: each molecule's own calculation, in molecule order. equation_of_state: the
-    volume of each of the periodic jobs, in order."""
+    volume of each of the periodic jobs, in order. elastic_constants: the strain of each, in the
+    same way."""
     config = _target_config(ctx, target)
     if (qmmm_jobs or prepare_jobs or periodic) and (config.kind == "stub"
                                                     or config.engine == "stub"):
@@ -723,7 +731,7 @@ def _submit(ctx: ApiContext, who: Caller, *, project_id: str,
             submission_reasons=submission_reasons(len(molecules), limits) if held else (),
             rerun_of=rerun_of, script=script, script_inputs=dict(script_inputs or {}),
             nmr_set=nmr_set, reaction_set=reaction_set,
-            equation_of_state=equation_of_state))
+            equation_of_state=equation_of_state, elastic_constants=elastic_constants))
     except ValidationError as exc:  # a job record built from the request's values
         raise _invalid(exc) from exc
     waiting = [v for v in views if v.status.approval == "pending"]
@@ -909,10 +917,19 @@ def submit(body: SubmissionIn, ctx: Ctx, who: Who) -> SubmissionOut:
     if job.qmmm is not None:
         return _submit_qmmm(ctx, who, body, project.record.project_id, job)
     if job.periodic is not None:
-        jobs, eos = periodic_plan(job, body.device)
-        default_name = None
-        if eos is not None:
-            default_name = f"{jobs[0].structure.name.rsplit(',', 1)[0]} equation of state"
+        jobs, plan = periodic_plan(job, body.device)
+        default_name = eos = elastic = None
+        if plan is not None:
+            crystal = jobs[0].structure.name.rsplit(",", 1)[0]
+        if isinstance(plan, EquationOfStatePlan):
+            default_name = f"{crystal} equation of state"
+            eos = EquationOfStateInfo(settings=plan.settings, members=tuple(
+                VolumeMember(job_id="", volume_fraction=f) for f in plan.fractions))
+        elif isinstance(plan, ElasticConstantsPlan):
+            default_name = f"{crystal} elastic constants"
+            elastic = ElasticConstantsInfo(
+                settings=plan.settings, symmetry=plan.symmetry, members=tuple(
+                    StrainMember(job_id="", component=c, strain=e) for c, e in plan.strains))
         elif jobs[0].role is not None:
             slab = jobs[0].structure.name.removesuffix(" with adsorbate")
             default_name = f"{slab} adsorption"
@@ -920,10 +937,7 @@ def submit(body: SubmissionIn, ctx: Ctx, who: Who) -> SubmissionOut:
                        molecules=[None] * len(jobs), target=body.target,
                        not_before=body.not_before, after=body.after, priority=body.priority,
                        set_name=body.set_name or default_name, periodic=jobs,
-                       equation_of_state=None if eos is None else EquationOfStateInfo(
-                           settings=eos.settings, members=tuple(
-                               VolumeMember(job_id="", volume_fraction=f)
-                               for f in eos.fractions)),
+                       equation_of_state=eos, elastic_constants=elastic,
                        names=[p.structure.name or p.structure.reduced_formula for p in jobs])
     if job.prepare is not None:
         data = prepare_payload(job)

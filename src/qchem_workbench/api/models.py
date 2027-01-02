@@ -42,7 +42,7 @@ from ..core.methods import method_display
 from ..core.periodic import PeriodicJob, PeriodicTask
 from ..core.periodic_cost import PeriodicCost, periodic_cost
 from ..core.periodic_gpu import gpu_mesh, periodic_wants_gpu
-from ..core.periodic_result import PeriodicResult
+from ..core.periodic_result import PeriodicResult, SpaceGroup
 from ..core.periodic_sets import PeriodicComparison
 from ..core.prepare_result import PreparationResult
 from ..core.progress import (
@@ -790,11 +790,12 @@ class SetOut(BaseModel):
     kind: JobKind = Field(description=(
         "script when the set's jobs run a script, which has no energy comparison; calculation "
         "otherwise."))
-    set_kind: Literal["plain", "nmr", "reaction", "equation-of-state"] = Field(
-        default="plain", description=(
+    set_kind: Literal["plain", "nmr", "reaction", "equation-of-state",
+                      "elastic-constants"] = Field(default="plain", description=(
             "nmr for an NMR set of candidates and conformers, reaction for a reaction set whose "
             "barrier table GET /sets/{set_id}/reaction serves, equation-of-state for one crystal "
-            "at several volumes, plain otherwise."))
+            "at several volumes, elastic-constants for one crystal in several strained cells, "
+            "plain otherwise."))
     jobs: list[JobOut]
 
 
@@ -1028,12 +1029,35 @@ class EquationOfStatePlanOut(BaseModel):
         "says what the crystal's symmetry leaves free."))
 
 
+class StrainOut(BaseModel):
+    """The strain of one job of a set of elastic constants."""
+
+    component: int = Field(ge=1, le=6, description=(
+        "The strained component in Voigt's order: xx, yy, zz, yz, xz, xy."))
+    strain: float = Field(description="The strain tensor's component, as a fraction.")
+
+
+class ElasticConstantsPlanOut(BaseModel):
+    """What the [elastic_constants] table of a job input gives."""
+
+    space_group: SpaceGroup
+    crystal_system: str
+    conventional_cell: LatticeParameters
+    independent_constants: list[str] = Field(description=(
+        "The constants that the crystal's symmetry leaves independent, such as C11."))
+    strains: list[StrainOut] = Field(description="The strain of each job, in the order of jobs.")
+    settings: dict[str, ResolvedSetting] = Field(description=(
+        "max_strain_percent, with its source."))
+
+
 class PeriodicCheckOut(BaseModel):
     problem: str | None = Field(description="Why a submission would be refused, or null.")
     jobs: list[PeriodicSummaryOut] = Field(description=(
         "The jobs a submission would create, in order; empty when it would be refused."))
     equation_of_state: EquationOfStatePlanOut | None = Field(default=None, description=(
         "The volumes of an equation of state; null for other job inputs."))
+    elastic_constants: ElasticConstantsPlanOut | None = Field(default=None, description=(
+        "The symmetry and the strains of a set of elastic constants; null for other job inputs."))
 
 
 AnyResultOut = Annotated[ResultOut | ScriptResultOut | QmmmResultOut | PreparationResultOut
@@ -1752,7 +1776,8 @@ class ComparisonOut(BaseModel):
         "other sets."))
     periodic: PeriodicComparison | None = Field(default=None, description=(
         "A periodic set's comparison: polymorph energies per formula unit, an adsorption "
-        "energy, or an equation of state, or the reason there is none; null for other sets."))
+        "energy, an equation of state, or elastic constants, or the reason there is none; null "
+        "for other sets."))
     stand_in: bool = Field(description="True when the stub engine wrote any of the results: "
                                        "their values are stand-ins and no calculation was run.")
     methods_paragraph: str | None = Field(description=(

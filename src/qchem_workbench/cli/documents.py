@@ -18,6 +18,7 @@ from ..api.models import (
     AutomationSetupOut,
     ClusterSetupOut,
     ComparisonOut,
+    ElasticConstantsPlanOut,
     EquationOfStatePlanOut,
     JobEntry,
     JobKind,
@@ -219,7 +220,8 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
     # POST /periodic/check: the jobs a [periodic] job file gives, or why it is refused.
     _document("qcw.periodic-check.v1", problem=(str | None, ...),
               jobs=(list[PeriodicSummaryOut], ...),
-              equation_of_state=(EquationOfStatePlanOut | None, None)),
+              equation_of_state=(EquationOfStatePlanOut | None, None),
+              elastic_constants=(ElasticConstantsPlanOut | None, None)),
     # qcw portal check: the steps tried on a cluster's Open OnDemand website.
     _document("qcw.portal-check.v1", version=(str | None, ...), known_version=(bool, ...),
               passed=(bool, ...), steps=(list[PortalStep], ...)),
@@ -287,6 +289,9 @@ DOCUMENTS: dict[str, type[BaseModel]] = {m.model_fields["schema_"].annotation.__
     # An equation of state's CSV file: written to path, or printed and given in text when path is
     # null. The same values are in the comparison of qcw.set.v1.
     _document("qcw.equation-of-state.v1", set_id=(str, ...), path=(str | None, ...),
+              bytes=(int, ...), text=(str | None, ...)),
+    # The CSV file of a crystal's elastic constants, in the same way.
+    _document("qcw.elastic-constants.v1", set_id=(str, ...), path=(str | None, ...),
               bytes=(int, ...), text=(str | None, ...)),
     _document("qcw.spectrum-match.v1", rows=(list[SpectrumMatchRow], ...),
               kind=(Literal["peaks", "trace"], ...), explanation=(str, ...),

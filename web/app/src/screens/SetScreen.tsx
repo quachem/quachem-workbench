@@ -20,6 +20,7 @@ import { SideBySide } from "../sets/SideBySide";
 import { ScriptSetTable } from "../sets/ScriptSetTable";
 import { QmmmComparisonPanel } from "../sets/QmmmComparison";
 import { PeriodicComparisonPanel } from "../sets/PeriodicComparison";
+import { ElasticConstantsExport, ElasticConstantsPanel } from "../sets/ElasticConstants";
 import { EquationOfStateExport, EquationOfStatePanel } from "../sets/EquationOfState";
 import { SetMethods } from "../sets/SetMethods";
 import { UnvalidatedNotes } from "../ui/UnvalidatedNotes";
@@ -50,6 +51,7 @@ export function SetScreen({ setId }: { setId: string }) {
     enabled: set.data?.kind === "calculation" || set.data?.kind === "qmmm" || set.data?.kind === "periodic" });
   const isPeriodic = set.data?.kind === "periodic";
   const isEos = set.data?.set_kind === "equation-of-state";
+  const isElastic = set.data?.set_kind === "elastic-constants";
   const isQmmm = set.data?.kind === "qmmm";
   const scriptOuts = useQueries({ queries: jobs.map((j) => ({ queryKey: ["result", j.job_id, "script"],
     queryFn: () => api.scriptResult(j.job_id), enabled: j.state === "finished" && j.result_available && j.kind === "script" })) });
@@ -76,7 +78,7 @@ export function SetScreen({ setId }: { setId: string }) {
       <PanelHead>
         <h1 id="set-title">{set.data?.name ?? "Job set"}</h1>
         <PanelActions>
-          {!isScripts && !isEos && <label className="flex items-center gap-2">Units <span className="w-32"><SelectBox value={unit} onValueChange={(value) => setUnit(value as EnergyUnit)}>
+          {!isScripts && !isEos && !isElastic && <label className="flex items-center gap-2">Units <span className="w-32"><SelectBox value={unit} onValueChange={(value) => setUnit(value as EnergyUnit)}>
             <SelectBoxItem value="kJ/mol">kJ/mol</SelectBoxItem><SelectBoxItem value="kcal/mol">kcal/mol</SelectBoxItem><SelectBoxItem value="eV">eV</SelectBoxItem></SelectBox></span></label>}
           {projectId && <Button asChild variant="outline"><Link to="/submit" search={{ project: projectId }}><Plus />New job in this project</Link></Button>}
         </PanelActions>
@@ -92,7 +94,8 @@ export function SetScreen({ setId }: { setId: string }) {
     </Panel>
     {isQmmm && <QmmmComparisonPanel comparison={comparison.data?.qmmm} />}
     {isEos && <><EquationOfStatePanel comparison={comparison.data} /><EquationOfStateExport setId={setId} name={name} comparison={comparison.data} /></>}
-    {isPeriodic && !isEos && <PeriodicComparisonPanel comparison={comparison.data?.periodic} unit={unit} />}
+    {isElastic && <><ElasticConstantsPanel comparison={comparison.data} /><ElasticConstantsExport setId={setId} name={name} comparison={comparison.data} /></>}
+    {isPeriodic && !isEos && !isElastic && <PeriodicComparisonPanel comparison={comparison.data?.periodic} unit={unit} />}
     {set.data?.set_kind === "reaction" && <Suspense fallback={<p>Loading the barrier...</p>}>
       <ReactionSetView setId={setId} name={name} jobs={jobs} standIn={standIn} /></Suspense>}
     {!isScripts && !isQmmm && !isPeriodic && <>

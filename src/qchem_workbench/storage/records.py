@@ -5,6 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from ..core.elastic_sets import ElasticSymmetry
 from ..core.setting import ResolvedSetting
 from ..jobs.model import Route
 
@@ -86,12 +87,36 @@ class EquationOfStateInfo(BaseModel):
     settings: dict[str, ResolvedSetting]
 
 
+class StrainMember(BaseModel):
+    """One job of a set of elastic constants: the crystal with one strain component, 1 to 6 in
+    Voigt's order, set to a strain."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    job_id: str
+    component: int = Field(ge=1, le=6)
+    strain: float
+
+
+class ElasticConstantsInfo(BaseModel):
+    """The strained cells of a set of elastic constants, the starting crystal's symmetry and the
+    settings of its [elastic_constants] table
+    (docs/superpowers/specs/2027-01-01-elastic-constants-design.md)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    members: tuple[StrainMember, ...] = Field(min_length=1)
+    symmetry: ElasticSymmetry
+    settings: dict[str, ResolvedSetting]
+
+
 class JobSetRecord(BaseModel):
     """sets/<set id>.json: a named group of jobs created by one submission, such as the isomers
     of job 2 or the molecules of a batch run. Its members never change. Version 2 adds the set's
     kind and the candidates and conformers of an NMR set, or the members of a reaction set
-    with their roles; the reader accepts version 1. The volumes of an equation of state are left
-    out of the record of any other set, so an earlier workbench still reads those."""
+    with their roles; the reader accepts version 1. The volumes of an equation of state and
+    the strains of elastic constants are left out of the record of any other set, so an earlier
+    workbench still reads those."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -103,10 +128,13 @@ class JobSetRecord(BaseModel):
     route: Route
     actor: str | None = None
     job_ids: tuple[str, ...] = Field(min_length=1)
-    kind: Literal["plain", "nmr", "reaction", "equation-of-state"] = "plain"
+    kind: Literal["plain", "nmr", "reaction", "equation-of-state",
+                  "elastic-constants"] = "plain"
     nmr: NmrSetInfo | None = None
     reaction: ReactionSetInfo | None = None
     equation_of_state: EquationOfStateInfo | None = Field(
+        default=None, exclude_if=lambda v: v is None)
+    elastic_constants: ElasticConstantsInfo | None = Field(
         default=None, exclude_if=lambda v: v is None)
 
     @model_validator(mode="after")
@@ -131,6 +159,12 @@ class JobSetRecord(BaseModel):
         if self.equation_of_state is not None and sorted(
                 m.job_id for m in self.equation_of_state.members) != sorted(self.job_ids):
             raise ValueError("every job of an equation of state has a volume")
+        if (self.kind == "elastic-constants") != (self.elastic_constants is not None):
+            raise ValueError("a set of elastic constants needs its strains, and only such a set "
+                             "has them")
+        if self.elastic_constants is not None and sorted(
+                m.job_id for m in self.elastic_constants.members) != sorted(self.job_ids):
+            raise ValueError("every job of a set of elastic constants has a strain")
         return self
 
 

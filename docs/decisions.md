@@ -777,7 +777,19 @@ The developer approved the eight decisions of the periodic DFT design on 2026-12
 
 ### Equation of state
 
-Provisional, 2027-01-01 (`docs/superpowers/specs/2027-01-01-equation-of-state-design.md`). An equation of state is a job set of its own kind, with one ordinary periodic job for each volume, so the job runner and the engine image did not change. Seven volumes from 94% to 106% follow the ACWF study (Bosoni et al., Nat. Rev. Phys. 2024, 6, 45). Every volume has the k-mesh of the smallest one. The cell keeps its shape, and the atoms relax only when the symmetry leaves them free. The fit is `core/eos.py`, which the validation uses too. Jobs that differ in a setting, the k-mesh or the device are not fitted together. Elastic constants are designed and not built (`docs/superpowers/specs/2027-01-01-elastic-constants-design.md`).
+Provisional, 2027-01-01 (`docs/superpowers/specs/2027-01-01-equation-of-state-design.md`). An equation of state is a job set of its own kind, with one ordinary periodic job for each volume, so the job runner and the engine image did not change. Seven volumes from 94% to 106% follow the ACWF study (Bosoni et al., Nat. Rev. Phys. 2024, 6, 45). Every volume has the k-mesh of the smallest one. The cell keeps its shape, and the atoms relax only when the symmetry leaves them free. The fit is `core/eos.py`, which the validation uses too. Jobs that differ in a setting, the k-mesh or the device are not fitted together.
+
+### Elastic constants
+
+Provisional, 2027-01-01 (`docs/superpowers/specs/2027-01-01-elastic-constants-design.md`). Elastic constants are a job set of their own kind, with one ordinary `relax-atoms` job for each strained cell, so the job runner and the engine image did not change.
+
+- The strains are −1%, −0.5%, 0.5% and 1% of the strain tensor's component, after de Jong et al. (Sci. Data 2015, 2, 150009). spglib's rotations decide which constants are independent and which components to strain, so a cubic crystal makes 8 jobs and a triclinic one 24. Mixed strains are not offered.
+- A Voigt shear strain is twice the tensor's component. The recorded stress is (1/V) dE/dε, positive when the cell wants to shrink, as `runner/periodic/forces.py` and PySCF 2.15.1's `rks_stress.py` and `krks_stress.py` define it. `core/elastic.py` states both conventions, and its tests check them with the full tensor equation.
+- Every strained cell has the k-mesh of the starting crystal, which keeps that crystal's symmetry. Jobs that differ in a setting, the k-mesh or the device are not fitted together.
+- The fit has the stress at zero strain as a free value and one free term in the square of each strained component. Without that term the curvature of a hard solid's stress would count as stress of the starting crystal.
+- The starting stress is known only after the jobs have run, so the workbench refuses a crystal above 0.1 GPa at the fit and not at submission.
+- An equation of state scales the cell evenly, so its bulk modulus is compared with Voigt's average. The result lists the project's equations of state that start from the same crystal with the same settings.
+- Tests with made-up matrices check the symmetry, the fit and the set. No calculation has tested the whole path, and the validation values are not chosen yet.
 
 ### Periodic job size
 

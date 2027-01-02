@@ -32,6 +32,20 @@ describe("the job input for crystals", () => {
       "The number of volumes must be a whole number from 5 to 15.", "The volume range must be a number from 1 to 15%.",
       "An equation of state takes one crystal. Remove the others, or submit each one on its own."]);
   });
+  it("writes the elastic-constants table without a task, a band structure or a band-gap step", () => {
+    const silicon = [crystalFromFile("Si.cif", "data_si\n")];
+    const crystal = '\n[[crystal]]\nname = "Si"\nfile = "crystal-1.cif"\n';
+    expect(periodicSubmission({ ...EMPTY_PERIODIC, task: "elastic-constants", bands: true, bandGap: "hse06", crystals: silicon }).input_toml)
+      .toBe(`[periodic]\n\n[elastic_constants]\n${crystal}`);
+    expect(periodicSubmission({ ...EMPTY_PERIODIC, task: "elastic-constants", elasticStrain: "0.6", crystals: silicon }).input_toml)
+      .toBe(`[periodic]\n\n[elastic_constants]\nmax_strain_percent = 0.6\n${crystal}`);
+  });
+  it("refuses elastic constants with too large a strain or two crystals", () => {
+    const silicon = crystalFromFile("Si.cif", "data_si\n");
+    expect(periodicProblems({ ...EMPTY_PERIODIC, task: "elastic-constants", elasticStrain: "5", crystals: [silicon, silicon] })).toEqual([
+      "The largest strain must be a number from 0.2 to 3%.",
+      "Elastic constants take one crystal. Remove the others, or submit each one on its own."]);
+  });
   it("takes the slab, the fixed atoms and the adsorbate from the editor's structure and its groups", () => {
     const crystal = crystalFromRecord(SLAB, null);
     expect(crystal).toMatchObject({ name: "slab", slab: true, fixed: "1-2", adsorbate: "3" });

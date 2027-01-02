@@ -8,6 +8,7 @@ from periodic_cases import SILICON, cubic, slab
 from pydantic import ValidationError
 
 from qchem_workbench.core.defaults import PERIODIC_DEFAULTS
+from qchem_workbench.core.elastic_sets import ELASTIC_DEFAULTS
 from qchem_workbench.core.eos_sets import EOS_DEFAULTS
 from qchem_workbench.core.errors import InputError
 from qchem_workbench.core.gth import BASIS_DISPLAY
@@ -104,4 +105,5 @@ def test_the_forms_methods_basis_sets_and_defaults_are_the_services():
         "kpointDensity": PERIODIC_DEFAULTS["kpoint_density_angstrom"].value,
         "bandGapDensity": PERIODIC_DEFAULTS["band_gap_kpoint_density_angstrom"].value,
         "eosPoints": EOS_DEFAULTS["points"].value,
-        "eosRangePercent": EOS_DEFAULTS["range_percent"].value}
+        "eosRangePercent": EOS_DEFAULTS["range_percent"].value,
+        "elasticMaxStrainPercent": ELASTIC_DEFAULTS["max_strain_percent"].value}

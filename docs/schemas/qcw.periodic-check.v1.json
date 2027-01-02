@@ -1,5 +1,54 @@
 {
   "$defs": {
+    "ElasticConstantsPlanOut": {
+      "description": "What the [elastic_constants] table of a job input gives.",
+      "properties": {
+        "conventional_cell": {
+          "$ref": "#/$defs/LatticeParameters"
+        },
+        "crystal_system": {
+          "title": "Crystal System",
+          "type": "string"
+        },
+        "independent_constants": {
+          "description": "The constants that the crystal's symmetry leaves independent, such as C11.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Independent Constants",
+          "type": "array"
+        },
+        "settings": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ResolvedSetting"
+          },
+          "description": "max_strain_percent, with its source.",
+          "title": "Settings",
+          "type": "object"
+        },
+        "space_group": {
+          "$ref": "#/$defs/SpaceGroup"
+        },
+        "strains": {
+          "description": "The strain of each job, in the order of jobs.",
+          "items": {
+            "$ref": "#/$defs/StrainOut"
+          },
+          "title": "Strains",
+          "type": "array"
+        }
+      },
+      "required": [
+        "space_group",
+        "crystal_system",
+        "conventional_cell",
+        "independent_constants",
+        "strains",
+        "settings"
+      ],
+      "title": "ElasticConstantsPlanOut",
+      "type": "object"
+    },
     "EquationOfStatePlanOut": {
       "description": "What the [equation_of_state] table of a job input gives.",
       "properties": {
@@ -343,10 +392,65 @@
       ],
       "title": "ResolvedSetting",
       "type": "object"
+    },
+    "SpaceGroup": {
+      "additionalProperties": false,
+      "properties": {
+        "number": {
+          "maximum": 230,
+          "minimum": 1,
+          "title": "Number",
+          "type": "integer"
+        },
+        "symbol": {
+          "title": "Symbol",
+          "type": "string"
+        }
+      },
+      "required": [
+        "symbol",
+        "number"
+      ],
+      "title": "SpaceGroup",
+      "type": "object"
+    },
+    "StrainOut": {
+      "description": "The strain of one job of a set of elastic constants.",
+      "properties": {
+        "component": {
+          "description": "The strained component in Voigt's order: xx, yy, zz, yz, xz, xy.",
+          "maximum": 6,
+          "minimum": 1,
+          "title": "Component",
+          "type": "integer"
+        },
+        "strain": {
+          "description": "The strain tensor's component, as a fraction.",
+          "title": "Strain",
+          "type": "number"
+        }
+      },
+      "required": [
+        "component",
+        "strain"
+      ],
+      "title": "StrainOut",
+      "type": "object"
     }
   },
   "additionalProperties": false,
   "properties": {
+    "elastic_constants": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ElasticConstantsPlanOut"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
     "equation_of_state": {
       "anyOf": [
         {

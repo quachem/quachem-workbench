@@ -7,10 +7,20 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
+import numpy as np
 from pydantic import ValidationError
 
 from ..core.cell import to_cartesian
 from ..core.crystal import BULK, SLAB, PeriodicStructure, StructureOrigin
+from ..core.elastic import strain_components, strain_tensor
+from ..core.elastic_sets import (
+    ElasticConstantsRequest,
+    ElasticSymmetry,
+    elastic_settings,
+    elastic_symmetry,
+    strain_text,
+    strain_values,
+)
 from ..core.elements import ATOMIC_NUMBER, normalise_symbol
 from ..core.eos_sets import (
     EquationOfStateRequest,
@@ -176,6 +186,11 @@ class EquationOfStatePlan:
     settings: dict[str, ResolvedSetting]
 
 
+def _with_mesh(job: PeriodicJob, mesh: ResolvedSetting, capped: bool) -> PeriodicJob:
+    return job.model_copy(update={"resolved": job.resolved.model_copy(update={
+        "settings": {**job.resolved.settings, "kmesh": mesh}, "kmesh_capped": capped})})
+
+
 def _scaled(structure: PeriodicStructure, fraction: float, name: str) -> PeriodicStructure:
     """The crystal at a fraction of its volume, its cell and atoms scaled evenly."""
     scale = fraction ** (1 / 3)
@@ -211,17 +226,77 @@ def equation_of_state_plan(structure: PeriodicStructure, eos: EquationOfStateReq
         mesh = smallest.settings["kmesh"]
         mesh = mesh.model_copy(update={"source": mesh.source.replace(
             "each cell length", "each cell length at the smallest volume", 1)})
-        jobs = [job.model_copy(update={"resolved": job.resolved.model_copy(update={
-            "settings": {**job.resolved.settings, "kmesh": mesh},
-            "kmesh_capped": smallest.kmesh_capped})}) for job in jobs]
+        jobs = [_with_mesh(job, mesh, smallest.kmesh_capped) for job in jobs]
     return EquationOfStatePlan(jobs=tuple(jobs), fractions=fractions, settings=settings)
 
 
+@dataclass(frozen=True)
+class ElasticConstantsPlan:
+    """The jobs of a set of elastic constants, with the strained component (1 to 6, in Voigt's
+    order) and the strain of each, the starting crystal's symmetry and the settings of the
+    [elastic_constants] table."""
+
+    jobs: tuple[PeriodicJob, ...]
+    strains: tuple[tuple[int, float], ...]
+    symmetry: ElasticSymmetry
+    settings: dict[str, ResolvedSetting]
+
+
+def _strained(structure: PeriodicStructure, symmetry: ElasticSymmetry, component: int,
+              strain: float, name: str) -> PeriodicStructure:
+    """The crystal with its cell and atoms multiplied by 1 + ε, where ε is given in the axes of
+    the conventional cell and the crystal keeps its own orientation."""
+    axes = np.array(symmetry.axes)
+    change = np.eye(3) + axes.T @ strain_tensor(component, strain) @ axes
+    return structure.moved(
+        np.array(structure.coordinates_angstrom) @ change,
+        np.array(structure.lattice_vectors_angstrom) @ change,
+    ).model_copy(update={"name": f"{name}, {strain_text(component, strain)}"})
+
+
+def elastic_constants_plan(structure: PeriodicStructure, elastic: ElasticConstantsRequest,
+                           request: PeriodicRequest, source: str) -> ElasticConstantsPlan:
+    """Four strained cells for each strain component that the crystal's symmetry needs. Every job
+    relaxes the atoms in its fixed cell, with the same settings and the k-mesh of the starting
+    crystal, which keeps that crystal's symmetry."""
+    if structure.is_slab:
+        raise InputError(f"{source}: elastic constants take no slab, because the stress would "
+                         "count the vacuum as part of the crystal")
+    if structure.fixed_atoms:
+        raise InputError(f"{source}: elastic constants take no fixed atoms, because every atom "
+                         "must be free to follow the strain")
+    try:
+        symmetry = elastic_symmetry(structure)
+    except ValueError as exc:
+        raise InputError(f"{source}: the symmetry that elastic constants need is missing: "
+                         f"{exc}") from exc
+    settings = elastic_settings(elastic)
+    request = PeriodicRequest.model_validate({
+        **request.model_dump(), "task": PeriodicTask.RELAX_ATOMS})
+    strains = tuple((c, e) for c in strain_components(symmetry.constants())
+                    for e in strain_values(settings["max_strain_percent"].value))
+    name = structure.name or structure.reduced_formula
+    try:
+        cells = [_strained(structure, symmetry, c, e, name) for c, e in strains]
+    except ValidationError as exc:
+        raise InputError(f"{source}: the crystal cannot run at every strain: "
+                         f"{_message(exc)}") from exc
+    jobs = [prepare_periodic_job(cell, request) for cell in cells]
+    if request.kmesh is None:
+        start = prepare_periodic_job(structure, request).resolved
+        mesh = start.settings["kmesh"]
+        mesh = mesh.model_copy(update={"source": mesh.source.replace(
+            "each cell length", "each cell length of the starting crystal", 1)})
+        jobs = [_with_mesh(job, mesh, start.kmesh_capped) for job in jobs]
+    return ElasticConstantsPlan(jobs=tuple(jobs), strains=strains, symmetry=symmetry,
+                                settings=settings)
+
+
 def periodic_plan(job: JobInput, device: str | None = None
-                  ) -> tuple[list[PeriodicJob], EquationOfStatePlan | None]:
+                  ) -> tuple[list[PeriodicJob], EquationOfStatePlan | ElasticConstantsPlan | None]:
     """The jobs of a [periodic] job file: one for each [[crystal]] entry, three for an entry with
-    adsorbate_atoms, or one for each volume of an equation of state, whose plan comes with them.
-    `device` replaces the table's device."""
+    adsorbate_atoms, or one for each volume of an equation of state or each strained cell of a set
+    of elastic constants, whose plan comes with them. `device` replaces the table's device."""
     request, source = job.periodic, str(job.source_path)
     if device is not None:
         request = PeriodicRequest.model_validate({**request.model_dump(), "device": device})
@@ -235,6 +310,9 @@ def periodic_plan(job: JobInput, device: str | None = None
         try:
             if job.equation_of_state is not None:
                 plan = equation_of_state_plan(structure, job.equation_of_state, request, source)
+                return list(plan.jobs), plan
+            if job.elastic_constants is not None:
+                plan = elastic_constants_plan(structure, job.elastic_constants, request, source)
                 return list(plan.jobs), plan
             jobs.append(prepare_periodic_job(structure, request))
         except InputError as exc:

@@ -2,7 +2,8 @@
 // answers with silicon, whose curves come from a textbook tight-binding model (periodic.json), so
 // the values are stand-ins and the result says so.
 import { ApiError } from "../port";
-import type { ComparisonOut, PeriodicCheckIn, PeriodicCheckOut, PeriodicResultOut, PeriodicSummaryOut, EquationOfState } from "../types";
+import type { ComparisonOut, PeriodicCheckIn, PeriodicCheckOut, PeriodicResultOut, PeriodicSummaryOut, ElasticConstants, EquationOfState } from "../types";
+import { VOIGT } from "../../sets/voigt";
 import OPTIONS from "../../submit/periodicOptions.json";
 import STAND_IN from "./periodic.json";
 
@@ -10,7 +11,7 @@ export const PERIODIC_NOTE = "Periodic DFT is unvalidated. Please check your wor
 const SILICON_NOTE = "Crystals with Si are unvalidated. Please check your work.";
 const METHODS = "These are stand-in values from the workbench's stub engine. No calculation was run, so they must not be reported as results.";
 
-export interface PeriodicTable { jobs: PeriodicSummaryOut[]; equationOfState: PeriodicCheckOut["equation_of_state"] }
+export interface PeriodicTable { jobs: PeriodicSummaryOut[]; equationOfState: PeriodicCheckOut["equation_of_state"]; elasticConstants?: PeriodicCheckOut["elastic_constants"] }
 
 const value = (text: string, key: string) => new RegExp(`^${key} = (.*)$`, "m").exec(text)?.[1]?.replace(/^"|"$/g, "");
 /** core/crystal.py, kmesh_for: the density divided by each cell length, rounded up, at most 12. */
@@ -28,7 +29,8 @@ const LARGE_FITTING = { density_fitting: "multigrid", density_fitting_correction
 export function readPeriodicTable(text: string, files: Record<string, string>): PeriodicTable | null {
   if (!/^\[periodic\]/m.test(text)) return null;
   const [table = "", ...crystals] = text.split(/^\[\[crystal\]\]$/m);
-  const [settings = "", eos] = table.split(/^\[equation_of_state\]$/m);
+  const [other = "", elastic] = table.split(/^\[elastic_constants\]$/m);
+  const [settings = "", eos] = other.split(/^\[equation_of_state\]$/m);
   const [main = "", gap] = settings.split(/^\[periodic\.band_gap\]$/m);
   if (crystals.length === 0) throw new ApiError(422, "the job input: a [periodic] table needs at least one [[crystal]] entry");
   const base = STAND_IN.summary as unknown as PeriodicSummaryOut;
@@ -48,6 +50,14 @@ export function readPeriodicTable(text: string, files: Record<string, string>): 
     return [{ ...one, name: `${one.name} with adsorbate`, role: "combined" }, { ...one, name: `${one.name} alone`, role: "slab" },
       { ...one, name: `${one.name} adsorbate`, role: "adsorbate" }];
   });
+  if (elastic !== undefined) {
+    const one = jobs[0]!;
+    const largest = Number(value(elastic, "max_strain_percent") ?? OPTIONS.defaults.elasticMaxStrainPercent) / 100;
+    const strains = elasticStrains(largest);
+    return { equationOfState: null, jobs: strains.map((s) => ({ ...one, task: "relax-atoms", name: `${one.name}, ${elasticName(s)}` })),
+      elasticConstants: { ...SILICON_SYMMETRY, independent_constants: ["C11", "C12", "C44"], strains,
+        settings: { max_strain_percent: { value: largest * 100, origin: "default", source: "stand-in", provisional: true } } } };
+  }
   if (eos === undefined) return { jobs, equationOfState: null };
   const points = Number(value(eos, "points") ?? OPTIONS.defaults.eosPoints);
   const half = Number(value(eos, "range_percent") ?? OPTIONS.defaults.eosRangePercent) / 100;
@@ -71,7 +81,7 @@ export function checkPeriodic(body: PeriodicCheckIn): PeriodicCheckOut {
   try {
     const table = readPeriodicTable(body.input_toml, body.script_files ?? {});
     if (table === null) return { problem: "the job input has no [periodic] table", jobs: [] };
-    return { problem: null, jobs: table.jobs, equation_of_state: table.equationOfState };
+    return { problem: null, jobs: table.jobs, equation_of_state: table.equationOfState, elastic_constants: table.elasticConstants ?? null };
   } catch (error) {
     return { problem: (error as Error).message.replace("the job input: ", ""), jobs: [] };
   }
@@ -125,6 +135,44 @@ export function eosComparison(rows: { name: string; volume: number; finished: bo
   return { groups: [], gas_phase: null, qmmm: null, stand_in: true, methods_paragraph: fitted ? METHODS : null, citations: [], periodic: {
     reason: fitted ? null : `The fit needs at least 5 finished volumes, and ${done.length} of ${rows.length} ${done.length === 1 ? "has" : "have"} a completed result.`,
     left_out: rows.filter((r) => !r.finished).map((r) => r.name), adsorption: null, polymorphs: null, equation_of_state: eos } };
+}
+
+/** Silicon's symmetry with the stand-in's conventional cell. */
+const SIDE = Math.cbrt(STAND_IN.result.lattice.volume_angstrom3 * 4);
+const SILICON_SYMMETRY = { space_group: { symbol: "Fd-3m", number: 227 }, crystal_system: "cubic", conventional_cell: {
+  a_angstrom: SIDE, b_angstrom: SIDE, c_angstrom: SIDE, alpha_degrees: 90, beta_degrees: 90, gamma_degrees: 90, volume_angstrom3: SIDE ** 3 } };
+
+interface Strain { component: number; strain: number }
+const elasticStrains = (largest: number): Strain[] => [1, 4].flatMap((component) => [-1, -0.5, 0.5, 1].map((step) => ({ component, strain: Number((step * largest).toFixed(9)) })));
+const elasticName = (s: Strain) => `${VOIGT[s.component - 1]} strain ${s.strain > 0 ? "+" : ""}${Number((s.strain * 100).toFixed(4))}%`;
+
+/** The comparison of a set of elastic constants. The mock fits nothing: its constants, averages and stresses are made up, and they agree with each other. */
+export function elasticComparison(rows: { name: string; finished: boolean }[]): ComparisonOut {
+  const [c11, c12, c44] = [160, 60, 80];
+  const strainOf = (name: string): Strain => {
+    const [, component, percent] = / (xx|yz) strain ([+-][\d.]+)%$/.exec(name)!;
+    return { component: VOIGT.indexOf(component as "xx") + 1, strain: Number((Number(percent) / 100).toFixed(9)) };
+  };
+  const done = rows.filter((r) => r.finished).map((r) => ({ name: r.name, ...strainOf(r.name) }));
+  const fitted = [1, 4].every((c) => done.filter((d) => d.component === c).length >= 3);
+  const entry = (i: number, j: number) => (i === j ? (i < 3 ? c11 : c44) : i < 3 && j < 3 ? c12 : 0);
+  const six = [0, 1, 2, 3, 4, 5];
+  type Six = [number, number, number, number, number, number];
+  const elastic: ElasticConstants | null = done.length === 0 ? null : { formula: "Si", ...SILICON_SYMMETRY,
+    axes_note: "The constants are in the axes of the conventional cell: x along a, and z perpendicular to a and b.",
+    axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], components: [1, 4], planned: rows.length, warnings: [], equations_of_state: [],
+    points: done.map((d) => ({ name: d.name, component: d.component, strain: d.strain, residual_gpa: fitted ? [0, 0, 0, 0, 0, 0] : null,
+      stress_gpa: six.map((i) => entry(i, d.component - 1) * d.strain * (d.component > 3 ? 2 : 1)) as Six })),
+    fit: !fitted ? null : { matrix_gpa: six.map((i) => six.map((j) => entry(i, j)) as Six),
+      entries: six.map((i) => six.map((j) => (entry(i, j) === 0 ? "zero" : (i === 0 && j < 2) || (i === 1 && j === 0) || (i === 3 && j === 3) ? "independent" : "dependent"))),
+      constants: [["C11", c11], ["C12", c12], ["C44", c44]].map(([name, v]) => ({ name: name as string, value_gpa: v as number, standard_error_gpa: 0,
+        smaller_strains_gpa: v as number, larger_strains_gpa: v as number })),
+      starting_stress_gpa: [0, 0, 0, 0, 0, 0], rms_residual_gpa: 0, eigenvalues_gpa: [80, 80, 80, 100, 100, 280], stable: true,
+      moduli: { bulk_voigt_gpa: 93.333, bulk_reuss_gpa: 93.333, bulk_hill_gpa: 93.333, shear_voigt_gpa: 68, shear_reuss_gpa: 64.516, shear_hill_gpa: 66.258,
+        young_gpa: 160.738, poisson: 0.213 } } };
+  return { groups: [], gas_phase: null, qmmm: null, stand_in: true, methods_paragraph: fitted ? METHODS : null, citations: [], periodic: {
+    reason: fitted ? null : "The fit needs at least 3 finished strains of each component.", left_out: rows.filter((r) => !r.finished).map((r) => r.name),
+    adsorption: null, polymorphs: null, equation_of_state: null, elastic_constants: elastic } };
 }
 
 /** The comparison of a periodic set, whose stand-in results are all the same crystal. */

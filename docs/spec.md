@@ -30,7 +30,7 @@ A chemist can also check a structure by NMR: compute 1H and 13C shifts for one s
 
 A researcher, or an agent working for them, can also run their own PySCF script as a job, with the same queues, approvals, targets and provenance as a preset calculation (design: `docs/superpowers/specs/2026-12-03-custom-script-jobs-design.md`; decisions: `docs/decisions.md`, "Script jobs").
 
-Four jobs concern crystals and surfaces (design: `docs/superpowers/specs/2026-12-08-periodic-dft-design.md`; decisions: `docs/decisions.md`, "Periodic calculations"): relax a crystal and get its lattice, band gap, density of states and band structure; relax a surface with an adsorbate and get the adsorption energy; compare polymorphs by energy per formula unit; and fit an equation of state to get the equilibrium volume and the bulk modulus (`docs/superpowers/specs/2027-01-01-equation-of-state-design.md`).
+Five jobs concern crystals and surfaces (design: `docs/superpowers/specs/2026-12-08-periodic-dft-design.md`; decisions: `docs/decisions.md`, "Periodic calculations"): relax a crystal and get its lattice, band gap, density of states and band structure; relax a surface with an adsorbate and get the adsorption energy; compare polymorphs by energy per formula unit; fit an equation of state to get the equilibrium volume and the bulk modulus (`docs/superpowers/specs/2027-01-01-equation-of-state-design.md`); and fit the elastic constants to the stress of strained cells (`docs/superpowers/specs/2027-01-01-elastic-constants-design.md`).
 
 ## 3. Delivery and compute
 
@@ -247,6 +247,7 @@ Every default is provisional until the chemist collaborator reviews it, and each
 | QM/MM | ωB97X-3c for the quantum region; RCD boundary charges (Z1 offered); hydrogen link atoms at 0.714 of the cut bond; whole residues within 5 Å move; at most 150 quantum and 500 movable atoms; Amber ff14SB with TIP3P; preparation at pH 7.0 with an 8 Å water layer and a 41.84 kJ/mol/Å² restraint | `core/defaults.py` (`QMMM_DEFAULTS`), `core/prepare.py` and docs/chemist-review.md, items F1 to F5. |
 | Periodic DFT | PBE-D3(BJ) with GTH-PBE pseudopotentials and DZVP-MOLOPT-SR; k-point density 25 Å, at most 12 points per direction; the plane-wave cutoff that PySCF estimates, or a tested share of it; forces below 0.023 eV/Å and stress below 0.1 GPa; HSE06 for the band-gap step at 12.5 Å; smearing off, Fermi-Dirac 0.01 hartree when on; at most 200 atoms | `core/defaults.py` (`PERIODIC_DEFAULTS`) and docs/chemist-review.md, items H1 to H6. |
 | Equation of state | Seven volumes from 94% to 106% of the crystal's, one k-mesh, the cell's shape held fixed, atoms relaxed only when symmetry leaves them free | `core/eos_sets.py` (`EOS_DEFAULTS`) and docs/chemist-review.md, item H7. |
+| Elastic constants | Strains of −1%, −0.5%, 0.5% and 1% of each component that the symmetry needs, the k-mesh of the starting crystal, atoms relaxed in each strained cell, and no constants when the starting stress is above 0.1 GPa | `core/elastic_sets.py` (`ELASTIC_DEFAULTS`) and docs/chemist-review.md, item H9. |
 | NMR step | B3LYP in pcSseg-2 with GIAO, grid level 3, exact Coulomb and exchange, gas phase; PBE0, CAM-B3LYP and Hartree-Fock offered; r2SCAN-3c, ωB97X-3c and ωB97X-V refused with their reasons. Shifts for 1H and 13C against TMS at the same levels, or the workbench's regression fitted against DELTA50. | Lodewyk, Siebert and Tantillo, Chem. Rev. 2012, 112, 1839; Jensen, J. Chem. Theory Comput. 2015, 11, 132; `docs/decisions.md`, "NMR shifts, groups and conformers". |
 | NMR conformer search | RDKit ETKDGv3, 50, 200 or 300 embeddings by rotatable bonds, MMFF94, a 25 kJ/mol window and at most 20 conformers; Boltzmann weights from Gibbs energies when every conformer is a minimum with frequencies | Ebejer, Morris and Deane 2012; CREST's defaults (Pracht, Bohle and Grimme 2020); `docs/decisions.md`, "NMR sets". |
 
@@ -359,6 +360,7 @@ The invariants suite holds one test per guarantee, named in plain English:
 - A smeared result always carries the note that metals are unvalidated.
 - A periodic job set never compares results computed with different methods, basis sets, pseudopotentials or k-point densities.
 - Every volume of an equation of state is computed with the same settings and the same k-mesh.
+- Every strained cell of a set of elastic constants is computed with the same settings and the same k-mesh.
 - A QM/MM energy difference is shown only between jobs that share a partition.
 - Every QM/MM result records its force-field files' SHA-256, its boundary scheme and its quantum atoms.
 - A QM/MM job never starts with a setup that its own checks refuse.

@@ -1940,6 +1940,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sets/{set_id}/elastic-constants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Set Elastic Constants
+         * @description A crystal's elastic constants as CSV: the constants, the averages and the notes as comment
+         *     lines, then one row per finished strained cell with its stress and the residual of the fit.
+         *     GET /sets/{set_id}/comparison gives the same as JSON. 409 for another set, and before a
+         *     strained cell has a completed result.
+         */
+        get: operations["set_elastic_constants"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sets/{set_id}/equation-of-state": {
         parameters: {
             query?: never;
@@ -2025,7 +2048,8 @@ export interface paths {
          *     (spectra.csv), a reaction set's barriers with its saved choices (barriers.csv), METHODS.md
          *     with one methods paragraph per level of theory naming its molecules and one numbered
          *     reference list, and README.txt. For an equation of state the ZIP holds equation-of-state.csv
-         *     and a folder per volume with the files of a periodic job. 409 when no job has a completed
+         *     and a folder per volume with the files of a periodic job, and for elastic constants
+         *     elastic-constants.csv and a folder per strained cell. 409 when no job has a completed
          *     result or the ZIP is above 200 MB.
          */
         get: operations["set_paper"];
@@ -3492,7 +3516,7 @@ export interface components {
              * @description The methods text of the set's completed results: one paragraph per level of theory, each naming its molecules, separated by a blank line; null before any job of the set has a completed result.
              */
             methods_paragraph: string | null;
-            /** @description A periodic set's comparison: polymorph energies per formula unit, an adsorption energy, or an equation of state, or the reason there is none; null for other sets. */
+            /** @description A periodic set's comparison: polymorph energies per formula unit, an adsorption energy, an equation of state, or elastic constants, or the reason there is none; null for other sets. */
             periodic?: components["schemas"]["PeriodicComparison"] | null;
             /** @description A QM/MM set's comparison: one group per partition hash, each job's total energy relative to the lowest of its group in kJ/mol, labelled one structure each; null for other sets. */
             qmmm?: components["schemas"]["QmmmComparison"] | null;
@@ -3773,6 +3797,214 @@ export interface components {
             session_id: string;
             /** Structures */
             structures: (components["schemas"]["StructureOut"] | null)[];
+        };
+        /**
+         * ElasticConstant
+         * @description One independent constant.
+         */
+        ElasticConstant: {
+            /**
+             * Larger Strains Gpa
+             * @description The constant from the larger strains alone; null when one of them is missing.
+             */
+            larger_strains_gpa: number | null;
+            /** Name */
+            name: string;
+            /**
+             * Smaller Strains Gpa
+             * @description The constant from the smaller strains alone; null when one of them is missing.
+             */
+            smaller_strains_gpa: number | null;
+            /**
+             * Standard Error Gpa
+             * @description From the residuals of the fit.
+             */
+            standard_error_gpa: number;
+            /** Value Gpa */
+            value_gpa: number;
+        };
+        /**
+         * ElasticConstants
+         * @description The stresses of a crystal's strained cells and, when they allow one, the fit.
+         */
+        ElasticConstants: {
+            /**
+             * Axes
+             * @description The rotation from the starting crystal's own Cartesian axes to those of the constants.
+             */
+            axes: [
+                [
+                    number,
+                    number,
+                    number
+                ],
+                [
+                    number,
+                    number,
+                    number
+                ],
+                [
+                    number,
+                    number,
+                    number
+                ]
+            ];
+            /** Axes Note */
+            axes_note: string;
+            /**
+             * Components
+             * @description The strained components in Voigt's order, counted from 1.
+             */
+            components: number[];
+            conventional_cell: components["schemas"]["LatticeParameters"];
+            /** Crystal System */
+            crystal_system: string;
+            /**
+             * Equations Of State
+             * @description The project's equations of state of the same starting crystal with the same settings. They scale the cell evenly, so their bulk modulus compares with Voigt's average.
+             * @default []
+             */
+            equations_of_state: components["schemas"]["EosBulkModulus"][];
+            fit: components["schemas"]["ElasticFitOut"] | null;
+            /** Formula */
+            formula: string;
+            /**
+             * Planned
+             * @description How many strained cells the set has.
+             */
+            planned: number;
+            /** Points */
+            points: components["schemas"]["ElasticPoint"][];
+            space_group: components["schemas"]["SpaceGroup"];
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings: string[];
+        };
+        /**
+         * ElasticConstantsPlanOut
+         * @description What the [elastic_constants] table of a job input gives.
+         */
+        ElasticConstantsPlanOut: {
+            conventional_cell: components["schemas"]["LatticeParameters"];
+            /** Crystal System */
+            crystal_system: string;
+            /**
+             * Independent Constants
+             * @description The constants that the crystal's symmetry leaves independent, such as C11.
+             */
+            independent_constants: string[];
+            /**
+             * Settings
+             * @description max_strain_percent, with its source.
+             */
+            settings: {
+                [key: string]: components["schemas"]["ResolvedSetting"];
+            };
+            space_group: components["schemas"]["SpaceGroup"];
+            /**
+             * Strains
+             * @description The strain of each job, in the order of jobs.
+             */
+            strains: components["schemas"]["StrainOut"][];
+        };
+        /**
+         * ElasticFitOut
+         * @description The fitted elastic constants.
+         */
+        ElasticFitOut: {
+            /** Constants */
+            constants: components["schemas"]["ElasticConstant"][];
+            /** Eigenvalues Gpa */
+            eigenvalues_gpa: [
+                number,
+                number,
+                number,
+                number,
+                number,
+                number
+            ];
+            /**
+             * Entries
+             * @description What the symmetry makes of each entry of the matrix: a constant of its own, a value that follows from the others, or zero.
+             */
+            entries: ("independent" | "dependent" | "zero")[][];
+            /**
+             * Matrix Gpa
+             * @description C_ij, six rows of six.
+             */
+            matrix_gpa: [
+                number,
+                number,
+                number,
+                number,
+                number,
+                number
+            ][];
+            /** @description Null for a crystal that is not stable. */
+            moduli: components["schemas"]["PolycrystalModuli"] | null;
+            /** Rms Residual Gpa */
+            rms_residual_gpa: number;
+            /**
+             * Stable
+             * @description True when every eigenvalue is positive, the condition for mechanical stability.
+             */
+            stable: boolean;
+            /**
+             * Starting Stress Gpa
+             * @description The fitted stress at zero strain.
+             */
+            starting_stress_gpa: [
+                number,
+                number,
+                number,
+                number,
+                number,
+                number
+            ];
+        };
+        /**
+         * ElasticPoint
+         * @description One finished strained cell.
+         */
+        ElasticPoint: {
+            /**
+             * Component
+             * @description The strained component in Voigt's order: xx, yy, zz, yz, xz, xy.
+             */
+            component: number;
+            /** Name */
+            name: string;
+            /**
+             * Residual Gpa
+             * @description The stress less the fitted one; null without a fit.
+             */
+            residual_gpa: [
+                number,
+                number,
+                number,
+                number,
+                number,
+                number
+            ] | null;
+            /**
+             * Strain
+             * @description The strain tensor's component, so a shear of 0.01 has ε_yz = ε_zy = 0.01.
+             */
+            strain: number;
+            /**
+             * Stress Gpa
+             * @description The stress in the axes of the constants, in Voigt's order; positive when the cell wants to shrink.
+             */
+            stress_gpa: [
+                number,
+                number,
+                number,
+                number,
+                number,
+                number
+            ];
         };
         /** ElementOut */
         ElementOut: {
@@ -4076,6 +4308,18 @@ export interface components {
              * @enum {string}
              */
             state: "idle" | "running" | "succeeded" | "failed";
+        };
+        /**
+         * EosBulkModulus
+         * @description The bulk modulus of an equation of state of the same crystal with the same settings.
+         */
+        EosBulkModulus: {
+            /** B0 Gpa */
+            b0_gpa: number;
+            /** Name */
+            name: string;
+            /** Set Id */
+            set_id: string;
         };
         /**
          * EosFitOut
@@ -6117,6 +6361,8 @@ export interface components {
         };
         /** PeriodicCheckOut */
         PeriodicCheckOut: {
+            /** @description The symmetry and the strains of a set of elastic constants; null for other job inputs. */
+            elastic_constants?: components["schemas"]["ElasticConstantsPlanOut"] | null;
             /** @description The volumes of an equation of state; null for other job inputs. */
             equation_of_state?: components["schemas"]["EquationOfStatePlanOut"] | null;
             /**
@@ -6132,11 +6378,13 @@ export interface components {
         };
         /**
          * PeriodicComparison
-         * @description The comparison of a periodic set: one of polymorphs, adsorption and equation_of_state,
-         *     or the reason there is none yet. An equation of state without a fit has both.
+         * @description The comparison of a periodic set: one of polymorphs, adsorption, equation_of_state and
+         *     elastic_constants, or the reason there is none yet. An equation of state or a set of elastic
+         *     constants without a fit has both.
          */
         PeriodicComparison: {
             adsorption?: components["schemas"]["AdsorptionEnergy"] | null;
+            elastic_constants?: components["schemas"]["ElasticConstants"] | null;
             equation_of_state?: components["schemas"]["EquationOfState"] | null;
             /**
              * Left Out
@@ -6578,6 +6826,34 @@ export interface components {
             source: "propka" | "researcher";
             /** State */
             state: string;
+        };
+        /**
+         * PolycrystalModuli
+         * @description The averages for a polycrystal (Hill, Proc. Phys. Soc. A 1952, 65, 349).
+         */
+        PolycrystalModuli: {
+            /** Bulk Hill Gpa */
+            bulk_hill_gpa: number;
+            /** Bulk Reuss Gpa */
+            bulk_reuss_gpa: number;
+            /** Bulk Voigt Gpa */
+            bulk_voigt_gpa: number;
+            /**
+             * Poisson
+             * @description Poisson's ratio from Hill's averages.
+             */
+            poisson: number;
+            /** Shear Hill Gpa */
+            shear_hill_gpa: number;
+            /** Shear Reuss Gpa */
+            shear_reuss_gpa: number;
+            /** Shear Voigt Gpa */
+            shear_voigt_gpa: number;
+            /**
+             * Young Gpa
+             * @description Young's modulus from Hill's averages.
+             */
+            young_gpa: number;
         };
         /** PolymorphRow */
         PolymorphRow: {
@@ -8788,11 +9064,11 @@ export interface components {
             set_id: string;
             /**
              * Set Kind
-             * @description nmr for an NMR set of candidates and conformers, reaction for a reaction set whose barrier table GET /sets/{set_id}/reaction serves, equation-of-state for one crystal at several volumes, plain otherwise.
+             * @description nmr for an NMR set of candidates and conformers, reaction for a reaction set whose barrier table GET /sets/{set_id}/reaction serves, equation-of-state for one crystal at several volumes, elastic-constants for one crystal in several strained cells, plain otherwise.
              * @default plain
              * @enum {string}
              */
-            set_kind: "plain" | "nmr" | "reaction" | "equation-of-state";
+            set_kind: "plain" | "nmr" | "reaction" | "equation-of-state" | "elastic-constants";
         };
         /**
          * SetPage
@@ -9289,6 +9565,22 @@ export interface components {
              * @constant
              */
             stopping: true;
+        };
+        /**
+         * StrainOut
+         * @description The strain of one job of a set of elastic constants.
+         */
+        StrainOut: {
+            /**
+             * Component
+             * @description The strained component in Voigt's order: xx, yy, zz, yz, xz, xy.
+             */
+            component: number;
+            /**
+             * Strain
+             * @description The strain tensor's component, as a fraction.
+             */
+            strain: number;
         };
         /**
          * StructureIn
@@ -19547,6 +19839,96 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ComparisonOut"];
+                };
+            };
+            /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request carries no valid credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description A project, job, job set, target or editor session named in the request does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The operation is not possible in the current state, or the project already exists. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The request body is larger than 16777216 bytes, or a record to save holds more than the service keeps (the message says which). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service failed: a record or settings file it wrote cannot be read back, or an unexpected error occurred. The message names the file when a stored file is at fault; the service log has the details. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The service is not ready, its settings file cannot be used, the engine is unavailable, or every editor session slot is in use. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    set_elastic_constants: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The session key that goes with the session cookie; a browser session needs both, and a cookie alone is refused with 401. The sign-in page keeps the key in sessionStorage. */
+                "X-QCW-Session-Key"?: string | null;
+                /** @description The caller's actor label, recorded with every change: 1 to 100 printable ASCII characters, or 400. */
+                "X-QCW-Actor"?: string | null;
+            };
+            path: {
+                set_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stresses and the fit as CSV. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
                 };
             };
             /** @description The Host header is not this service's own address, or the actor header is not printable text of at most 100 characters. */

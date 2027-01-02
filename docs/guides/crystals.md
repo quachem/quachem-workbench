@@ -71,6 +71,33 @@ file = "silicon.cif"
 - With PBE-D3(BJ) or PBEsol-D3(BJ), the pair cutoff of the dispersion can put small steps in the energies (`docs/decisions.md`, "Periodic dispersion"). Look at the residuals.
 - No calculation has tested the whole path yet. Tests with made-up energies check the fit and the set.
 
+## Elastic constants
+
+Elastic constants say how a crystal resists stretching and shearing. The workbench strains the cell in a few directions, reads the stress of each strained cell and fits the constants C_ij. From them it gives the bulk and shear moduli, Young's modulus and Poisson's ratio of a polycrystal, and says whether the crystal is mechanically stable. Relax the cell first with the same settings, then start from the relaxed crystal. In the form, choose Elastic constants as the task. In a job file, leave `task` out and add a table:
+
+```toml
+[periodic]
+method = "pbe"
+
+[elastic_constants]
+max_strain_percent = 1         # the default: strains of -1%, -0.5%, 0.5% and 1%
+
+[[crystal]]
+file = "relaxed.cif"
+```
+
+`examples/silicon-elastic-constants.toml` is a complete file. The crystal's symmetry decides how many strained cells are needed: 8 jobs for a cubic crystal, 12 for a hexagonal or trigonal one, 16 for a tetragonal one and 24 for the others. The atoms relax in every strained cell, so each job takes several single points. `qcw periodic check` and the form show the symmetry, the number of jobs and a rough time before you submit. The set's page shows the matrix, the averages and the stresses. `qcw sets show ID` prints them, and `qcw sets elastic-constants ID` writes them as CSV.
+
+- The constants are in the axes of the conventional cell: x along a, and z perpendicular to a and b. The result gives that cell, because its axes can differ from those of your file.
+- Stresses are positive when the cell wants to shrink. A shear strain of 1% has ε_yz = ε_zy = 0.01, which is 2% in Voigt's notation.
+- There are no constants when a strained component has fewer than 3 finished jobs, when jobs differ in a setting, the k-mesh or the device, or when the starting crystal has a stress above 0.1 GPa. The page gives the reason.
+- A warning says when the stresses do not follow the strains closely, when the smaller and the larger strains give different constants, or when the crystal is not stable.
+- The default force threshold was chosen for structures. Shear constants can need a lower one, which you can set as `force_threshold_ev_per_angstrom` in the `[periodic]` table.
+- Soft crystals can need a higher `pw_cutoff_hartree`, because a small error in the stress is large beside a small constant.
+- An equation of state of the same crystal with the same settings is a check. Its bulk modulus appears beside Voigt's average, which also scales the cell evenly.
+- Slabs, fixed atoms and hybrid functionals are refused.
+- No calculation has tested the whole path yet. Tests with made-up stresses check the fit and the set.
+
 ## Where this kind of calculation is strong and weak
 
 A Gaussian basis suits molecular crystals, insulators, semiconductors and slabs, because localised functions describe them compactly and cost little in the vacuum. It suits metals and large dense cells less well than a plane-wave code: metals need dense k-meshes, and diffuse functions become nearly linearly dependent in close-packed solids. Lattice constants and gaps differ slightly from plane-wave results with the same functional.

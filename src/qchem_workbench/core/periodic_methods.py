@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 
 from .citations import CITATIONS, Citation
+from .elastic_sets import ElasticConstants
 from .eos_sets import EOS_DEFAULTS, EquationOfState, percent_text
 from .gth import BASIS_DISPLAY
 from .methods_text import _RUN, _TOKEN, _engine, _group, _sci, citations_in, with_citations
@@ -120,4 +121,28 @@ def eos_methods(result: PeriodicResult, eos: EquationOfState,
     """The methods paragraph and the citations of an equation of state, from one of its results;
     `fractions` are the volumes the set was submitted with."""
     text = _eos_template(result, eos, fractions)
+    return with_citations(text), citations_in(text)
+
+
+def _elastic_template(result: PeriodicResult, found: ElasticConstants,
+                      strains: Sequence[float]) -> str:
+    sizes = [f"{e * 100:.4g}%" for e in sorted(set(strains))]
+    text = (f"{_template(result)} The cell was strained by {', '.join(sizes[:-1])} and "
+            f"{sizes[-1]} in {len(found.components)} of the 6 strain components, which the "
+            f"{found.crystal_system} symmetry makes enough {{cite:dejong2015}}, with the same "
+            "k-point mesh in every cell.")
+    if found.fit is not None:
+        text += (" The elastic constants were fitted to the stresses by least squares "
+                 "{cite:lepage-saxe}. Mechanical stability was tested by the eigenvalues of the "
+                 "elastic matrix {cite:mouhat-coudert}.")
+        if found.fit.moduli is not None:
+            text += " The moduli of a polycrystal are Hill's averages {cite:hill}."
+    return text
+
+
+def elastic_methods(result: PeriodicResult, found: ElasticConstants,
+                    strains: Sequence[float]) -> tuple[str, list[Citation]]:
+    """The methods paragraph and the citations of a set of elastic constants, from one of its
+    results; `strains` are the strains the set was submitted with."""
+    text = _elastic_template(result, found, strains)
     return with_citations(text), citations_in(text)

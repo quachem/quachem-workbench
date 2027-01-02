@@ -10,18 +10,25 @@ from fastapi.responses import Response
 from pydantic import TypeAdapter
 
 from ..core.bundle import OUTPUT_DIR, RESULT_FILE
+from ..core.elastic_sets import EosBulkModulus, elastic_csv
 from ..core.eos_sets import eos_csv
 from ..core.errors import InputError
 from ..core.isomers import IsomerInput, compare, result_isomer_input
 from ..core.methods import method_display
 from ..core.methods_text import set_citations, set_methods_paragraph
 from ..core.periodic_methods import (
+    elastic_methods,
     eos_methods,
     periodic_citations,
     periodic_methods_paragraph,
 )
 from ..core.periodic_result import PeriodicResult
-from ..core.periodic_sets import compare_equation_of_state, compare_periodic
+from ..core.periodic_sets import (
+    compare_elastic_constants,
+    compare_equation_of_state,
+    compare_periodic,
+    same_settings,
+)
 from ..core.qmmm_compare import compare_qmmm
 from ..core.qmmm_methods import qmmm_citations, qmmm_methods_paragraph
 from ..core.qmmm_result import QmmmResult
@@ -42,7 +49,7 @@ from ..core.spectrum_match import (
 from ..jobs.manager import InvalidOperation
 from ..jobs.model import JobState
 from ..storage.paper import paper_zip
-from ..storage.periodic_paper import eos_paper_zip
+from ..storage.periodic_paper import elastic_paper_zip, eos_paper_zip
 from .app import Ctx, Who, _set, errors, uv_vis_display, with_job_record
 from .downloads import attachment, zip_response
 from .models import (
@@ -188,7 +195,7 @@ def _periodic_jobs(ctx, found) -> list[tuple[object, object]]:
 def _periodic_comparison(ctx, found) -> ComparisonOut:
     """The comparison of a periodic set, with the methods text of its first completed result:
     the compared jobs share a method, so the text differs only in the k-mesh. An equation of
-    state adds its volumes and its fit to the text."""
+    state adds its volumes and its fit to the text, and elastic constants their strains."""
     jobs = _periodic_jobs(ctx, found)
     done = [r for _, r in jobs if isinstance(r, PeriodicResult) and r.status == "completed"]
     text = periodic_methods_paragraph(done[0]) if done else None
@@ -200,12 +207,46 @@ def _periodic_comparison(ctx, found) -> ComparisonOut:
         if compared.equation_of_state is not None:
             text, citations = eos_methods(done[0], compared.equation_of_state,
                                           tuple(volumes.values()))
+    elif found.set_kind == "elastic-constants":
+        info = ctx.storage.job_set(found.set_id).elastic_constants
+        strains = {m.job_id: (m.component, m.strain) for m in info.members}
+        compared = compare_elastic_constants(
+            [(j.name, *strains[j.job_id], r) for j, r in jobs], info.symmetry)
+        if (elastic := compared.elastic_constants) is not None:
+            text, citations = elastic_methods(done[0], elastic,
+                                              [e for _, e in strains.values()])
+            if elastic.fit is not None:
+                compared = compared.model_copy(update={"elastic_constants": elastic.model_copy(
+                    update={"equations_of_state": _bulk_moduli(ctx, found, done[0])})})
     else:
         compared = compare_periodic([(j.name, j.periodic.role if j.periodic else None, r)
                                      for j, r in jobs])
     return ComparisonOut(
         groups=[], gas_phase=None, periodic=compared, stand_in=False, methods_paragraph=text,
         citations=[dataclasses.asdict(c) for c in citations])
+
+
+def _bulk_moduli(ctx, found, result: PeriodicResult) -> tuple[EosBulkModulus, ...]:
+    """The bulk moduli of the project's equations of state that start from the same crystal as
+    these elastic constants and share their settings. Every job of both kinds of set records the
+    starting crystal as its structure's parent."""
+    def start(job_id: str) -> str | None:
+        return ctx.storage.spec(job_id).periodic.structure.parent_hash
+
+    crystal = start(found.jobs[0].job_id)
+    moduli = []
+    for record in ctx.storage.sets(found.project_id):
+        if record.equation_of_state is None or start(record.job_ids[0]) != crystal:
+            continue
+        volumes = {m.job_id: m.volume_fraction for m in record.equation_of_state.members}
+        jobs = [(j.name, volumes[j.job_id], r)
+                for j, r in _periodic_jobs(ctx, _set(ctx, record.set_id))]
+        eos = compare_equation_of_state(jobs).equation_of_state
+        if eos is not None and eos.fit is not None and same_settings(
+                result, next(r for _, _, r in jobs if r is not None)):
+            moduli.append(EosBulkModulus(set_id=record.set_id, name=record.name,
+                                         b0_gpa=eos.fit.b0_gpa))
+    return tuple(moduli)
 
 
 def _periodic_notes(found) -> list[str]:
@@ -237,6 +278,34 @@ def set_equation_of_state(set_id: str, ctx: Ctx, who: Who) -> Response:
     has a completed result."""
     found, out = _equation_of_state(ctx, set_id)
     text = eos_csv(found.name, out.periodic.equation_of_state, _periodic_notes(found))
+    return Response(content=text.encode("utf-8"), media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": attachment(f"{found.name}.csv")})
+
+
+def _elastic_constants(ctx, set_id: str) -> tuple[SetOut, ComparisonOut]:
+    """A set of elastic constants and its comparison; InvalidOperation for another set and before
+    any strained cell has a stress to give."""
+    found = _set(ctx, set_id)
+    if found.set_kind != "elastic-constants":
+        raise InvalidOperation(f"the job set {found.name} is not a set of elastic constants")
+    out = _periodic_comparison(ctx, found)
+    if out.periodic.elastic_constants is None:
+        raise InvalidOperation(f"the elastic constants {found.name} have no stresses to give: "
+                               f"{out.periodic.reason}")
+    return found, out
+
+
+@router.get("/sets/{set_id}/elastic-constants", response_class=Response,
+            responses={**errors(404, 409, validates=False), 200: {
+                "description": "The stresses and the fit as CSV.",
+                "content": {"text/csv": {"schema": {"type": "string"}}}}})
+def set_elastic_constants(set_id: str, ctx: Ctx, who: Who) -> Response:
+    """A crystal's elastic constants as CSV: the constants, the averages and the notes as comment
+    lines, then one row per finished strained cell with its stress and the residual of the fit.
+    GET /sets/{set_id}/comparison gives the same as JSON. 409 for another set, and before a
+    strained cell has a completed result."""
+    found, out = _elastic_constants(ctx, set_id)
+    text = elastic_csv(found.name, out.periodic.elastic_constants, _periodic_notes(found))
     return Response(content=text.encode("utf-8"), media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": attachment(f"{found.name}.csv")})
 
@@ -343,13 +412,16 @@ def set_spectrum_match(set_id: str, body: SpectrumMatchIn, ctx: Ctx,
 def set_paper_download(ctx, set_id: str):
     record = _set(ctx, set_id)
     name = record.name
-    if record.set_kind == "equation-of-state":
-        record, out = _equation_of_state(ctx, set_id)
+    if record.set_kind in ("equation-of-state", "elastic-constants"):
+        eos = record.set_kind == "equation-of-state"
+        record, out = (_equation_of_state if eos else _elastic_constants)(ctx, set_id)
         done = [(j.job_id, j.name, r) for j, r in _periodic_jobs(ctx, record)
                 if isinstance(r, PeriodicResult) and r.status == "completed"]
-        return paper_download(name, eos_paper_zip(
-            name, done, out.periodic.equation_of_state, out.periodic.reason,
-            out.methods_paragraph, [c.full for c in out.citations], _periodic_notes(record)))
+        compared = out.periodic
+        return paper_download(name, (eos_paper_zip if eos else elastic_paper_zip)(
+            name, done, compared.equation_of_state if eos else compared.elastic_constants,
+            compared.reason, out.methods_paragraph, [c.full for c in out.citations],
+            _periodic_notes(record)))
     pairs = set_results(ctx, set_id, "download for a paper")
     entries = [paper_entry(ctx, j.job_id, r) for j, r in pairs]
     if not any(e.completed for e in entries):
@@ -372,7 +444,8 @@ def set_paper(set_id: str, ctx: Ctx, who: Who) -> Response:
     (spectra.csv), a reaction set's barriers with its saved choices (barriers.csv), METHODS.md
     with one methods paragraph per level of theory naming its molecules and one numbered
     reference list, and README.txt. For an equation of state the ZIP holds equation-of-state.csv
-    and a folder per volume with the files of a periodic job. 409 when no job has a completed
+    and a folder per volume with the files of a periodic job, and for elastic constants
+    elastic-constants.csv and a folder per strained cell. 409 when no job has a completed
     result or the ZIP is above 200 MB."""
     return zip_response(set_paper_download(ctx, set_id))
 

@@ -255,6 +255,22 @@ _ALL = [
              "E. Bosoni et al., How to verify the precision of density-functional-theory "
              "implementations via reproducible and universal workflows, Nat. Rev. Phys. 6, 45 "
              "(2024)."),
+    # The elastic constants of a crystal. Crossref confirmed each DOI on 2027-01-01
+    # (10.1038/sdata.2015.9, 10.1103/PhysRevB.65.104104, 10.1088/0370-1298/65/5/307 and
+    # 10.1103/PhysRevB.90.224104).
+    Citation("dejong2015", "de Jong et al., 2015",
+             "M. de Jong et al., Charting the complete elastic properties of inorganic "
+             "crystalline compounds, Sci. Data 2, 150009 (2015)."),
+    Citation("lepage-saxe", "Le Page and Saxe, 2002",
+             "Y. Le Page, P. Saxe, Symmetry-general least-squares extraction of elastic data for "
+             "strained materials from ab initio calculations of stress, Phys. Rev. B 65, 104104 "
+             "(2002)."),
+    Citation("hill", "Hill, 1952",
+             "R. Hill, The elastic behaviour of a crystalline aggregate, Proc. Phys. Soc. A 65, "
+             "349 (1952)."),
+    Citation("mouhat-coudert", "Mouhat and Coudert, 2014",
+             "F. Mouhat, F.-X. Coudert, Necessary and sufficient elastic stability conditions in "
+             "various crystal systems, Phys. Rev. B 90, 224104 (2014)."),
     Citation("sun2017", "Sun et al., 2017",
              "Q. Sun, T. C. Berkelbach, J. D. McClain, G. K.-L. Chan, Gaussian and plane-wave "
              "mixed density fitting for periodic systems, J. Chem. Phys. 147, 164119 (2017)."),
