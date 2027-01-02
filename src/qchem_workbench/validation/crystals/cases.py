@@ -10,16 +10,28 @@ from typing import Any, Literal
 
 from ...core.crystal import PeriodicStructure
 from ...core.periodic import PeriodicRequest, ResolvedPeriodic, resolve_periodic
-from ...core.periodic_cost import memory_gb, periodic_size, scf_seconds
+from ...core.periodic_cost import (
+    BASE_MEMORY_GB,
+    ESTIMATE_THREADS,
+    MEMORY_MARGIN,
+    PeriodicSize,
+    memory_gb,
+    periodic_size,
+    plane_wave_mesh,
+    scf_seconds,
+    single_point_seconds,
+)
 
 RESULT_SCHEMA = "qcw.validation-crystal-case.v1"
 Kind = Literal["energy", "gap", "relax", "derivatives", "differences", "direct"]
+# Provisional: the steps of a relaxation in an estimate. Nobody has counted them yet.
+RELAX_STEPS = 8
 
 
 @dataclass(frozen=True)
 class Case:
     """kind (what crystals/compute.py does):
-      energy       the SCF energy with its dispersion term, and the gap on the mesh
+      energy       the SCF energy with and without its dispersion term, and the gap on the mesh
       gap          the band edges of the job's functional along the band path, or with
                    [periodic.band_gap] those of the hybrid step on its mesh
       relax        a relaxation of the atoms and the cell
@@ -92,19 +104,57 @@ def read_case_result(case: Case, folder: Path) -> dict | None:
     return found
 
 
+def _force_points(case: Case, settings: ResolvedPeriodic) -> int:
+    return math.prod(plane_wave_mesh(case.structure.lattice_vectors_angstrom,
+                                     settings.value("force_cutoff_hartree")))
+
+
+def _seconds(case: Case, settings: ResolvedPeriodic, size: PeriodicSize, kmesh) -> float:
+    """What the case computes, from the workbench's times for an SCF, the forces and the stress."""
+    volume, points = case.structure.volume_angstrom3, _force_points(case, settings)
+    scf = scf_seconds(size, volume, kmesh)
+    whole = single_point_seconds(size, volume, kmesh, points)
+    if case.kind in ("energy", "gap"):
+        return scf
+    if case.kind == "direct":  # the second SCF is PySCF's own, without the multigrid
+        return scf + scf_seconds(size, volume, kmesh, "FFTDF")
+    if case.kind == "differences":  # four displaced or strained structures
+        return whole + 4 * scf
+    if case.kind == "relax":
+        if settings.task == "relax-atoms":  # no stress: a mesh of no points leaves the forces
+            whole = scf + single_point_seconds(replace(size, pw_mesh=(0, 0, 0)), volume, kmesh,
+                                               points) - scf_seconds(
+                                                   replace(size, pw_mesh=(0, 0, 0)), volume, kmesh)
+        return RELAX_STEPS * whole
+    return whole
+
+
+def _memory(case: Case, settings: ResolvedPeriodic, size: PeriodicSize, kmesh) -> float:
+    atoms, points = len(case.structure.elements), _force_points(case, settings)
+    if case.kind == "relax" and settings.task == "relax-atoms":
+        # memory_gb counts the stress, which this case does not compute. These are its arrays
+        # for the forces.
+        return MEMORY_MARGIN * (BASE_MEMORY_GB + points * (300 + 24 * atoms) / 1e9)
+    return memory_gb(size, atoms, kmesh, points)
+
+
 def estimate(case: Case) -> dict:
-    """The size of a case and a rough time for one SCF on 8 CPU threads
-    (core/periodic_cost.py). It needs no engine. A hybrid step has no estimated time."""
+    """The size of a case, and its rough memory and time on the CPU (core/periodic_cost.py). It
+    needs no engine. A hybrid step has no estimated time, and the time of a PBE gap leaves out
+    its band path."""
     resolved = case.resolved()
     size = periodic_size(case.structure, resolved.value("basis"),
                          resolved.value("pw_cutoff_hartree"))
     hybrid = resolved.band_gap is not None
     kmesh = (resolved.band_gap if hybrid else resolved.settings)["kmesh"].value
+    hours = None if hybrid else _seconds(case, resolved, size, kmesh) / 3600
     return {"case": case.id, "kind": case.kind, "atoms": len(case.structure.elements),
             "kpoints": math.prod(kmesh), "basis_functions": size.basis_functions,
             "mesh_set_by": size.hardest_element, "cutoff_hartree": round(size.cutoff_hartree),
             "pw_mesh": list(size.pw_mesh),
-            "memory_gb": round(memory_gb(size, len(case.structure.elements), kmesh), 1),
+            "memory_gb": round(_memory(case, resolved, size, kmesh), 1),
             "scf_minutes_on_8_threads": (
                 None if hybrid else round(
-                    scf_seconds(size, case.structure.volume_angstrom3, kmesh) / 60, 1))}
+                    scf_seconds(size, case.structure.volume_angstrom3, kmesh) / 60, 1)),
+            "hours_on_8_threads": None if hours is None else round(hours, 2),
+            "core_hours": None if hours is None else round(hours * ESTIMATE_THREADS, 1)}
