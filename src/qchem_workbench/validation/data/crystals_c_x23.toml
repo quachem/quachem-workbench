@@ -1,10 +1,13 @@
-# Lattice energies for validation tier C for crystals, in kcal/mol: the revised X23 set (X23b) of
-# Dolgonos, Hoja and Boese, Phys. Chem. Chem. Phys. 2019, 21, 24333, as the file x23b of
-# crystals_sources.toml holds them. The publisher refused the download of the paper, so nobody has compared
-# these values with it, and the set's back-corrected cell volumes are not here. The structures are the
-# measured ones of the same source, which the fetch command downloads. molecules is the number of
-# molecules in the cell, and formula the formula of one. Hexamine is left out, because the measured
-# structure of the source has no hydrogen atoms.
+# Lattice energies and cell volumes for validation tier C for crystals: the revised X23 set (X23b) of
+# Dolgonos, Hoja and Boese, Phys. Chem. Chem. Phys. 2019, 21, 24333. lattice_energy is in kcal/mol,
+# from the file x23b of crystals_sources.toml, and equals the last set of reference energies in the
+# paper's Table 5 (in kJ/mol, back-corrected with measured thermal expansion) for all 22 crystals.
+# volume is the electronic reference volume of the whole cell in cubic angstrom, without thermal
+# expansion and zero-point effects, and volume_uncertainty the paper's spread of three functionals;
+# both are from Table 2. The structures are the measured ones of the same source as the energies,
+# which the fetch command downloads. molecules is the number of molecules in the cell, and formula
+# the formula of one. Hexamine is left out, because the measured structure of the source has no
+# hydrogen atoms.
 
 [[crystal]]
 id = "14-cyclohexanedione"
@@ -13,6 +16,8 @@ molecule = "14-cyclohexanedione"
 formula = "C6H8O2"
 molecules = 2
 lattice_energy = 21.5105
+volume = 262.5
+volume_uncertainty = 4.2
 
 [[crystal]]
 id = "acetic-acid"
@@ -21,6 +26,8 @@ molecule = "acetic-acid"
 formula = "C2H4O2"
 molecules = 4
 lattice_energy = 17.5908
+volume = 288.8
+volume_uncertainty = 2.7
 
 [[crystal]]
 id = "adamantane"
@@ -29,6 +36,8 @@ molecule = "adamantane"
 formula = "C10H16"
 molecules = 2
 lattice_energy = 17.1606
+volume = 357.6
+volume_uncertainty = 10.6
 
 [[crystal]]
 id = "ammonia"
@@ -37,6 +46,8 @@ molecule = "ammonia"
 formula = "H3N"
 molecules = 4
 lattice_energy = 9.24952
+volume = 121.5
+volume_uncertainty = 1.7
 
 [[crystal]]
 id = "anthracene"
@@ -45,6 +56,8 @@ molecule = "anthracene"
 formula = "C14H10"
 molecules = 2
 lattice_energy = 26.3862
+volume = 441.2
+volume_uncertainty = 4.0
 
 [[crystal]]
 id = "benzene"
@@ -53,6 +66,8 @@ molecule = "benzene"
 formula = "C6H6"
 molecules = 4
 lattice_energy = 13.0975
+volume = 444.3
+volume_uncertainty = 7.1
 
 [[crystal]]
 id = "co2"
@@ -61,6 +76,8 @@ molecule = "co2"
 formula = "CO2"
 molecules = 4
 lattice_energy = 7.02677
+volume = 164.8
+volume_uncertainty = 2.1
 
 [[crystal]]
 id = "cyanamide"
@@ -69,6 +86,8 @@ molecule = "cyanamide"
 formula = "CH2N2"
 molecules = 8
 lattice_energy = 19.479
+volume = 407.9
+volume_uncertainty = 1.4
 
 [[crystal]]
 id = "cytosine"
@@ -77,6 +96,8 @@ molecule = "cytosine"
 formula = "C4H5N3O"
 molecules = 4
 lattice_energy = 39.0774
+volume = 440.3
+volume_uncertainty = 14.3
 
 [[crystal]]
 id = "ethylcarbamate"
@@ -85,6 +106,8 @@ molecule = "ethylcarbamate"
 formula = "C3H7NO2"
 molecules = 2
 lattice_energy = 21.0803
+volume = 231.2
+volume_uncertainty = 4.9
 
 [[crystal]]
 id = "formamide"
@@ -93,6 +116,8 @@ molecule = "formamide"
 formula = "CH3NO"
 molecules = 4
 lattice_energy = 19.3834
+volume = 211.9
+volume_uncertainty = 4.7
 
 [[crystal]]
 id = "imidazole"
@@ -101,6 +126,8 @@ molecule = "imidazole"
 formula = "C3H4N2"
 molecules = 4
 lattice_energy = 21.6061
+volume = 336.4
+volume_uncertainty = 2.7
 
 [[crystal]]
 id = "naphthalene"
@@ -109,6 +136,8 @@ molecule = "naphthalene"
 formula = "C10H8"
 molecules = 2
 lattice_energy = 19.4312
+volume = 329.7
+volume_uncertainty = 2.6
 
 [[crystal]]
 id = "oxalic-acid-alpha"
@@ -117,6 +146,8 @@ molecule = "oxalic-acid"
 formula = "C2H2O4"
 molecules = 4
 lattice_energy = 23.6138
+volume = 293.2
+volume_uncertainty = 6.1
 
 [[crystal]]
 id = "oxalic-acid-beta"
@@ -125,6 +156,8 @@ molecule = "oxalic-acid"
 formula = "C2H2O4"
 molecules = 2
 lattice_energy = 23.1358
+volume = 150.5
+volume_uncertainty = 1.9
 
 [[crystal]]
 id = "pyrazine"
@@ -133,6 +166,8 @@ molecule = "pyrazine"
 formula = "C4H4N2"
 molecules = 2
 lattice_energy = 15.3681
+volume = 189.6
+volume_uncertainty = 4.8
 
 [[crystal]]
 id = "pyrazole"
@@ -141,6 +176,8 @@ molecule = "pyrazole"
 formula = "C3H4N2"
 molecules = 8
 lattice_energy = 18.8337
+volume = 662.5
+volume_uncertainty = 11.3
 
 [[crystal]]
 id = "succinic-acid"
@@ -149,6 +186,8 @@ molecule = "succinic-acid"
 formula = "C4H6O4"
 molecules = 2
 lattice_energy = 31.0946
+volume = 233.3
+volume_uncertainty = 1.5
 
 [[crystal]]
 id = "triazine"
@@ -157,6 +196,8 @@ molecule = "triazine"
 formula = "C3H3N3"
 molecules = 6
 lattice_energy = 14.9618
+volume = 528.0
+volume_uncertainty = 12.8
 
 [[crystal]]
 id = "trioxane"
@@ -165,6 +206,8 @@ molecule = "trioxane"
 formula = "C3H6O3"
 molecules = 6
 lattice_energy = 15.4398
+volume = 580.7
+volume_uncertainty = 9.6
 
 [[crystal]]
 id = "uracil"
@@ -173,6 +216,8 @@ molecule = "uracil"
 formula = "C4H4N2O2"
 molecules = 4
 lattice_energy = 32.5526
+volume = 442.0
+volume_uncertainty = 8.9
 
 [[crystal]]
 id = "urea"
@@ -181,3 +226,5 @@ molecule = "urea"
 formula = "CH4N2O"
 molecules = 2
 lattice_energy = 24.4025
+volume = 140.8
+volume_uncertainty = 0.9

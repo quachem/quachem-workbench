@@ -768,7 +768,7 @@ Rydberg states need diffuse functions, so their deviations in def2-TZVP are larg
 
 ### H8. Crystal validation settings
 - Now: equations of state at seven volumes, within 6% of the all-electron volume for tier A1, and from 0.90 to 1.08 of the paper's volume for lattice constants; a volume within 1.5% passes tier A1; X23 lattice energies have no correction for basis-set superposition; a molecule's box has a gap of 12 Å in the cheap route and a side of at least 20 Å in the full one
-- Check: Are the volume ranges and the 1.5% sensible? Is a lattice energy in the measured cell a fair comparison with the X23b values, which belong to relaxed cells? Should the lattice energies have a counterpoise correction?
+- Check: Are the volume ranges and the 1.5% sensible? Is a lattice energy in the measured cell a fair comparison with the X23b values, which belong to relaxed cells (the measured cells are 2% to 11% larger than the reference volumes)? Should the lattice energies have a counterpoise correction?
 - Source: Bosoni et al., Nat. Rev. Phys. 2024, 6, 45, for the range of tier A1; Makov and Payne, Phys. Rev. B 1995, 51, 4014, for the error of a box; the rest is a workbench choice
 - Set in: `validation/crystals/tier_a1.py`; `validation/crystals/tier_c.py`
 - Checked by: nobody yet

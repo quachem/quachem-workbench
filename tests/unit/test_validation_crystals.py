@@ -208,6 +208,18 @@ def test_a_lattice_constant_that_is_too_long_has_a_positive_error():
     assert tier_c.lattice_constant(4.188**3 / 4) == pytest.approx(4.188)
 
 
+def test_a_relaxed_molecular_crystal_is_compared_with_the_papers_energy_and_volume():
+    # Dolgonos, Hoja and Boese 2019: urea has 102.1 kJ/mol (Table 5) and 140.8 cubic angstrom
+    # (Table 2). The measured cell, 145.1, is where the relaxation starts.
+    row, = tier_c.section({
+        "c-x23/urea": {"energy_hartree": -100.0, "volume_angstrom3": 143.616,
+                       "start_volume_angstrom3": 145.1},
+        "c-x23-molecule/urea": {"energy_hartree": -49.96}})["x23"]
+    assert row["reference_kj_mol"] == pytest.approx(-102.1, abs=0.001)
+    assert row["reference_volume"] == 140.8
+    assert row["volume_percent"] == pytest.approx(2.0)
+
+
 def test_the_first_urea_molecule_is_whole_and_keeps_its_bonds_in_a_box():
     elements, xyz = first_molecule(case_named("a0/urea/kmesh-25").structure, 2, "CH4N2O")
     assert sorted(elements) == ["C", "H", "H", "H", "H", "N", "N", "O"]

@@ -188,14 +188,14 @@ def _x23_rows(values: dict[str, dict], route: str) -> list[dict]:
         molecule = values.get(f"{route}-molecule/{entry['molecule']}")
         if crystal is None or molecule is None:
             continue
-        measured = crystal["start_volume_angstrom3"]
         rows.append({
             "crystal": entry["id"],
             "lattice_energy_kj_mol": lattice_energy_kj_mol(
                 crystal["energy_hartree"], entry["molecules"], molecule["energy_hartree"]),
             "reference_kj_mol": -entry["lattice_energy"] * KCAL_TO_KJ,
-            "volume": crystal["volume_angstrom3"], "measured_volume": measured,
-            "volume_percent": relative_error_percent(crystal["volume_angstrom3"], measured)})
+            "volume": crystal["volume_angstrom3"], "reference_volume": entry["volume"],
+            "volume_percent": relative_error_percent(
+                crystal["volume_angstrom3"], entry["volume"])})
     return rows
 
 
@@ -253,11 +253,11 @@ def render(found: dict) -> list[str]:
         lines += [*(f"- {problem}." for problem in found["eos_problems"]), ""]
     lines += ["### Molecular crystals", "",
               "Lattice energies with PBE-D3(BJ) against the revised X23 set (Dolgonos, Hoja and "
-              "Boese, Phys. Chem. Chem. Phys. 2019, 21, 24333), read from a published copy of its "
-              "values. The energies have no correction for basis-set superposition, which makes a "
-              "crystal look too strongly bound. Each cell volume is compared with the measured "
-              "cell the relaxation starts from, which includes thermal expansion; the set's "
-              "back-corrected volumes could not be read.", "",
+              "Boese, Phys. Chem. Chem. Phys. 2019, 21, 24333). The computed energies have no "
+              "correction for basis-set superposition, which makes a crystal look too strongly "
+              "bound. Each cell volume is compared with the set's "
+              "electronic reference volume, which has thermal expansion and zero-point effects "
+              "removed.", "",
               *_x23_tables(found["x23"], found["x23_statistics"]),
               "### Molecular crystals in their measured cells", "",
               "The atoms relax and the cell keeps its measured size, and the molecule's box has a "
@@ -275,9 +275,9 @@ def render(found: dict) -> list[str]:
 def _x23_tables(rows: list[dict], statistics: dict) -> list[str]:
     if not rows:
         return ["Not run.", ""]
-    return table(["Crystal", "Lattice energy (kJ/mol)", "Reference", "Volume (Å³)", "Measured",
+    return table(["Crystal", "Lattice energy (kJ/mol)", "Reference", "Volume (Å³)", "Reference",
                     "Difference (%)"], [
         [r["crystal"], f"{r['lattice_energy_kj_mol']:.1f}", f"{r['reference_kj_mol']:.1f}",
-         f"{r['volume']:.1f}", f"{r['measured_volume']:.1f}", f"{r['volume_percent']:+.1f}"]
+         f"{r['volume']:.1f}", f"{r['reference_volume']:.1f}", f"{r['volume_percent']:+.1f}"]
         for r in rows]) + table(["Error", "Crystals", "Mean", "Mean absolute", "Largest"],
                                 statistics_rows(statistics, "+.1f"))
