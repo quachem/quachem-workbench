@@ -77,7 +77,7 @@ def test_other_elements_are_named_in_their_note_in_periodic_order():
     assert notes == ["Molecules with Br, I are unvalidated. Please check your work."]
 
 
-@pytest.mark.parametrize("element", ["Si", "P", "Br", "Sb", "Te", "I"])
+@pytest.mark.parametrize("element", ["B", "Si", "P", "Br", "Sb", "Te", "I"])
 def test_an_element_compared_for_energies_has_no_note_in_a_single_point(element):
     assert _notes(CalculationRequest(task=Task.SINGLE_POINT), (element, "H")) == []
 
@@ -94,19 +94,27 @@ def test_an_nmr_step_keeps_the_note_of_an_element_compared_for_energies_only():
 
 
 @pytest.mark.parametrize(("task", "charge"), [
-    (Task.OPT, 1), (Task.SINGLE_POINT, 2), (Task.SINGLE_POINT, -1)])
+    (Task.OPT, 1), (Task.OPT, -1), (Task.SINGLE_POINT, 2), (Task.SINGLE_POINT, -2)])
 def test_an_ion_outside_the_compared_energies_carries_the_charged_molecules_note(task, charge):
     notes = _notes(CalculationRequest(task=task), ("N", "H"), (charge,))
     assert notes == ["Charged molecules are unvalidated. Please check your work."]
 
 
-def test_the_single_point_energy_of_a_cation_of_charge_one_has_no_note():
-    assert _notes(CalculationRequest(task=Task.SINGLE_POINT), ("N", "H"), (1,)) == []
+@pytest.mark.parametrize("charge", [1, -1])
+def test_the_single_point_energy_of_an_ion_of_charge_one_has_no_note(charge):
+    assert _notes(CalculationRequest(task=Task.SINGLE_POINT), ("N", "H"), (charge,)) == []
 
 
 def test_the_energies_of_cations_and_heavier_elements_cite_the_coverage_report():
     report = "docs/evidence/2026-12-31-coverage/README.md"
     for key in ("elements:energies", "charge:cation-energies"):
+        assert (lookup(key).status, lookup(key).evidence) == ("validated", report)
+    assert (PAGE.parents[1] / report).is_file()
+
+
+def test_the_energies_of_anions_and_boron_cite_the_barrier_report():
+    report = "docs/evidence/2026-12-31-ts-barriers/README.md"
+    for key in ("elements:boron-energies", "charge:anion-energies"):
         assert (lookup(key).status, lookup(key).evidence) == ("validated", report)
     assert (PAGE.parents[1] / report).is_file()
 

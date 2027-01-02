@@ -37,10 +37,11 @@ describe("the New job form's unvalidated notes", () => {
     expect(await notes(draft({ molecules: [zinc] }))).toEqual(["Metals are unvalidated. Please check your work."]);
   });
 
-  it("are none for the single-point energy of a bromide or a cation of charge +1", async () => {
+  it("are none for the single-point energy of a bromide or an ion of charge +1 or -1", async () => {
     const molecule = (text: string, charge = "") => [{ ...emptyMolecule(), name: "m", kind: "xyz" as const, text, charge }];
     expect(await notes(draft({ molecules: molecule("H 0 0 0\nBr 1.4 0 0") }))).toEqual([]);
     expect(await notes(draft({ molecules: molecule("N 0 0 0\nH 0 0 1", "1") }))).toEqual([]);
+    expect(await notes(draft({ molecules: molecule("O 0 0 0\nH 0 0 1", "-1") }))).toEqual([]);
   });
 });
 
@@ -51,7 +52,7 @@ const DRAFT_FOR: Record<string, Partial<Draft>> = {
   "This method and basis set": { method: "b3lyp-d3bj", basis: "def2-svp" },
   Metals: { molecules: xyz("Zn 0 0 0") },
   "Molecules with other elements": { task: "opt", molecules: xyz("Br 0 0 0\nBr 2.3 0 0") },
-  "Charged molecules": { molecules: xyz("O 0 0 0\nH 0 0 0.97", "-1") },
+  "Charged molecules": { task: "opt", molecules: xyz("O 0 0 0\nH 0 0 0.97", "-1") },
   "Molecules of more than 36 atoms": { molecules: xyz(chain) },
   Thermochemistry: { task: "opt-freq" },
   "IR intensities": { task: "opt-freq" },

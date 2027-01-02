@@ -44,6 +44,7 @@ _GROUND_STATE_DATA = ("GMTKN55 isomer and conformer subsets (Goerigk et al. 2017
                       "suite")
 _UV_VIS = "docs/evidence/2026-12-31-uv-vis-validation/README.md"
 _COVERAGE = "docs/evidence/2026-12-31-coverage/README.md"
+_BARRIERS = "docs/evidence/2026-12-31-ts-barriers/README.md"
 # The UV-Vis methods and basis sets that tiers A1 and B compared with reference data, all with
 # full TDDFT.
 VALIDATED_UV_VIS_LEVELS: frozenset[tuple[str, str]] = frozenset(
@@ -57,11 +58,13 @@ _HESSIAN_TASKS = frozenset({Task.FREQ, Task.OPT_FREQ, Task.TS})
 # BUT14DIOL and Amino20x4 (H, C, N, O and S), and the Shimanouchi set (adds F and Cl).
 VALIDATED_ELEMENTS: frozenset[str] = frozenset({"H", "C", "N", "O", "F", "S", "Cl"})
 # The elements whose molecules were compared for single-point energies only: GMTKN55 PA26 (Si and
-# P) and HEAVY28 (Br, Sb, Te and I). HEAVY28 also holds the hydrides of lead and bismuth, which
-# keep the metals note, because weak interactions of two hydrides say little about metals.
-ENERGY_ONLY_ELEMENTS: frozenset[str] = frozenset({"Si", "P", "Br", "Sb", "Te", "I"})
-# The charges compared for single-point energies: PA26 holds cations of charge +1.
-ENERGY_ONLY_CHARGES: frozenset[int] = frozenset({1})
+# P), HEAVY28 (Br, Sb, Te and I) and the barriers of BHDIV10 and INV24 (B). HEAVY28 also holds the
+# hydrides of lead and bismuth, which keep the metals note, because weak interactions of two
+# hydrides say little about metals.
+ENERGY_ONLY_ELEMENTS: frozenset[str] = frozenset({"B", "Si", "P", "Br", "Sb", "Te", "I"})
+# The charges compared for single-point energies: PA26 holds cations of charge +1, and BH76 small
+# anions of charge -1.
+ENERGY_ONLY_CHARGES: frozenset[int] = frozenset({-1, 1})
 # The largest molecule the published tiers computed: GMTKN55 Amino20x4 reaches 36 atoms.
 LARGEST_VALIDATED_ATOMS = 36
 
@@ -143,15 +146,30 @@ _REGISTRY: tuple[Capability, ...] = (
                   "of hydrides (Br, Sb, Te and I)",
         evidence=_COVERAGE),
     Capability(
+        key="elements:boron-energies", kind="elements",
+        subject="Single-point energies of molecules with B", plural=True, status="validated",
+        tier="A1 and B",
+        reference="GMTKN55 BHDIV10 and INV24 barrier heights (six reactions with boron)",
+        evidence=_BARRIERS),
+    Capability(
         key="charge:ions", kind="charge", subject="Charged molecules", plural=True,
         status="queued", tier="B",
-        reference="GMTKN55 BH76, PX13 and WCPT18 reactions with closed-shell ions",
-        plan="Publish the barrier-height report, which covers the energies of anions"),
+        reference="Measured structures and vibrational frequencies of closed-shell ions, still "
+                  "to be chosen",
+        plan="Choose reference data for the structures and frequencies of ions. Energies of "
+             "charge +1 and -1 are validated"),
     Capability(
         key="charge:cation-energies", kind="charge",
         subject="Single-point energies of cations of charge +1", plural=True,
         status="validated", tier="A1 and B",
         reference="GMTKN55 PA26 proton affinities (closed-shell cations)", evidence=_COVERAGE),
+    Capability(
+        key="charge:anion-energies", kind="charge",
+        subject="Single-point energies of anions of charge -1", plural=True,
+        status="validated", tier="A1 and B",
+        reference="GMTKN55 BH76 barrier heights of substitutions by fluoride, chloride and "
+                  "hydroxide ions, whose errors are smaller with diffuse functions",
+        evidence=_BARRIERS),
     Capability(
         key="size:large", kind="size",
         subject=f"Molecules of more than {LARGEST_VALIDATED_ATOMS} atoms", plural=True,
@@ -227,8 +245,9 @@ _REGISTRY: tuple[Capability, ...] = (
         reference="GMTKN55 closed-shell barrier heights (BHPERI, BHDIV10, BHROT27, INV24, PX13, "
                   "WCPT18 and the closed-shell reactions of BH76); success rate of searches "
                   "from perturbed guesses",
-        plan="Run the transition-state tiers of docs/superpowers/plans/"
-             "2026-11-28-transition-states.md (Tasks 28 and 29)"),
+        plan="The energies of barriers are compared "
+             "(docs/evidence/2026-12-31-ts-barriers). The search tier is running: Task 29 of "
+             "docs/superpowers/plans/2026-11-28-transition-states.md"),
     Capability(
         key="job-type:relaxed-scan", kind="job type", subject="Relaxed scans", plural=True,
         status="queued", tier="the search tier",

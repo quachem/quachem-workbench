@@ -485,6 +485,13 @@ Candidates are ranked by the mean absolute difference from the measured shifts, 
 - Set in: `core/reaction_sets.py`; `core/kinetics.py`
 - Checked by: nobody yet
 
+### D19. Method and basis set for barriers
+- Now: a barrier uses the method of its job set, r2SCAN-3c by default. The app gives no advice on either point below
+- Check: In the barrier validation r2SCAN-3c puts barriers 4 to 8 kcal/mol too low in most subsets, and ωB97X-3c has a smaller error in six of seven. Should the app suggest ωB97X-3c, or a hybrid functional, for barriers? Diffuse functions cut the error for reactions of F⁻, Cl⁻ and OH⁻ by half or more with the three functionals tested. Should it suggest them for small anions?
+- Source: docs/evidence/2026-12-31-ts-barriers
+- Set in: `core/defaults.py` (`method`, `basis`)
+- Checked by: nobody yet
+
 ## Reference data and validation settings
 
 ### E1. Shimanouchi reference fundamentals

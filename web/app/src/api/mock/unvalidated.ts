@@ -10,7 +10,7 @@ const VALIDATED_LEVELS = new Set(["r2scan-3c/def2-mtzvpp", "wb97x-3c/grimme vdzp
 const SINGLE_POINT_LEVELS = new Set(["pbe0-d3bj/def2-qzvp"]);
 const LARGEST_VALIDATED_ATOMS = 36;
 const VALIDATED_ELEMENTS = new Set(["H", "C", "N", "O", "F", "S", "Cl"]);
-const ENERGY_ONLY_ELEMENTS = new Set(["Si", "P", "Br", "Sb", "Te", "I"]);
+const ENERGY_ONLY_ELEMENTS = new Set(["B", "Si", "P", "Br", "Sb", "Te", "I"]);
 const NONMETALS = new Set(["H", "He", "B", "C", "N", "O", "F", "Ne", "Si", "P", "S", "Cl", "Ar", "Ge", "As", "Se", "Br",
   "Kr", "Sb", "Te", "I", "Xe", "At", "Rn"]);
 const PERIODIC = ["H", "He", "Li", "Be", "B", "C", "N", "O", "F", "Ne", "Na", "Mg", "Al", "Si", "P", "S", "Cl", "Ar", "K",
@@ -43,7 +43,7 @@ export function mockUnvalidated(q: UnvalidatedQuery): UnvalidatedCapability[] {
     && !(energyOnly && ENERGY_ONLY_ELEMENTS.has(e)))
     .sort((a, b) => PERIODIC.indexOf(a) - PERIODIC.indexOf(b));
   if (others.length) found.push(flag("elements:other", `Molecules with ${others.join(", ")}`, true));
-  if ([...q.charges].some((c) => c !== 0 && !(energyOnly && c === 1))) found.push(flag("charge:ions", "Charged molecules", true));
+  if ([...q.charges].some((c) => c !== 0 && !(energyOnly && Math.abs(c) === 1))) found.push(flag("charge:ions", "Charged molecules", true));
   if ([...(q.atomCounts ?? [])].some((n) => n > LARGEST_VALIDATED_ATOMS)) {
     found.push(flag("size:large", `Molecules of more than ${LARGEST_VALIDATED_ATOMS} atoms`, true));
   }
