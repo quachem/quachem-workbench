@@ -17,6 +17,10 @@ wider plan of the UV-Vis design; run it with ``--tiers uv-vis``. Workbench choic
 subsets, and ``coverage`` on proton affinities (PA26, cations) and heavier main-group elements
 (HEAVY28); run both with ``--tiers gmtkn``.
 
+``metals`` runs tier B on the 41 metal-organic reactions of MOR41 and ``metals-a1`` reproduces
+the paper's published def2-QZVPP values on those of up to 60 atoms (validation/tier_metals.py);
+run both with ``--tiers metals``.
+
 ``ts-search`` measures how often a transition-state search from an imperfect guess finds the
 saddle point (validation/ts_search.py); run it with ``--tiers ts-search``.
 
@@ -63,6 +67,18 @@ class TsSearchPlan:
 
 
 @dataclass(frozen=True)
+class MetalsPlan:
+    """One method on the MOR41 reactions (validation/tier_metals.py). ``compare_published``
+    adds tier A1, the comparison with the published values of the same method and basis.
+    ``max_atoms`` leaves out the reactions with a larger system."""
+
+    method: str
+    basis: str | None  # None: the method's own basis
+    compare_published: bool = False
+    max_atoms: int | None = None
+
+
+@dataclass(frozen=True)
 class Profile:
     name: str
     a0_molecules: tuple[str, ...] | None  # None: every molecule in data/a0.toml
@@ -96,6 +112,8 @@ class Profile:
     nmr_c_levels: tuple[tuple[str, str], ...] = (("b3lyp", "pcsseg-2"),)
     # The transition-state search tier (validation/ts_search.py, tier "ts-search").
     ts_search: tuple[TsSearchPlan, ...] = ()
+    # The metals tier (validation/tier_metals.py, tier "metals").
+    metals: tuple[MetalsPlan, ...] = ()
 
 
 # NMR tier C levels: the default (B3LYP/pcSseg-2) first, then B3LYP/pcSseg-1, PBE0/pcSseg-2
@@ -135,6 +153,16 @@ PROFILES: dict[str, Profile] = {
         GmtknPlan("pbe0-d3bj", "def2-qzvp", COVERAGE_SUBSETS, **_PBE0_A1),
         *(GmtknPlan(m, "def2-tzvp", COVERAGE_SUBSETS) for m in TZVP_METHODS),
     )),
+    # Run with --tiers metals. MOR41's systems reach 120 atoms. HF is left out because a
+    # single determinant without correlation describes transition-metal bonding poorly.
+    "metals": replace(_gmtkn_profile("metals", ()), metals=(
+        MetalsPlan("r2scan-3c", None), MetalsPlan("wb97x-3c", None),
+        *(MetalsPlan(m, "def2-tzvp") for m in TZVP_METHODS if m != "hf"))),
+    # def2-QZVPP is large, so this profile keeps the 30 reactions whose systems have at most 60
+    # atoms. They hold every transition metal of the set except tungsten.
+    "metals-a1": replace(_gmtkn_profile("metals-a1", ()), metals=tuple(
+        MetalsPlan(m, "def2-qzvpp", compare_published=True, max_atoms=60)
+        for m in TZVP_METHODS if m != "hf")),
     # Run with --tiers c: frequencies, structures and entropies of molecules with B, Si, P, Ge,
     # As, Br, Sb and I. The app's scale factors never come from this profile.
     "heavier-elements": replace(

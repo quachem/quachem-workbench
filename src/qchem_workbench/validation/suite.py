@@ -7,6 +7,7 @@ from pathlib import Path
 from ..core.methods import UV_VIS_METHODS
 from .fetch import ChecksumMismatch, Fetcher, FetchError
 from .jobs import JobRunError, QcwRunner
+from .mor41 import load_mor41
 from .nmr import load_nmr_a0, run_nmr_a0
 from .parallel import run_in_waves
 from .profiles import Profile
@@ -25,6 +26,7 @@ from .tier_gmtkn import (
     run_plan,
 )
 from .tier_gmtkn import TOLERANCE_SOURCE as A1_SOURCE
+from .tier_metals import run_metals
 from .ts_search import run_ts_search
 from .uvvis import (
     B_BASES,
@@ -46,7 +48,7 @@ from .uvvis import (
 )
 from .uvvis import TOLERANCE_SOURCE as UV_VIS_SOURCE
 
-TIERS = ("a0", "gmtkn", "c", "uv-vis", "nmr", "ts-search")
+TIERS = ("a0", "gmtkn", "c", "uv-vis", "nmr", "ts-search", "metals")
 RESULTS_SCHEMA = "qcw.validation.v1"
 
 
@@ -153,6 +155,8 @@ def fetch_profile(profile: Profile, fetcher: Fetcher, tiers: tuple[str, ...],
             load_subsets(fetcher, sources, [name], _gmtkn_pages(profile, name))
     if "ts-search" in tiers:
         load_subsets(fetcher, sources, _ts_search_names(profile), set())
+    if "metals" in tiers and profile.metals:
+        load_mor41(fetcher, sources)
     if "uv-vis" in tiers:
         read_xyz(_uvvis_a0_entries(profile), sources, fetcher.file)
         entries = _uvvis_a1_entries(profile)
@@ -386,6 +390,10 @@ def run_profile(profile: Profile, fetcher: Fetcher, runner: QcwRunner,
             sections["ts-search"] = _guarded(
                 lambda: run_ts_search(runner.run, profile.ts_search, load_subsets(
                     fetcher, sources, _ts_search_names(profile), set())), _failed)
+        if "metals" in tiers and profile.metals:
+            sections["metals"] = _guarded(
+                lambda: run_metals(runner.run, profile.metals,
+                                   *load_mor41(fetcher, sources)), _failed)
         return sections
 
     results["tiers"] = run_in_waves(compute, runner, parallel, log=log)

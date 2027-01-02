@@ -1,0 +1,82 @@
+# MOR41 (Dohm, Hansen, Steinmetz, Grimme and Checinski, J. Chem. Theory Comput. 2018, 14, 2596,
+# https://doi.org/10.1021/acs.jctc.7b01183): published reaction energies, in kcal/mol.
+#
+# Transcribed on 2027-01-02 from the supporting information, MOR41_SI.pdf (dated 28 February
+# 2018), which the authors' group serves at
+# https://www.chemie.uni-bonn.de/grimme/de/software/mor41/mor41_si.pdf
+# (SHA-256 c36f52553607b3092de546d31c9994076d0115cc72c3034d11e02287769bdaf1). The values were read
+# from the PDF's text layer and compared with the rendered pages.
+#
+# reference: Table S1, page 4. The published methods: Table S4, pages 8 (B3LYP-D3(BJ)),
+# 9 (PBE0-D3(BJ)) and 10 (wB97X-V), all in def2-QZVPP. The tables give one decimal.
+#
+# The suite scores against the .res file of the repository (validation/mor41.py), which has two
+# decimals, and checks it against the references below. Reaction 30 is the one that differs by more than
+# rounding: Table S1 prints -14.0 and the .res file -14.89. The paper's own statistics agree with
+# -14.89: the PWRB95 values of Table S5 (page 13) have a mean absolute deviation for the 4d and 5d
+# metals of 3.975 kcal/mol with it and 3.946 with -14.0, and Table S13 (page 19) prints 4.0.
+
+# Each row: reaction, Table S1 reference, B3LYP-D3(BJ), PBE0-D3(BJ), wB97X-V.
+columns = ["reaction", "reference", "b3lyp-d3bj", "pbe0-d3bj", "wb97x-v"]
+rows = [
+    [1, -43.1, -41.0, -44.7, -39.9],
+    [2, -46.6, -42.3, -47.4, -43.9],
+    [3, -27.6, -23.0, -26.4, -23.6],
+    [4, -62.5, -66.6, -71.4, -63.9],
+    [5, 3.7, 0.1, -2.4, 3.7],
+    [6, -23.2, -16.0, -20.3, -19.6],
+    [7, -16.2, -11.3, -15.3, -15.7],
+    [8, -17.2, -11.8, -15.4, -16.4],
+    [9, -18.7, -11.5, -14.5, -16.2],
+    [10, -22.6, -16.5, -19.3, -17.7],
+    [11, 27.0, 28.0, 30.0, 33.5],
+    [12, -29.8, -22.9, -29.0, -26.7],
+    [13, -43.2, -37.9, -43.7, -40.4],
+    [14, -52.0, -43.9, -50.8, -49.1],
+    [15, -4.1, -4.2, -4.4, -8.3],
+    [16, -39.8, -40.5, -40.8, -40.3],
+    [17, -16.1, -10.1, -11.4, -17.5],
+    [18, -34.2, -31.9, -33.0, -31.5],
+    [19, -40.1, -37.4, -38.3, -38.4],
+    [20, -30.2, -28.9, -28.1, -29.1],
+    [21, -15.1, -16.7, -17.3, -12.7],
+    [22, -35.9, -30.8, -32.3, -27.6],
+    [23, -55.0, -52.0, -52.4, -51.1],
+    [24, -41.6, -44.2, -43.0, -42.9],
+    [25, -45.9, -48.6, -47.3, -47.1],
+    [26, -36.4, -43.8, -39.2, -37.9],
+    [27, -21.8, -27.5, -25.5, -24.1],
+    [28, -36.3, -42.6, -39.7, -38.4],
+    [29, -28.3, -33.0, -30.0, -28.6],
+    [30, -14.0, -21.7, -16.1, -14.3],
+    [31, -29.9, -33.3, -29.6, -29.1],
+    [32, -1.8, 0.8, 0.7, -1.0],
+    [33, -10.7, -18.0, -9.0, -13.7],
+    [34, -25.6, -30.7, -25.2, -25.5],
+    [35, -30.9, -35.3, -30.0, -30.0],
+    [36, -39.8, -40.9, -35.3, -35.6],
+    [37, -14.0, -33.7, -23.4, -13.1],
+    [38, -64.4, -78.9, -72.2, -62.6],
+    [39, -63.9, -56.7, -59.6, -61.5],
+    [40, -65.8, -67.2, -69.2, -66.8],
+    [41, -3.2, -6.6, -3.4, -3.6],
+]
+
+[published.b3lyp-d3bj]
+basis = "def2-qzvpp"
+table = "Table S4, page 8"
+scored = false
+why_not_scored = "The supporting information does not say which definition of B3LYP it used. ORCA's B3LYP has VWN5 correlation and the workbench's has VWN-RPA, so a difference can come from the definition."
+
+[published.pbe0-d3bj]
+basis = "def2-qzvpp"
+table = "Table S4, page 9"
+scored = true
+
+[published.wb97x-v]
+basis = "def2-qzvpp"
+table = "Table S4, page 10"
+scored = true
+
+[reference_differs]
+30 = "Table S1 prints -14.0 and the .res file -14.89. The paper's own statistics agree with -14.89."

@@ -56,6 +56,13 @@ citation = "R. Sure and S. Grimme, Comprehensive Benchmark of Association (Free)
 terms = "The repository states no licence (checked 2026-12-08). Downloaded at run time from the pinned commit and cited; not redistributed. The publisher's supporting information refuses automated downloads."
 terms_source = "https://github.com/grimme-lab/benchmark-S30L/tree/71dadff95584512c864e6b2c3d8d09ea676a6b9d"
 
+# Metal-organic reactions (validation/mor41.py). The checksum was measured on 2027-01-02.
+
+[dataset.mor41]
+citation = "S. Dohm, A. Hansen, M. Steinmetz, S. Grimme and M. P. Checinski, Comprehensive Thermochemical Benchmark Set of Realistic Closed-Shell Metal Organic Reactions, J. Chem. Theory Comput. 2018, 14, 2596-2608, https://doi.org/10.1021/acs.jctc.7b01183; structures and reference energies from github.com/grimme-lab/benchmark-MOR41 at commit 089ca8ea4b350e2024a2ed013aed4927cda72b9f"
+terms = "Neither the repository nor the authors' web page states a licence (checked 2027-01-02). Downloaded at run time from the pinned commit and cited; not redistributed. The published DFT reaction energies of supporting-information Table S4 and the references of Table S1 are transcribed into validation/data/mor41.toml with this citation."
+terms_source = "https://github.com/grimme-lab/benchmark-MOR41/tree/089ca8ea4b350e2024a2ed013aed4927cda72b9f"
+
 # GMTKN55 serves these files over HTTP only: HTTPS connections to www.thch.uni-bonn.de were
 # refused on 2026-11-24. The recorded checksums protect the downloads.
 
@@ -1094,6 +1101,14 @@ key = "s30l/benchmark-S30L-71dadff9.tar.gz"
 url = "https://codeload.github.com/grimme-lab/benchmark-S30L/tar.gz/71dadff95584512c864e6b2c3d8d09ea676a6b9d"
 sha256 = "157ad82f9a89726e823c7ecf8da27b5c34c29581c7109e9faaa0e77e3ca3b1d6"
 dataset = "s30l"
+
+# The MOR41 repository at its pinned commit, as GitHub serves it as a gzipped tar archive.
+
+[[file]]
+key = "mor41/benchmark-MOR41-089ca8ea.tar.gz"
+url = "https://codeload.github.com/grimme-lab/benchmark-MOR41/tar.gz/089ca8ea4b350e2024a2ed013aed4927cda72b9f"
+sha256 = "65735b8931998e70c12eab17efaab2b156fa495ddc0215d4df54111f464f99ae"
+dataset = "mor41"
 
 # DELTA50's supporting information (CC BY 4.0), downloaded and checked on 2026-12-21: the measured
 # shifts in DELTA50_benchmark.xlsx and the coordinate tables in DELTA50-paper-SI.pdf.

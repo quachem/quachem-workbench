@@ -141,7 +141,8 @@ def report_problems(results: dict) -> tuple[list[str], list[str]]:
     errors: list[str] = []
     findings: list[str] = []
     names = {"a0": "Tier A0", "gmtkn": "Tier A1/B", "c": "Tier C", "nmr": "NMR tiers",
-             "uv-vis": "UV-Vis", "ts-search": "Transition-state searches"}
+             "uv-vis": "UV-Vis", "ts-search": "Transition-state searches",
+             "metals": "Metals"}
     for key, section in results["tiers"].items():
         tier = names.get(key, f"Tier {key}")
         if section.get("failed"):
@@ -214,6 +215,12 @@ def report_problems(results: dict) -> tuple[list[str], list[str]]:
                                     f"{', '.join(m['count_mismatch'])}")
         elif key == "ts-search":
             from .ts_search import problems
+
+            found = problems(section)
+            errors += found[0]
+            findings += found[1]
+        elif key == "metals":
+            from .tier_metals import problems
 
             found = problems(section)
             errors += found[0]
@@ -896,6 +903,10 @@ def _appendix(tiers: dict) -> list[str]:
     b = (tiers.get("uv-vis") or {}).get("b")
     if b:
         lines += _uvvis_b_appendix(b)
+    if tiers.get("metals"):
+        from .tier_metals import render_appendix
+
+        lines += render_appendix(tiers["metals"])
     return lines
 
 
@@ -950,6 +961,10 @@ def render_report(results: dict) -> str:
         from .ts_search import render
 
         lines += render(tiers["ts-search"])
+    if "metals" in tiers:
+        from .tier_metals import render
+
+        lines += render(tiers["metals"])
     lines += _appendix(tiers)
     return "\n".join(lines).rstrip("\n") + "\n"
 

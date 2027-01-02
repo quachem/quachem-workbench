@@ -155,6 +155,7 @@ The suite downloads each file from its source when it runs, checks it against th
 | Tikhonov et al., ChemPhysChem 2024, 25, e202400547 ([PMC](https://pmc.ncbi.nlm.nih.gov/articles/PMC11614367/)) | Published scale factors | CC BY 4.0, computed with ORCA 5. |
 | L7, Sedlak et al., J. Chem. Theory Comput. 2013, 9, 3364 ([BEGDB dataset 40](http://www.begdb.org/index.php?action=oneDataset&id=40)) | Queued tier B, 48 to 112 atoms | BEGDB's [terms](http://www.begdb.org/index.php?action=license) release the data free of copyright restrictions, to be redistributed only with full reference. Served over HTTP only; the domain begdb.com now holds an unrelated site. BEGDB builds its archive on request, so `l7.toml` pins each XYZ file's SHA-256 and holds the transcribed reference energies. |
 | S30L, Sure and Grimme, J. Chem. Theory Comput. 2015, 11, 3785 ([repository](https://github.com/grimme-lab/benchmark-S30L/tree/71dadff95584512c864e6b2c3d8d09ea676a6b9d), commit `71dadff9`) | Queued tier B, 69 to 205 atoms | No licence stated. Fetched from the pinned commit and cited. The publisher's supporting information refuses automated downloads. |
+| MOR41, Dohm et al., J. Chem. Theory Comput. 2018, 14, 2596 ([repository](https://github.com/grimme-lab/benchmark-MOR41/tree/089ca8ea4b350e2024a2ed013aed4927cda72b9f), commit `089ca8ea`) | Queued tiers A1 and B, metals | No licence stated in the repository or on the [authors' page](https://www.chemie.uni-bonn.de/grimme/de/software/mor41). Structures and references are fetched from the pinned commit and cited. The published DFT values (supporting information, Table S4) are transcribed into `mor41.toml`. |
 | GPU4PySCF's [Psi4 comparison](https://github.com/pyscf/gpu4pyscf/blob/master/benchmarks/df/df_pyscf_psi4.md) | Basis of the cross-code DFT tolerance | Apache-2.0. |
 
 For a chemist checking the numbers:
@@ -181,6 +182,18 @@ So far, the published tiers cover molecules of up to 36 atoms (GMTKN55 Amino20x4
 - **Suited to a GPU.** In the GPU benchmark of pull request #43 (`docs/evidence/2026-12-08-gpu-benchmarks`), a 168-atom ωB97X-3c single point ran in 7.3 minutes on one H100, using 3 GB of GPU memory with the GPU 98% busy. These sets will run on a rented data-centre GPU, each run approved by the developer.
 - **Checked on 2026-12-08.** The atom counts were counted from the downloaded files. The suite's loaders read all four sets, and the MCONF PBE0 results page needed one parser fix for a stray line of empty cells.
 - **For the chemist.** BEGDB does not list the L7 fragments; `l7.toml` splits each complex after its first monomer, which matches an independent compilation's fragment files atom for atom. S30L's references are back-corrected from measured free energies in solution, so they carry the error of the computed correction terms as well as the measurement. MCONF is below 36 atoms and is queued with PCONF21 because the specification named them together.
+
+### Metals are compared on MOR41
+
+The metals tier (`validation/tier_metals.py`) runs the 41 closed-shell reactions of MOR41: 95 neutral systems of 2 to 120 atoms, with Ti, Cr, Mn, Fe, Co, Ni, Mo, Ru, Rh, Pd, W, Ir and Pt. It has not run yet.
+
+- **Two profiles.** `metals` runs tier B with r2SCAN-3c, ωB97X-3c, and B3LYP-D3(BJ), PBE0-D3(BJ) and ωB97X-V in def2-TZVP. `metals-a1` runs the last three in def2-QZVPP, the published basis set, on the 30 reactions whose systems have at most 60 atoms. Those keep every transition metal except tungsten.
+- **Tier A1 tolerance: 0.15 kcal/mol, provisional.** It is the 0.10 of spec section 6 plus the 0.05 that rounding to the printed decimal can add. The supporting information does not name the program or grid behind each functional, so a miss needs those checked first.
+- **B3LYP-D3(BJ) is shown and not scored**, because the supporting information does not say whether its B3LYP has VWN5 or VWN-RPA correlation.
+- **Reaction 30.** The repository gives −14.89 kcal/mol and Table S1 prints −14.0. The suite uses −14.89: with it the PWRB95 values of Table S5 reproduce the mean absolute deviation that Table S13 prints for 4d and 5d metals (4.0), and with −14.0 they give 3.9.
+- **Transcription check.** The transcribed ωB97X-V values give mean absolute deviations of 2.6 (3d) and 2.1 kcal/mol (4d and 5d), as Table S13 prints.
+- **Run it one job at a time.** Use the suite's `plan`, `run-jobs` and `gather`, which call the runner directly. The workbench service refuses every d-block element, because `core/basis_coverage.json` was generated when version 1 left those elements out. `scripts/basis-coverage.sh` has to write it again in the engine image before the app, or `validation run`, accepts these molecules.
+- **Limits.** The set covers reaction energies of closed-shell complexes at fixed structures. It says nothing about open-shell complexes, structures or frequencies. The suite does not test each SCF solution for stability.
 
 ### Unvalidated features ship with a note
 

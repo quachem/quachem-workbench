@@ -3,7 +3,7 @@
 Runs inside the engine-test image (scripts/basis-coverage.sh). PySCF's gto.basis.load accepts a
 name from its ALIAS table, a Pople name matching _is_pople_basis, or any name basis-set-exchange
 knows (pyscf/gto/basis/__init__.py, load). For ALIAS names the coverage comes from loading each
-version-1 element; load falls back to basis-set-exchange for an element that the PySCF file
+element from H to Rn; load falls back to basis-set-exchange for an element that the PySCF file
 lacks, so the coverage includes that fallback. For basis-set-exchange names it comes from the
 library's metadata. For each method whose basis is fixed, the "methods" section records what
 pyscf/dft/dft3c.py would build: the orbital basis it names, the elements that basis loads, the
@@ -26,7 +26,7 @@ from pyscf.gto.basis import BasisNotFoundError
 from pyscf.gto.basis import bse as pyscf_bse
 
 from qchem_workbench.core.basis import pyscf_key
-from qchem_workbench.core.elements import ELEMENTS, EXCLUDED_IN_V1
+from qchem_workbench.core.elements import ELEMENTS
 from qchem_workbench.core.methods import METHODS
 from qchem_workbench.runner.ecp import (
     METHOD_ECP,
@@ -35,13 +35,11 @@ from qchem_workbench.runner.ecp import (
     needed_elements,
 )
 
-ALLOWED = [e for e in ELEMENTS if e not in EXCLUDED_IN_V1]
-
 
 def covered(name: str) -> str:
     symbols = []
     name = engine_basis_name(name)  # the spelling the runner passes to PySCF
-    for symbol in ALLOWED:
+    for symbol in ELEMENTS:
         try:
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")
@@ -55,7 +53,7 @@ def covered(name: str) -> str:
 def ecp_elements(name: str) -> set[str]:
     """Elements for which basis-set-exchange holds an ECP under this name (dft3c's lookup)."""
     found = set()
-    for symbol in ALLOWED:
+    for symbol in ELEMENTS:
         record = bse.api.get_basis(name, elements=symbol)
         if symbol in pyscf_bse._ecp_basis(record):
             found.add(symbol)
@@ -74,8 +72,8 @@ def ecp_coverage(alias_keys: set[str], exchange_names: dict[str, str]) -> dict:
     records = {}
     for key in sorted(alias_keys | set(exchange_names)):
         load_name = key if key in alias_keys else exchange_names[key]
-        standard_name, symbols = needed_elements(load_name, ALLOWED)
-        needed = [s for s in ALLOWED if s in symbols]
+        standard_name, symbols = needed_elements(load_name, ELEMENTS)
+        needed = [s for s in ELEMENTS if s in symbols]
         if not needed:
             continue
         loadable = []
@@ -106,15 +104,15 @@ def fixed_basis_methods() -> dict:
         if ecp:
             ecp_name, assigned = ecp, ecp_elements(ecp)
         elif name in METHOD_ECP:
-            ecp_name, assigned = METHOD_ECP[name], needed_elements(METHOD_ECP[name], ALLOWED)[1]
+            ecp_name, assigned = METHOD_ECP[name], needed_elements(METHOD_ECP[name], ELEMENTS)[1]
         else:
             ecp_name, assigned = "", set()
         methods[name] = {
             "basis": basis,
             "elements": covered(basis),
             "ecp_name": ecp_name,
-            "ecp": " ".join(s for s in ALLOWED if s in assigned),
-            "ecp_required": " ".join(s for s in ALLOWED if s in assigned
+            "ecp": " ".join(s for s in ELEMENTS if s in assigned),
+            "ecp_required": " ".join(s for s in ELEMENTS if s in assigned
                                      or s in ecp_elements(spec.default_basis)),
         }
     return methods
@@ -127,7 +125,7 @@ def main() -> None:
         latest = info["versions"][info["latest_version"]]
         symbols = [lut.element_sym_from_Z(int(z), normalize=True) for z in latest["elements"]]
         exchange[key] = {"display": info["display_name"],
-                         "elements": " ".join(s for s in symbols if s in ALLOWED)}
+                         "elements": " ".join(s for s in symbols if s in ELEMENTS)}
     # Keyed by PySCF's own spelling of the name, which is what bse_predefined_ecp looks up.
     exchange_names = {pyscf_key(v["display"]): key for key, v in exchange.items()}
     ecp = ecp_coverage(set(pbasis.ALIAS), exchange_names)

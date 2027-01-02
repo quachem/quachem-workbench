@@ -153,6 +153,37 @@ def _failed_subset(name: str, error: str, with_a1: bool) -> dict:
     return entry
 
 
+@dataclass(frozen=True)
+class SystemEnergies:
+    """The single-point energies of a set's systems, with each system's device, and the reason
+    for each system that has no usable energy."""
+
+    energies_hartree: dict[str, float]
+    devices: dict[str, str]
+    problems: dict[str, str]
+
+
+def run_systems(run: Callable[[JobSpec], JobOutcome], tier: str, set_name: str, method: str,
+                basis: str | None, molecules: dict[str, Molecule], systems: set[str]
+                ) -> SystemEnergies:
+    """Run one single point per system, in name order."""
+    calculation = {"task": "single-point", "method": method, "device": "auto"}
+    if basis is not None:
+        calculation["basis"] = basis
+    found = SystemEnergies({}, {}, {})
+    for system in sorted(systems):
+        outcome = run(JobSpec.make(tier, f"{set_name}/{system} {method} {basis or 'own basis'}",
+                                   molecules[system], **calculation))
+        if outcome.result is not None:
+            found.devices[system] = outcome.result.provenance.device
+        reasons = job_problems({system: outcome}, check_device=False)
+        if reasons:
+            found.problems[system] = "; ".join(reasons)
+        else:
+            found.energies_hartree[system] = outcome.result.energy_hartree
+    return found
+
+
 def run_plan(run: Callable[[JobSpec], JobOutcome], plan: GmtknPlan,
              subsets: dict[str, SubsetData | SubsetLoadFailure]) -> dict:
     section = {"method": plan.method, "basis": plan.basis, "subsets": [],
@@ -168,25 +199,11 @@ def run_plan(run: Callable[[JobSpec], JobOutcome], plan: GmtknPlan,
         sliced = bool(plan.first_reactions) and plan.first_reactions < len(data.reactions)
         reactions = data.reactions[:plan.first_reactions] if plan.first_reactions else \
             data.reactions
-        calculation = {"task": "single-point", "method": plan.method, "device": "auto"}
-        if plan.basis is not None:
-            calculation["basis"] = plan.basis
-        energies: dict[str, float] = {}
-        devices: dict[str, str] = {}
-        problems: dict[str, str] = {}
-        failed: list[dict] = []
-        for system in sorted({s for r in reactions for s in r.systems}):
-            outcome = run(JobSpec.make(
-                "gmtkn", f"{name}/{system} {plan.method} {plan.basis or 'own basis'}",
-                data.molecules[system], **calculation))
-            found = job_problems({system: outcome}, check_device=False)
-            if outcome.result is not None:
-                devices[system] = outcome.result.provenance.device
-            if found:
-                problems[system] = "; ".join(found)
-                failed.append({"system": system, "failure": problems[system]})
-            else:
-                energies[system] = outcome.result.energy_hartree
+        computed_systems = run_systems(run, "gmtkn", name, plan.method, plan.basis, data.molecules,
+                                       {s for r in reactions for s in r.systems})
+        energies, devices = computed_systems.energies_hartree, computed_systems.devices
+        problems = computed_systems.problems
+        failed = [{"system": s, "failure": text} for s, text in problems.items()]
         published = (data.published[(plan.published_page, plan.published_column)]
                      if plan.published_page else None)
         rows, deviations = [], []

@@ -129,9 +129,10 @@ _REGISTRY: tuple[Capability, ...] = (
         tier="A0, B and C", reference=_GROUND_STATE_DATA, evidence=_WORKSTATION),
     Capability(
         key="elements:metals", kind="elements", subject="Metals", plural=True, status="queued",
-        tier="B", reference="MOR41 closed-shell metal-organic reactions (Dohm et al., J. Chem. "
-        "Theory Comput. 2018, 14, 2596)",
-        plan="Add the MOR41 reactions to tier B"),
+        tier="A1 and B", reference="MOR41 closed-shell metal-organic reactions (Dohm et al., J. "
+        "Chem. Theory Comput. 2018, 14, 2596)",
+        plan="Run the profiles metals and metals-a1 on the 41 reactions of MOR41, with systems "
+             "of up to 120 atoms (validation/tier_metals.py)"),
     Capability(
         key="elements:other", kind="elements", subject="Molecules with other elements",
         plural=True, status="queued", tier="C",
