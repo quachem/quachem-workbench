@@ -106,3 +106,15 @@ def test_qcw_jobs_script_names_the_reason_for_a_failed_job(cli_client, failed_re
     job_id = finish(cli_client, failed_result)
     result = runner.invoke(cli.app, ["jobs", "script", job_id, "--json"])
     assert result.exit_code != 0 and "did not complete" in json.loads(result.stdout)["error"]
+
+
+def test_a_job_of_the_second_order_solver_gives_the_reason_in_place_of_a_script(api_env,
+                                                                                completed_result):
+    from qchem_workbench.core.result import ScfAttempt, ScfFallback
+
+    attempt = ScfAttempt(start="fresh_guess", converged=True, energy_hartree=-76.4, stable=True,
+                         instabilities_followed=0)
+    job_id = finish(api_env, completed_result.model_copy(update={
+        "scf_fallback": ScfFallback(first_solver_cycles=100, attempts=(attempt,))}))
+    assert "second-order solver" in _get(api_env, f"/jobs/{job_id}/result").json()[
+        "script_refusal"]

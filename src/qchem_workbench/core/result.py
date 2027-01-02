@@ -119,6 +119,43 @@ class Failure(BaseModel):
     last_energy_hartree: float | None = None
 
 
+class ScfAttempt(BaseModel):
+    """One start of the second-order solver (runner/scf_fallback.py, solve_from)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    start: Literal["fresh_guess", "unconverged_density"] = Field(description=(
+        "Where the solver started: a new initial guess, or the density the first solver had "
+        "reached."))
+    converged: bool
+    energy_hartree: float = Field(description="The solution's energy, or the last energy of a "
+                                  "run that did not converge.")
+    stable: bool | None = Field(description=(
+        "Whether the solution is a minimum among restricted solutions. None: the run did not "
+        "converge, or the check did not."))
+    instabilities_followed: int = Field(ge=0, description=(
+        "How many times the workbench followed an instability towards a lower solution."))
+
+
+class ScfFallback(BaseModel):
+    """The second-order (Newton) solver ran because the first solver (DIIS) did not converge
+    (docs/decisions.md, "When the SCF does not converge")."""
+
+    model_config = ConfigDict(frozen=True)
+
+    first_solver_cycles: int = Field(ge=1, description=(
+        "The cycles after which the first solver stopped without converging."))
+    attempts: tuple[ScfAttempt, ...] = Field(min_length=1)
+    unrestricted_stable: bool | None = Field(default=None, description=(
+        "Whether the accepted solution stays stable when the two spins may differ. None: not "
+        "checked, or the check did not finish."))
+
+    @computed_field(description="The converged solutions that the workbench compared.")
+    @property
+    def solutions_compared(self) -> int:
+        return sum(a.converged for a in self.attempts)
+
+
 class Orbitals(BaseModel):
     model_config = ConfigDict(frozen=True)
 
@@ -617,6 +654,8 @@ class Result(BaseModel):
     # could not be determined (runner/frequencies.py, symmetry_warning).
     thermochemistry_warning: str | None = None
     scf_converged: bool | None = None
+    # Left out of result.json when the first solver converged, so such results keep their form.
+    scf_fallback: ScfFallback | None = Field(default=None, exclude_if=lambda v: v is None)
     optimisation_converged: bool | None = None
     # The optimisation's steps in order, recorded by the runner whether or not the optimisation
     # converged; None for a task without an optimisation and for a result written before steps
@@ -735,6 +774,10 @@ class Result(BaseModel):
             raise ValueError("a failed result needs a failure")
         if self.status == "completed" and self.failure is not None:
             raise ValueError("a completed result cannot carry a failure")
+        if self.status == "completed" and self.scf_fallback is not None and not any(
+                a.stable for a in self.scf_fallback.attempts):
+            raise ValueError("a completed result of the second-order solver needs a stable "
+                             "solution")
         if self.failed_step is not None and not self.keeps_ground_state:
             raise ValueError("failed_step names a property step that failed after the "
                              "ground-state task finished")

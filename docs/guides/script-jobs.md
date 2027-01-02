@@ -55,7 +55,7 @@ The workbench can save a finished calculation as the plain PySCF script that run
 - The script holds the job's structure, so it needs no molecule, and it uses no part of the workbench. You can run it anywhere those packages are installed.
 - It prints each number beside the job's own, with the difference, under "=== Results ===". A difference above the limit of the workbench's tests is marked, so you see whether a rerun agrees or what your change did. As a script job, they are in the Log tab. Report them with `qcw_script` to see them under Reported values.
 
-The workbench does not save a job that failed, a QM/MM job, a scan with a point that did not converge, or a job whose core potentials plain PySCF cannot load by name. The Export tab and the command give the reason.
+The workbench does not save a job that failed, a QM/MM job, a scan with a point that did not converge, a job that needed the second-order SCF solver, or a job whose core potentials plain PySCF cannot load by name. The Export tab and the command give the reason.
 
 The script is under the Apache License 2.0. Its header has the notice.
 

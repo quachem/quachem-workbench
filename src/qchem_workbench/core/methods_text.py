@@ -99,6 +99,10 @@ def _level_sentences(result: Result, ecp: dict[str, str] | None) -> list[str]:
     scf = f"Self-consistent field energies were converged to {_sci(s['scf_conv_tol'])} hartree"
     parts.append(scf + (f" on integration grid level {s['grid_level']}." if spec.kind != "hf"
                         else "."))
+    if result.scf_fallback is not None:
+        parts.append("The standard solver did not converge, so the self-consistent field was "
+                     "solved with a second-order (Newton) solver, and the restricted solution was "
+                     "checked for internal stability.")
     if prov.task in (Task.OPT, Task.OPT_FREQ):
         conv = s["opt_convergence"]
         parts.append(
@@ -285,6 +289,42 @@ def _uv_vis_sentences(result: Result, display: UvVisDisplay,
         parts.append("Charge-transfer character was checked with the Λ diagnostic "
                      "{cite:peach2008}.")
     return parts
+
+
+_SCF_STARTS = {"fresh_guess": "a fresh initial guess",
+               "unconverged_density": "the unconverged density"}
+
+
+def scf_warnings(result: Result) -> list[str]:
+    """What the second-order solver did when it gave the result's energy, in plain words; empty
+    for a job whose first solver converged or whose ground-state task failed."""
+    block = result.scf_fallback
+    if block is None or not (result.status == "completed" or result.keeps_ground_state):
+        return []
+    found = []
+    for a in block.attempts:
+        text = f"from {_SCF_STARTS[a.start]} "
+        if not a.converged:
+            found.append(text + "it did not converge")
+            continue
+        text += f"it reached {a.energy_hartree:.6f} hartree"
+        if a.instabilities_followed:
+            times = ("one instability" if a.instabilities_followed == 1
+                     else f"{a.instabilities_followed} instabilities")
+            text += f" after following {times}"
+        found.append(text + ("" if a.stable else " (not shown to be stable)"))
+    n = block.solutions_compared
+    compared = ("the only solution it found" if n == 1 else
+                f"the lowest of the {n} solutions it compared")
+    out = [f"The standard SCF solver did not converge in {block.first_solver_cycles} cycles, so "
+           f"the workbench used a second-order solver: {', and '.join(found)}. This result is "
+           f"{compared}, and it passed a stability check. Solutions that neither start reached "
+           "are possible, so check the energy against related structures."]
+    if block.unrestricted_stable is False:
+        out.append("A solution with different orbitals for the two spins has a lower energy than "
+                   "this restricted one, so the molecule may be a diradical at this structure and "
+                   "its restricted energy may be unreliable.")
+    return out
 
 
 def retry_notes(result: Result) -> list[str]:
@@ -648,8 +688,9 @@ def _level_key(result: Result, display: UvVisDisplay) -> tuple:
     settings = tuple(sorted((k, repr(v.value)) for k, v in prov.settings.items()))
     uv = _uv_key(result)
     return (is_stub(result), settings, uv, display if uv is not None else None,
-            _nmr_key(result), prov.task, prov.device, prov.gpu.name if prov.gpu else None,
-            prov.gpu_mode, tuple(sorted(prov.engine_versions.items())), prov.workbench_version)
+            _nmr_key(result), result.scf_fallback is not None, prov.task, prov.device,
+            prov.gpu.name if prov.gpu else None, prov.gpu_mode,
+            tuple(sorted(prov.engine_versions.items())), prov.workbench_version)
 
 
 def _levels(results: Sequence[SetMember]

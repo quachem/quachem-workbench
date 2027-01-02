@@ -145,13 +145,13 @@ Grid error matters most for meta-GGAs and for ωB97X-V's nonlocal term. On water
 
 ### B3. SCF convergence and stability
 - Priority: yes
-- Now: 1e-9 hartree, at most 100 cycles, restricted, no stability check
-- Check: The SCF converges to 1e-9 hartree within 100 cycles, and the app does not test the restricted solution for instability. Should it?
-- Source: PySCF 2.15.1 default (`conv_tol`); 100 cycles is a workbench choice (PySCF allows 50); no source for skipping stability
-- Set in: `core/defaults.py` (`scf_conv_tol`, `scf_max_cycle`); `runner/engine.py` (`run_scf`)
+- Now: 1e-9 hartree, at most 100 cycles, restricted; no stability check when the SCF converges. When it does not, single points and frequency jobs try a second-order solver from two starts, and accept only the lowest solution, checked as stable
+- Check: The app tests a restricted solution for instability only when the second-order solver found it. Should it test every solution?
+- Source: PySCF 2.15.1 default (`conv_tol`); 100 cycles is a workbench choice (PySCF allows 50); no source for skipping stability; the second solver's limits (50 iterations, three instabilities followed per start) are workbench choices
+- Set in: `core/defaults.py` (`scf_conv_tol`, `scf_max_cycle`); `runner/engine.py` (`run_scf`); `runner/scf_fallback.py`
 - Checked by: nobody yet
 
-Loose convergence adds noise to gradients and Hessians, and an unstable restricted solution gives a wrong energy without warning. The gradient threshold is PySCF's default, 3e-6 here. Are 1e-9 hartree and 100 cycles right, and what should happen if an instability is found?
+Loose convergence adds noise to gradients and Hessians, and an unstable restricted solution gives a wrong energy without warning. The gradient threshold is PySCF's default, 3e-6 here. Are 1e-9 hartree and 100 cycles right, and is a second-order solver with two starts enough? When the accepted solution is unstable towards an unrestricted one, the job completes with a warning. Should it fail?
 
 ### B4. Geometry optimiser and convergence
 - Priority: yes

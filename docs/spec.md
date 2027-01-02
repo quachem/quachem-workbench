@@ -254,7 +254,7 @@ Every default is provisional until the chemist collaborator reviews it, and each
 
 The runner and the job manager handle the failures that real use will meet:
 
-- **SCF or optimisation fails to converge:** the job fails with the reason, the last energies, and suggested next steps; partial output is kept.
+- **SCF or optimisation fails to converge:** a single point or frequency job first tries a second-order solver, and the workbench accepts its solution only after a stability check (`docs/decisions.md`, "When the SCF does not converge"). Otherwise the job fails with the reason, the last energies, and suggested next steps; partial output is kept.
 - **An optimisation ends at a structure with imaginary frequencies:** the result is marked "not a minimum" and the interface explains what that means. It is never shown as a normal optimised structure.
 - **A frequency job runs at a structure that is not a stationary point:** the result records the residual gradient, carries a warning that the frequencies may be unreliable, is not marked a minimum, and has no thermochemistry (see the chemistry defaults table).
 - **The GPU runs out of memory:** the job fails with a clear message that names the job's share of the GPU's memory, and offers to raise the share, re-run on the CPU or use another target.

@@ -62,6 +62,9 @@ def _check(molecule: Molecule | None, result: Result) -> None:
     if is_stub(result):
         raise ScriptRefused("the demonstration target wrote stand-in values for this job, and "
                             "no calculation ran")
+    if result.scf_fallback is not None:
+        raise ScriptRefused("the job's energy came from the second-order solver and its stability "
+                            "checks, which the script cannot write")
     if molecule is None or molecule.content_hash != result.provenance.molecule_hash:
         raise ScriptRefused("the structure in the job's record is not the one its result names")
     if result.provenance.device is None:

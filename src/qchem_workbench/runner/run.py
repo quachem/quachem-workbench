@@ -172,12 +172,33 @@ def _output_to(log_path: Path):
             os.close(saved[1])
 
 
+# The tasks whose SCF is one calculation at a structure the researcher gave. The final SCF of an
+# optimisation keeps failing as before (docs/decisions.md, "When the SCF does not converge").
+SECOND_ORDER_TASKS = (Task.SINGLE_POINT, Task.FREQ)
+
+
+def _ground_state_scf(mf, task: Task, device: str, fields: dict) -> float:
+    """The energy of the ground-state SCF, from the second-order solver when the first one does
+    not converge and the task allows it."""
+    from .engine import run_scf
+
+    try:
+        return run_scf(mf)
+    except CalculationFailed as exc:
+        if task not in SECOND_ORDER_TASKS or exc.reason != "scf_not_converged":
+            raise
+        from .scf_fallback import second_order_scf
+
+        return second_order_scf(mf, device, exc,
+                                lambda record: fields.update(scf_fallback=record))
+
+
 def _execute(bundle: JobBundle, devices: JobDevices, fields: dict,
              progress: ProgressWriter) -> None:
     """Run the ground-state task, recording each finished stage in fields so that a later
     failure still leaves the earlier stages (the optimised or last structure, the energy)
     available, and each stage as it starts in the progress file (core/progress.py)."""
-    from .engine import build_scf, ecp_names, energy_terms, run_scf, scf_properties
+    from .engine import build_scf, ecp_names, energy_terms, scf_properties
     from .frequencies import harmonic_analysis_with_ir
     from .optimise import optimise
 
@@ -205,7 +226,7 @@ def _execute(bundle: JobBundle, devices: JobDevices, fields: dict,
         fields["final_molecule"] = molecule
     progress.stage("final_scf" if optimising or calc.task is Task.TS else "scf")
     mf = build_scf(molecule, calc, device)
-    fields["energy_hartree"] = run_scf(mf)
+    fields["energy_hartree"] = _ground_state_scf(mf, calc.task, device, fields)
     fields["scf_converged"] = True
     fields["nuclear_repulsion_hartree"], fields["dispersion_hartree"] = energy_terms(mf)
     fields["dipole_debye"], fields["orbitals"] = scf_properties(mf)
@@ -447,7 +468,7 @@ def _run(bundle: JobBundle, image: EngineImage | EngineEnvironment, out: Path) -
         else:
             kept = ("energy_hartree", "nuclear_repulsion_hartree", "dispersion_hartree",
                     "final_molecule", "optimisation_converged", "scf_converged", "ecp",
-                    "optimisation_trajectory", "ts_search", "scan") + (
+                    "scf_fallback", "optimisation_trajectory", "ts_search", "scan") + (
                         ("excited_states",) if keep_states else ())
             fields = {k: v for k, v in fields.items() if k in kept}
     if fields.get("optimisation_trajectory") is not None:
