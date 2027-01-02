@@ -5,6 +5,7 @@ import tomllib
 
 from ...core.crystal import kmesh_for
 from ...core.defaults import PERIODIC_DEFAULTS
+from ...core.eos import EV_PER_ANGSTROM3_TO_GPA
 from ...core.gth import BASIS_DISPLAY, basis_elements
 from ...core.units import HARTREE_TO_EV
 from ..sources import DATA_DIR
@@ -20,7 +21,6 @@ BASES = ("gth-dzvp-molopt-sr", "gth-tzv2p-molopt")
 VOLUME_TOLERANCE_PERCENT = 1.5
 MIN_GAP_EV = 0.1
 TOLERANCE_SOURCE = "periodic DFT design, section 8 (provisional)"
-EV_PER_A3_TO_GPA = 160.2176634
 
 
 def load_crystals(path=A1_FILE) -> list[dict]:
@@ -67,13 +67,14 @@ def score(crystal: dict, points: dict[float, dict]) -> dict:
         return {**row, "problem": str(exc), "passed": False}
 
     def against(other: EquationOfState) -> dict:
-        return {"volume": other.volume, "bulk_modulus_gpa": other.bulk_modulus * EV_PER_A3_TO_GPA,
+        return {"volume": other.volume,
+                "bulk_modulus_gpa": other.bulk_modulus * EV_PER_ANGSTROM3_TO_GPA,
                 "volume_percent": 100 * (other.volume / reference.volume - 1),
                 "epsilon": epsilon(other, reference), "nu": nu(other, reference)}
 
     row |= against(ours) | {
         "reference_volume": reference.volume,
-        "reference_bulk_modulus_gpa": reference.bulk_modulus * EV_PER_A3_TO_GPA}
+        "reference_bulk_modulus_gpa": reference.bulk_modulus * EV_PER_ANGSTROM3_TO_GPA}
     if "cp2k" in crystal:
         row["cp2k"] = against(EquationOfState(*crystal["cp2k"]))
     return {**row, "passed": abs(row["volume_percent"]) <= VOLUME_TOLERANCE_PERCENT}

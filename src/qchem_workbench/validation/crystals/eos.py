@@ -1,10 +1,13 @@
-"""Equations of state: the third-order Birch-Murnaghan fit and the measures ε and ν with which
-Bosoni et al., Nat. Rev. Phys. 2024, 6, 45, compare two of them."""
+"""The measures ε and ν with which Bosoni et al., Nat. Rev. Phys. 2024, 6, 45, compare two
+equations of state."""
 
 import math
 from dataclasses import dataclass
 
 import numpy as np
+
+from ...core.eos import EV_PER_ANGSTROM3_TO_GPA, fit_birch_murnaghan
+from ...core.units import HARTREE_TO_EV
 
 # The range of volumes the measures compare, around the mean of the two equilibrium volumes.
 RANGE = 0.06
@@ -25,23 +28,9 @@ class EquationOfState:
 
 
 def fit(volumes, energies) -> EquationOfState:
-    """The least-squares fit to energies in eV at volumes in Å³. In x = V^(-2/3) the equation is
-    a cubic polynomial. Raises ValueError when the energies have no minimum inside the volumes."""
-    v, e = np.asarray(volumes, float), np.asarray(energies, float)
-    centre = v.mean() ** (-2 / 3)
-    x = v ** (-2 / 3) / centre
-    poly = np.poly1d(np.polyfit(x, e - e.min(), 3))
-    first, second, third = poly.deriv(1), poly.deriv(2), poly.deriv(3)
-    minima = [float(r.real) for r in np.atleast_1d(first.roots)
-              if abs(r.imag) < 1e-12 and second(r.real) > 0 and x.min() <= r.real <= x.max()]
-    if len(minima) != 1:
-        raise ValueError("the energies have no minimum between the smallest and largest volume")
-    x0 = minima[0]
-    volume = (x0 * centre) ** (-3 / 2)
-    # Derivatives with respect to V at the minimum, where dE/dx = 0; dx/dV = -2x/(3V).
-    d2 = 4 / 9 * x0**2 * second(x0) / volume**2
-    d3 = -(20 / 9 * x0**2 * second(x0) + 8 / 27 * x0**3 * third(x0)) / volume**3
-    return EquationOfState(volume, volume * d2, -1 - volume * d3 / d2)
+    """The workbench's own fit (core/eos.py) to energies in eV at volumes in Å³."""
+    found = fit_birch_murnaghan(volumes, [e / HARTREE_TO_EV for e in energies])
+    return EquationOfState(found.v0_angstrom3, found.b0_gpa / EV_PER_ANGSTROM3_TO_GPA, found.b1)
 
 
 def epsilon(a: EquationOfState, b: EquationOfState) -> float:
