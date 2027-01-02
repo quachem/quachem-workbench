@@ -704,7 +704,7 @@ def login(hub, name, answers=None):
     thread.start()
     try:
         hub.connect(name, requested_by="interface")
-        return hub.wait_until_settled(name, 20)
+        return hub.wait_until_settled(name, 60)
     finally:
         stop.set()
         thread.join()

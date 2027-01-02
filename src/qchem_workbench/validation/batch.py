@@ -21,9 +21,9 @@ in different environments meet in one results file, and the report names each en
 
 import json
 import os
-import platform
 import re
 import shutil
+import socket
 import subprocess
 import sys
 from dataclasses import dataclass, replace
@@ -344,7 +344,7 @@ def run_on_host(folder: Path, spec: JobSpec, log=print) -> dict:
            ENVIRONMENT_MODULES_VAR: " ".join(environment.modules),
            ENVIRONMENT_SETUP_VAR: "own", "OMP_NUM_THREADS": threads,
            "MKL_NUM_THREADS": threads, "OPENBLAS_NUM_THREADS": threads}
-    log(f"running {spec.tier} {spec.label} with {threads} threads on {platform.node()}")
+    log(f"running {spec.tier} {spec.label} with {threads} threads on {socket.gethostname()}")
     proc = subprocess.run([sys.executable, "-m", "qchem_workbench.runner", str(bundle_dir)],
                           env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                           encoding="utf-8", errors="replace", **hidden_window_options())
